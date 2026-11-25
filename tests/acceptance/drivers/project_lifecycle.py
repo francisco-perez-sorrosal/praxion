@@ -1,0 +1,391 @@
+"""Driver for the project lifecycle command, `praxion-project`, reached only through its command line.
+
+Every run is hermetic: a scratch `HOME` (so the machine's project registry is the sandbox's own),
+a scratch git identity, no inherited `CLAUDE*`, `PRAXION_*`, `GIT_*` or `ANTHROPIC_*` variable,
+and stdin closed, so any question the command asked would find no terminal. The tool runs from
+this checkout, which is therefore the installed plugin for every scenario.
+
+Repository states are compared through `RepoState`: every file outside `.git` with its bytes or
+link target, every hook in the hooks directory git uses, the repository's local git config,
+`HEAD` and the staged paths. Two runs leave "the same" repository when their states are equal
+once each repository's own root is replaced by a placeholder.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from tests.acceptance.drivers.kernel_sandbox import isolated_env
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+TOOL = REPO_ROOT / "scripts" / "praxion-project"
+STAMP = ".ai-state/.praxion-onboard.json"
+REGISTRY = ".praxion/projects.json"
+EXIT_OK, EXIT_ACTIONABLE, EXIT_USAGE, EXIT_REFUSED, EXIT_ENVIRONMENT = 0, 1, 2, 3, 4
+HOOK_MANAGERS = ("plain", "husky", "lefthook", "pre-commit-framework", "core.hooksPath")
+# Project documents and baselines Praxion may create that then belong to the project.
+ASSET_PREFIXES = ("docs/architecture.md", "fitness/", "architecture/", "CONTRIBUTING.md")
+GIT_IDENTITY = {
+    "GIT_AUTHOR_NAME": "Acceptance",
+    "GIT_AUTHOR_EMAIL": "acceptance@example.invalid",
+    "GIT_COMMITTER_NAME": "Acceptance",
+    "GIT_COMMITTER_EMAIL": "acceptance@example.invalid",
+}
+
+
+# -- The sandbox ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Sandbox:
+    scratch: Path
+    env: dict
+
+    @property
+    def home(self) -> Path:
+        return Path(self.env["HOME"])
+
+    def with_env(self, **extra: str) -> Sandbox:
+        return Sandbox(self.scratch, {**self.env, **extra})
+
+
+def sandbox(tmp_path: Path) -> Sandbox:
+    scratch = tmp_path / "sandbox"
+    env = isolated_env(scratch, **GIT_IDENTITY)
+    for key in GIT_IDENTITY:
+        env[key] = GIT_IDENTITY[key]
+    env["PATH"] = f"{_stand_in_claude(scratch)}{os.pathsep}{env['PATH']}"
+    return Sandbox(scratch, env)
+
+
+def _stand_in_claude(scratch: Path) -> Path:
+    """A `claude` that records every call and exits 1: no command here may need a session."""
+    bin_dir = scratch / "claude-bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    stand_in = bin_dir / "claude"
+    stand_in.write_text(f'#!/bin/sh\necho "$@" >> "{scratch}/claude-calls.log"\nexit 1\n')
+    stand_in.chmod(0o755)
+    return bin_dir
+
+
+def claude_calls(sb: Sandbox) -> list[str]:
+    log = sb.scratch / "claude-calls.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+# -- Running the command --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Result:
+    exit_code: int
+    stdout: str
+    stderr: str
+
+    @property
+    def report(self) -> dict:
+        """The one JSON object a `--json` run prints."""
+        try:
+            return json.loads(self.stdout)
+        except ValueError as error:
+            raise AssertionError(
+                f"stdout is not one JSON object ({error}):\n{self.stdout[-1500:]}\n{self.stderr[-800:]}"
+            ) from None
+
+    def says(self, *phrases: str) -> bool:
+        text = (self.stdout + self.stderr).lower()
+        return all(phrase.lower() in text for phrase in phrases)
+
+    def __str__(self) -> str:
+        return f"exit {self.exit_code}\n--- stdout\n{self.stdout[-2500:]}\n--- stderr\n{self.stderr[-1500:]}"
+
+
+def praxion_project(sb: Sandbox, cwd: Path, *args: str, tool: Path = TOOL) -> Result:
+    assert tool.exists(), f"the project lifecycle command is not shipped at {tool}"
+    proc = subprocess.run(
+        [str(tool), *args],
+        cwd=cwd,
+        env=sb.env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    return Result(proc.returncode, proc.stdout, proc.stderr)
+
+
+def status(sb: Sandbox, repo: Path, *args: str) -> Result:
+    return praxion_project(sb, repo, "status", "--json", *args)
+
+
+def apply(sb: Sandbox, repo: Path, *args: str) -> Result:
+    result = praxion_project(sb, repo, "apply", *args)
+    assert result.exit_code == EXIT_OK, f"apply did not finish:\n{result}"
+    return result
+
+
+def remove(sb: Sandbox, repo: Path, *args: str) -> Result:
+    return praxion_project(sb, repo, "remove", "--yes", *args)
+
+
+def surfaces(report: dict) -> list[dict]:
+    return list(report.get("surfaces", []))
+
+
+def surfaces_not_current(report: dict) -> list[str]:
+    return [
+        f"{s.get('path')} {s.get('label', '')}: {s.get('state')}"
+        for s in surfaces(report)
+        if s.get("state") != "ok"
+        and not (s.get("state") == "modified" and s.get("decision") == "kept")
+    ]
+
+
+def surface_states(report: dict) -> dict[str, str]:
+    return {s["id"]: s["state"] for s in surfaces(report)}
+
+
+def whole_file_surface(report: dict, repo: Path) -> Path:
+    """A committed file Praxion wrote whole (not a shared file it adds lines to), as a path."""
+    shared = {
+        "CLAUDE.md",
+        "AGENTS.md",
+        ".gitignore",
+        ".gitattributes",
+        ".claude/settings.json",
+        STAMP,
+    }
+    for surface in surfaces(report):
+        path = Path(surface.get("path", ""))
+        relative = path.relative_to(repo.resolve()).as_posix() if path.is_absolute() else str(path)
+        if (
+            surface.get("scope") == "committed"
+            and relative not in shared
+            and (repo / relative).is_file()
+        ):
+            return repo / relative
+    raise AssertionError(f"status lists no whole committed file among {surfaces(report)[:5]}")
+
+
+def contract_current(sb: Sandbox, repo: Path) -> str:
+    return status(sb, repo).report["tool"]["contract"]
+
+
+# -- Repositories ---------------------------------------------------------------------------------
+
+
+def git(sb: Sandbox, repo: Path, *args: str, check: bool = True) -> str:
+    proc = subprocess.run(
+        ["git", *args], cwd=repo, env=sb.env, capture_output=True, text=True, timeout=120
+    )
+    assert not check or proc.returncode == 0, f"git {' '.join(args)} failed: {proc.stderr}"
+    return proc.stdout
+
+
+def new_repository(sb: Sandbox, path: Path, files: dict[str, str] | None = None) -> Path:
+    """A git repository holding `files`, committed, with no Praxion surface."""
+    path.mkdir(parents=True, exist_ok=True)
+    git(sb, path, "init", "-q", "-b", "main")
+    for relative, text in (files or {"README.md": "# An existing project\n"}).items():
+        write(path, relative, text)
+    commit_all(sb, path, "chore: start")
+    return path
+
+
+def commit_all(sb: Sandbox, repo: Path, message: str) -> None:
+    git(sb, repo, "add", "-A")
+    git(sb, repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", message)
+
+
+def write(root: Path, relative: str, text: str) -> Path:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def clone(sb: Sandbox, source: Path, destination: Path) -> Path:
+    git(sb, source.parent, "clone", "-q", str(source), str(destination))
+    return destination
+
+
+def porcelain(sb: Sandbox, repo: Path) -> str:
+    return git(sb, repo, "status", "--porcelain", "--untracked-files=all")
+
+
+# -- Hook managers --------------------------------------------------------------------------------
+
+
+def with_hook_manager(sb: Sandbox, repo: Path, kind: str) -> Path:
+    """Give `repo` a pre-commit hook in the shape `kind` installs; return the file it marks."""
+    marker = repo / ".git" / f"{kind}-hook-ran"
+    body = f'#!/bin/sh\n# {{header}}\necho ran >> "{marker}"\nexit 0\n'
+    if kind == "plain":
+        _hook(repo / ".git" / "hooks" / "pre-commit", body.format(header="the team's own hook"))
+    elif kind == "husky":
+        write(repo, "package.json", '{"name": "app", "devDependencies": {"husky": "^9.0.0"}}\n')
+        _hook(repo / ".husky" / "pre-commit", body.format(header="husky"))
+        git(sb, repo, "config", "core.hooksPath", ".husky")
+    elif kind == "lefthook":
+        write(repo, "lefthook.yml", "pre-commit:\n  commands:\n    lint:\n      run: true\n")
+        _hook(repo / ".git" / "hooks" / "pre-commit", body.format(header="lefthook run pre-commit"))
+    elif kind == "pre-commit-framework":
+        write(repo, ".pre-commit-config.yaml", "repos: []\n")
+        _hook(
+            repo / ".git" / "hooks" / "pre-commit",
+            body.format(header="File generated by pre-commit: https://pre-commit.com"),
+        )
+    elif kind == "core.hooksPath":
+        _hook(repo / "githooks" / "pre-commit", body.format(header="hooks kept in the repository"))
+        git(sb, repo, "config", "core.hooksPath", "githooks")
+    else:
+        raise ValueError(f"unknown hook manager {kind}")
+    commit_all(sb, repo, f"chore: {kind} hooks")
+    return marker
+
+
+def _hook(path: Path, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def fire(sb: Sandbox, repo: Path, event: str) -> subprocess.CompletedProcess[str]:
+    """Run the hooks git would run for `event`, from the hooks directory git uses."""
+    return subprocess.run(
+        ["git", "hook", "run", "--ignore-missing", event],
+        cwd=repo,
+        env=sb.env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+# -- Repository state -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RepoState:
+    files: dict[str, str]
+    hooks: dict[str, str]
+    config: tuple[str, ...]
+    head: str
+    staged: str
+
+
+def repo_state(sb: Sandbox, repo: Path, *, skip: tuple[str, ...] = ()) -> RepoState:
+    files = {
+        key: value
+        for key, value in _tree(repo, lambda p: ".git" in p.relative_to(repo).parts).items()
+        if not key.startswith(skip)
+    }
+    hooks_dir = Path(git(sb, repo, "rev-parse", "--git-path", "hooks").strip())
+    hooks_dir = hooks_dir if hooks_dir.is_absolute() else repo / hooks_dir
+    hooks = _hook_texts(hooks_dir) if hooks_dir.is_dir() else {}
+    config = tuple(sorted(git(sb, repo, "config", "--local", "--list").splitlines()))
+    head = git(sb, repo, "rev-parse", "HEAD", check=False).strip()
+    return RepoState(files, hooks, config, head, git(sb, repo, "diff", "--cached", "--name-only"))
+
+
+def _hook_texts(hooks_dir: Path) -> dict[str, str]:
+    """Each hook (samples aside) with its text or link target, so roots can be normalized."""
+    texts = {}
+    for path in sorted(hooks_dir.rglob("*")):
+        key = path.relative_to(hooks_dir).as_posix()
+        if path.name.endswith(".sample"):
+            continue
+        if path.is_symlink():
+            texts[key] = "-> " + os.readlink(path)
+        elif path.is_file():
+            texts[key] = path.read_text(errors="replace")
+    return texts
+
+
+def _tree(root: Path, excluded) -> dict[str, str]:
+    state = {}
+    for path in sorted(root.rglob("*")):
+        if excluded(path):
+            continue
+        key = path.relative_to(root).as_posix()
+        if path.is_symlink():
+            state[key] = "-> " + os.readlink(path)
+        elif path.is_file():
+            state[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return state
+
+
+def normalized(state: RepoState, repo: Path, sb: Sandbox | None = None) -> RepoState:
+    """`state` with every spelling of `repo`'s root, and of the sandbox, replaced by placeholders."""
+    spellings = [(str(repo.resolve()), "<ROOT>"), (str(repo), "<ROOT>"), (repo.name, "<NAME>")]
+    if sb is not None:
+        spellings += [(str(sb.scratch.resolve()), "<SANDBOX>"), (str(sb.scratch), "<SANDBOX>")]
+
+    def norm(text: str) -> str:
+        for spelling, placeholder in spellings:
+            text = text.replace(spelling, placeholder)
+        return text
+
+    hooks = {k: norm(v) for k, v in state.hooks.items()}
+    return RepoState(state.files, hooks, tuple(norm(c) for c in state.config), "", state.staged)
+
+
+def differences(before: RepoState, after: RepoState) -> dict[str, list[str]]:
+    diff = {}
+    for field in ("files", "hooks"):
+        a, b = getattr(before, field), getattr(after, field)
+        changed = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+        if changed:
+            diff[field] = changed
+    if before.config != after.config:
+        diff["config"] = sorted(set(before.config) ^ set(after.config))
+    for field in ("head", "staged"):
+        if getattr(before, field) != getattr(after, field):
+            diff[field] = [getattr(before, field), getattr(after, field)]
+    return diff
+
+
+def is_asset(relative: str) -> bool:
+    return relative.startswith(ASSET_PREFIXES)
+
+
+def registered_roots(sb: Sandbox) -> list[str]:
+    path = sb.home / REGISTRY
+    if not path.exists():
+        return []
+    return [
+        str(Path(entry["root"]).resolve()) for entry in json.loads(path.read_text())["projects"]
+    ]
+
+
+# -- A project as an earlier Praxion release left it -----------------------------------------------
+
+
+@dataclass(frozen=True)
+class PastProject:
+    root: Path
+    first_version: str  # the version the stamp records for the first onboarding
+    first_time: str | None  # the time it records for it, when the shape records one
+
+
+PAST_SHAPES = ("version-only stamp", "no stamp", "partial onboarding")
+
+
+def past_release_project(sb: Sandbox, shape: str, destination: Path) -> PastProject:
+    """A repository as an earlier Praxion release's onboarding left it, in one of `PAST_SHAPES`,
+    with its hooks pointing at this checkout as the installed plugin."""
+    raise NotImplementedError(
+        "No builder yet produces a project as an earlier Praxion release left it "
+        f"(shape: {shape}); a binding step must supply one built from a past plugin release."
+    )
+
+
+def is_tool_available(name: str) -> bool:
+    return shutil.which(name) is not None

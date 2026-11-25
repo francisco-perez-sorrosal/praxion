@@ -179,12 +179,24 @@ def _install_plugin(home: Path, plugin_dir: Path, entry: str = PRAXION_ENTRY) ->
 
 
 def _run_shim(
-    shell: str, cwd: Path, home: Path, *args: str, path: str | None = None
+    shell: str,
+    cwd: Path,
+    home: Path,
+    *args: str,
+    path: str | None = None,
+    config_dir: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    ambient = {"CLAUDE_CONFIG_DIR"}
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("GIT_") and key not in ambient
+    }
     env["HOME"] = str(home)
     if path is not None:
         env["PATH"] = path
+    if config_dir is not None:
+        env["CLAUDE_CONFIG_DIR"] = str(config_dir)
     return subprocess.run(
         [shell, str(SHIM), *args], cwd=cwd, env=env, capture_output=True, text=True, check=False
     )
@@ -378,3 +390,133 @@ def test_a_python_script_in_a_checkout_without_python3_is_refused_naming_the_int
     assert result.stderr.splitlines()[0] == (
         f"praxion-run: cannot run {PYTHON_PROBE}: python3 is not on PATH."
     )
+
+
+# --- which registry and which install the shim reads -------------------------------------------
+
+
+def _register(config_dir: Path, *installs: dict[str, str]) -> None:
+    registry = config_dir / "plugins" / "installed_plugins.json"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    plugins = {PRAXION_ENTRY: list(installs)}
+    registry.write_text(json.dumps({"plugins": plugins}), encoding="utf-8")
+
+
+def _plugin_labelled(path: Path, label: str) -> str:
+    """A plugin install whose probe prints `label`; its install path."""
+    _write_probe(path / "scripts", label)
+    return str(path)
+
+
+def _user_install(path: str) -> dict[str, str]:
+    return {"scope": "user", "installPath": path}
+
+
+def _project_install(project: Path, path: str) -> dict[str, str]:
+    return {"scope": "project", "projectPath": str(project), "installPath": path}
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_registry_under_claude_config_dir_is_the_one_read(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    config_dir = tmp_path / "config"
+    _register(config_dir, _user_install(_plugin_labelled(tmp_path / "configured", "configured")))
+
+    result = _run_shim(shell, repo, home, PROBE, config_dir=config_dir)
+
+    assert result.stdout == "configured\n"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_config_dir_without_a_registry_falls_back_to_the_home_one(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    _register(home / ".claude", _user_install(_plugin_labelled(tmp_path / "user", "user")))
+
+    result = _run_shim(shell, repo, home, PROBE, config_dir=tmp_path / "empty-config")
+
+    assert result.stdout == "user\n"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_an_install_scoped_to_this_repository_outranks_the_user_one(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    user = _plugin_labelled(tmp_path / "user", "user")
+    scoped = _plugin_labelled(tmp_path / "scoped", "scoped")
+    _register(home / ".claude", _user_install(user), _project_install(repo, scoped))
+
+    result = _run_shim(shell, repo, home, PROBE)
+
+    assert result.stdout == "scoped\n"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_an_install_scoped_to_another_repository_comes_after_the_user_one(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    elsewhere = _plugin_labelled(tmp_path / "elsewhere", "elsewhere")
+    user = _plugin_labelled(tmp_path / "user", "user")
+    other_project = _project_install(tmp_path / "other-project", elsewhere)
+    _register(home / ".claude", other_project, _user_install(user))
+
+    result = _run_shim(shell, repo, home, PROBE)
+
+    assert result.stdout == "user\n"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_an_install_scoped_to_another_repository_still_runs_when_it_is_the_only_one(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    elsewhere = _plugin_labelled(tmp_path / "elsewhere", "elsewhere")
+    _register(home / ".claude", _project_install(tmp_path / "other-project", elsewhere))
+
+    result = _run_shim(shell, repo, home, PROBE)
+
+    assert result.stdout == "elsewhere\n"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_registry_in_the_config_dir_is_read_before_the_home_one(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    config_dir = tmp_path / "config"
+    _register(config_dir, _user_install(_plugin_labelled(tmp_path / "configured", "configured")))
+    _register(home / ".claude", _project_install(repo, _plugin_labelled(tmp_path / "home", "home")))
+
+    result = _run_shim(shell, repo, home, PROBE, config_dir=config_dir)
+
+    assert result.stdout == "configured\n"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_refusal_names_the_config_dir_registry_when_one_is_set(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+    config_dir = tmp_path / "config"
+
+    result = _run_shim(shell, repo, home, PROBE, config_dir=config_dir)
+
+    assert str(config_dir / "plugins" / "installed_plugins.json") in result.stderr
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_merge_drivers_refusal_does_not_suggest_skipping_the_commit_gate(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+
+    result = _run_shim(shell, repo, home, "merge_driver_observations.py")
+
+    assert result.returncode == 1
+    assert "--no-verify" not in result.stderr
+    assert "Fix: install the Praxion plugin" in result.stderr

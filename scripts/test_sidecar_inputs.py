@@ -196,7 +196,9 @@ def test_gather_reports_hooks_status_matching_a_freshly_installed_hook_chain(
     project: Path, cli_env: dict[str, str], sidecar_root: Path
 ) -> None:
     _init_ok(project, cli_env)
-    install_git_hooks.install_or_heal(project, "install", _PLUGIN_ROOT)
+    install_git_hooks.install_or_heal(
+        project, "install", _PLUGIN_ROOT, install_git_hooks.NO_CAPABILITY_BLOCKS
+    )
 
     inputs, _facts = _gather(project, sidecar_root)
 

@@ -49,6 +49,7 @@ from _project_stamp import (
     NOT_RECORDED,
     STAMP_PATH,
     LegacyStamp,
+    Stamp,
     StampReading,
     StampUnreadable,
     parse_stamp,
@@ -65,6 +66,7 @@ from _project_surface import (
     Link,
     ManagedBlock,
     ManagedHeader,
+    Mode,
     Policy,
     Remote,
     Seed,
@@ -246,7 +248,7 @@ class ProjectSnapshot:
     """The repository as read once. `surfaces` holds a reading for each contract row that lives
     in a file, a setting or a link, keyed by row id; hook rows are read into `hooks`, and an
     `External` or `Remote` row is read by its owner. `signals` is `None` whenever answers are
-    recorded."""
+    recorded, unless they record hackathon mode."""
 
     root: Path
     is_praxion_checkout: bool
@@ -298,7 +300,8 @@ def gather(
 ) -> ProjectSnapshot:
     """Read the project containing `start` against `contract`. `plugin_registry` (default
     `~/.claude/plugins/installed_plugins.json`) and `search_path` (default `PATH`) are where the
-    Obsidian signals are looked for, and are read only for a project with no recorded answers."""
+    Obsidian signals are looked for, and are read only for a project with no recorded answers or
+    with hackathon mode recorded."""
     root = main_repository_root(start)
     stamp = _read_stamp(root, contract)
     rows = contract.every_row
@@ -311,7 +314,7 @@ def gather(
         hooks=_read_hooks(root, _hook_names(rows)),
         dirty_tracked_paths=_dirty_tracked_paths(root),
         signals=_detect_signals(root, plugin_registry, search_path)
-        if _has_no_recorded_answers(stamp)
+        if _needs_signals(stamp)
         else None,
     )
 
@@ -345,7 +348,10 @@ def _read_stamp(root: Path, contract: Contract) -> StampReading | None:
     return parse_stamp(text, contract.every_row, contract.version)
 
 
-def _has_no_recorded_answers(stamp: StampReading | None) -> bool:
+def _needs_signals(stamp: StampReading | None) -> bool:
+    """No answers recorded, or hackathon mode recorded, which a promotion preselects from."""
+    if isinstance(stamp, Stamp):
+        return stamp.answers.mode is Mode.HACKATHON
     return stamp is None or isinstance(stamp, LegacyStamp)
 
 

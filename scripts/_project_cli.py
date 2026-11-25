@@ -93,6 +93,7 @@ from _project_render_plan import (
 from _project_renders import build_renders, read_past_digests
 from _project_report import (
     count_current,
+    external_rows,
     kept_rows,
     new_capabilities,
     performed_text,
@@ -392,6 +393,7 @@ def _status(args: argparse.Namespace, world: World) -> Outcome:
         None if args.committed_only else clone_pieces(states),
         world.terminal.environ.get("HOME", ""),
         world.command,
+        () if answers is None else external_rows(world.contract, answers, str(snapshot.root)),
     )
     style = world.terminal.style(verbose=args.verbose)
     return Outcome(
@@ -596,6 +598,7 @@ def _plan_report(
         dry_run,
         world.command,
         new_capabilities(contract, _recorded_contract(snapshot), answers),
+        external_rows(contract, answers, str(snapshot.root)),
     )
 
 
@@ -674,7 +677,7 @@ def _answers_to_apply(
 ) -> tuple[Answers, AnswersSource]:
     stamp = snapshot.stamp
     if isinstance(stamp, Stamp):
-        return Answers.parse(flags, stamp.answers), AnswersSource.STAMP
+        return Answers.parse(flags, stamp.answers, signals=snapshot.signals), AnswersSource.STAMP
     if snapshot.signals is None:
         # A project set up by a newer Praxion: `build` refuses it before these answers are read.
         return Answers(

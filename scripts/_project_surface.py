@@ -1,0 +1,429 @@
+"""The surface values of the project contract: what Praxion manages in a project, and the state
+each surface is found in.
+
+A `SurfaceSpec` is one row of the contract table: an id, the capability that brings it, where it
+lives (`Scope`), whose it is (`Klass`), the modes and placements it applies to, the contract
+versions that introduced and last changed it, and its `Policy`. The policy is a sum type, and
+each variant has its own state space (`legal_states`): a record file the pipeline appends to is
+judged by presence only, a set of lines or JSON entries can never read as edited, and a surface
+another installer owns is never classified here at all.
+
+A `SurfaceState` is computed, never stored. Six wire values (`ok`, `absent`, `stale`,
+`modified`, `foreign`, `unchecked`); only `modified` carries a decision, only `unchecked` a
+reason on the wire.
+
+Every value is checked once, at construction, so the modules that classify, plan and apply never
+re-check a path or a scope. Stdlib only, and 3.9-safe: managed projects run this under a stock
+`python3`.
+"""
+
+from __future__ import annotations
+
+import enum
+import re
+from dataclasses import dataclass, field
+from pathlib import PurePosixPath
+from typing import NoReturn, Union
+
+
+class Capability(enum.Enum):
+    CORE = "core"
+    OBSERVABILITY = "observability"
+    ARCH = "arch"
+    QUALITY = "quality"
+    TESTS = "tests"
+    CI = "ci"
+    AAC = "aac"
+    ML = "ml"
+    OBSIDIAN = "obsidian"
+
+
+class Scope(enum.Enum):
+    COMMITTED = "committed"
+    LOCAL = "local"
+    OUTSIDE = "outside"
+
+
+class Klass(enum.Enum):
+    MACHINERY = "machinery"
+    RECORD = "record"
+    ASSET = "asset"
+
+
+class Mode(enum.Enum):
+    FULL = "full"
+    HACKATHON = "hackathon"
+
+
+class Placement(enum.Enum):
+    IN_REPO = "in-repo"
+    SIDECAR = "sidecar"
+
+
+class Decision(enum.Enum):
+    PENDING = "pending"
+    KEPT = "kept"
+
+
+EVERY_MODE: frozenset[Mode] = frozenset(Mode)
+EVERY_PLACEMENT: frozenset[Placement] = frozenset(Placement)
+
+
+@dataclass(frozen=True)
+class SurfaceSpec:
+    """One surface of the contract. `since` and `changed_in` are contract versions, dotted
+    integers, and a surface cannot have changed before it existed."""
+
+    id: str
+    scope: Scope
+    klass: Klass
+    policy: Policy
+    since: str
+    changed_in: str
+    capability: Capability = Capability.CORE
+    modes: frozenset[Mode] = field(default=EVERY_MODE)
+    placements: frozenset[Placement] = field(default=EVERY_PLACEMENT)
+
+    def __post_init__(self) -> None:
+        if not _ID.fullmatch(self.id):
+            raise ValueError(f"surface id must be one non-blank word, got {self.id!r}")
+        _require_members("modes", self.modes, Mode)
+        _require_members("placements", self.placements, Placement)
+        if _version_key(self.changed_in) < _version_key(self.since):
+            raise ValueError(f"changed_in {self.changed_in} precedes since {self.since}")
+        _require_scope_fits(self.policy, self.scope)
+
+
+# --- Policies: how Praxion owns a surface --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CreateIfAbsent:
+    """A whole file Praxion writes from `template`."""
+
+    path: str
+    template: str
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_template(self.template)
+
+
+@dataclass(frozen=True)
+class ManagedBlock:
+    """The fenced region `fence_id` inside a shared file; the text around it is the user's."""
+
+    path: str
+    fence_id: str
+    template: str
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_text("fence_id", self.fence_id)
+        _require_template(self.template)
+
+
+@dataclass(frozen=True)
+class Seed:
+    """A record file Praxion creates once; from then on it is the project's, so only its
+    presence is Praxion's business."""
+
+    path: str
+    template: str
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_template(self.template)
+
+
+@dataclass(frozen=True)
+class ManagedHeader:
+    """A seeded file whose `region` (a table header, a schema line) Praxion still repairs; rows
+    the pipeline appends outside it never count as edits."""
+
+    path: str
+    region: str
+    template: str
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_text("region", self.region)
+        _require_template(self.template)
+
+
+@dataclass(frozen=True)
+class EnsureLines:
+    """Lines that must be present in the `block_id` block of a line-oriented file, and retired
+    lines that must be gone. Lines Praxion never shipped are ignored."""
+
+    path: str
+    block_id: str
+    lines: tuple[str, ...]
+    retired: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_text("block_id", self.block_id)
+        _require_element_sets(self.lines, self.retired)
+
+
+@dataclass(frozen=True)
+class JsonEntries:
+    """Entries that must be present in the JSON array at `pointer` (RFC 6901), and retired
+    entries that must be gone. Entries Praxion never shipped are ignored."""
+
+    path: str
+    pointer: str
+    entries: tuple[str, ...]
+    retired: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        if not self.pointer.startswith("/"):
+            raise ValueError(f"JSON pointer must start at the document root, got {self.pointer!r}")
+        _require_element_sets(self.entries, self.retired)
+
+
+@dataclass(frozen=True)
+class HookSlot:
+    """A whole git hook, by its name in the hooks directory."""
+
+    name: str
+
+    def __post_init__(self) -> None:
+        _require_hook_name(self.name)
+
+
+@dataclass(frozen=True)
+class HookBlock:
+    """A capability's block inside the composed hook in `slot`."""
+
+    slot: str
+    capability_block: str
+
+    def __post_init__(self) -> None:
+        _require_hook_name(self.slot)
+        _require_text("capability_block", self.capability_block)
+
+
+@dataclass(frozen=True)
+class GitConfig:
+    """A git config entry of this clone, `key` set to the rendered `value_template`."""
+
+    key: str
+    value_template: str
+
+    def __post_init__(self) -> None:
+        if "." not in self.key.strip("."):
+            raise ValueError(f"git config key must be section.name, got {self.key!r}")
+        _require_text("value_template", self.value_template)
+
+
+@dataclass(frozen=True)
+class Link:
+    """A symbolic link at `path` in the working tree pointing at `target`."""
+
+    path: str
+    target: str
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_text("target", self.target)
+
+
+@dataclass(frozen=True)
+class External:
+    """A surface another installer owns (`installer`); it is reported, never planned here."""
+
+    installer: str
+
+    def __post_init__(self) -> None:
+        _require_text("installer", self.installer)
+
+
+@dataclass(frozen=True)
+class Remote:
+    """A surface on a remote service (`kind`); reported, never planned, never fetched."""
+
+    kind: str
+
+    def __post_init__(self) -> None:
+        _require_text("kind", self.kind)
+
+
+Policy = Union[  # noqa: UP007 -- runtime value, 3.9 floor
+    CreateIfAbsent,
+    ManagedBlock,
+    Seed,
+    ManagedHeader,
+    EnsureLines,
+    JsonEntries,
+    HookSlot,
+    HookBlock,
+    GitConfig,
+    Link,
+    External,
+    Remote,
+]
+
+# Hooks, git settings and links are read from markers in this clone only, so a committed claim
+# about them would be wrong in every other clone.
+_LOCAL_ONLY_POLICIES = (HookSlot, HookBlock, GitConfig, Link)
+
+
+# --- States: what a surface is found to be -------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Ok:
+    """Present and equal to what the installed plugin renders."""
+
+
+@dataclass(frozen=True)
+class Absent:
+    """Not there."""
+
+
+@dataclass(frozen=True)
+class Stale:
+    """Praxion's, unchanged by the user, behind the current contract."""
+
+
+@dataclass(frozen=True)
+class Modified:
+    """Praxion installed it and the user changed it; `decision` is derived, never stored."""
+
+    decision: Decision
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.decision, Decision):
+            raise TypeError(f"decision must be a Decision, got {self.decision!r}")
+
+
+@dataclass(frozen=True)
+class Foreign:
+    """Its path or slot holds something Praxion did not install; `evidence` says what."""
+
+    evidence: str
+
+    def __post_init__(self) -> None:
+        _require_text("evidence", self.evidence)
+
+
+@dataclass(frozen=True)
+class Unchecked:
+    """It could not be inspected; produced only by a reading that failed."""
+
+    reason: str
+
+    def __post_init__(self) -> None:
+        _require_text("reason", self.reason)
+
+
+SurfaceState = Union[Ok, Absent, Stale, Modified, Foreign, Unchecked]  # noqa: UP007 -- runtime value, 3.9 floor
+
+_EVERY_STATE: frozenset[type] = frozenset({Ok, Absent, Stale, Modified, Foreign, Unchecked})
+_PRESENCE_ONLY: frozenset[type] = frozenset({Absent, Ok})
+# Judged by set inclusion or by markers: there is no "the user's version" to keep, so a
+# difference is always work for Praxion (stale), never an edit.
+_NEVER_MODIFIED: frozenset[type] = _EVERY_STATE - {Modified}
+_OWNED_ELSEWHERE: frozenset[type] = frozenset()
+
+
+def legal_states(policy: Policy) -> frozenset[type]:
+    """The state kinds a surface under `policy` can be classified into."""
+    if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader)):
+        return _EVERY_STATE
+    if isinstance(policy, Seed):
+        return _PRESENCE_ONLY
+    if isinstance(policy, (EnsureLines, JsonEntries, HookSlot, HookBlock, GitConfig, Link)):
+        return _NEVER_MODIFIED
+    if isinstance(policy, (External, Remote)):
+        return _OWNED_ELSEWHERE
+    _unreachable(policy)
+
+
+def state_to_wire(state: SurfaceState) -> dict[str, str]:
+    """The JSON row fields of a state: `decision` only on modified, `reason` only on unchecked."""
+    if isinstance(state, Ok):
+        return {"state": "ok"}
+    if isinstance(state, Absent):
+        return {"state": "absent"}
+    if isinstance(state, Stale):
+        return {"state": "stale"}
+    if isinstance(state, Modified):
+        return {"state": "modified", "decision": state.decision.value}
+    if isinstance(state, Foreign):
+        return {"state": "foreign"}
+    if isinstance(state, Unchecked):
+        return {"state": "unchecked", "reason": state.reason}
+    _unreachable(state)
+
+
+# --- Construction checks -------------------------------------------------------------------
+
+_ID = re.compile(r"\S+")
+_VERSION = re.compile(r"\d+(?:\.\d+)*")
+
+
+def _require_scope_fits(policy: Policy, scope: Scope) -> None:
+    legal_states(policy)  # an unknown variant stops here, before any scope is judged
+    if isinstance(policy, _LOCAL_ONLY_POLICIES) and scope is not Scope.LOCAL:
+        raise ValueError(f"{type(policy).__name__} is local machinery, got scope {scope.value}")
+    if isinstance(policy, Remote) and scope is not Scope.OUTSIDE:
+        raise ValueError(f"Remote lies outside the repository, got scope {scope.value}")
+
+
+def _require_repository_path(path: str) -> None:
+    if not _is_relative_inside(path):
+        raise ValueError(f"path must be relative and inside the repository, got {path!r}")
+
+
+def _require_template(template: str) -> None:
+    if not _is_relative_inside(template):
+        raise ValueError(f"template must be relative and inside the plugin, got {template!r}")
+
+
+def _is_relative_inside(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return bool(parts) and not PurePosixPath(path).is_absolute() and ".." not in parts
+
+
+def _require_text(name: str, value: str) -> None:
+    if not value.strip():
+        raise ValueError(f"{name} must not be blank")
+
+
+def _require_hook_name(name: str) -> None:
+    if not name or "/" in name:
+        raise ValueError(f"hook name must be a bare file name, got {name!r}")
+
+
+def _require_element_sets(required: tuple[str, ...], retired: tuple[str, ...]) -> None:
+    if not isinstance(required, tuple) or not isinstance(retired, tuple):
+        raise TypeError("elements must be given as a tuple")
+    if not required:
+        raise ValueError("a set-valued policy needs at least one required element")
+    overlap = set(required) & set(retired)
+    if overlap:
+        raise ValueError(f"elements both required and retired: {sorted(overlap)}")
+
+
+def _require_members(name: str, values: frozenset[enum.Enum], kind: type) -> None:
+    if (
+        not isinstance(values, frozenset)
+        or not values
+        or not all(isinstance(value, kind) for value in values)
+    ):
+        raise ValueError(f"{name} must be a non-empty set of {kind.__name__}, got {values!r}")
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    if not _VERSION.fullmatch(version):
+        raise ValueError(f"contract version must be dotted integers, got {version!r}")
+    return tuple(int(part) for part in version.split("."))
+
+
+def _unreachable(value: NoReturn) -> NoReturn:
+    """Closes an exhaustive `isinstance` chain; `typing.assert_never` is 3.11+."""
+    raise AssertionError(f"unhandled case: {value!r}")

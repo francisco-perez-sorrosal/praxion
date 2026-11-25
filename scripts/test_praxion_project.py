@@ -176,7 +176,8 @@ def test_a_second_apply_says_the_project_is_up_to_date_and_exits_zero(repo):
 
     status, out, _ = run(repo, "apply")
 
-    assert (status, out.startswith("Up to date: nothing to change (contract ")) == (0, True)
+    assert status == 0
+    assert "\nUp to date: nothing to change (contract " in out
 
 
 def test_apply_dry_run_prints_the_bytes_of_plan_and_writes_nothing(repo):
@@ -367,10 +368,10 @@ def test_upgrade_refuses_an_answer_it_would_have_to_change_and_names_apply(repo)
 
 
 def test_a_verb_this_build_does_not_carry_out_says_so_instead_of_pretending(repo):
-    status, out, err = run(repo, "upgrade")
+    status, out, err = run(repo, "remove")
 
     assert (status, out) == (4, "")
-    assert "Cannot upgrade: praxion-project upgrade is not available in this build yet." in err
+    assert "Cannot remove: praxion-project remove is not available in this build yet." in err
 
 
 def test_version_and_help_exit_zero_wherever_they_appear(repo):

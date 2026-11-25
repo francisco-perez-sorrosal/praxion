@@ -44,7 +44,14 @@ from _project_render import (
     terminal_columns,
     use_color,
 )
-from _project_render_plan import PlanReport, PlanRow, plan_json, render_plan
+from _project_render_plan import (
+    NewCapability,
+    PlanReport,
+    PlanRow,
+    plan_json,
+    plan_listing,
+    render_plan,
+)
 from _project_surface import (
     Absent,
     Capability,
@@ -387,6 +394,38 @@ def test_a_plan_with_only_a_pending_decision_never_claims_nothing_is_left():
         "Nothing to change; 1 decision pending: "
         "praxion-project plan --diff .github/workflows/ci-autofix.yml, then --take or --keep\n"
     )
+
+
+def test_a_kept_surface_with_nothing_new_from_praxion_is_listed_and_is_no_decision():
+    plan = plan_report(PlanRow(CI_FILE, ActionVerb.KEEP, settled=True), ok_count=0)
+
+    text = render_plan(plan)
+
+    assert "You changed it — kept (1)\n" in text
+    assert "yours; Praxion's text has not changed since" in text
+    assert plan.decisions == ()
+    assert text.endswith("Up to date: nothing to change (contract 0.70.0).\n")
+
+
+def test_the_listing_of_a_real_run_is_the_header_and_groups_of_the_plan_without_its_trailer():
+    plan = plan_report(PlanRow(PRINCIPLES, ActionVerb.ADD), run_next="upgrade")
+
+    listing = plan_listing(plan, Style())
+
+    assert render_plan(plan).startswith("\n\n".join("\n".join(block) for block in listing))
+    assert "Run: " not in "".join("".join(block) for block in listing)
+
+
+def test_plan_json_names_the_capabilities_the_project_could_add_and_omits_none():
+    offered = NewCapability("aac", "0.68.0", "Architecture-as-Code: fitness tests, diagrams")
+
+    with_new = plan_json(plan_report(new_capabilities=(offered,)), TOOL)
+    without = plan_json(plan_report(), TOOL)
+
+    assert with_new["new_capabilities"] == [
+        {"id": "aac", "since": "0.68.0", "summary": "Architecture-as-Code: fitness tests, diagrams"}
+    ]
+    assert "new_capabilities" not in without
 
 
 def test_a_new_setup_and_a_capability_change_show_in_the_plan_header():

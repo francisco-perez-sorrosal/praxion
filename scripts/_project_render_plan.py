@@ -40,8 +40,35 @@ from _project_surface import Capability, Scope
 
 @dataclass(frozen=True)
 class PlanRow:
+    """One listed surface. `settled` marks a keep that is no decision: the user changed the
+    surface and Praxion's text is the same as when they did, so there is nothing to choose."""
+
     surface: SurfaceRow
     verb: ActionVerb
+    settled: bool = False
+
+
+@dataclass(frozen=True)
+class NewCapability:
+    """A capability this project has not selected that the contract gained after the project's
+    own setup: `since` is the contract version that added it."""
+
+    id: str
+    since: str
+    summary: str
+
+
+# One line per capability a person can add; `core` is always on and is never offered.
+CAPABILITY_SUMMARIES: Mapping[Capability, str] = {
+    Capability.OBSERVABILITY: "Observability: a log of what agents did in each session",
+    Capability.ARCH: "Architecture: a design target checked at commit time",
+    Capability.QUALITY: "Quality: linter, formatter and type-check baselines",
+    Capability.TESTS: "Tests: test layout and the conventions that keep them honest",
+    Capability.CI: "CI: workflows that check and repair a pull request",
+    Capability.AAC: "Architecture-as-Code: fitness tests, diagrams, golden-rule gate",
+    Capability.ML: "ML: evaluation-driven conventions for model work",
+    Capability.OBSIDIAN: "Obsidian: the project's notes readable as a vault",
+}
 
 
 @dataclass(frozen=True)
@@ -65,6 +92,7 @@ class PlanReport:
     removed: tuple[Capability, ...] = ()
     dry_run: bool = True
     tool: str = DEFAULT_TOOL
+    new_capabilities: tuple[NewCapability, ...] = ()
 
     def rows_of(self, verb: ActionVerb) -> tuple[PlanRow, ...]:
         return tuple(row for row in self.rows if row.verb is verb)
@@ -75,7 +103,7 @@ class PlanReport:
 
     @property
     def decisions(self) -> tuple[PlanRow, ...]:
-        return self.rows_of(ActionVerb.KEEP)
+        return tuple(row for row in self.rows_of(ActionVerb.KEEP) if not row.settled)
 
     @property
     def exit_status(self) -> int:
@@ -107,9 +135,13 @@ _PLAN_GROUPS: tuple[tuple[ActionVerb, str, str | None], ...] = (
 
 def render_plan(report: PlanReport, style: Style = Style()) -> str:  # noqa: B008 -- frozen
     """The `plan` view, which `--dry-run` prints byte for byte."""
-    blocks: list[list[str]] = [[_plan_header(report)], _plan_groups(report, style)]
-    blocks.append(_plan_trailer(report))
-    return join_blocks(blocks)
+    return join_blocks([*plan_listing(report, style), _plan_trailer(report)])
+
+
+def plan_listing(report: PlanReport, style: Style) -> list[list[str]]:
+    """The header and the grouped rows, the same in `plan`, `--dry-run` and a real run: only the
+    trailer after them differs."""
+    return [[_plan_header(report)], _plan_groups(report, style)]
 
 
 def _plan_header(report: PlanReport) -> str:
@@ -193,10 +225,11 @@ _PLAN_DETAILS: Mapping[ActionVerb, str] = {
     ActionVerb.KEEP: "Praxion's changed too — see: {tool} plan --diff {path}",
     ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
 }
+_SETTLED_KEEP_DETAIL = "yours; Praxion's text has not changed since"
 
 
 def _plan_detail(row: PlanRow, report: PlanReport) -> str:
-    template = _PLAN_DETAILS.get(row.verb, "")
+    template = _SETTLED_KEEP_DETAIL if row.settled else _PLAN_DETAILS.get(row.verb, "")
     detail = template.format(current=report.current, tool=report.tool, path=row.surface.path)
     if row.surface.scope is Scope.LOCAL:
         return f"{detail}{SEPARATOR}local" if detail else "local"
@@ -242,6 +275,11 @@ def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
     if report.ok_count:
         counts["ok"] = report.ok_count
     document["counts"] = counts
+    if report.new_capabilities:
+        document["new_capabilities"] = [
+            {"id": new.id, "since": new.since, "summary": new.summary}
+            for new in report.new_capabilities
+        ]
     return document
 
 

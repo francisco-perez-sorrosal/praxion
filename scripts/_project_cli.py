@@ -1,15 +1,16 @@
 """The command line of `praxion-project`: its arguments, its exit contract and the verbs `status`,
-`plan` and `apply`.
+`plan`, `apply` and `upgrade`.
 
 Each verb is gather -> compute -> render. The edge reads the world once (the contract's
 templates, the repository as a `ProjectSnapshot`, a handful of git facts); the core classifies
 and plans from those values alone (`_project_classify`, `_project_plan`); the views turn the
 result into text or one JSON object (`_project_render`, `_project_render_plan`). `apply` is `plan`
-followed by the one use stage: the committed files, then this clone's machinery. Every stop leaves
-through one `except` that maps the error's exit status, so no verb invents its own code.
+followed by the one use stage: the committed files, then this clone's machinery. `upgrade` is
+`apply` for a project already set up, under the answers it recorded. Every stop leaves through one
+`except` that maps the error's exit status, so no verb invents its own code.
 
-Not available yet, and said so rather than ignored: the verbs `init`, `upgrade`, `remove` and
-`list`, and the options `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
+Not available yet, and said so rather than ignored: the verbs `init`, `remove` and `list`, and
+the options `--all`, `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -85,7 +86,15 @@ from _project_render import (
     terminal_columns,
     use_color,
 )
-from _project_render_plan import PlanReport, PlanRow, plan_json, render_plan
+from _project_render_plan import (
+    CAPABILITY_SUMMARIES,
+    NewCapability,
+    PlanReport,
+    PlanRow,
+    plan_json,
+    plan_listing,
+    render_plan,
+)
 from _project_renders import build_renders
 from _project_snapshot import (
     ProjectSnapshot,
@@ -102,18 +111,21 @@ from _project_stamp import (
 )
 from _project_surface import (
     Capability,
+    Decision,
     EnsureLines,
     GitConfig,
     JsonEntries,
     Klass,
     ManagedBlock,
     Mode,
+    Modified,
     Ok,
     Placement,
     Policy,
     Scope,
     SurfaceSpec,
     SurfaceState,
+    _version_key,
 )
 
 DEFAULT_VERB = "status"  # the verb named in the JSON of a run that never got as far as one
@@ -364,31 +376,41 @@ def _status(args: argparse.Namespace, world: World) -> Outcome:
 
 
 def _plan(args: argparse.Namespace, world: World) -> Outcome:
-    return _preview(args, world, "plan")
+    return _preview(args, world, Command.APPLY)
 
 
 def _apply(args: argparse.Namespace, world: World) -> Outcome:
+    return _converge(args, world, Command.APPLY)
+
+
+def _upgrade(args: argparse.Namespace, world: World) -> Outcome:
+    return _converge(args, world, Command.UPGRADE)
+
+
+def _converge(args: argparse.Namespace, world: World, command: Command) -> Outcome:
     if args.dry_run:
-        return _preview(args, world, "apply")
+        return _preview(args, world, command)
     first_onboarding = _first_onboarding(world.tool.version, world.terminal.started_at)
-    planned = _planned(args, world, first_onboarding, allow_dirty=args.allow_dirty)
+    planned = _planned(args, world, command, first_onboarding, allow_dirty=args.allow_dirty)
     _carry_out_plan(args, world, planned)
     return _performed(args, world, planned)
 
 
-def _preview(args: argparse.Namespace, world: World, verb: str) -> Outcome:
-    """What `verb` would change, printed the same for `plan` and for `apply --dry-run`. A preview
+def _preview(args: argparse.Namespace, world: World, command: Command) -> Outcome:
+    """What the plan would change, printed the same for `plan` and for `--dry-run`. A preview
     only reports: the dirty-file refusal belongs to the run that would write."""
-    planned = _planned(args, world, _first_onboarding(world.tool.version, None), allow_dirty=True)
-    report = _plan_report(args, world, planned, planned.plan.actions, verb=verb, dry_run=True)
+    first = _first_onboarding(world.tool.version, None)
+    planned = _planned(args, world, command, first, allow_dirty=True)
+    report = _plan_report(args, world, planned, planned.plan.actions, dry_run=True)
     style = world.terminal.style(verbose=args.verbose)
     return Outcome(render_plan(report, style), plan_json(report, world.tool), report.exit_status)
 
 
-_VERBS = {"status": _status, "plan": _plan, "apply": _apply}
+_VERBS = {"status": _status, "plan": _plan, "apply": _apply, "upgrade": _upgrade}
 
 # The options of the interface that this build does not carry out, by the name argparse gives them.
 _NOT_YET_AVAILABLE = {
+    "all": "--all",
     "diff": "--diff",
     "restore_record": "--restore-record",
     "shadow": "--shadow",
@@ -399,7 +421,7 @@ _NOT_YET_AVAILABLE = {
 
 def _refuse_unbuilt_options(args: argparse.Namespace) -> None:
     for dest, flag in _NOT_YET_AVAILABLE.items():
-        if getattr(args, dest, None) not in (None, []):
+        if getattr(args, dest, None) not in (None, [], False):
             raise NotYetAvailable(f"{flag} of praxion-project {args.verb}")
 
 
@@ -418,7 +440,12 @@ class Planned:
 
 
 def _planned(
-    args: argparse.Namespace, world: World, first_onboarding: FirstOnboarding, *, allow_dirty: bool
+    args: argparse.Namespace,
+    world: World,
+    command: Command,
+    first_onboarding: FirstOnboarding,
+    *,
+    allow_dirty: bool,
 ) -> Planned:
     _refuse_unbuilt_options(args)
     snapshot, contract = world.snapshot, world.contract
@@ -428,7 +455,7 @@ def _planned(
     answers, source = _answers_to_apply(snapshot, flags)
     renders = build_renders(contract, world.plugin_root, snapshot.hooks.directory)
     plan = build(
-        Command.APPLY,
+        command,
         snapshot,
         answers,
         contract,
@@ -445,10 +472,11 @@ def _plan_report(
     planned: Planned,
     actions: Sequence[Action],
     *,
-    verb: str,
     dry_run: bool,
+    with_kept: bool = True,
 ) -> PlanReport:
-    """The report of `actions`: all the plan's for a preview, those performed for a real run."""
+    """The report of `actions`: all the plan's for a preview, those performed for a real run.
+    `with_kept` adds the surfaces the user changed that Praxion has nothing new to say about."""
     snapshot, contract, answers = world.snapshot, world.contract, planned.answers
     project = describe_project(
         snapshot,
@@ -465,16 +493,17 @@ def _plan_report(
         answers,
         _recorded_contract(snapshot),
         contract.version,
-        _plan_rows(world, actions),
-        _count_current(contract, planned.states, local_only=args.local_only),
+        (*_plan_rows(world, actions), *(_kept_rows(world, planned) if with_kept else ())),
+        _count_current(contract, planned.states, local_only=_local_only(args)),
         f"sha256:{planned.plan.digest}",
-        verb,
+        args.verb,
         _carry_out(args),
         snapshot.stamp is None,
         added,
         removed,
         dry_run,
         world.command,
+        _new_capabilities(contract, snapshot, answers),
     )
 
 
@@ -504,12 +533,14 @@ def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outc
         for action in planned.plan.actions
         if action.verb is ActionVerb.KEEP and not action.writes
     )
-    report = _plan_report(args, world, planned, changes, verb="apply", dry_run=False)
+    performed = _plan_report(args, world, planned, changes, dry_run=False, with_kept=False)
+    listing = _plan_report(args, world, planned, planned.plan.actions, dry_run=False)
     status_code = EXIT_ACTIONABLE if pending else EXIT_OK
-    document = plan_json(report, world.tool)
+    document = plan_json(performed, world.tool)
     document["outcome"] = outcome_of(status_code)
-    document["next"] = [_plan_diff(report, pending[0])] if pending else []
-    text = _performed_text(report, changes, pending, local_only=args.local_only)
+    document["next"] = [_plan_diff(performed, pending[0])] if pending else []
+    style = world.terminal.style(verbose=args.verbose)
+    text = _performed_text(listing, changes, pending, style, local_only=_local_only(args))
     return Outcome(text, document, status_code)
 
 
@@ -518,11 +549,18 @@ def _plan_diff(report: PlanReport, action: Action) -> str:
 
 
 def _performed_text(
-    report: PlanReport, changes: Sequence[Action], pending: Sequence[Action], *, local_only: bool
+    report: PlanReport,
+    changes: Sequence[Action],
+    pending: Sequence[Action],
+    style: Style,
+    *,
+    local_only: bool,
 ) -> str:
+    """The defaults line, the listing `plan` prints, then the trailer of a run that wrote."""
     blocks: list[list[str]] = []
     if report.project.answers_source is AnswersSource.DEFAULTS:
         blocks.append([_named_defaults(report.answers)])
+    blocks.extend(plan_listing(report, style))
     if changes:
         blocks.append([_done_line(changes, local_only=local_only)])
     elif not pending:
@@ -600,7 +638,7 @@ def _plan_options(args: argparse.Namespace, world: World, *, allow_dirty: bool) 
     keep = _resolve_surfaces(args.keep, world)
     if take & keep:
         raise UsageProblem("illegal-combination", "--take and --keep cannot name the same surface.")
-    return PlanOptions(take, keep, local_only=args.local_only, allow_dirty=allow_dirty)
+    return PlanOptions(take, keep, local_only=_local_only(args), allow_dirty=allow_dirty)
 
 
 def _resolve_surfaces(names: Sequence[str], world: World) -> frozenset[str]:
@@ -648,15 +686,20 @@ def _capability_change(
     return tuple(added), tuple(removed)
 
 
+def _local_only(args: argparse.Namespace) -> bool:
+    return bool(getattr(args, "local_only", False))  # `upgrade` has no such option
+
+
 def _carry_out(args: argparse.Namespace) -> str:
-    """The `apply` that does what this plan shows: the same answers, choices and scope."""
-    words = ["apply"]
+    """The command that does what this plan shows: the same answers, choices and scope. A plan
+    is carried out by `apply`, and an `upgrade` preview by `upgrade`."""
+    words = ["upgrade" if args.verb == "upgrade" else "apply"]
     for dest, flag in {**ANSWER_FLAGS, **SURFACE_FLAGS}.items():
         value = getattr(args, dest)
         for each in value if isinstance(value, list) else [value]:
             if each:
                 words += [flag, each]
-    if args.local_only:
+    if _local_only(args):
         words.append("--local-only")
     return " ".join(shlex.quote(word) for word in words)
 
@@ -691,6 +734,41 @@ def _plan_rows(world: World, actions: Sequence[Action]) -> tuple[PlanRow, ...]:
             action.verb,
         )
         for action in actions
+    )
+
+
+def _kept_rows(world: World, planned: Planned) -> tuple[PlanRow, ...]:
+    """The surfaces the user changed that Praxion has nothing new to say about: no action, but
+    a run says it left them be."""
+    acted = {action.surface_id for action in planned.plan.actions}
+    return tuple(
+        PlanRow(_surface_row(spec, surface_path(spec, world.snapshot)), ActionVerb.KEEP, True)
+        for spec in world.contract.surfaces
+        if spec.id not in acted and _is_settled_keep(planned.states.get(spec.id))
+    )
+
+
+def _is_settled_keep(state: SurfaceState | None) -> bool:
+    return isinstance(state, Modified) and state.decision is Decision.KEPT
+
+
+def _new_capabilities(
+    contract: Contract, snapshot: ProjectSnapshot, answers: Answers
+) -> tuple[NewCapability, ...]:
+    """Capabilities the project has not selected that the contract added after its own setup."""
+    recorded = _recorded_contract(snapshot)
+    if recorded is None:
+        return ()
+    first_seen: dict[Capability, str] = {}
+    for spec in contract.surfaces:
+        known = first_seen.get(spec.capability, spec.since)
+        first_seen[spec.capability] = min(known, spec.since, key=_version_key)
+    return tuple(
+        NewCapability(capability.value, since, CAPABILITY_SUMMARIES[capability])
+        for capability, since in first_seen.items()
+        if capability is not Capability.CORE
+        and capability not in answers.capabilities
+        and _version_key(since) > _version_key(recorded)
     )
 
 

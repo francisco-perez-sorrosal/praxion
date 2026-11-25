@@ -80,6 +80,15 @@ MIGRATION_REFERENCES: dict[str, str] = {
         "registered under the pre-rename key, for the same reason as the "
         "commit-gate template above (td-145)"
     ),
+    "claude/project-contract/templates/hooks/praxion-run.sh": (
+        "the shipped hook shim must resolve PLUGIN_ROOT via the pre-rename "
+        "plugin-cache key too, for the same reason as the commit-gate template "
+        "above (td-145)"
+    ),
+    "scripts/test__contract_machinery.py": (
+        "fixture input proving the hook shim finds a plugin registered under "
+        "the pre-rename key, for the same reason as the shim itself"
+    ),
     "scripts/test__project_stamp.py": (
         "fixture input for the stamp reader: a stamp naming the pre-rename "
         "plugin id is a case the reader must classify, not a reference to it"

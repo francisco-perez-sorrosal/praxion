@@ -604,7 +604,9 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
         for name in ALL_HOOK_NAMES:
             slot_path = wrapper_dir / name if wrapper_dir is not None else None
             present = slot_path is not None and slot_path.is_file()
-            chain_intact = present and _wrapper_chain_intact(slot_path, name)
+            chain_intact = (
+                present and slot_path is not None and _wrapper_chain_intact(slot_path, name)
+            )
             slot: dict = {
                 "name": name,
                 "state": "wrapper-file" if present else "absent",

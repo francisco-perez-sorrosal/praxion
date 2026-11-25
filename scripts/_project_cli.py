@@ -45,12 +45,7 @@ from _project_answers import (
     DetectedSignals,
     NotSetUp,
 )
-from _project_apply import (
-    DIGEST_PREFIX,
-    TemplateText,
-    WriteFailed,
-    apply_committed,
-)
+from _project_apply import TemplateText, WriteFailed, apply_committed
 from _project_apply_local import apply_local
 from _project_args import (
     ANSWER_FLAGS,
@@ -106,6 +101,7 @@ from _project_report import (
     status_rows,
 )
 from _project_sidecar import (
+    SidecarChoices,
     not_installed_rows,
     place_in_sidecar,
     placed_contract,
@@ -328,9 +324,7 @@ def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Te
     contract = load_contract(plugin_root)
     if args.verb == INIT_VERB:
         return _init(args, tool, plugin_root, contract, start, terminal)
-    asked = getattr(args, "placement", None)
-    choices = {"shares": getattr(args, "share", ()), "shadows": getattr(args, "shadow", ())}
-    contract = placed_contract(contract, start, asked=asked, **choices)
+    contract = placed_contract(contract, start, SidecarChoices.of(args))
     snapshot = gather(start, contract)
     world = World(
         tool,
@@ -493,9 +487,7 @@ def _init(
     Answers.parse(flags, NotSetUp(_NEW_PROJECT))
     refuse_unless_new(target)
     create_repository(target)
-    contract = placed_contract(
-        contract, target, asked=args.placement, shares=args.share, shadows=args.shadow
-    )
+    contract = placed_contract(contract, target, SidecarChoices.of(args))
     snapshot = gather(target, contract)
     if terminal.can_ask and snapshot.signals is not None:
         flags = ask_answers(flags, snapshot.signals, terminal.ask)
@@ -631,19 +623,16 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
     root = world.snapshot.root
     # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
     rows = world.contract.select(planned.answers, Profile.MANAGED)
-    # A digest that is not the plan's stops `apply_committed` before it writes: leave the sidecar
-    # uncreated, so a refused run has changed nothing.
-    approved = args.expect is None or args.expect.removeprefix(DIGEST_PREFIX) == planned.plan.digest
-    if approved:
-        place_in_sidecar(
-            planned.plan,
-            world.contract,
-            rows,
-            root,
-            world.plugin_root,
-            first_setup=world.snapshot.stamp is None,
-            options=sidecar_options(planned.answers, args.shadow, args.share),
-        )
+    place_in_sidecar(
+        planned.plan,
+        world.contract,
+        rows,
+        root,
+        world.plugin_root,
+        expect=args.expect,
+        first_setup=world.snapshot.stamp is None,
+        options=sidecar_options(planned.answers, SidecarChoices.of(args)),
+    )
     apply_committed(
         planned.plan,
         world.contract,

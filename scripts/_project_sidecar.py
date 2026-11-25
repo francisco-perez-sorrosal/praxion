@@ -3,8 +3,9 @@ to commit, and the state lives in a sidecar repository `praxion-sidecar` creates
 
 Read top-down:
 
-- `placed_contract(contract, root, asked=..., shares=..., shadows=...)` is the contract as a
-  sidecar project sees it, the capability table of sidecar placement applied to its rows:
+- `placed_contract(contract, root, choices)` is the contract as a sidecar project sees it, the
+  capability table of sidecar placement applied to its rows (`SidecarChoices` is what the run
+  asked: its `--placement`, `--share` and `--shadow`):
   - the `.gitattributes` row is gone (the sidecar carries its own), the rows on
     `.claude/settings.json` land in the shadowed `.claude/settings.local.json`, and when the
     project's `CLAUDE.md` is the team's own file its blocks land in `CLAUDE.local.md`;
@@ -18,23 +19,26 @@ Read top-down:
 - `place_in_sidecar(...)` runs `praxion-sidecar init` (the first setup, with the shadows and
   shares) or `link` (repair of a project already set up), then writes the ignore entries the
   sidecar does not own; `set_up_sidecar` answers the sidecar's exit statuses with the
-  `_exit_contract` types.
+  `_exit_contract` types. A plan that is not the approved one sets up nothing.
 
 Checklist: the sidecar writes the links and its ignore entries, so a plan that calls for them is
 carried out before any committed file is written, which then lands through the links.
 
-Declared limit: the shadows are chosen at the first setup, so `aac` added to a sidecar project
-set up without it reports its two links missing; the sidecar cannot add a shadow to a manifest.
+Declared limit: the shadows and the linked shares are chosen at the first setup, since `link`
+takes none and the sidecar cannot add one to a manifest. A `--shadow`, or a `--share` of a path
+the sidecar links, given to a project already set up is refused; `aac` added to such a project
+reports its two links missing.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import _sidecar_identity
@@ -49,7 +53,7 @@ from _exit_contract import (
     UsageError,
 )
 from _project_answers import Answers
-from _project_apply import apply_committed
+from _project_apply import DIGEST_PREFIX, apply_committed
 from _project_args import UsageProblem
 from _project_contract import Contract
 from _project_plan import Plan
@@ -111,30 +115,42 @@ _SIDECAR_STATES = (SidecarOwned, NotYetLinked, Dangling)
 # --- The contract as a sidecar project sees it -------------------------------------------------
 
 
-def placed_contract(
-    contract: Contract,
-    start: Path,
-    *,
-    asked: str | None,
-    shares: Sequence[str] = (),
-    shadows: Sequence[str] = (),
-) -> Contract:
+@dataclass(frozen=True)
+class SidecarChoices:
+    """What a run asked of sidecar placement: the `--placement` it was given and its `--share`
+    and `--shadow` paths, which only a sidecar project takes."""
+
+    asked: str | None = None
+    shares: tuple[str, ...] = ()
+    shadows: tuple[str, ...] = ()
+
+    @classmethod
+    def of(cls, args: argparse.Namespace) -> SidecarChoices:
+        """The choices of a parsed command line; a verb without these options asks nothing."""
+        return cls(
+            getattr(args, "placement", None),
+            tuple(getattr(args, "share", ())),
+            tuple(getattr(args, "shadow", ())),
+        )
+
+
+def placed_contract(contract: Contract, start: Path, choices: SidecarChoices) -> Contract:
     """`contract` for the project containing `start`: unchanged unless it is, or is being set up
-    as, a sidecar project. `asked` is the `--placement` the run was given, `shares` and `shadows`
-    its `--share` and `--shadow` paths, which only a sidecar project takes."""
+    as, a sidecar project."""
     root = main_repository_root(start)
-    if asked != Placement.SIDECAR.value and not isinstance(
-        resolve_placement(root), _SIDECAR_STATES
-    ):
-        _refuse_in_repository(shares, shadows)
+    set_up = isinstance(resolve_placement(root), _SIDECAR_STATES)
+    if choices.asked != Placement.SIDECAR.value and not set_up:
+        _refuse_in_repository(choices)
         return contract
+    if set_up:
+        _refuse_after_setup(choices)
     view = sidecar_view(
         contract,
         team_instructions=_is_team_file(root / INSTRUCTIONS_PATH),
-        shares=frozenset(shares),
+        shares=frozenset(choices.shares),
         recorded=_recorded_surfaces(root, contract),
     )
-    _refuse_unknown_shares(shares, view)
+    _refuse_unknown_shares(choices.shares, view)
     return view
 
 
@@ -192,12 +208,11 @@ def _redirected(spec: SurfaceSpec, team_instructions: bool) -> SurfaceSpec:
         return replace(spec, policy=replace(policy, path=LOCAL_INSTRUCTIONS_PATH))
     # Core's own ignore lines are not moved: they name `.ai-state/`, which is a link here, and
     # paths the sidecar's own entries already cover.
-    is_capability_ignore = (
+    if (
         isinstance(policy, EnsureLines)
         and policy.path == IGNORE_PATH
         and spec.capability is not Capability.CORE
-    )
-    if is_capability_ignore:
+    ):
         return replace(
             spec,
             scope=Scope.LOCAL,
@@ -291,14 +306,35 @@ def _recorded_surfaces(root: Path, contract: Contract) -> frozenset[str]:
     return frozenset(stamp.surfaces) if isinstance(stamp, Stamp) else frozenset()
 
 
-def _refuse_in_repository(shares: Sequence[str], shadows: Sequence[str]) -> None:
-    given = [*(f"--share {path}" for path in shares), *(f"--shadow {path}" for path in shadows)]
+def _refuse_in_repository(choices: SidecarChoices) -> None:
+    given = [
+        *(f"--share {path}" for path in choices.shares),
+        *(f"--shadow {path}" for path in choices.shadows),
+    ]
     if given:
         raise UsageProblem(
             "needs-sidecar",
             f"{given[0]} chooses what a sidecar project shares; this project is placed in its "
             "repository.",
             f"praxion-project apply --placement sidecar {given[0]}",
+        )
+
+
+def _refuse_after_setup(choices: SidecarChoices) -> None:
+    """Refuse what only a first setup can honour: `praxion-sidecar link` takes no shadow and no
+    share, so on a project already set up these would change nothing."""
+    given = [
+        *(f"--shadow {path}" for path in choices.shadows),
+        *(f"--share {path}" for path in choices.shares if path in SHADOWABLE_PATHS),
+    ]
+    if given:
+        raise UsageProblem(
+            "sidecar-set-up",
+            f"{given[0]} is chosen when a sidecar is first set up; this project's sidecar is set "
+            "up already.",
+            "praxion-project apply",
+            why="A sidecar project is linked again on a later run, and linking takes no new "
+            "shadows or shares.",
         )
 
 
@@ -335,14 +371,13 @@ def sidecar_id_for(root: Path, placement: Placement) -> str | None:
     return _sidecar_identity.slug(_sidecar_identity.derive_project_id(root))
 
 
-def sidecar_options(
-    answers: Answers, shadows: Sequence[str], shares: Sequence[str]
-) -> tuple[str, ...]:
+def sidecar_options(answers: Answers, choices: SidecarChoices) -> tuple[str, ...]:
     """The options of `praxion-sidecar init` for this setup: the shadows given and `aac`'s when
     it is chosen, and the shares among the paths the sidecar itself links."""
-    chosen = _aac_shadows(frozenset(shares)) if Capability.AAC in answers.capabilities else ()
-    shadowed = dict.fromkeys((*shadows, *chosen))
-    linked = [path for path in shares if path in SHADOWABLE_PATHS]
+    shares = frozenset(choices.shares)
+    chosen = _aac_shadows(shares) if Capability.AAC in answers.capabilities else ()
+    shadowed = dict.fromkeys((*choices.shadows, *chosen))
+    linked = [path for path in choices.shares if path in SHADOWABLE_PATHS]
     return (
         *(word for path in shadowed for word in ("--shadow", path)),
         *(word for path in linked for word in ("--share", path)),
@@ -359,12 +394,17 @@ def place_in_sidecar(
     root: Path,
     plugin_root: Path,
     *,
+    expect: str | None,
     first_setup: bool,
     options: Sequence[str] = (),
 ) -> None:
     """Bring about what `plan` calls for of the sidecar, then write this clone's other ignore
     entries. Those go through the committed-file writer, the one line-set writer, in a plan
     with no stamp action: the stamp records nothing of a clone's own lines."""
+    # `apply_committed` refuses a plan whose digest is not the `expect`ed one before it writes:
+    # leave the sidecar uncreated too, so a refused run has changed nothing.
+    if expect is not None and expect.removeprefix(DIGEST_PREFIX) != plan.digest:
+        return
     if calls_for_sidecar(plan, rows):
         set_up_sidecar(root, plugin_root, first_setup=first_setup, options=options)
     own_entries = {

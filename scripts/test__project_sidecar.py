@@ -104,8 +104,8 @@ def test_the_view_leaves_the_contract_it_was_made_from_as_it_was(contract):
 def test_a_project_is_seen_as_a_sidecar_one_only_when_it_is_or_is_asked_to_be(tmp_path, contract):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
 
-    in_repo = sidecar.placed_contract(contract, tmp_path, asked=None)
-    asked = sidecar.placed_contract(contract, tmp_path, asked="sidecar")
+    in_repo = sidecar.placed_contract(contract, tmp_path, sidecar.SidecarChoices())
+    asked = sidecar.placed_contract(contract, tmp_path, sidecar.SidecarChoices("sidecar"))
 
     assert in_repo is contract
     assert sidecar.EXCLUDE_ROW_ID in {spec.id for spec in asked.surfaces}
@@ -195,6 +195,24 @@ def test_the_sidecar_is_started_in_the_project_with_the_verb_the_setup_needs(
     sidecar.set_up_sidecar(project, tmp_path / "plugin", first_setup=first_setup)
 
     assert called.read_text().split() == [str(project.resolve()), verb, "--quiet"]
+
+
+def test_a_first_setup_hands_the_sidecar_its_shadows_and_shares(tmp_path):
+    called = stand_in(tmp_path / "plugin", status=0)
+    options = sidecar.sidecar_options(
+        answers_with(), sidecar.SidecarChoices("sidecar", ("fitness/",), ("docs/architecture.md",))
+    )
+
+    sidecar.set_up_sidecar(tmp_path, tmp_path / "plugin", first_setup=True, options=options)
+
+    assert called.read_text().split()[1:] == [
+        "init",
+        "--shadow",
+        "docs/architecture.md",
+        "--share",
+        "fitness/",
+        "--quiet",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -408,9 +426,11 @@ def test_aac_is_shadowed_into_the_sidecar_and_its_links_kept_out_of_the_index(co
 
 
 def test_the_sidecar_is_set_up_with_the_shadows_aac_needs_and_the_shares_it_links():
-    options = sidecar.sidecar_options(
-        answers_with(Capability.AAC), ["docs/architecture.md"], [".editorconfig", "fitness/"]
+    choices = sidecar.SidecarChoices(
+        "sidecar", (".editorconfig", "fitness/"), ("docs/architecture.md",)
     )
+
+    options = sidecar.sidecar_options(answers_with(Capability.AAC), choices)
 
     assert options == (
         "--shadow",
@@ -440,7 +460,7 @@ def test_a_share_a_sidecar_setup_cannot_honour_is_a_usage_error(
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
 
     with pytest.raises(UsageError) as refused:
-        sidecar.placed_contract(contract, tmp_path, asked=asked, shares=shares)
+        sidecar.placed_contract(contract, tmp_path, sidecar.SidecarChoices(asked, shares))
 
     assert refused.value.code == code
 
@@ -470,3 +490,31 @@ def test_a_shared_file_is_the_one_thing_left_to_commit_and_it_stays_through_an_u
 
     assert (applied, upgraded) == (0, 0), said
     assert porcelain(root) == "?? .editorconfig\n"
+
+
+def test_shadowing_the_architecture_guide_keeps_it_in_the_sidecar(tmp_path, scratch_home):
+    root = team_repository(tmp_path / "plain", {"README.md": b"# plain\n"})
+    opting_out = ("--with", "arch", "--shadow", "docs/architecture.md")
+
+    status, said = run(root, scratch_home, "apply", "--placement", "sidecar", *opting_out)
+
+    assert status == 0, said
+    assert (root / "docs" / "architecture.md").is_symlink()
+    assert porcelain(root) == ""
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [("--shadow", "docs/architecture.md"), ("--share", "fitness/")],
+    ids=["a shadow", "a share the sidecar links"],
+)
+def test_a_choice_only_a_first_setup_honours_is_refused_once_the_sidecar_is_set_up(
+    tmp_path, scratch_home, asked
+):
+    root = team_repository(tmp_path / "plain", {"README.md": b"# plain\n"})
+    run(root, scratch_home, "apply", "--placement", "sidecar")
+
+    status, said = run(root, scratch_home, "apply", *asked)
+
+    assert status == 2, said
+    assert f"{asked[0]} {asked[1]} is chosen when a sidecar is first set up" in said

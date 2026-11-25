@@ -29,9 +29,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
-from _contract_ci import HUB_SHA, ci_template_fills
+from _contract_fills import read_template_facts, template_fills
 from _contract_quality import detect_stacks
-from _contract_tests import read_test_facts, tests_template_fills
 from _contract_version import CONTRACT_VERSION
 from _exit_contract import (
     EXIT_ACTIONABLE,
@@ -46,7 +45,13 @@ from _project_answers import (
     DetectedSignals,
     NotSetUp,
 )
-from _project_apply import TemplateText, WriteFailed, apply_committed, template_reader
+from _project_apply import (
+    DIGEST_PREFIX,
+    TemplateText,
+    WriteFailed,
+    apply_committed,
+    template_reader,
+)
 from _project_apply_local import apply_local
 from _project_args import (
     ANSWER_FLAGS,
@@ -101,6 +106,7 @@ from _project_report import (
     plan_rows,
     status_rows,
 )
+from _project_sidecar import calls_for_sidecar, placed_contract, set_up_sidecar, sidecar_id_for
 from _project_snapshot import (
     ProjectSnapshot,
     gather,
@@ -316,6 +322,7 @@ def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Te
     contract = load_contract(plugin_root)
     if args.verb == INIT_VERB:
         return _init(args, tool, plugin_root, contract, start, terminal)
+    contract = placed_contract(contract, start, asked=getattr(args, "placement", None))
     snapshot = gather(start, contract)
     world = World(
         tool,
@@ -480,6 +487,7 @@ def _init(
     Answers.parse(flags, NotSetUp(_NEW_PROJECT))
     refuse_unless_new(target)
     create_repository(target)
+    contract = placed_contract(contract, target, asked=args.placement)
     snapshot = gather(target, contract)
     if terminal.can_ask and snapshot.signals is not None:
         flags = ask_answers(flags, snapshot.signals, terminal.ask)
@@ -608,28 +616,39 @@ def _plan_report(
 def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) -> None:
     """Write what `planned.plan` calls for. The `--expect` digest is judged before the first
     write. The stamp lands with the committed files: it records baselines for those alone, so a
-    run that stops before the local machinery claims nothing it did not reach."""
+    run that stops before the local machinery claims nothing it did not reach. A sidecar comes
+    first, since the committed files land through its links."""
     root = world.snapshot.root
+    # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
+    rows = world.contract.select(planned.answers, Profile.MANAGED)
+    # A digest that is not the plan's stops `apply_committed` before it writes: leave the sidecar
+    # uncreated, so a refused run has changed nothing.
+    approved = args.expect is None or args.expect.removeprefix(DIGEST_PREFIX) == planned.plan.digest
+    if approved and calls_for_sidecar(planned.plan, rows):
+        set_up_sidecar(root, world.plugin_root, first_setup=world.snapshot.stamp is None)
     apply_committed(
         planned.plan,
         world.contract,
         root,
-        _template_text(world),
+        _template_text(world, planned.answers.placement),
         expect=args.expect,
         past_templates=read_past_digests(world.plugin_root).templates,
     )
-    # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
-    rows = world.contract.select(planned.answers, Profile.MANAGED)
     apply_local(planned.plan, rows, root, world.plugin_root, world.contract.gate_blocks)
 
 
-def _template_text(world: World) -> TemplateText:
+def _template_text(world: World, placement: Placement) -> TemplateText:
     """The writer's reader of templates, each row's placeholders filled from the project as this
     run found it. The facts are read here, by a run that writes, and never for a preview."""
     snapshot = world.snapshot
     new_project = snapshot.signals is not None and snapshot.signals.new_project
-    facts = read_test_facts(snapshot.root, world.contract.stacks, new_project=new_project)
-    fills = {**tests_template_fills(facts, HUB_SHA), **ci_template_fills(HUB_SHA)}
+    facts = read_template_facts(
+        snapshot.root,
+        world.contract.stacks,
+        new_project=new_project,
+        sidecar_id=sidecar_id_for(snapshot.root, placement),
+    )
+    fills = template_fills(facts)
     plain = template_reader(world.plugin_root)
     return lambda spec: fills.get(spec.id, _as_written)(plain(spec))
 

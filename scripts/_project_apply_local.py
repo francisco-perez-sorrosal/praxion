@@ -9,8 +9,8 @@ in the snapshot, never from the stamp.
 
 The hook writer is idempotent and renders the whole set each time, so one call stands for every
 hook, hook-block and git-config action of the plan; a plan with none of them makes no call at all.
-Links (the sidecar's shadows) are not the hook writer's surface and are left to the sidecar
-placement step.
+Links (the sidecar's shadows) and the sidecar's ignore entries are not the hook writer's surface:
+`_project_sidecar.set_up_sidecar` brings them about, before any committed file is written.
 
 Checklist: the capability set handed to the writer is the project's full set. A call that omits a
 chosen capability makes the writer rewrite the commit gate without its block.

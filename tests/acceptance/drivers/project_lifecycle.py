@@ -381,6 +381,9 @@ PLUGIN_ROOT_PLACEHOLDER = "{{PLUGIN_ROOT}}"
 # A frozen `.html` file carries this suffix on disk: the repository's authorship gate wants a
 # Markdown source beside every `.html`, and a copy of what a release installed has none.
 FROZEN_MARK = ".frozen"
+# A hook that was a symlink is frozen as `<name>.link`, a file holding the link's target text:
+# a tracked symlink to the placeholder would dangle and break tools that copy the checkout.
+LINK_MARK = ".link"
 PLUGIN_KEY = "praxion@bit-agora"
 
 
@@ -428,10 +431,10 @@ def _at_this_checkout(text: str) -> str:
 
 def _install_frozen_hooks(frozen: Path, hooks_dir: Path) -> None:
     for hook in sorted(frozen.iterdir()):
-        installed = hooks_dir / hook.name
+        installed = hooks_dir / hook.name.removesuffix(LINK_MARK)
         installed.unlink(missing_ok=True)
-        if hook.is_symlink():
-            installed.symlink_to(_at_this_checkout(os.readlink(hook)))
+        if hook.name.endswith(LINK_MARK):
+            installed.symlink_to(_at_this_checkout(hook.read_text().strip()))
         else:
             installed.write_text(_at_this_checkout(hook.read_text()), encoding="utf-8")
             installed.chmod(hook.stat().st_mode & 0o777)

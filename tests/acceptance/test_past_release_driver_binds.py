@@ -160,6 +160,24 @@ def test_a_materialized_shape_carries_the_metrics_stub_byte_identical_and_no_fro
     assert lc.porcelain(sb, past.root) == ""
 
 
+def test_the_fixture_tree_holds_no_symlink():
+    links = sorted(
+        str(p.relative_to(lc.PAST_RELEASES)) for p in lc.PAST_RELEASES.rglob("*") if p.is_symlink()
+    )
+
+    assert links == [], "a tracked symlink dangles; freeze a link as <name>.link holding its target"
+
+
+def test_a_materialized_shape_has_real_hook_symlinks_and_no_link_file(past):
+    hooks = past.root / ".git" / "hooks"
+    finalize = ["post-checkout", "post-commit", "post-merge"]
+
+    linked = sorted(name for name in finalize if (hooks / name).is_symlink())
+    link_files = sorted(p.name for p in hooks.glob(f"*{lc.LINK_MARK}"))
+
+    assert (linked, link_files) == (finalize, [])
+
+
 def test_no_html_file_is_frozen_under_its_own_name():
     html = sorted(p.name for p in lc.PAST_RELEASES.rglob("*.html"))
 

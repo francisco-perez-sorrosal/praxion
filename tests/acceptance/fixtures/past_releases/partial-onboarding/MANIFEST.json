@@ -27,10 +27,10 @@
     "project/CLAUDE.md": "4d1e73d38cdd33d10ba4849356e6fc19869f3b120c821c446a1dfd9d1739289c",
     "project/README.md": "71d659f7af0fb8f3af5ad2bd4bc7008ce710cb7a98063f14e3e75f2df1107eae",
     "project/src/app.py": "1043ef52e8b2145382368acfe3244720f319f539a54f1542a9c3c857ed3d2111",
-    "hooks/post-checkout": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
-    "hooks/post-commit": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
-    "hooks/post-merge": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
-    "hooks/post-rewrite": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
+    "hooks/post-checkout.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-commit.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-merge.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-rewrite.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
     "hooks/pre-commit": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e"
   }
 }

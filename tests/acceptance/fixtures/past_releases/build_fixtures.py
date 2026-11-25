@@ -51,6 +51,9 @@ CANDIDATES_PER_SHAPE = 6
 # Keep in step with `FROZEN_MARK` in drivers/project_lifecycle.py.
 FROZEN_SUFFIXES = (".html",)
 FROZEN_MARK = ".frozen"
+# A hook that was a symlink is frozen as `<name>.link`, a file holding the link's target text.
+# Keep in step with `LINK_MARK` in drivers/project_lifecycle.py.
+LINK_MARK = ".link"
 
 # The project's own first commit: what exists before any Praxion setup.
 OWN_FILES = {
@@ -395,17 +398,17 @@ def freeze(shape: str, root: Path, scratch: Path, tag: str, summary: str, notes:
         if path.name.endswith(".sample"):
             continue
         if path.is_symlink():
-            target_path = os.readlink(path)
-            (hooks / path.name).symlink_to(
-                re.sub(rf"{re.escape(tree)}/[^/]+/[^/]+", PLUGIN_ROOT, target_path)
-            )
+            # A link is recorded as data: a tracked symlink to the placeholder would dangle, and
+            # tools that copy the checkout whole fail on it.
+            frozen = hooks / (path.name + LINK_MARK)
+            target_path = re.sub(rf"{re.escape(tree)}/[^/]+/[^/]+", PLUGIN_ROOT, os.readlink(path))
+            frozen.write_text(target_path + "\n", encoding="utf-8")
         else:
+            frozen = hooks / path.name
             text = path.read_text(encoding="utf-8")
-            (hooks / path.name).write_text(
-                re.sub(rf"{re.escape(tree)}/[^/]+/[^/]+", PLUGIN_ROOT, text)
-            )
-            (hooks / path.name).chmod(path.stat().st_mode & 0o777)
-        files[f"hooks/{path.name}"] = sha256_of(hooks / path.name)
+            frozen.write_text(re.sub(rf"{re.escape(tree)}/[^/]+/[^/]+", PLUGIN_ROOT, text))
+            frozen.chmod(path.stat().st_mode & 0o777)
+        files[f"hooks/{frozen.name}"] = sha256_of(frozen)
     driver = run("git", "config", "--get", MERGE_DRIVER_KEY, cwd=root, check=False).strip()
     git_config = {}
     if driver:

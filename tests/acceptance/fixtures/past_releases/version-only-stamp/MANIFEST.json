@@ -3,7 +3,7 @@
   "shape": "version-only stamp",
   "summary": "onboarded by v0.9.0, then pins-upgraded by v0.68.0",
   "first_version": "0.68.0",
-  "first_time": "2026-11-25T05:18:24Z",
+  "first_time": "2026-11-25T07:56:05Z",
   "own_files": {
     "README.md": "# An existing project\n",
     "CLAUDE.md": "# An existing project\n\nOur own words.\n",
@@ -15,7 +15,7 @@
   },
   "notes": [],
   "files": {
-    "project/.ai-state/.praxion-onboard.json": "d4e48cd5d11fdd4d2b1d72b3565e1ad2bbe0edebcfa2b0f37460a46cf9792e2e",
+    "project/.ai-state/.praxion-onboard.json": "5b297e91ba3bc76bdcaad20781c1eaab262c96aa1c3852690ba625d1f512023e",
     "project/.ai-state/TECH_DEBT_LEDGER.md": "c944f4907d2f5eb5c74868bb346086b15265348605161563eebde9526790dac9",
     "project/.ai-state/calibration_log.md": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539",
     "project/.ai-state/decisions/DECISIONS_INDEX.md": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c",
@@ -26,10 +26,10 @@
     "project/CLAUDE.md": "f638d73603152e2c776d55b11eee381214968948d0788d47651a1e71e2072eea",
     "project/README.md": "71d659f7af0fb8f3af5ad2bd4bc7008ce710cb7a98063f14e3e75f2df1107eae",
     "project/src/app.py": "1043ef52e8b2145382368acfe3244720f319f539a54f1542a9c3c857ed3d2111",
-    "hooks/post-checkout": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
-    "hooks/post-commit": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
-    "hooks/post-merge": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
-    "hooks/post-rewrite": "7a78b8c80efc8f3ec986f5f069f0393dc5004746189cc0a8486474c17809b724",
+    "hooks/post-checkout.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-commit.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-merge.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-rewrite.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
     "hooks/pre-commit": "408540db134d43e0bcb516b7d2e41c6647438c2b65e4f0ec9214e82e360302a6"
   }
 }

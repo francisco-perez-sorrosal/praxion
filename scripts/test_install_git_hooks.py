@@ -12,16 +12,16 @@ Covers, in order:
   - The five(+one)-branch `install_or_heal` action table, idempotency
     (second run performs zero writes), and the non-ping-pong invariant.
   - `--status` / `--uninstall` / exit-code contract via the real CLI.
-  - What the writer leaves in a hooks directory (the `praxion-run` shim, the three-line
-    finalize hooks, the composed commit gate, the merge driver through the shim), the shim's
-    registry shapes, and the dispatcher's two ways of learning its hook name.
+  - What the writer leaves in a hooks directory: the `praxion-run` shim, the three-line
+    finalize hooks, the composed commit gate and the merge driver through the shim. The shim
+    and the dispatcher are tested where they live (`test__contract_machinery.py`,
+    `test_finalize_hook_names.py`).
 """
 
 from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +30,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_git_hooks as hooks  # noqa: E402
+from _hook_composition import PRECOMMIT_STEP_TEMPLATE  # noqa: E402
 
 _CLI = Path(__file__).resolve().parent / "install_git_hooks.py"
 _SCRIPTS = Path(__file__).resolve().parent
@@ -177,7 +178,7 @@ class TestWrapperExitPolicy:
         )
         praxion_marker = repo / "praxion_ran"
         _write_and_chmod(
-            plugin_root / "scripts" / "assets" / "praxion-precommit-hook.sh.tmpl",
+            repo / hooks.GATE_FILENAME,
             f'#!/usr/bin/env bash\ntouch "{praxion_marker}"\nexit 0\n',
         )
         wrapper = repo / "wrapper-pre-commit"
@@ -204,7 +205,7 @@ class TestWrapperExitPolicy:
         _write_and_chmod(delegate_dir / "pre-commit", "#!/usr/bin/env bash\nexit 7\n")
         praxion_marker = repo / "praxion_ran"
         _write_and_chmod(
-            plugin_root / "scripts" / "assets" / "praxion-precommit-hook.sh.tmpl",
+            repo / hooks.GATE_FILENAME,
             f'#!/usr/bin/env bash\ntouch "{praxion_marker}"\nexit 0\n',
         )
         wrapper = repo / "wrapper-pre-commit"
@@ -302,6 +303,7 @@ class TestWrapperExitPolicy:
             f'#!/usr/bin/env bash\ntouch "{wt_marker}"\nexit 0\n',
         )
 
+        _write_and_chmod(wt / hooks.GATE_FILENAME, "#!/usr/bin/env bash\nexit 0\n")
         wrapper = wt / "wrapper-pre-commit"
         _write_and_chmod(
             wrapper,
@@ -328,7 +330,7 @@ class TestInstallOrHeal:
         assert hooks.ALL_HOOK_NAMES == ("pre-commit", *hooks.FINALIZE_HOOK_NAMES)
 
     def test_unset_absent_installs_plain_slots_byte_identical_to_template(self, repo, plugin_root):
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.changed
         hooks_dir = repo / ".git" / "hooks"
         assert (hooks_dir / "pre-commit").read_text() == hooks.PRECOMMIT_TEMPLATE_PATH.read_text()
@@ -340,8 +342,8 @@ class TestInstallOrHeal:
         assert os.access(hooks_dir / "praxion-run", os.X_OK)
 
     def test_unset_absent_second_run_reports_no_change(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root)
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert not result.changed
 
     def test_drifted_precommit_content_is_topped_up_in_place(self, repo, plugin_root):
@@ -355,7 +357,7 @@ class TestInstallOrHeal:
             "id-citation-discipline.py", "id-citation-discipline-OLD.py"
         )
         _write_and_chmod(hooks_dir / "pre-commit", stale_body)
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.changed
         assert (hooks_dir / "pre-commit").read_text() == hooks.PRECOMMIT_TEMPLATE_PATH.read_text()
 
@@ -363,7 +365,7 @@ class TestInstallOrHeal:
         hooks_dir = repo / ".git" / "hooks"
         _write_and_chmod(hooks_dir / "pre-commit", "#!/usr/bin/env bash\necho custom\nexit 0\n")
         original = (hooks_dir / "pre-commit").read_text()
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.changed
         assert (hooks_dir / "pre-commit.pre-praxion").read_text() == original
         assert hooks._has_marker(hooks_dir / "pre-commit", hooks.WRAPPER_MARKER)
@@ -374,13 +376,13 @@ class TestInstallOrHeal:
             hooks_dir / "pre-commit.pre-praxion", "#!/usr/bin/env bash\necho original\n"
         )
         _write_and_chmod(hooks_dir / "pre-commit", "#!/usr/bin/env bash\necho newer\nexit 0\n")
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert "original" in (hooks_dir / "pre-commit.pre-praxion").read_text()
 
     def test_foreign_hookspath_creates_wrapper_dir_and_repoints(self, repo, plugin_root):
         (repo / ".husky" / "_").mkdir(parents=True)
         _git(repo, "config", "core.hooksPath", ".husky/_")
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.changed
         wrapper_dir = hooks.wrapper_dir_path(repo)
         assert wrapper_dir.is_dir()
@@ -395,10 +397,10 @@ class TestInstallOrHeal:
     def test_praxion_wrapper_second_run_performs_zero_writes(self, repo, plugin_root):
         (repo / ".husky" / "_").mkdir(parents=True)
         _git(repo, "config", "core.hooksPath", ".husky/_")
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         wrapper_dir = hooks.wrapper_dir_path(repo)
         mtimes_before = {p.name: p.stat().st_mtime_ns for p in wrapper_dir.glob("*")}
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert not result.changed
         mtimes_after = {p.name: p.stat().st_mtime_ns for p in wrapper_dir.glob("*")}
         assert mtimes_before == mtimes_after
@@ -410,7 +412,7 @@ class TestInstallOrHeal:
         wrapper_dir = hooks.wrapper_dir_path(repo)
         wrapper_dir.mkdir(parents=True)
         hooks.write_recorded_delegate(wrapper_dir, str(wrapper_dir))
-        result = hooks.install_or_heal(repo, "heal", plugin_root)
+        result = hooks.install_or_heal(repo, "heal", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.refused
         assert "non-ping-pong" in result.reason
         current = _git_unchecked(repo, "config", "--get", "core.hooksPath")
@@ -431,28 +433,28 @@ class TestInstallOrHeal:
         loop.symlink_to(wrapper_dir)
         _git(repo, "config", "core.hooksPath", str(loop))
         assert isinstance(hooks.observe_hooks_path(repo), hooks.PraxionWrapper)
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.refused
 
     def test_heal_repoints_when_hookspath_unset_but_wrapper_survives(self, repo, plugin_root):
         (repo / ".husky" / "_").mkdir(parents=True)
         _git(repo, "config", "core.hooksPath", ".husky/_")
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         wrapper_dir = hooks.wrapper_dir_path(repo)
         _git(repo, "config", "--unset", "core.hooksPath")
 
-        result = hooks.install_or_heal(repo, "heal", plugin_root)
+        result = hooks.install_or_heal(repo, "heal", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.changed
         current = _git(repo, "config", "--get", "core.hooksPath").stdout.strip()
         assert current == str(wrapper_dir)
 
     def test_heal_never_onboards_a_fresh_unset_absent_slot(self, repo, plugin_root):
-        result = hooks.install_or_heal(repo, "heal", plugin_root)
+        result = hooks.install_or_heal(repo, "heal", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert not result.changed
         assert not (repo / ".git" / "hooks" / "pre-commit").exists()
 
     def test_heal_is_noop_when_hookspath_unset_and_no_wrapper_dir(self, repo, plugin_root):
-        result = hooks.install_or_heal(repo, "heal", plugin_root)
+        result = hooks.install_or_heal(repo, "heal", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert not result.changed
         assert not result.refused
 
@@ -460,7 +462,7 @@ class TestInstallOrHeal:
         garbage = repo / "not-a-dir.txt"
         garbage.write_text("x")
         _git(repo, "config", "core.hooksPath", "not-a-dir.txt")
-        result = hooks.install_or_heal(repo, "install", plugin_root)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.refused
         assert not result.changed
         assert not (repo / ".git" / "hooks" / "pre-commit").exists()
@@ -491,7 +493,7 @@ class TestCLI:
         assert result.returncode == 4
 
     def test_status_ok_when_all_slots_can_fire(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         result = _run_cli("--status", "--repo-root", str(repo), "--plugin-root", str(plugin_root))
         assert result.returncode == 0
 
@@ -556,7 +558,7 @@ class TestCLI:
     def test_uninstall_restores_pre_praxion_hookspath(self, repo, plugin_root):
         (repo / ".husky" / "_").mkdir(parents=True)
         _git(repo, "config", "core.hooksPath", ".husky/_")
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
 
         result = hooks.uninstall(repo)
         assert result.changed
@@ -568,14 +570,14 @@ class TestCLI:
         hooks_dir = repo / ".git" / "hooks"
         _write_and_chmod(hooks_dir / "pre-commit", "#!/usr/bin/env bash\necho custom\nexit 0\n")
         original = (hooks_dir / "pre-commit").read_text()
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
 
         hooks.uninstall(repo)
         assert (hooks_dir / "pre-commit").read_text() == original
         assert not (hooks_dir / "pre-commit.pre-praxion").exists()
 
     def test_uninstall_removes_fresh_install_with_no_backup(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         result = hooks.uninstall(repo)
         assert result.changed
         assert not (repo / ".git" / "hooks" / "pre-commit").exists()
@@ -721,7 +723,7 @@ class TestCommitGateBesideAHookManager:
         hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         wrapper = hooks.wrapper_dir_path(repo) / "pre-commit"
         gate_step = f'bash "$(dirname "$0")/{hooks.GATE_FILENAME}"'
-        bare_step = f'bash "{plugin_root}/scripts/assets/{hooks.PRECOMMIT_STEP_TEMPLATE}"'
+        bare_step = f'bash "{plugin_root}/scripts/assets/{PRECOMMIT_STEP_TEMPLATE}"'
         wrapper.write_text(wrapper.read_text().replace(gate_step, bare_step))
         result = hooks.install_or_heal(repo, "heal", plugin_root, ARCH_BLOCK)
         assert result.changed
@@ -730,8 +732,42 @@ class TestCommitGateBesideAHookManager:
 
     def test_a_wrapper_still_calling_the_bare_template_counts_as_chained(self, repo, plugin_root):
         wrapper = repo / "pre-commit"
-        wrapper.write_text(f'bash "{plugin_root}/scripts/assets/{hooks.PRECOMMIT_STEP_TEMPLATE}"\n')
+        wrapper.write_text(f'bash "{plugin_root}/scripts/assets/{PRECOMMIT_STEP_TEMPLATE}"\n')
         assert hooks._wrapper_chain_intact(wrapper, "pre-commit")
+
+    def test_a_wrapper_file_whose_gate_file_is_gone_is_not_chained(self, repo, plugin_root):
+        hooks_dir = repo / ".git" / "hooks"
+        _write_and_chmod(hooks_dir / "pre-commit", "#!/bin/sh\nexit 0\n")
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        (hooks_dir / hooks.GATE_FILENAME).unlink()
+        status = hooks.build_status(repo, plugin_root)
+        slot = next(slot for slot in status["slots"] if slot["name"] == "pre-commit")
+        assert (slot["chain_intact"], slot["praxion_can_fire"]) == (False, False)
+        assert status["cannot_fire"] == ["pre-commit"]
+
+    def test_a_wrapper_directory_whose_gate_file_is_gone_cannot_fire_the_gate(
+        self, repo, plugin_root
+    ):
+        (repo / ".husky" / "_").mkdir(parents=True)
+        _git(repo, "config", "core.hooksPath", ".husky/_")
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        (hooks.wrapper_dir_path(repo) / hooks.GATE_FILENAME).unlink()
+        status = hooks.build_status(repo, plugin_root)
+        assert status["cannot_fire"] == ["pre-commit"]
+
+    def test_a_wrapper_template_without_the_bare_step_is_refused_not_rendered(
+        self, repo, plugin_root, tmp_path, monkeypatch
+    ):
+        template = tmp_path / "wrapper.tmpl"
+        template.write_text("{{HOOK_NAME}} {{DELEGATE_RAW}} {{DELEGATE_MODE}}\n")
+        monkeypatch.setattr("_hook_files.WRAPPER_TEMPLATE_PATH", template)
+        with pytest.raises(ValueError, match="no longer runs the bare template"):
+            hooks.render_wrapper(
+                hook_name="pre-commit",
+                delegate_raw=".husky/_",
+                delegate_mode="dir",
+                plugin_root=plugin_root,
+            )
 
     def test_adopting_a_foreign_hooks_path_points_the_driver_at_the_wrapper_dirs_shim(
         self, repo, plugin_root
@@ -742,211 +778,3 @@ class TestCommitGateBesideAHookManager:
         shim = hooks.wrapper_dir_path(repo) / "praxion-run"
         assert shim.is_file()
         assert str(shim) in _git_config(repo, MERGE_DRIVER_KEY)
-
-
-# ---- The shim finds the plugin in each registry shape ---------------------------
-
-SHELLS = [
-    pytest.param(shell, id=Path(shell).name)
-    for shell in ("/bin/sh", "/bin/dash")
-    if Path(shell).exists()
-]
-USER_SCOPE_KEY = "praxion@bit-agora"
-# Assembled, never spelled: a literal would be found by the namespace scan of live files.
-PRE_RENAME_KEY = "i" + "-am@bit-agora"
-MERGE_DRIVER_SCRIPT = "merge_driver_observations.py"
-
-
-def _plugin_providing(root: Path, label: str, script: str = "probe.sh") -> Path:
-    (root / "scripts").mkdir(parents=True)
-    probe = root / "scripts" / script
-    probe.write_text(f'#!/bin/sh\necho {label} "$@"\n')
-    probe.chmod(0o755)
-    return root
-
-
-def _register(config_dir: Path, plugins: dict) -> None:
-    registry = config_dir / "plugins" / "installed_plugins.json"
-    registry.parent.mkdir(parents=True, exist_ok=True)
-    registry.write_text(json.dumps({"version": 2, "plugins": plugins}))
-
-
-def _user_install(path: Path) -> list[dict]:
-    return [{"scope": "user", "installPath": str(path)}]
-
-
-def _run_shim(
-    shell: str, repo: Path, home: Path, script: str = "probe.sh", **env: str
-) -> subprocess.CompletedProcess:
-    base = {
-        k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CLAUDE_CONFIG_DIR"
-    }
-    return subprocess.run(
-        [shell, str(_SHIM_TEMPLATE), script, "arg"],
-        cwd=repo,
-        env={**base, "HOME": str(home), **env},
-        capture_output=True,
-        text=True,
-    )
-
-
-@pytest.mark.parametrize("shell", SHELLS)
-class TestShimRegistryShapes:
-    def test_a_user_scope_install(self, repo, home, tmp_path, shell):
-        plugin = _plugin_providing(tmp_path / "user-plugin", "user")
-        _register(home / ".claude", {USER_SCOPE_KEY: _user_install(plugin)})
-        assert _run_shim(shell, repo, home).stdout == "user arg\n"
-
-    def test_an_install_under_the_pre_rename_key(self, repo, home, tmp_path, shell):
-        plugin = _plugin_providing(tmp_path / "old-plugin", "old")
-        _register(home / ".claude", {PRE_RENAME_KEY: _user_install(plugin)})
-        assert _run_shim(shell, repo, home).stdout == "old arg\n"
-
-    def test_the_registry_under_claude_config_dir(self, repo, home, tmp_path, shell):
-        plugin = _plugin_providing(tmp_path / "configured-plugin", "configured")
-        config_dir = tmp_path / "config"
-        _register(config_dir, {USER_SCOPE_KEY: _user_install(plugin)})
-        result = _run_shim(shell, repo, home, CLAUDE_CONFIG_DIR=str(config_dir))
-        assert result.stdout == "configured arg\n"
-
-    def test_claude_config_dir_without_a_registry_falls_back_to_the_home_one(
-        self, repo, home, tmp_path, shell
-    ):
-        plugin = _plugin_providing(tmp_path / "user-plugin", "user")
-        _register(home / ".claude", {USER_SCOPE_KEY: _user_install(plugin)})
-        result = _run_shim(shell, repo, home, CLAUDE_CONFIG_DIR=str(tmp_path / "empty-config"))
-        assert result.stdout == "user arg\n"
-
-    def test_an_install_scoped_to_this_repository_outranks_the_user_one(
-        self, repo, home, tmp_path, shell
-    ):
-        user_plugin = _plugin_providing(tmp_path / "user-plugin", "user")
-        project_plugin = _plugin_providing(tmp_path / "project-plugin", "project")
-        scoped = [
-            {"scope": "user", "installPath": str(user_plugin)},
-            {"scope": "project", "projectPath": str(repo), "installPath": str(project_plugin)},
-        ]
-        _register(home / ".claude", {USER_SCOPE_KEY: scoped})
-        assert _run_shim(shell, repo, home).stdout == "project arg\n"
-
-    def test_an_install_scoped_to_another_repository_is_a_fallback_not_a_match(
-        self, repo, home, tmp_path, shell
-    ):
-        user_plugin = _plugin_providing(tmp_path / "user-plugin", "user")
-        other_plugin = _plugin_providing(tmp_path / "other-plugin", "other")
-        scoped = [
-            {
-                "scope": "project",
-                "projectPath": str(tmp_path / "elsewhere"),
-                "installPath": str(other_plugin),
-            },
-            {"scope": "user", "installPath": str(user_plugin)},
-        ]
-        _register(home / ".claude", {USER_SCOPE_KEY: scoped})
-        assert _run_shim(shell, repo, home).stdout == "user arg\n"
-
-    def test_an_install_scoped_to_another_repository_still_runs_when_it_is_the_only_one(
-        self, repo, home, tmp_path, shell
-    ):
-        other_plugin = _plugin_providing(tmp_path / "other-plugin", "other")
-        scoped = [
-            {
-                "scope": "project",
-                "projectPath": str(tmp_path / "elsewhere"),
-                "installPath": str(other_plugin),
-            }
-        ]
-        _register(home / ".claude", {USER_SCOPE_KEY: scoped})
-        assert _run_shim(shell, repo, home).stdout == "other arg\n"
-
-    def test_the_refusal_names_the_config_dir_registry_when_that_is_set(
-        self, repo, home, tmp_path, shell
-    ):
-        config_dir = tmp_path / "config"
-        result = _run_shim(shell, repo, home, CLAUDE_CONFIG_DIR=str(config_dir))
-        assert str(config_dir / "plugins" / "installed_plugins.json") in result.stderr
-
-    def test_the_merge_drivers_refusal_does_not_suggest_skipping_the_commit_gate(
-        self, repo, home, shell
-    ):
-        result = _run_shim(shell, repo, home, script=MERGE_DRIVER_SCRIPT)
-        assert result.returncode == 1
-        assert "--no-verify" not in result.stderr
-        assert "Fix: install the Praxion plugin" in result.stderr
-
-    def test_a_gates_refusal_still_suggests_committing_once_without_it(self, repo, home, shell):
-        result = _run_shim(shell, repo, home)
-        assert result.returncode == 1
-        assert "git commit --no-verify" in result.stderr
-
-
-# ---- The dispatcher learns its hook name two ways --------------------------------
-
-_DISPATCHER = _SCRIPTS / hooks.FINALIZE_DISPATCHER
-_STUB_CHAIN = "".join(
-    f'finalize_chain_{name.replace("-", "_")}() {{ echo "entry={name} env=${{PRAXION_HOOK_NAME:-unset}}"; }}\n'
-    for name in hooks.FINALIZE_HOOK_NAMES
-)
-
-
-@pytest.fixture
-def finalize_plugin(tmp_path: Path) -> Path:
-    """A plugin whose dispatcher is the real one and whose chain only reports its entry point."""
-    root = tmp_path / "finalize-plugin"
-    (root / "scripts").mkdir(parents=True)
-    shutil.copy(_DISPATCHER, root / "scripts" / hooks.FINALIZE_DISPATCHER)
-    (root / "scripts" / "finalize_chain.sh").write_text(_STUB_CHAIN)
-    return root
-
-
-def _run_dispatcher(entry: Path, **env: str) -> subprocess.CompletedProcess:
-    base = {k: v for k, v in os.environ.items() if k != "PRAXION_HOOK_NAME"}
-    return subprocess.run(["bash", str(entry)], env={**base, **env}, capture_output=True, text=True)
-
-
-class TestDispatcherHookName:
-    @pytest.mark.parametrize("name", hooks.FINALIZE_HOOK_NAMES)
-    def test_the_name_handed_in_the_environment_picks_the_entry_point(self, finalize_plugin, name):
-        dispatcher = finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER
-        result = _run_dispatcher(dispatcher, PRAXION_HOOK_NAME=name)
-        assert result.stdout.startswith(f"entry={name} ")
-
-    @pytest.mark.parametrize("name", hooks.FINALIZE_HOOK_NAMES)
-    def test_a_symlink_named_for_the_hook_still_picks_the_entry_point(
-        self, finalize_plugin, tmp_path, name
-    ):
-        link = tmp_path / name
-        link.symlink_to(finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER)
-        assert _run_dispatcher(link).stdout.startswith(f"entry={name} ")
-
-    def test_the_name_does_not_reach_what_the_chain_runs(self, finalize_plugin):
-        dispatcher = finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER
-        result = _run_dispatcher(dispatcher, PRAXION_HOOK_NAME="post-merge")
-        assert result.stdout == "entry=post-merge env=unset\n"
-
-    def test_the_environment_outranks_the_invocation_name(self, finalize_plugin, tmp_path):
-        link = tmp_path / "post-merge"
-        link.symlink_to(finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER)
-        result = _run_dispatcher(link, PRAXION_HOOK_NAME="post-commit")
-        assert result.stdout.startswith("entry=post-commit ")
-
-    def test_a_direct_run_names_no_hook_and_does_nothing(self, finalize_plugin):
-        dispatcher = finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER
-        result = _run_dispatcher(dispatcher)
-        assert (result.returncode, result.stdout) == (0, "")
-        assert "invoked as 'git-finalize-hook.sh'" in result.stderr
-
-    @pytest.mark.parametrize("name", hooks.FINALIZE_HOOK_NAMES)
-    def test_an_installed_finalize_hook_reaches_its_own_entry_point_through_the_shim(
-        self, repo, home, finalize_plugin, name
-    ):
-        _register(home / ".claude", {USER_SCOPE_KEY: _user_install(finalize_plugin)})
-        hooks.install_or_heal(repo, "install", finalize_plugin, hooks.NO_CAPABILITY_BLOCKS)
-        result = subprocess.run(
-            [str(repo / ".git" / "hooks" / name)],
-            cwd=repo,
-            env={**os.environ, "HOME": str(home)},
-            capture_output=True,
-            text=True,
-        )
-        assert result.stdout == f"entry={name} env=unset\n", result.stderr

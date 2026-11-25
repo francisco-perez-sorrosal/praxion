@@ -2,8 +2,8 @@
 
 `install_git_hooks.py` decides *where* Praxion's hooks go; this module holds *what* it writes and
 how a write is made safe: the bytes of the shim, the commit gate composed from the project's full
-capability set and the three-line finalize hook, the idempotent write, and the merge driver's
-git setting, which runs through the shim.
+capability set, the three-line finalize hook and a chaining wrapper, the idempotent write, and the
+merge driver's git setting, which runs through the shim.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -23,12 +23,13 @@ from _contract_machinery import (
     SHIM_TEMPLATE,
 )
 from _git_runner import run_git
-from _hook_composition import COMPOSED_SLOT, compose
+from _hook_composition import COMPOSED_SLOT, PRECOMMIT_STEP_TEMPLATE, compose, compose_wrapper
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 PRECOMMIT_TEMPLATE_PATH = PLUGIN_ROOT / "scripts" / "assets" / "praxion-precommit-hook.sh.tmpl"
 SHIM_TEMPLATE_PATH = PLUGIN_ROOT / SHIM_TEMPLATE
 FINALIZE_TEMPLATE_PATH = PLUGIN_ROOT / FINALIZE_HOOK_TEMPLATE
+WRAPPER_TEMPLATE_PATH = PLUGIN_ROOT / "scripts" / "assets" / "praxion-hook-wrapper.sh.tmpl"
 # The composed commit gate, written beside a chaining wrapper (a hook manager's directory or
 # `.git/hooks`), which runs it in place of the bare template.
 GATE_FILENAME = "praxion-pre-commit-gate"
@@ -58,6 +59,31 @@ def load_hook_bodies(blocks: Mapping[str, str]) -> HookBodies:
         gate=compose(COMPOSED_SLOT, PRECOMMIT_TEMPLATE_PATH.read_text(encoding="utf-8"), blocks),
         finalize=FINALIZE_TEMPLATE_PATH.read_bytes(),
     )
+
+
+def render_wrapper(
+    *, hook_name: str, delegate_raw: str, delegate_mode: str, plugin_root: Path
+) -> str:
+    """One hook's chaining wrapper, read from the shipped template (the edge).
+
+    The pre-commit wrapper runs the gate file written beside it (the commit gate composed from
+    the project's capabilities), never the bare template: `compose_wrapper` renders the bare
+    step, and this swaps it for the gate file so a capability's block runs beside a foreign
+    hook manager.
+    """
+    rendered = compose_wrapper(
+        WRAPPER_TEMPLATE_PATH.read_text(encoding="utf-8"),
+        hook_name=hook_name,
+        delegate_raw=delegate_raw,
+        delegate_mode=delegate_mode,
+        plugin_root=plugin_root,
+    )
+    if hook_name != COMPOSED_SLOT:
+        return rendered
+    bare_step = f'bash "{plugin_root}/scripts/assets/{PRECOMMIT_STEP_TEMPLATE}"'
+    if bare_step not in rendered:
+        raise ValueError("the pre-commit wrapper no longer runs the bare template")
+    return rendered.replace(bare_step, f'bash "$(dirname "$0")/{GATE_FILENAME}"')
 
 
 def write_if_changed(path: Path, body: bytes) -> bool:

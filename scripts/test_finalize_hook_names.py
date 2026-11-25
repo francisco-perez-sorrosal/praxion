@@ -7,12 +7,18 @@ import a Python tuple: the dispatcher's case arms, the pin upgrade's
 the onboarding manifest example. Each mirror is parsed with an anchored
 pattern, and a mirror whose structure the pattern cannot find fails here,
 never passes: a reformatted mirror costs a pattern edit, not a silent gap.
+
+The dispatcher also learns which hook it is two ways, its invocation name (a symlink named for
+the hook) or `PRAXION_HOOK_NAME` (the shim's finalize hook); both are run for real below.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
@@ -218,3 +224,102 @@ def test_a_parser_fails_on_a_mirror_whose_structure_it_cannot_find(mirror: str) 
 
     with pytest.raises(MirrorNotFoundError):
         parse(structure_absent)
+
+
+# -- The dispatcher learns its hook name two ways ---------------------------------------------
+
+DISPATCHER = REPO_ROOT / "scripts" / install_git_hooks.FINALIZE_DISPATCHER
+STUB_CHAIN = "".join(
+    f'finalize_chain_{name.replace("-", "_")}() {{ echo "entry={name} env=${{PRAXION_HOOK_NAME:-unset}}"; }}\n'
+    for name in FINALIZE
+)
+USER_ENTRY = "praxion@bit-agora"
+
+
+@pytest.fixture
+def stub_plugin(tmp_path: Path) -> Path:
+    """A plugin whose dispatcher is the real one and whose chain only reports its entry point."""
+    root = tmp_path / "stub-plugin"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(DISPATCHER, root / "scripts" / DISPATCHER.name)
+    (root / "scripts" / "finalize_chain.sh").write_text(STUB_CHAIN, encoding="utf-8")
+    return root
+
+
+def _run_dispatcher(entry: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    base = {key: value for key, value in os.environ.items() if key != "PRAXION_HOOK_NAME"}
+    return subprocess.run(
+        ["bash", str(entry)], env={**base, **env}, capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.parametrize("name", FINALIZE)
+def test_the_name_handed_in_the_environment_picks_the_entry_point(
+    stub_plugin: Path, name: str
+) -> None:
+    result = _run_dispatcher(stub_plugin / "scripts" / DISPATCHER.name, PRAXION_HOOK_NAME=name)
+
+    assert result.stdout.startswith(f"entry={name} ")
+
+
+@pytest.mark.parametrize("name", FINALIZE)
+def test_a_symlink_named_for_the_hook_still_picks_the_entry_point(
+    stub_plugin: Path, tmp_path: Path, name: str
+) -> None:
+    link = tmp_path / name
+    link.symlink_to(stub_plugin / "scripts" / DISPATCHER.name)
+
+    assert _run_dispatcher(link).stdout.startswith(f"entry={name} ")
+
+
+def test_the_name_does_not_reach_what_the_chain_runs(stub_plugin: Path) -> None:
+    dispatcher = stub_plugin / "scripts" / DISPATCHER.name
+
+    result = _run_dispatcher(dispatcher, PRAXION_HOOK_NAME="post-merge")
+
+    assert result.stdout == "entry=post-merge env=unset\n"
+
+
+def test_the_environment_outranks_the_invocation_name(stub_plugin: Path, tmp_path: Path) -> None:
+    link = tmp_path / "post-merge"
+    link.symlink_to(stub_plugin / "scripts" / DISPATCHER.name)
+
+    result = _run_dispatcher(link, PRAXION_HOOK_NAME="post-commit")
+
+    assert result.stdout.startswith("entry=post-commit ")
+
+
+def test_a_direct_run_names_no_hook_and_does_nothing(stub_plugin: Path) -> None:
+    result = _run_dispatcher(stub_plugin / "scripts" / DISPATCHER.name)
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert f"invoked as '{DISPATCHER.name}'" in result.stderr
+
+
+@pytest.mark.parametrize("name", FINALIZE)
+def test_an_installed_finalize_hook_reaches_its_own_entry_point_through_the_shim(
+    stub_plugin: Path, tmp_path: Path, name: str
+) -> None:
+    home = tmp_path / "home"
+    registry = home / ".claude" / "plugins" / "installed_plugins.json"
+    registry.parent.mkdir(parents=True)
+    install = {"scope": "user", "installPath": str(stub_plugin)}
+    registry.write_text(json.dumps({"plugins": {USER_ENTRY: [install]}}), encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    install_git_hooks.install_or_heal(
+        repo, "install", stub_plugin, install_git_hooks.NO_CAPABILITY_BLOCKS
+    )
+    env = {key: value for key, value in os.environ.items() if key != "CLAUDE_CONFIG_DIR"}
+
+    result = subprocess.run(
+        [str(repo / ".git" / "hooks" / name)],
+        cwd=repo,
+        env={**env, "HOME": str(home)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.stdout == f"entry={name} env=unset\n", result.stderr

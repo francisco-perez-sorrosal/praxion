@@ -98,7 +98,9 @@ def hooks_plugin_root(tmp_path: Path) -> Path:
 
 
 def _healthy_hooks_status(repo: Path, plugin_root: Path) -> dict:
-    install_git_hooks.install_or_heal(repo, "install", plugin_root)
+    install_git_hooks.install_or_heal(
+        repo, "install", plugin_root, install_git_hooks.NO_CAPABILITY_BLOCKS
+    )
     return install_git_hooks.build_status(repo, plugin_root)
 
 
@@ -109,7 +111,9 @@ def _stale_hooks_status(repo: Path, plugin_root: Path) -> dict:
     `.git/hooks/<name>` (`hooks_path_state: "Unset"`) -- a wrapper
     *directory* only exists once a `Foreign` `core.hooksPath` is adopted,
     see `test_hooks_chained_with_an_adopted_team_hook_is_pass`."""
-    install_git_hooks.install_or_heal(repo, "install", plugin_root)
+    install_git_hooks.install_or_heal(
+        repo, "install", plugin_root, install_git_hooks.NO_CAPABILITY_BLOCKS
+    )
     (repo / ".git" / "hooks" / "pre-commit").unlink()
     return install_git_hooks.build_status(repo, plugin_root)
 

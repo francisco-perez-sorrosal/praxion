@@ -39,8 +39,10 @@ checkout_root() {
   printf '%s\n' "$project_root"
 }
 
-# An install scoped to this very repository outranks a user-scope one, which outranks one scoped to
-# another repository; that last still runs when it is all there is, since its scripts run the same.
+# Registries are read in turn (CLAUDE_CONFIG_DIR's, then ~/.claude's) and the first install that
+# provides the script wins. Within one registry an install scoped to this very repository outranks
+# a user-scope one, which outranks one scoped to another repository; that last still runs when it
+# is all there is, since its scripts run the same.
 installed_plugin_root() {
   command -v python3 >/dev/null 2>&1 || return 1
   python3 -I - "$script_name" "$REGISTRY_KEYS" "$project_root" "$CONFIG_DIR_REGISTRY" "$USER_REGISTRY" <<'PY' 2>/dev/null

@@ -70,9 +70,7 @@ from _git_runner import git_output, run_git  # noqa: E402
 from _hook_composition import (  # noqa: E402
     COMPOSED_SLOT,
     FINALIZE_DISPATCHER,
-    PRECOMMIT_STEP_TEMPLATE,
     chain_call_marker,
-    compose_wrapper,
 )
 from _hook_files import (  # noqa: E402
     GATE_FILENAME,
@@ -81,6 +79,7 @@ from _hook_files import (  # noqa: E402
     ensure_merge_driver,
     load_hook_bodies,
     remove_machinery,
+    render_wrapper,
     write_chaining_files,
     write_if_changed,
 )
@@ -100,7 +99,6 @@ DELEGATE_RECORD_FILENAME = ".praxion-delegate"
 FINALIZE_HOOK_NAMES = ("post-merge", "post-commit", "post-checkout", "post-rewrite")
 ALL_HOOK_NAMES = ("pre-commit", *FINALIZE_HOOK_NAMES)
 PRECOMMIT_MARKER = "Praxion commit gate (installed by /onboard-project)"
-WRAPPER_TEMPLATE_PATH = SCRIPT_DIR / "assets" / "praxion-hook-wrapper.sh.tmpl"
 # No capability contributes a block to the commit gate yet. Checklist: the `--install`/`--heal`
 # command line passes this, so when a capability gains a block, that call must pass the
 # project's chosen set or a heal would rewrite the gate without it.
@@ -309,46 +307,20 @@ def _head_lines(path: Path) -> list[str]:
 # ---- Wrapper rendering ------------------------------------------------------
 
 
-def render_wrapper(
-    *,
-    hook_name: str,
-    delegate_raw: str,
-    delegate_mode: str,
-    plugin_root: Path,
-    composed_gate: bool = False,
-) -> str:
-    """Render one hook's wrapper body from the shipped template (read here, at the edge).
-
-    With ``composed_gate`` the pre-commit wrapper runs the gate file written beside it (the
-    commit gate composed from the project's capabilities) instead of the bare template; every
-    write path passes it.
-    """
-    rendered = compose_wrapper(
-        WRAPPER_TEMPLATE_PATH.read_text(encoding="utf-8"),
-        hook_name=hook_name,
-        delegate_raw=delegate_raw,
-        delegate_mode=delegate_mode,
-        plugin_root=plugin_root,
-    )
-    if not (composed_gate and hook_name == COMPOSED_SLOT):
-        return rendered
-    bare_step = f'bash "{plugin_root}/scripts/assets/{PRECOMMIT_STEP_TEMPLATE}"'
-    if bare_step not in rendered:
-        raise ValueError("the pre-commit wrapper no longer runs the bare template")
-    return rendered.replace(bare_step, f'bash "$(dirname "$0")/{GATE_FILENAME}"')
-
-
 def _wrapper_chain_intact(path: Path, hook_name: str) -> bool:
-    """True iff `path`'s body still invokes Praxion's own step for `hook_name`.
+    """True iff `path`'s body still invokes Praxion's own step for `hook_name` and that step exists.
 
-    A pre-commit wrapper written before the composed gate ran the bare template; it still
-    counts, since it still runs a gate.
+    The pre-commit wrapper runs the gate file beside it, so a deleted gate breaks the chain though
+    the wrapper's text is untouched. A wrapper written before the composed gate ran the bare
+    template from the plugin; it still counts, since it still runs a gate.
     """
     try:
         content = path.read_text(encoding="utf-8")
     except OSError:
         return False
-    return GATE_FILENAME in content or chain_call_marker(hook_name) in content
+    if hook_name == COMPOSED_SLOT and GATE_FILENAME in content:
+        return (path.parent / GATE_FILENAME).is_file()
+    return chain_call_marker(hook_name) in content
 
 
 # ---- Wrapper bodies ------------------------------------------------------------
@@ -374,7 +346,6 @@ def _write_wrapper_bodies(
             delegate_raw=delegate_raw,
             delegate_mode=delegate_mode,
             plugin_root=plugin_root,
-            composed_gate=True,
         )
         changed |= write_if_changed(wrapper_dir / name, rendered.encode("utf-8"))
     return changed
@@ -445,7 +416,6 @@ def _write_wrapper_file(hooks_dir: Path, name: str, plugin_root: Path) -> bool:
         delegate_raw=str(hooks_dir / f"{name}.pre-praxion"),
         delegate_mode="file",
         plugin_root=plugin_root,
-        composed_gate=True,
     )
     return write_if_changed(hooks_dir / name, rendered.encode("utf-8"))
 
@@ -532,13 +502,13 @@ def install_or_heal(
     repo_root: Path,
     mode: str,
     plugin_root: Path,
-    blocks: Mapping[str, str] = NO_CAPABILITY_BLOCKS,
+    blocks: Mapping[str, str],
 ) -> InstallResult:
     """Observe, then act. ``mode`` is ``"install"`` or ``"heal"``.
 
     ``blocks`` is the project's full capability set (one commit-gate block body per
-    capability); every branch writes the gate composed from all of it. A caller that knows
-    the project's capabilities passes them; the default is the empty set.
+    capability); every branch writes the gate composed from all of it, so a caller always
+    states the set, even when it is `NO_CAPABILITY_BLOCKS`.
 
     Only the ``Unset`` branch distinguishes install from heal: ``heal`` never
     onboards a fresh ``Absent``/``ForeignOccupied`` slot (that is
@@ -609,15 +579,16 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
         for name in ALL_HOOK_NAMES:
             slot_path = wrapper_dir / name if wrapper_dir is not None else None
             present = slot_path is not None and slot_path.is_file()
+            chain_intact = present and _wrapper_chain_intact(slot_path, name)
             slot: dict = {
                 "name": name,
                 "state": "wrapper-file" if present else "absent",
-                "praxion_can_fire": present,
+                "praxion_can_fire": chain_intact,
             }
             if present:
-                slot["chain_intact"] = _wrapper_chain_intact(slot_path, name)
+                slot["chain_intact"] = chain_intact
             report["slots"].append(slot)
-            if not present:
+            if not chain_intact:
                 report["cannot_fire"].append(name)
         return report
 
@@ -641,6 +612,7 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
         slot = {"name": name, "state": type(slot_state).__name__, "praxion_can_fire": can_fire}
         if isinstance(slot_state, PraxionWrapperFile):
             slot["chain_intact"] = _wrapper_chain_intact(hooks_dir / name, name)
+            can_fire = slot["praxion_can_fire"] = slot["chain_intact"]
         report["slots"].append(slot)
         if not can_fire:
             report["cannot_fire"].append(name)

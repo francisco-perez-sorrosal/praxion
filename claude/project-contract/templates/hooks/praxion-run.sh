@@ -13,6 +13,11 @@
 # The pre-rename registry key is still read, so a project onboarded before the rename keeps working.
 REGISTRY_KEYS="praxion@bit-agora i-am@bit-agora"
 NON_BLOCKING_SCRIPT="git-finalize-hook.sh"
+# The merge driver is not a commit gate: its refusal must not suggest `git commit --no-verify`.
+MERGE_DRIVER_SCRIPT="merge_driver_observations.py"
+USER_REGISTRY="${HOME:-}/.claude/plugins/installed_plugins.json"
+# Claude Code keeps its registry under CLAUDE_CONFIG_DIR when that is set; ~/.claude is the fallback.
+CONFIG_DIR_REGISTRY="${CLAUDE_CONFIG_DIR:+$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json}"
 
 script_name="${1:-}"
 if [ -z "$script_name" ] || [ "$script_name" != "${script_name##*/}" ]; then
@@ -21,31 +26,57 @@ if [ -z "$script_name" ] || [ "$script_name" != "${script_name##*/}" ]; then
 fi
 shift
 
+project_root="$(git rev-parse --show-toplevel 2>/dev/null)" || project_root=""
+
+registry_label="~/.claude/plugins/installed_plugins.json"
+if [ -n "$CONFIG_DIR_REGISTRY" ]; then
+  registry_label="$CONFIG_DIR_REGISTRY or $registry_label"
+fi
+
 checkout_root() {
-  top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 1
-  [ -f "$top/.claude-plugin/plugin.json" ] && [ -f "$top/scripts/$script_name" ] || return 1
-  printf '%s\n' "$top"
+  [ -n "$project_root" ] || return 1
+  [ -f "$project_root/.claude-plugin/plugin.json" ] && [ -f "$project_root/scripts/$script_name" ] || return 1
+  printf '%s\n' "$project_root"
 }
 
+# An install scoped to this very repository outranks a user-scope one, which outranks one scoped to
+# another repository; that last still runs when it is all there is, since its scripts run the same.
 installed_plugin_root() {
   command -v python3 >/dev/null 2>&1 || return 1
-  python3 -I - "${HOME:-}/.claude/plugins/installed_plugins.json" "$script_name" "$REGISTRY_KEYS" <<'PY' 2>/dev/null
+  python3 -I - "$script_name" "$REGISTRY_KEYS" "$project_root" "$CONFIG_DIR_REGISTRY" "$USER_REGISTRY" <<'PY' 2>/dev/null
 import json
 import os
 import sys
 
-registry, script, keys = sys.argv[1], sys.argv[2], sys.argv[3].split()
-try:
-    with open(registry, encoding="utf-8") as handle:
-        plugins = json.load(handle)["plugins"]
-    for key in keys:
-        for entry in plugins.get(key) or []:
-            root = entry.get("installPath")
-            if isinstance(root, str) and os.path.isfile(os.path.join(root, "scripts", script)):
-                print(root)
-                sys.exit(0)
-except (OSError, ValueError, KeyError, TypeError, AttributeError):
-    pass
+script, keys, project = sys.argv[1], sys.argv[2].split(), sys.argv[3]
+registries = [path for path in sys.argv[4:] if path]
+
+
+def entries(registry):
+    try:
+        with open(registry, encoding="utf-8") as handle:
+            plugins = json.load(handle)["plugins"]
+        found = [entry for key in keys for entry in plugins.get(key) or []]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+    found = [entry for entry in found if isinstance(entry, dict)]
+    here = os.path.realpath(project) if project else None
+
+    def rank(entry):
+        scope_path = entry.get("projectPath")
+        if not isinstance(scope_path, str):
+            return 1
+        return 0 if here and os.path.realpath(scope_path) == here else 2
+
+    return sorted(found, key=rank)
+
+
+for registry in registries:
+    for entry in entries(registry):
+        root = entry.get("installPath")
+        if isinstance(root, str) and os.path.isfile(os.path.join(root, "scripts", script)):
+            print(root)
+            sys.exit(0)
 sys.exit(1)
 PY
 }
@@ -58,7 +89,9 @@ give_up() {
   echo "praxion-run: cannot run $script_name: $1." >&2
   echo "  Fix: install the Praxion plugin (claude plugin install praxion@bit-agora --scope user), then retry." >&2
   echo "  If this project no longer uses Praxion, delete the hook or merge driver that called this." >&2
-  echo "  To commit once without a commit gate: git commit --no-verify" >&2
+  if [ "$script_name" != "$MERGE_DRIVER_SCRIPT" ]; then
+    echo "  To commit once without a commit gate: git commit --no-verify" >&2
+  fi
   exit 1
 }
 
@@ -73,6 +106,6 @@ if root="$(checkout_root)" || root="$(installed_plugin_root)"; then
   esac
 fi
 if command -v python3 >/dev/null 2>&1; then
-  give_up "this repository is not a Praxion checkout and no installed Praxion plugin provides scripts/$script_name (registry: ~/.claude/plugins/installed_plugins.json)"
+  give_up "this repository is not a Praxion checkout and no installed Praxion plugin provides scripts/$script_name (registry: $registry_label)"
 fi
 give_up "python3 is not on PATH, and this repository is not a Praxion checkout"

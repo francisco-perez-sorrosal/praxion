@@ -45,7 +45,7 @@ def _all_matches(pattern: re.Pattern[str], text: str, mirror: str) -> list[re.Ma
 
 # -- One parser per mirror -------------------------------------------------------------------
 
-DISPATCH_CASE = re.compile(r'^case "\$\(basename "\$0"\)" in$(.*?)^esac$', re.MULTILINE | re.DOTALL)
+DISPATCH_CASE = re.compile(r'^case "\$HOOK_NAME" in$(.*?)^esac$', re.MULTILINE | re.DOTALL)
 DISPATCH_ARM = re.compile(r'^\s*(post-[a-z]+)\)\s+(finalize_chain_[a-z_]+) "\$@" ;;$', re.MULTILINE)
 SHELL_ARRAY = re.compile(r"^FINALIZE_HOOKS=\(([^)\n]*)\)$", re.MULTILINE)
 INSTALL_LINE = re.compile(
@@ -154,7 +154,7 @@ def test_each_dispatcher_arm_calls_the_entry_point_its_hook_names() -> None:
 # pattern does not anchor on (it must raise, never return an empty or partial list).
 
 THREE_ARMS = (
-    'case "$(basename "$0")" in\n'
+    'case "$HOOK_NAME" in\n'
     '    post-merge)    finalize_chain_post_merge "$@" ;;\n'
     '    post-commit)   finalize_chain_post_commit "$@" ;;\n'
     '    post-checkout) finalize_chain_post_checkout "$@" ;;\n'
@@ -162,8 +162,8 @@ THREE_ARMS = (
     "esac\n"
 )
 ARMS_AS_IF_CHAIN = (
-    'if [ "$(basename "$0")" = post-merge ]; then finalize_chain_post_merge "$@"; fi\n'
-    'if [ "$(basename "$0")" = post-rewrite ]; then finalize_chain_post_rewrite "$@"; fi\n'
+    'if [ "$HOOK_NAME" = post-merge ]; then finalize_chain_post_merge "$@"; fi\n'
+    'if [ "$HOOK_NAME" = post-rewrite ]; then finalize_chain_post_rewrite "$@"; fi\n'
 )
 INSTALL_PREFIX = '        install_finalize_hook "$repo_root" "$finalize_hook_target" '
 

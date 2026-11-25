@@ -367,7 +367,7 @@ def test_hooks_chained_missing_chain_call_is_fail_naming_the_slot(
     )
     wrapper_path = common_dir / "praxion-hooks" / "pre-commit"
     body = wrapper_path.read_text(encoding="utf-8")
-    corrupted = body.replace("praxion-precommit-hook.sh.tmpl", "")
+    corrupted = body.replace(install_git_hooks.GATE_FILENAME, "")
     wrapper_path.write_text(corrupted, encoding="utf-8")
     status = install_git_hooks.build_status(hooks_repo, hooks_plugin_root)
     inputs = _healthy_sidecar_owned_inputs(status)

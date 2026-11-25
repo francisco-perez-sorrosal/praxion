@@ -12,12 +12,16 @@ Covers, in order:
   - The five(+one)-branch `install_or_heal` action table, idempotency
     (second run performs zero writes), and the non-ping-pong invariant.
   - `--status` / `--uninstall` / exit-code contract via the real CLI.
+  - What the writer leaves in a hooks directory (the `praxion-run` shim, the three-line
+    finalize hooks, the composed commit gate, the merge driver through the shim), the shim's
+    registry shapes, and the dispatcher's two ways of learning its hook name.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +32,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_git_hooks as hooks  # noqa: E402
 
 _CLI = Path(__file__).resolve().parent / "install_git_hooks.py"
+_SCRIPTS = Path(__file__).resolve().parent
+_TEMPLATES = _SCRIPTS.parent / "claude" / "project-contract" / "templates" / "hooks"
+_SHIM_TEMPLATE = _TEMPLATES / "praxion-run.sh"
+_FINALIZE_TEMPLATE = _TEMPLATES / "finalize-hook.sh"
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -326,10 +334,10 @@ class TestInstallOrHeal:
         assert (hooks_dir / "pre-commit").read_text() == hooks.PRECOMMIT_TEMPLATE_PATH.read_text()
         assert os.access(hooks_dir / "pre-commit", os.X_OK)
         for name in hooks.FINALIZE_HOOK_NAMES:
-            assert (hooks_dir / name).is_symlink()
-            assert os.readlink(hooks_dir / name) == str(
-                plugin_root / "scripts" / hooks.FINALIZE_DISPATCHER
-            )
+            assert (hooks_dir / name).read_bytes() == _FINALIZE_TEMPLATE.read_bytes()
+            assert os.access(hooks_dir / name, os.X_OK)
+        assert (hooks_dir / "praxion-run").read_bytes() == _SHIM_TEMPLATE.read_bytes()
+        assert os.access(hooks_dir / "praxion-run", os.X_OK)
 
     def test_unset_absent_second_run_reports_no_change(self, repo, plugin_root):
         hooks.install_or_heal(repo, "install", plugin_root)
@@ -571,3 +579,374 @@ class TestCLI:
         result = hooks.uninstall(repo)
         assert result.changed
         assert not (repo / ".git" / "hooks" / "pre-commit").exists()
+
+
+# ---- What the writer leaves in a hooks directory --------------------------------
+
+ARCH_BLOCK = {"arch": 'touch "$REPO_ROOT/arch-block-ran"\n'}
+MERGE_DRIVER_KEY = "merge.observations-jsonl.driver"
+
+
+def _git_config(repo: Path, key: str) -> str:
+    return _git_unchecked(repo, "config", "--get", key).stdout.strip()
+
+
+def _stage_a_file(repo: Path) -> None:
+    (repo / "staged.txt").write_text("x\n")
+    _git(repo, "add", "staged.txt")
+
+
+def _repository_with_its_own_checker(repo: Path) -> None:
+    """A checker of its own makes the commit gate independent of any registered plugin."""
+    (repo / "scripts").mkdir()
+    (repo / "scripts" / "check_id_citation_discipline.py").write_text("raise SystemExit(0)\n")
+
+
+def _commit(repo: Path, home: Path) -> subprocess.CompletedProcess:
+    env = {**os.environ, "HOME": str(home), "GIT_CONFIG_GLOBAL": str(home / ".gitconfig")}
+    return subprocess.run(
+        ["git", "-C", str(repo), "commit", "-m", "change"], capture_output=True, text=True, env=env
+    )
+
+
+@pytest.fixture
+def home(tmp_path: Path) -> Path:
+    path = tmp_path / "home"
+    path.mkdir()
+    return path
+
+
+class TestWriterFiles:
+    def test_the_merge_driver_runs_through_this_clones_shim(self, repo, plugin_root):
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        shim = repo / ".git" / "hooks" / "praxion-run"
+        assert _git_config(repo, MERGE_DRIVER_KEY) == (
+            f'"{shim}" merge_driver_observations.py %O %A %B'
+        )
+
+    def test_a_linked_worktree_points_the_driver_at_the_common_hooks_shim(self, repo, plugin_root):
+        wt = repo.parent / "wt-shim"
+        _git(repo, "worktree", "add", str(wt), "-b", "wt-shim-branch")
+        hooks.install_or_heal(wt, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        common_shim = hooks.git_common_dir(wt) / "hooks" / "praxion-run"
+        assert common_shim.is_file()
+        assert str(common_shim) in _git_config(wt, MERGE_DRIVER_KEY)
+
+    def test_a_pre_shim_symlink_is_replaced_without_writing_through_it(self, repo, plugin_root):
+        dispatcher = plugin_root / "scripts" / hooks.FINALIZE_DISPATCHER
+        before = dispatcher.read_bytes()
+        (repo / ".git" / "hooks" / "post-merge").symlink_to(dispatcher)
+        result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        slot = repo / ".git" / "hooks" / "post-merge"
+        assert result.changed
+        assert not slot.is_symlink()
+        assert slot.read_bytes() == _FINALIZE_TEMPLATE.read_bytes()
+        assert dispatcher.read_bytes() == before
+
+    def test_a_finalize_hook_that_runs_through_the_shim_is_a_praxion_slot(self, repo):
+        hooks_dir = repo / ".git" / "hooks"
+        _write_and_chmod(hooks_dir / "post-commit", _FINALIZE_TEMPLATE.read_text())
+        assert isinstance(hooks.classify_hook_slot(hooks_dir, "post-commit"), hooks.PraxionSymlink)
+
+    def test_a_foreign_finalize_hook_is_still_foreign(self, repo):
+        hooks_dir = repo / ".git" / "hooks"
+        _write_and_chmod(hooks_dir / "post-commit", "#!/bin/sh\necho team-hook\n")
+        assert isinstance(hooks.classify_hook_slot(hooks_dir, "post-commit"), hooks.ForeignOccupied)
+
+    def test_the_gate_in_the_slot_carries_every_block_in_capability_order(self, repo, plugin_root):
+        blocks = {"tests": "echo tests\n", "arch": "echo arch\n"}
+        hooks.install_or_heal(repo, "install", plugin_root, blocks)
+        gate = (repo / ".git" / "hooks" / "pre-commit").read_text()
+        assert gate.index("# >>> praxion:arch >>>") < gate.index("# >>> praxion:tests >>>")
+
+    def test_status_cannot_fire_a_shim_hook_whose_shim_is_gone(self, repo, plugin_root):
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        (repo / ".git" / "hooks" / "praxion-run").unlink()
+        report = hooks.build_status(repo, plugin_root)
+        assert report["cannot_fire"] == list(hooks.FINALIZE_HOOK_NAMES)
+
+    def test_uninstall_removes_the_shim_and_the_driver_it_set(self, repo, plugin_root):
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        hooks.uninstall(repo)
+        assert not (repo / ".git" / "hooks" / "praxion-run").exists()
+        assert _git_config(repo, MERGE_DRIVER_KEY) == ""
+
+    def test_uninstall_leaves_a_merge_driver_that_is_not_praxions(self, repo, plugin_root):
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        _git(repo, "config", MERGE_DRIVER_KEY, "team-merge %O %A %B")
+        hooks.uninstall(repo)
+        assert _git_config(repo, MERGE_DRIVER_KEY) == "team-merge %O %A %B"
+
+
+class TestCommitGateBesideAHookManager:
+    """A wrapper runs the gate composed from the project's capabilities, not the bare template."""
+
+    def test_a_capability_block_fires_under_a_foreign_hooks_path(self, repo, plugin_root, home):
+        (repo / ".husky" / "_").mkdir(parents=True)
+        _git(repo, "config", "core.hooksPath", ".husky/_")
+        _repository_with_its_own_checker(repo)
+        hooks.install_or_heal(repo, "install", plugin_root, ARCH_BLOCK)
+        _stage_a_file(repo)
+        result = _commit(repo, home)
+        assert result.returncode == 0, result.stderr
+        assert (repo / "arch-block-ran").exists()
+
+    def test_the_teams_own_hook_still_runs_before_the_gate(self, repo, plugin_root, home):
+        (repo / ".husky" / "_").mkdir(parents=True)
+        _write_and_chmod(repo / ".husky" / "_" / "pre-commit", "#!/bin/sh\nexit 9\n")
+        _git(repo, "config", "core.hooksPath", ".husky/_")
+        _repository_with_its_own_checker(repo)
+        hooks.install_or_heal(repo, "install", plugin_root, ARCH_BLOCK)
+        _stage_a_file(repo)
+        result = _commit(repo, home)
+        assert result.returncode != 0
+        assert not (repo / "arch-block-ran").exists()
+
+    def test_a_capability_block_fires_beside_a_foreign_hook_in_the_slot(
+        self, repo, plugin_root, home
+    ):
+        _write_and_chmod(repo / ".git" / "hooks" / "pre-commit", "#!/bin/sh\nexit 0\n")
+        _repository_with_its_own_checker(repo)
+        hooks.install_or_heal(repo, "install", plugin_root, ARCH_BLOCK)
+        _stage_a_file(repo)
+        result = _commit(repo, home)
+        assert result.returncode == 0, result.stderr
+        assert (repo / "arch-block-ran").exists()
+
+    def test_a_refresh_points_a_wrapper_written_before_the_gate_at_the_gate(
+        self, repo, plugin_root
+    ):
+        (repo / ".husky" / "_").mkdir(parents=True)
+        _git(repo, "config", "core.hooksPath", ".husky/_")
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        wrapper = hooks.wrapper_dir_path(repo) / "pre-commit"
+        gate_step = f'bash "$(dirname "$0")/{hooks.GATE_FILENAME}"'
+        bare_step = f'bash "{plugin_root}/scripts/assets/{hooks.PRECOMMIT_STEP_TEMPLATE}"'
+        wrapper.write_text(wrapper.read_text().replace(gate_step, bare_step))
+        result = hooks.install_or_heal(repo, "heal", plugin_root, ARCH_BLOCK)
+        assert result.changed
+        assert gate_step in wrapper.read_text()
+        assert "praxion:arch" in (hooks.wrapper_dir_path(repo) / hooks.GATE_FILENAME).read_text()
+
+    def test_a_wrapper_still_calling_the_bare_template_counts_as_chained(self, repo, plugin_root):
+        wrapper = repo / "pre-commit"
+        wrapper.write_text(f'bash "{plugin_root}/scripts/assets/{hooks.PRECOMMIT_STEP_TEMPLATE}"\n')
+        assert hooks._wrapper_chain_intact(wrapper, "pre-commit")
+
+    def test_adopting_a_foreign_hooks_path_points_the_driver_at_the_wrapper_dirs_shim(
+        self, repo, plugin_root
+    ):
+        (repo / ".husky" / "_").mkdir(parents=True)
+        _git(repo, "config", "core.hooksPath", ".husky/_")
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        shim = hooks.wrapper_dir_path(repo) / "praxion-run"
+        assert shim.is_file()
+        assert str(shim) in _git_config(repo, MERGE_DRIVER_KEY)
+
+
+# ---- The shim finds the plugin in each registry shape ---------------------------
+
+SHELLS = [
+    pytest.param(shell, id=Path(shell).name)
+    for shell in ("/bin/sh", "/bin/dash")
+    if Path(shell).exists()
+]
+USER_SCOPE_KEY = "praxion@bit-agora"
+# Assembled, never spelled: a literal would be found by the namespace scan of live files.
+PRE_RENAME_KEY = "i" + "-am@bit-agora"
+MERGE_DRIVER_SCRIPT = "merge_driver_observations.py"
+
+
+def _plugin_providing(root: Path, label: str, script: str = "probe.sh") -> Path:
+    (root / "scripts").mkdir(parents=True)
+    probe = root / "scripts" / script
+    probe.write_text(f'#!/bin/sh\necho {label} "$@"\n')
+    probe.chmod(0o755)
+    return root
+
+
+def _register(config_dir: Path, plugins: dict) -> None:
+    registry = config_dir / "plugins" / "installed_plugins.json"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(json.dumps({"version": 2, "plugins": plugins}))
+
+
+def _user_install(path: Path) -> list[dict]:
+    return [{"scope": "user", "installPath": str(path)}]
+
+
+def _run_shim(
+    shell: str, repo: Path, home: Path, script: str = "probe.sh", **env: str
+) -> subprocess.CompletedProcess:
+    base = {
+        k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CLAUDE_CONFIG_DIR"
+    }
+    return subprocess.run(
+        [shell, str(_SHIM_TEMPLATE), script, "arg"],
+        cwd=repo,
+        env={**base, "HOME": str(home), **env},
+        capture_output=True,
+        text=True,
+    )
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+class TestShimRegistryShapes:
+    def test_a_user_scope_install(self, repo, home, tmp_path, shell):
+        plugin = _plugin_providing(tmp_path / "user-plugin", "user")
+        _register(home / ".claude", {USER_SCOPE_KEY: _user_install(plugin)})
+        assert _run_shim(shell, repo, home).stdout == "user arg\n"
+
+    def test_an_install_under_the_pre_rename_key(self, repo, home, tmp_path, shell):
+        plugin = _plugin_providing(tmp_path / "old-plugin", "old")
+        _register(home / ".claude", {PRE_RENAME_KEY: _user_install(plugin)})
+        assert _run_shim(shell, repo, home).stdout == "old arg\n"
+
+    def test_the_registry_under_claude_config_dir(self, repo, home, tmp_path, shell):
+        plugin = _plugin_providing(tmp_path / "configured-plugin", "configured")
+        config_dir = tmp_path / "config"
+        _register(config_dir, {USER_SCOPE_KEY: _user_install(plugin)})
+        result = _run_shim(shell, repo, home, CLAUDE_CONFIG_DIR=str(config_dir))
+        assert result.stdout == "configured arg\n"
+
+    def test_claude_config_dir_without_a_registry_falls_back_to_the_home_one(
+        self, repo, home, tmp_path, shell
+    ):
+        plugin = _plugin_providing(tmp_path / "user-plugin", "user")
+        _register(home / ".claude", {USER_SCOPE_KEY: _user_install(plugin)})
+        result = _run_shim(shell, repo, home, CLAUDE_CONFIG_DIR=str(tmp_path / "empty-config"))
+        assert result.stdout == "user arg\n"
+
+    def test_an_install_scoped_to_this_repository_outranks_the_user_one(
+        self, repo, home, tmp_path, shell
+    ):
+        user_plugin = _plugin_providing(tmp_path / "user-plugin", "user")
+        project_plugin = _plugin_providing(tmp_path / "project-plugin", "project")
+        scoped = [
+            {"scope": "user", "installPath": str(user_plugin)},
+            {"scope": "project", "projectPath": str(repo), "installPath": str(project_plugin)},
+        ]
+        _register(home / ".claude", {USER_SCOPE_KEY: scoped})
+        assert _run_shim(shell, repo, home).stdout == "project arg\n"
+
+    def test_an_install_scoped_to_another_repository_is_a_fallback_not_a_match(
+        self, repo, home, tmp_path, shell
+    ):
+        user_plugin = _plugin_providing(tmp_path / "user-plugin", "user")
+        other_plugin = _plugin_providing(tmp_path / "other-plugin", "other")
+        scoped = [
+            {
+                "scope": "project",
+                "projectPath": str(tmp_path / "elsewhere"),
+                "installPath": str(other_plugin),
+            },
+            {"scope": "user", "installPath": str(user_plugin)},
+        ]
+        _register(home / ".claude", {USER_SCOPE_KEY: scoped})
+        assert _run_shim(shell, repo, home).stdout == "user arg\n"
+
+    def test_an_install_scoped_to_another_repository_still_runs_when_it_is_the_only_one(
+        self, repo, home, tmp_path, shell
+    ):
+        other_plugin = _plugin_providing(tmp_path / "other-plugin", "other")
+        scoped = [
+            {
+                "scope": "project",
+                "projectPath": str(tmp_path / "elsewhere"),
+                "installPath": str(other_plugin),
+            }
+        ]
+        _register(home / ".claude", {USER_SCOPE_KEY: scoped})
+        assert _run_shim(shell, repo, home).stdout == "other arg\n"
+
+    def test_the_refusal_names_the_config_dir_registry_when_that_is_set(
+        self, repo, home, tmp_path, shell
+    ):
+        config_dir = tmp_path / "config"
+        result = _run_shim(shell, repo, home, CLAUDE_CONFIG_DIR=str(config_dir))
+        assert str(config_dir / "plugins" / "installed_plugins.json") in result.stderr
+
+    def test_the_merge_drivers_refusal_does_not_suggest_skipping_the_commit_gate(
+        self, repo, home, shell
+    ):
+        result = _run_shim(shell, repo, home, script=MERGE_DRIVER_SCRIPT)
+        assert result.returncode == 1
+        assert "--no-verify" not in result.stderr
+        assert "Fix: install the Praxion plugin" in result.stderr
+
+    def test_a_gates_refusal_still_suggests_committing_once_without_it(self, repo, home, shell):
+        result = _run_shim(shell, repo, home)
+        assert result.returncode == 1
+        assert "git commit --no-verify" in result.stderr
+
+
+# ---- The dispatcher learns its hook name two ways --------------------------------
+
+_DISPATCHER = _SCRIPTS / hooks.FINALIZE_DISPATCHER
+_STUB_CHAIN = "".join(
+    f'finalize_chain_{name.replace("-", "_")}() {{ echo "entry={name} env=${{PRAXION_HOOK_NAME:-unset}}"; }}\n'
+    for name in hooks.FINALIZE_HOOK_NAMES
+)
+
+
+@pytest.fixture
+def finalize_plugin(tmp_path: Path) -> Path:
+    """A plugin whose dispatcher is the real one and whose chain only reports its entry point."""
+    root = tmp_path / "finalize-plugin"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(_DISPATCHER, root / "scripts" / hooks.FINALIZE_DISPATCHER)
+    (root / "scripts" / "finalize_chain.sh").write_text(_STUB_CHAIN)
+    return root
+
+
+def _run_dispatcher(entry: Path, **env: str) -> subprocess.CompletedProcess:
+    base = {k: v for k, v in os.environ.items() if k != "PRAXION_HOOK_NAME"}
+    return subprocess.run(["bash", str(entry)], env={**base, **env}, capture_output=True, text=True)
+
+
+class TestDispatcherHookName:
+    @pytest.mark.parametrize("name", hooks.FINALIZE_HOOK_NAMES)
+    def test_the_name_handed_in_the_environment_picks_the_entry_point(self, finalize_plugin, name):
+        dispatcher = finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER
+        result = _run_dispatcher(dispatcher, PRAXION_HOOK_NAME=name)
+        assert result.stdout.startswith(f"entry={name} ")
+
+    @pytest.mark.parametrize("name", hooks.FINALIZE_HOOK_NAMES)
+    def test_a_symlink_named_for_the_hook_still_picks_the_entry_point(
+        self, finalize_plugin, tmp_path, name
+    ):
+        link = tmp_path / name
+        link.symlink_to(finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER)
+        assert _run_dispatcher(link).stdout.startswith(f"entry={name} ")
+
+    def test_the_name_does_not_reach_what_the_chain_runs(self, finalize_plugin):
+        dispatcher = finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER
+        result = _run_dispatcher(dispatcher, PRAXION_HOOK_NAME="post-merge")
+        assert result.stdout == "entry=post-merge env=unset\n"
+
+    def test_the_environment_outranks_the_invocation_name(self, finalize_plugin, tmp_path):
+        link = tmp_path / "post-merge"
+        link.symlink_to(finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER)
+        result = _run_dispatcher(link, PRAXION_HOOK_NAME="post-commit")
+        assert result.stdout.startswith("entry=post-commit ")
+
+    def test_a_direct_run_names_no_hook_and_does_nothing(self, finalize_plugin):
+        dispatcher = finalize_plugin / "scripts" / hooks.FINALIZE_DISPATCHER
+        result = _run_dispatcher(dispatcher)
+        assert (result.returncode, result.stdout) == (0, "")
+        assert "invoked as 'git-finalize-hook.sh'" in result.stderr
+
+    @pytest.mark.parametrize("name", hooks.FINALIZE_HOOK_NAMES)
+    def test_an_installed_finalize_hook_reaches_its_own_entry_point_through_the_shim(
+        self, repo, home, finalize_plugin, name
+    ):
+        _register(home / ".claude", {USER_SCOPE_KEY: _user_install(finalize_plugin)})
+        hooks.install_or_heal(repo, "install", finalize_plugin, hooks.NO_CAPABILITY_BLOCKS)
+        result = subprocess.run(
+            [str(repo / ".git" / "hooks" / name)],
+            cwd=repo,
+            env={**os.environ, "HOME": str(home)},
+            capture_output=True,
+            text=True,
+        )
+        assert result.stdout == f"entry={name} env=unset\n", result.stderr

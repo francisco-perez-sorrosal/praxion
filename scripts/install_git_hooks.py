@@ -23,13 +23,19 @@ Data model (the hook-chain state machine):
 
 Observation -> action table (five branches, ``install_or_heal``):
 
-    Unset + Absent           -> today's symlink (post-*) / inline script (pre-commit)
+    Unset + Absent           -> the shim, the commit gate and four three-line finalize
+                                 hooks, written as files in .git/hooks
     Unset + ForeignOccupied  -> preserve occupant at <name>.pre-praxion, install a
                                  wrapper FILE in .git/hooks/<name>
     Foreign(d)                -> wrapper directory in the git COMMON dir, delegate
                                  recorded, core.hooksPath re-pointed
     PraxionWrapper            -> refresh wrapper bodies only, no config write
     Unresolvable               -> refuse, warn once, change nothing
+
+Whatever the branch, the hooks directory ends up holding the ``praxion-run`` shim
+(the merge driver runs through it too) and the commit gate composed from the
+project's full capability set; a chaining wrapper calls the composed gate file,
+never the bare template, so a capability's block runs beside a foreign manager.
 
 The non-ping-pong invariant (``delegate.resolve() != wrapper_dir``) is
 enforced at every site that would write a delegate or re-point
@@ -49,19 +55,34 @@ import json
 import os
 import shutil
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Union
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from _contract_machinery import SHIM_NAME  # noqa: E402
 from _git_runner import git_output, run_git  # noqa: E402
 from _hook_composition import (  # noqa: E402
+    COMPOSED_SLOT,
     FINALIZE_DISPATCHER,
+    PRECOMMIT_STEP_TEMPLATE,
     chain_call_marker,
     compose_wrapper,
+)
+from _hook_files import (  # noqa: E402
+    GATE_FILENAME,
+    PRECOMMIT_TEMPLATE_PATH,  # noqa: F401 -- the shipped gate template, read by the tests
+    HookBodies,
+    ensure_merge_driver,
+    load_hook_bodies,
+    remove_machinery,
+    write_chaining_files,
+    write_if_changed,
 )
 from _repo_root import resolve_repo_root  # noqa: E402
 
@@ -80,7 +101,10 @@ FINALIZE_HOOK_NAMES = ("post-merge", "post-commit", "post-checkout", "post-rewri
 ALL_HOOK_NAMES = ("pre-commit", *FINALIZE_HOOK_NAMES)
 PRECOMMIT_MARKER = "Praxion commit gate (installed by /onboard-project)"
 WRAPPER_TEMPLATE_PATH = SCRIPT_DIR / "assets" / "praxion-hook-wrapper.sh.tmpl"
-PRECOMMIT_TEMPLATE_PATH = SCRIPT_DIR / "assets" / "praxion-precommit-hook.sh.tmpl"
+# No capability contributes a block to the commit gate yet. Checklist: the `--install`/`--heal`
+# command line passes this, so when a capability gains a block, that call must pass the
+# project's chosen set or a heal would rewrite the gate without it.
+NO_CAPABILITY_BLOCKS: Mapping[str, str] = MappingProxyType({})
 
 EXIT_OK = 0
 EXIT_ACTIONABLE = 1
@@ -260,47 +284,82 @@ def classify_hook_slot(hooks_dir: Path, name: str) -> HookSlotState:
         return ForeignOccupied(path=slot)
     if _has_marker(slot, WRAPPER_MARKER):
         return PraxionWrapperFile()
-    if _has_marker(slot, PRECOMMIT_MARKER):
+    if _has_marker(slot, PRECOMMIT_MARKER) or _runs_through_shim(slot):
         return PraxionSymlink()
     return ForeignOccupied(path=slot)
 
 
 def _has_marker(path: Path, marker: str) -> bool:
+    return any(marker in line for line in _head_lines(path))
+
+
+def _runs_through_shim(path: Path) -> bool:
+    """True for the three-line finalize hook, which hands the dispatcher to the shim."""
+    return any(SHIM_NAME in line and FINALIZE_DISPATCHER in line for line in _head_lines(path))
+
+
+def _head_lines(path: Path) -> list[str]:
     try:
         with path.open(encoding="utf-8", errors="replace") as fh:
-            head = [next(fh, "") for _ in range(MARKER_SCAN_LINES)]
+            return [next(fh, "") for _ in range(MARKER_SCAN_LINES)]
     except OSError:
-        return False
-    return any(marker in line for line in head)
+        return []
 
 
 # ---- Wrapper rendering ------------------------------------------------------
 
 
 def render_wrapper(
-    *, hook_name: str, delegate_raw: str, delegate_mode: str, plugin_root: Path
+    *,
+    hook_name: str,
+    delegate_raw: str,
+    delegate_mode: str,
+    plugin_root: Path,
+    composed_gate: bool = False,
 ) -> str:
-    """Render one hook's wrapper body from the shipped template (read here, at the edge)."""
-    return compose_wrapper(
+    """Render one hook's wrapper body from the shipped template (read here, at the edge).
+
+    With ``composed_gate`` the pre-commit wrapper runs the gate file written beside it (the
+    commit gate composed from the project's capabilities) instead of the bare template; every
+    write path passes it.
+    """
+    rendered = compose_wrapper(
         WRAPPER_TEMPLATE_PATH.read_text(encoding="utf-8"),
         hook_name=hook_name,
         delegate_raw=delegate_raw,
         delegate_mode=delegate_mode,
         plugin_root=plugin_root,
     )
+    if not (composed_gate and hook_name == COMPOSED_SLOT):
+        return rendered
+    bare_step = f'bash "{plugin_root}/scripts/assets/{PRECOMMIT_STEP_TEMPLATE}"'
+    if bare_step not in rendered:
+        raise ValueError("the pre-commit wrapper no longer runs the bare template")
+    return rendered.replace(bare_step, f'bash "$(dirname "$0")/{GATE_FILENAME}"')
 
 
 def _wrapper_chain_intact(path: Path, hook_name: str) -> bool:
-    """True iff `path`'s body still invokes Praxion's own step for `hook_name`."""
+    """True iff `path`'s body still invokes Praxion's own step for `hook_name`.
+
+    A pre-commit wrapper written before the composed gate ran the bare template; it still
+    counts, since it still runs a gate.
+    """
     try:
         content = path.read_text(encoding="utf-8")
     except OSError:
         return False
-    return chain_call_marker(hook_name) in content
+    return GATE_FILENAME in content or chain_call_marker(hook_name) in content
+
+
+# ---- Wrapper bodies ------------------------------------------------------------
 
 
 def _write_wrapper_bodies(
-    wrapper_dir: Path, delegate_raw: str, delegate_mode: str, plugin_root: Path
+    wrapper_dir: Path,
+    delegate_raw: str,
+    delegate_mode: str,
+    plugin_root: Path,
+    bodies: HookBodies,
 ) -> bool:
     """Render + write every hook's wrapper body; return True iff any byte changed.
 
@@ -308,95 +367,87 @@ def _write_wrapper_bodies(
     matches is never rewritten, so a second call performs zero writes.
     """
     wrapper_dir.mkdir(parents=True, exist_ok=True)
-    changed = False
+    changed = write_chaining_files(wrapper_dir, bodies)
     for name in ALL_HOOK_NAMES:
         rendered = render_wrapper(
             hook_name=name,
             delegate_raw=delegate_raw,
             delegate_mode=delegate_mode,
             plugin_root=plugin_root,
+            composed_gate=True,
         )
-        target = wrapper_dir / name
-        if target.is_file() and target.read_text(encoding="utf-8") == rendered:
-            continue
-        target.write_text(rendered, encoding="utf-8")
-        target.chmod(0o755)
-        changed = True
+        changed |= write_if_changed(wrapper_dir / name, rendered.encode("utf-8"))
     return changed
 
 
 # ---- Plain (non-chaining) install -------------------------------------------
 
 
-def _install_plain_slot(hooks_dir: Path, name: str, plugin_root: Path) -> bool:
-    """Install (or idempotently refresh) one plain, non-chaining slot.
+def _install_plain_slots(repo_root: Path, plugin_root: Path, bodies: HookBodies) -> InstallResult:
+    hooks_dir = hooks_dir_for(repo_root)
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    # The shim comes first: the finalize hooks and the merge driver run through it.
+    shim = hooks_dir / SHIM_NAME
+    changed = write_if_changed(shim, bodies.shim)
+    changed |= ensure_merge_driver(repo_root, shim)
+    messages: list[str] = []
+    for name in ALL_HOOK_NAMES:
+        wrote, message = _install_plain_slot(hooks_dir, name, plugin_root, bodies)
+        changed |= wrote
+        messages.append(message)
+    return InstallResult(changed=changed, messages=messages)
 
-    Returns True iff a write occurred. For ``pre-commit`` this doubles as the
-    content-aware top-up mechanism the onboarding skill previously carried
-    as a bespoke predicate table: an already-installed hook whose body has
-    drifted from the current shipped template is rewritten byte-for-byte,
-    and one comparison keeps a current hook from ever being touched.
+
+def _install_plain_slot(
+    hooks_dir: Path, name: str, plugin_root: Path, bodies: HookBodies
+) -> tuple[bool, str]:
+    """Install (or idempotently refresh) one slot; return whether it wrote and what to report.
+
+    The write is the content-aware top-up: a hook whose body has drifted from the shipped
+    template (a pre-shim symlink to the dispatcher included) is replaced in place, and one
+    comparison keeps a current hook from ever being touched.
     """
-    target = hooks_dir / name
-    if name == "pre-commit":
-        rendered = PRECOMMIT_TEMPLATE_PATH.read_text(encoding="utf-8")
-        if target.is_file() and target.read_text(encoding="utf-8") == rendered:
-            return False
-        target.write_text(rendered, encoding="utf-8")
-        target.chmod(0o755)
-        return True
-    dispatcher = plugin_root / "scripts" / FINALIZE_DISPATCHER
-    if target.is_symlink() and Path(os.readlink(target)) == dispatcher:
-        return False
-    if target.exists() or target.is_symlink():
-        target.unlink()
-    target.symlink_to(dispatcher)
-    return True
+    slot_state = classify_hook_slot(hooks_dir, name)
+    if isinstance(slot_state, PraxionWrapperFile):
+        wrote = write_chaining_files(hooks_dir, bodies) | _write_wrapper_file(
+            hooks_dir, name, plugin_root
+        )
+        verb = "wrapper refreshed" if wrote else "already Praxion-installed (wrapper) -- unchanged"
+        return wrote, f"{name}: {verb}"
+    if isinstance(slot_state, ForeignOccupied):
+        _install_wrapper_file(hooks_dir, name, slot_state.path, plugin_root, bodies)
+        return True, (
+            f"{name}: non-Praxion hook present -> preserved at {name}.pre-praxion + wrapper installed"
+        )
+    if not write_if_changed(hooks_dir / name, bodies.slot(name)):
+        return False, f"{name}: already current -- unchanged"
+    return (
+        True,
+        f"{name}: {'installed' if isinstance(slot_state, Absent) else 'topped up to current template'}",
+    )
 
 
-def _install_wrapper_file(hooks_dir: Path, name: str, occupant: Path, plugin_root: Path) -> None:
+def _install_wrapper_file(
+    hooks_dir: Path, name: str, occupant: Path, plugin_root: Path, bodies: HookBodies
+) -> None:
     backup = hooks_dir / f"{name}.pre-praxion"
     if not backup.exists():
         # Never overwrite an existing backup.
         occupant.replace(backup)
+    write_chaining_files(hooks_dir, bodies)
+    _write_wrapper_file(hooks_dir, name, plugin_root)
+
+
+def _write_wrapper_file(hooks_dir: Path, name: str, plugin_root: Path) -> bool:
+    """Write the wrapper that runs the occupant preserved at `<name>.pre-praxion`, then Praxion."""
     rendered = render_wrapper(
-        hook_name=name, delegate_raw=str(backup), delegate_mode="file", plugin_root=plugin_root
+        hook_name=name,
+        delegate_raw=str(hooks_dir / f"{name}.pre-praxion"),
+        delegate_mode="file",
+        plugin_root=plugin_root,
+        composed_gate=True,
     )
-    target = hooks_dir / name
-    target.write_text(rendered, encoding="utf-8")
-    target.chmod(0o755)
-
-
-def _install_plain_slots(repo_root: Path, plugin_root: Path) -> InstallResult:
-    hooks_dir = hooks_dir_for(repo_root)
-    hooks_dir.mkdir(parents=True, exist_ok=True)
-    messages: list[str] = []
-    changed = False
-    for name in ALL_HOOK_NAMES:
-        slot_state = classify_hook_slot(hooks_dir, name)
-        if isinstance(slot_state, PraxionWrapperFile):
-            messages.append(f"{name}: already Praxion-installed (wrapper) -- unchanged")
-            continue
-        if isinstance(slot_state, ForeignOccupied):
-            _install_wrapper_file(hooks_dir, name, slot_state.path, plugin_root)
-            changed = True
-            messages.append(
-                f"{name}: non-Praxion hook present -> preserved at {name}.pre-praxion + wrapper installed"
-            )
-            continue
-        # Absent or PraxionSymlink -- idempotent install/refresh (the write
-        # itself is the content-aware top-up: a byte-identical body is a
-        # true no-op, a drifted one is rewritten in place).
-        wrote = _install_plain_slot(hooks_dir, name, plugin_root)
-        if wrote:
-            changed = True
-            verb = (
-                "installed" if isinstance(slot_state, Absent) else "topped up to current template"
-            )
-            messages.append(f"{name}: {verb}")
-        else:
-            messages.append(f"{name}: already current -- unchanged")
-    return InstallResult(changed=changed, messages=messages)
+    return write_if_changed(hooks_dir / name, rendered.encode("utf-8"))
 
 
 # ---- Foreign-hooksPath adoption + wrapper refresh + heal --------------------
@@ -414,18 +465,21 @@ def _is_self_delegation(delegate_abs: Path, wrapper_dir: Path) -> bool:
 
 
 def _adopt_foreign(
-    repo_root: Path, dir_raw: str, wrapper_dir: Path, plugin_root: Path
+    repo_root: Path, dir_raw: str, wrapper_dir: Path, plugin_root: Path, bodies: HookBodies
 ) -> InstallResult:
     wrapper_dir.mkdir(parents=True, exist_ok=True)
     write_recorded_delegate(wrapper_dir, dir_raw)
-    _write_wrapper_bodies(wrapper_dir, dir_raw, "dir", plugin_root)
+    _write_wrapper_bodies(wrapper_dir, dir_raw, "dir", plugin_root, bodies)
+    ensure_merge_driver(repo_root, wrapper_dir / SHIM_NAME)
     run_git(repo_root, "config", "core.hooksPath", str(wrapper_dir))
     return InstallResult(
         changed=True, messages=[f"core.hooksPath -> {wrapper_dir} (delegate: {dir_raw})"]
     )
 
 
-def _refresh_wrapper_bodies(wrapper_dir: Path | None, plugin_root: Path) -> InstallResult:
+def _refresh_wrapper_bodies(
+    repo_root: Path, wrapper_dir: Path | None, plugin_root: Path, bodies: HookBodies
+) -> InstallResult:
     if wrapper_dir is None or not wrapper_dir.is_dir():
         return InstallResult(
             changed=False,
@@ -441,7 +495,8 @@ def _refresh_wrapper_bodies(wrapper_dir: Path | None, plugin_root: Path) -> Inst
             refused=True,
             reason="wrapper directory has no recorded delegate",
         )
-    changed = _write_wrapper_bodies(wrapper_dir, delegate.raw, "dir", plugin_root)
+    changed = _write_wrapper_bodies(wrapper_dir, delegate.raw, "dir", plugin_root, bodies)
+    changed |= ensure_merge_driver(repo_root, wrapper_dir / SHIM_NAME)
     if changed:
         return InstallResult(changed=True, messages=["wrapper bodies refreshed"])
     return InstallResult(changed=False, messages=["wrapper bodies already current -- no write"])
@@ -473,8 +528,17 @@ def _heal_from_unset(repo_root: Path, wrapper_dir: Path | None) -> InstallResult
 # ---- The five(+one)-branch action table --------------------------------------
 
 
-def install_or_heal(repo_root: Path, mode: str, plugin_root: Path) -> InstallResult:
+def install_or_heal(
+    repo_root: Path,
+    mode: str,
+    plugin_root: Path,
+    blocks: Mapping[str, str] = NO_CAPABILITY_BLOCKS,
+) -> InstallResult:
     """Observe, then act. ``mode`` is ``"install"`` or ``"heal"``.
+
+    ``blocks`` is the project's full capability set (one commit-gate block body per
+    capability); every branch writes the gate composed from all of it. A caller that knows
+    the project's capabilities passes them; the default is the empty set.
 
     Only the ``Unset`` branch distinguishes install from heal: ``heal`` never
     onboards a fresh ``Absent``/``ForeignOccupied`` slot (that is
@@ -484,6 +548,7 @@ def install_or_heal(repo_root: Path, mode: str, plugin_root: Path) -> InstallRes
     """
     assert mode in ("install", "heal")
     hooks_state = observe_hooks_path(repo_root)
+    bodies = load_hook_bodies(blocks)
 
     if isinstance(hooks_state, Unresolvable):
         return InstallResult(
@@ -494,7 +559,7 @@ def install_or_heal(repo_root: Path, mode: str, plugin_root: Path) -> InstallRes
         )
 
     if isinstance(hooks_state, PraxionWrapper):
-        return _refresh_wrapper_bodies(wrapper_dir_path(repo_root), plugin_root)
+        return _refresh_wrapper_bodies(repo_root, wrapper_dir_path(repo_root), plugin_root, bodies)
 
     if isinstance(hooks_state, Foreign):
         wrapper_dir = wrapper_dir_path(repo_root)
@@ -512,12 +577,12 @@ def install_or_heal(repo_root: Path, mode: str, plugin_root: Path) -> InstallRes
                 refused=True,
                 reason=f"observed core.hooksPath '{hooks_state.dir_raw}' resolves to Praxion's own wrapper directory -- refusing to self-delegate (non-ping-pong invariant)",
             )
-        return _adopt_foreign(repo_root, hooks_state.dir_raw, wrapper_dir, plugin_root)
+        return _adopt_foreign(repo_root, hooks_state.dir_raw, wrapper_dir, plugin_root, bodies)
 
     # hooks_state is Unset from here.
     if mode == "heal":
         return _heal_from_unset(repo_root, wrapper_dir_path(repo_root))
-    return _install_plain_slots(repo_root, plugin_root)
+    return _install_plain_slots(repo_root, plugin_root, bodies)
 
 
 # ---- Status -------------------------------------------------------------------
@@ -567,9 +632,12 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
 
     # Unset
     hooks_dir = hooks_dir_for(repo_root)
+    shim_present = (hooks_dir / SHIM_NAME).is_file()
     for name in ALL_HOOK_NAMES:
         slot_state = classify_hook_slot(hooks_dir, name)
         can_fire = isinstance(slot_state, (PraxionSymlink, PraxionWrapperFile))
+        if _runs_through_shim(hooks_dir / name) and not (shim_present):
+            can_fire = False
         slot = {"name": name, "state": type(slot_state).__name__, "praxion_can_fire": can_fire}
         if isinstance(slot_state, PraxionWrapperFile):
             slot["chain_intact"] = _wrapper_chain_intact(hooks_dir / name, name)
@@ -606,6 +674,7 @@ def uninstall(repo_root: Path) -> InstallResult:
             messages.append(f"removed wrapper directory {wrapper_dir}")
 
     hooks_dir = hooks_dir_for(repo_root)
+    changed |= remove_machinery(repo_root, hooks_dir, messages)
     for name in ALL_HOOK_NAMES:
         slot_state = classify_hook_slot(hooks_dir, name)
         if not isinstance(slot_state, (PraxionSymlink, PraxionWrapperFile)):
@@ -710,7 +779,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_OK
 
     mode = "install" if args.install else "heal"
-    result = install_or_heal(repo_root, mode, plugin_root)
+    result = install_or_heal(repo_root, mode, plugin_root, NO_CAPABILITY_BLOCKS)
     _print_result(result, as_json=args.json)
     return EXIT_REFUSED if result.refused else EXIT_OK
 

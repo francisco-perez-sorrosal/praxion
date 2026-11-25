@@ -1,16 +1,19 @@
-"""The text of Praxion's chaining hook wrappers, composed from values alone.
+"""The text of the hooks Praxion writes, composed from values alone.
 
 `install_git_hooks.py` observes a repository's hook configuration and writes
 the shape that composes with it; this module is the pure half of that writer:
-the wrapper body for one hook, and the marker that proves a written wrapper
-still calls Praxion's own step. Nothing here reads a file or the repository,
-so every input a body depends on is a parameter.
+the commit gate rendered whole from a project's answers, the wrapper body for
+one hook, and the marker that proves a written wrapper still calls Praxion's
+own step. Nothing here reads a file or the repository, so every input a body
+depends on is a parameter.
 
 A leaf module: it imports nothing from the hook writer.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from pathlib import Path
 
 # Declared here, beside the text that names it; `install_git_hooks.py` imports
@@ -32,6 +35,49 @@ _CONTINUE_EXIT_HANDLING = (
     ' $_DELEGATE_STATUS (reported, chain continues)" >&2\n'
     "    fi\n"
 )
+
+# Only the commit gate carries per-capability checks; the finalize hooks are one fixed text.
+COMPOSED_SLOT = PRECOMMIT_HOOK_NAME
+
+_CAPABILITY_NAME = re.compile(r"[a-z][a-z0-9-]*\Z")
+_ANY_MARKER_LINE = re.compile(r"^# (?:>>>|<<<) praxion:", re.MULTILINE)
+
+
+def compose(slot: str, base: str, blocks: Mapping[str, str]) -> bytes:
+    """The whole hook for `slot`: `base`, then one marked block per capability in `blocks`.
+
+    The one entry point that renders a composed hook, and it takes every block at once. No function
+    renders or drops a single block, so a subset of the project's chosen capabilities cannot be
+    written by accident: a caller either hands in the full set or hands in a smaller set on
+    purpose. The blocks follow the base in capability order, whatever order they arrive in, so
+    composing again from the same answers is byte-identical.
+
+    A block runs after the base's own checks, in the same shell, so it may use what the base set
+    (`REPO_ROOT`, `PLUGIN_ROOT`, `STAGED`, `gate_did_not_run`); the base exits before it when
+    nothing is staged.
+    """
+    if slot != COMPOSED_SLOT:
+        raise ValueError(f"only the {COMPOSED_SLOT} slot is composed, not {slot!r}")
+    if not base.strip():
+        raise ValueError("the base template is blank")
+    if _ANY_MARKER_LINE.search(base):
+        raise ValueError("the base template already carries a capability marker")
+    marked = [_marked_block(capability, blocks[capability]) for capability in sorted(blocks)]
+    return "".join([_ending_in_newline(base), *marked]).encode()
+
+
+def _marked_block(capability: str, body: str) -> str:
+    if not _CAPABILITY_NAME.match(capability):
+        raise ValueError(f"capability {capability!r} cannot name a marker (lowercase, digits, '-')")
+    if not body.strip():
+        raise ValueError(f"the block of capability {capability!r} is blank")
+    if _ANY_MARKER_LINE.search(body):
+        raise ValueError(f"the block of capability {capability!r} carries a marker line")
+    return f"\n# >>> praxion:{capability} >>>\n{_ending_in_newline(body)}# <<< praxion:{capability} <<<\n"
+
+
+def _ending_in_newline(text: str) -> str:
+    return text if text.endswith("\n") else text + "\n"
 
 
 def compose_wrapper(

@@ -151,6 +151,16 @@ def surface_states(report: dict) -> dict[str, str]:
     return {s["id"]: s["state"] for s in surfaces(report)}
 
 
+def edit_inside_a_praxion_block(repo: Path, line: str) -> Path:
+    """Add `line` under the first section heading of a CLAUDE.md Praxion wrote whole, so the
+    edit lands inside one of its blocks (rows added to a record file are no edit, by design)."""
+    instructions = repo / "CLAUDE.md"
+    lines = instructions.read_text().splitlines(keepends=True)
+    heading = next(index for index, text in enumerate(lines) if text.startswith("## "))
+    instructions.write_text("".join([*lines[: heading + 1], f"{line}\n", *lines[heading + 1 :]]))
+    return instructions
+
+
 def whole_file_surface(report: dict, repo: Path) -> Path:
     """A committed file Praxion wrote whole (not a shared file it adds lines to), as a path."""
     shared = {

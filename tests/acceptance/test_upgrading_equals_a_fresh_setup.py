@@ -141,8 +141,7 @@ def test_an_upgrade_on_a_repository_never_onboarded_refuses_and_names_the_entrie
 
 
 def test_an_upgrade_leaves_a_surface_the_user_edited_untouched_and_reports_it(sb, current_project):
-    edited = lc.whole_file_surface(lc.status(sb, current_project).report, current_project)
-    edited.write_text(edited.read_text() + "\n# our own addition\n")
+    edited = lc.edit_inside_a_praxion_block(current_project, "Our own addition.")
     lc.commit_all(sb, current_project, "chore: customize")
     bytes_before = edited.read_bytes()
 

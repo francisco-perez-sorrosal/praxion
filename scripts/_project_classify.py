@@ -4,7 +4,7 @@ the plan.
 `classify(snapshot, answers, contract, renders)` takes the rows the answers call for and judges
 each one by its policy, from nothing but its arguments:
 
-- a file, a fenced block or a declared region follows the baseline rule. With L the live digest,
+- a file, a fenced block, a declared region or a JSON setting follows the baseline rule. With L the live digest,
   B the stamp's baseline and R the current render: `L == R` is ok; `L == B != R` is stale, the
   user never touched Praxion's old version; `L != B` with `B == R` is modified and kept, since
   Praxion has nothing new to offer over the user's text; `L != B != R` is modified and pending.
@@ -65,6 +65,7 @@ from _project_surface import (
     HookBlock,
     HookSlot,
     JsonEntries,
+    JsonSetting,
     Link,
     ManagedBlock,
     ManagedHeader,
@@ -165,7 +166,7 @@ def _classify_row(
         snapshot.surfaces[spec.id], _render(renders, spec)
     ):
         return Stale()
-    if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader)):
+    if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader, JsonSetting)):
         return _by_baseline_reading(
             spec, snapshot.surfaces[spec.id], evidence, _render(renders, spec)
         )
@@ -203,8 +204,8 @@ def _full_render(renders: Mapping[str, Expected], spec: SurfaceSpec) -> Render:
 def _by_baseline_reading(
     spec: SurfaceSpec, reading: Reading, evidence: _Evidence, expected: Expected
 ) -> SurfaceState:
-    if isinstance(reading, RegionAbsent) and isinstance(spec.policy, ManagedBlock):
-        return Absent()  # the shared file is there and the block is not
+    if isinstance(reading, RegionAbsent) and isinstance(spec.policy, (ManagedBlock, JsonSetting)):
+        return Absent()  # the shared file is there and the block or the key is not
     if isinstance(reading, (Content, RegionAbsent)):
         # A declared region gone from a file that is there is a change to it, judged like any.
         live = reading.digest if isinstance(reading, Content) else None

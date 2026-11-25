@@ -21,6 +21,7 @@ from _project_surface import (
     CreateIfAbsent,
     EnsureLines,
     JsonEntries,
+    JsonSetting,
     Klass,
     Link,
     ManagedBlock,
@@ -222,6 +223,60 @@ def test_entries_build_the_array_and_its_objects_in_a_new_file(tmp_path):
     assert json.loads(read(tmp_path, ".claude/settings.json")) == {
         "permissions": {"allow": ["Edit(x)"]}
     }
+
+
+OPT_OUT = row(
+    "observability-opt-out",
+    JsonSetting(".claude/settings.json", "/env/PRAXION_DISABLE_OBSERVABILITY", "1"),
+)
+LINK_KEY = row("link-key", JsonSetting(".obsidian/app.json", "/useMarkdownLinks", True))
+
+
+def test_a_setting_creates_its_file_and_the_objects_leading_to_its_key(tmp_path):
+    apply(tmp_path, [OPT_OUT], [act(OPT_OUT, ActionVerb.ADD)])
+
+    assert read(tmp_path, ".claude/settings.json") == (
+        '{\n  "env": {\n    "PRAXION_DISABLE_OBSERVABILITY": "1"\n  }\n}\n'
+    )
+
+
+def test_a_setting_joins_the_document_and_every_other_key_stays_in_its_place(tmp_path):
+    put(tmp_path, ".obsidian/app.json", '{\n    "theme": "dark",\n    "spellcheck": false\n}\n')
+
+    apply(tmp_path, [LINK_KEY], [act(LINK_KEY, ActionVerb.ADD)])
+
+    assert read(tmp_path, ".obsidian/app.json") == (
+        '{\n    "theme": "dark",\n    "spellcheck": false,\n    "useMarkdownLinks": true\n}\n'
+    )
+
+
+def test_a_taken_setting_is_overwritten_where_it_stands(tmp_path):
+    put(tmp_path, ".obsidian/app.json", '{"useMarkdownLinks": false, "theme": "dark"}')
+
+    apply(tmp_path, [LINK_KEY], [act(LINK_KEY, ActionVerb.TAKE)])
+
+    assert read(tmp_path, ".obsidian/app.json") == (
+        '{\n  "useMarkdownLinks": true,\n  "theme": "dark"\n}'
+    )
+
+
+def test_a_document_already_holding_the_setting_is_not_rewritten_and_one_is_not_true(tmp_path):
+    compact = '{"useMarkdownLinks":true,"theme":"dark"}'
+    path = put(tmp_path, ".obsidian/app.json", compact)
+
+    assert apply(tmp_path, [LINK_KEY], [act(LINK_KEY)]) == ()
+    assert path.read_bytes() == compact.encode()
+
+    put(tmp_path, ".obsidian/app.json", '{"useMarkdownLinks": 1}')
+    apply(tmp_path, [LINK_KEY], [act(LINK_KEY, ActionVerb.TAKE)])
+    assert json.loads(read(tmp_path, ".obsidian/app.json")) == {"useMarkdownLinks": True}
+
+
+def test_a_setting_under_a_value_that_is_not_an_object_fails_the_write(tmp_path):
+    put(tmp_path, ".claude/settings.json", '{"env": ["not", "an", "object"]}')
+
+    with pytest.raises(WriteFailed, match="not an object"):
+        apply(tmp_path, [OPT_OUT], [act(OPT_OUT)])
 
 
 # --- Whole files and declared regions ---------------------------------------------------------

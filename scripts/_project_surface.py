@@ -8,6 +8,9 @@ each variant has its own state space (`legal_states`): a record file the pipelin
 judged by presence only, a set of lines or JSON entries can never read as edited, and a surface
 another installer owns is never classified here at all.
 
+A row applies when its capability is chosen; a row whose `when` is `Condition.NOT_CHOSEN`
+applies exactly when its capability is not, which is how an opt-out is said.
+
 A `SurfaceState` is computed, never stored. Six wire values (`ok`, `absent`, `stale`,
 `modified`, `foreign`, `unchecked`); only `modified` carries a decision, only `unchecked` a
 reason on the wire.
@@ -36,6 +39,8 @@ class Capability(enum.Enum):
     AAC = "aac"
     ML = "ml"
     OBSIDIAN = "obsidian"
+    CODEX = "codex"
+    CURSOR = "cursor"
 
 
 class Scope(enum.Enum):
@@ -58,6 +63,13 @@ class Mode(enum.Enum):
 class Placement(enum.Enum):
     IN_REPO = "in-repo"
     SIDECAR = "sidecar"
+
+
+class Condition(enum.Enum):
+    """Whether a row applies when its capability is chosen, or when it is not."""
+
+    CHOSEN = "chosen"
+    NOT_CHOSEN = "not-chosen"
 
 
 class Decision(enum.Enum):
@@ -83,12 +95,17 @@ class SurfaceSpec:
     capability: Capability = Capability.CORE
     modes: frozenset[Mode] = field(default=EVERY_MODE)
     placements: frozenset[Placement] = field(default=EVERY_PLACEMENT)
+    when: Condition = Condition.CHOSEN
 
     def __post_init__(self) -> None:
         if not _ID.fullmatch(self.id):
             raise ValueError(f"surface id must be one non-blank word, got {self.id!r}")
         _require_members("modes", self.modes, Mode)
         _require_members("placements", self.placements, Placement)
+        if not isinstance(self.when, Condition):
+            raise TypeError(f"when must be a Condition, got {self.when!r}")
+        if self.when is Condition.NOT_CHOSEN and self.capability is Capability.CORE:
+            raise ValueError("core is always chosen, so a row cannot wait for it to be absent")
         if _version_key(self.changed_in) < _version_key(self.since):
             raise ValueError(f"changed_in {self.changed_in} precedes since {self.since}")
         _require_scope_fits(self.policy, self.scope)
@@ -202,6 +219,27 @@ class JsonEntries:
         return (*self.retired, *(setting.pointer for setting in self.retired_settings))
 
 
+JsonScalar = Union[str, bool, int]  # noqa: UP007 -- runtime value, 3.9 floor
+
+
+@dataclass(frozen=True)
+class JsonSetting:
+    """The scalar `value` at `pointer` (RFC 6901) of a JSON file; every other key is the
+    user's. Judged like a file Praxion wrote, so a value the user changed is kept."""
+
+    path: str
+    pointer: str
+    value: JsonScalar
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_pointer(self.pointer)
+        if self.pointer == "/":
+            raise ValueError("a JSON setting names a key, not the document")
+        if not isinstance(self.value, (str, bool, int)):
+            raise TypeError(f"a JSON setting's value is a scalar, got {self.value!r}")
+
+
 @dataclass(frozen=True)
 class HookSlot:
     """A whole git hook, by its name in the hooks directory."""
@@ -251,12 +289,19 @@ class Link:
 
 @dataclass(frozen=True)
 class External:
-    """A surface another installer owns (`installer`); it is reported, never planned here."""
+    """A surface another installer owns; it is reported from that installer's `check` and never
+    planned here. Each entry point is a command run from the plugin root, with `PROJECT` standing
+    for the project's directory; `uninstaller` and `check` are `None` when the owner has none."""
 
     installer: str
+    uninstaller: str | None = None
+    check: str | None = None
 
     def __post_init__(self) -> None:
         _require_text("installer", self.installer)
+        for name, command in (("uninstaller", self.uninstaller), ("check", self.check)):
+            if command is not None:
+                _require_text(name, command)
 
 
 @dataclass(frozen=True)
@@ -276,6 +321,7 @@ Policy = Union[  # noqa: UP007 -- runtime value, 3.9 floor
     ManagedHeader,
     EnsureLines,
     JsonEntries,
+    JsonSetting,
     HookSlot,
     HookBlock,
     GitConfig,
@@ -283,6 +329,9 @@ Policy = Union[  # noqa: UP007 -- runtime value, 3.9 floor
     External,
     Remote,
 ]
+
+# Where an `External` entry point takes the project's directory.
+PROJECT = "{project}"
 
 # Hooks, git settings and links are read from markers in this clone only, so a committed claim
 # about them would be wrong in every other clone.
@@ -295,6 +344,7 @@ _REPOSITORY_PATH_POLICIES = (
     ManagedHeader,
     EnsureLines,
     JsonEntries,
+    JsonSetting,
 )
 
 
@@ -359,7 +409,7 @@ _OWNED_ELSEWHERE: frozenset[type] = frozenset()
 
 def legal_states(policy: Policy) -> frozenset[type]:
     """The state kinds a surface under `policy` can be classified into."""
-    if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader)):
+    if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader, JsonSetting)):
         return _EVERY_STATE
     if isinstance(policy, Seed):
         return _PRESENCE_ONLY

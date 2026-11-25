@@ -52,6 +52,7 @@ from _project_surface import (
     HookBlock,
     HookSlot,
     JsonEntries,
+    JsonSetting,
     Klass,
     Link,
     ManagedBlock,
@@ -118,7 +119,11 @@ LINK = row(
     Scope.LOCAL,
     placements=frozenset({Placement.SIDECAR}),
 )
-BASELINE_ROWS = [FILE, BLOCK, HEADER]
+SETTING = row(
+    "obsidian-link-safety-useMarkdownLinks",
+    JsonSetting(".obsidian/app.json", "/useMarkdownLinks", True),
+)
+BASELINE_ROWS = [FILE, BLOCK, HEADER, SETTING]
 
 
 def snapshot_of(surfaces=None, slots=None, stamp=None) -> ProjectSnapshot:
@@ -249,10 +254,13 @@ def test_a_used_ledger_is_current_and_its_old_header_is_stale():
     assert used_under_an_old_header == Stale()
 
 
-def test_a_block_missing_from_a_shared_file_is_absent():
-    state = state_of(BLOCK, reading=RegionAbsent(), stamp=stamp_with(), render=Render(CURRENT))
+@pytest.mark.parametrize("spec", [BLOCK, SETTING], ids=lambda spec: spec.id)
+def test_a_block_or_a_key_missing_from_a_shared_file_is_absent(spec):
+    baselines = stamp_with({spec.id: CURRENT})
 
-    assert state == Absent()
+    assert state_of(spec, reading=RegionAbsent(), stamp=baselines, render=Render(CURRENT)) == (
+        Absent()
+    )
 
 
 @pytest.mark.parametrize(

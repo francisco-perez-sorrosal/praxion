@@ -11,6 +11,9 @@ pure function of its current text, so what Praxion adds is the whole difference:
 - JSON entries are added to the array at the pointer, retired ones dropped, and every entry Praxion
   never shipped stays, in order. A document that needs no change is not rewritten at all; one that
   does is written back with its own indentation and line endings, so only its layout can differ;
+- a JSON setting is set at its pointer, the objects leading to it (and the file, as `{}`) created
+  when absent; every other key stays where it was, and a document already holding the value is
+  not rewritten;
 - a ledger's declared region is repaired and the rows under it are never read; a ledger that is
   still, byte for byte, a template an earlier release seeded is replaced by today's, as a seed is;
 - a retired setting is removed while it holds the value Praxion wrote, and an object it leaves
@@ -49,6 +52,7 @@ from _project_surface import (
     CreateIfAbsent,
     EnsureLines,
     JsonEntries,
+    JsonSetting,
     ManagedBlock,
     ManagedHeader,
     Policy,
@@ -67,6 +71,7 @@ DEFAULT_JSON_INDENT = "  "
 _WRITING_VERBS = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb.TAKE})
 _LEADING_WHITESPACE = re.compile(r"^([ \t]+)\S", re.MULTILINE)
 _SECTION_HEADING = "## "
+_ABSENT = object()
 
 TemplateText = Callable[[SurfaceSpec], str]
 # The sha256 of each whole template earlier releases seeded, by surface id.
@@ -194,6 +199,8 @@ def _edited(
         return _ensure_lines(before, policy).encode("utf-8")
     if isinstance(policy, JsonEntries):
         return _json_entries(before, policy, current)
+    if isinstance(policy, JsonSetting):
+        return _json_setting(before, policy, current)
     raise ValueError(f"surface {spec.id} is not a committed file Praxion writes")
 
 
@@ -269,6 +276,23 @@ def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -
     if kept == array and not any(removed) and raw is not None:
         return raw
     array[:] = kept
+    return _json_text(document, current)
+
+
+def _json_setting(current: str | None, policy: JsonSetting, raw: bytes | None) -> bytes:
+    document = json.loads(current) if current is not None and current.strip() else {}
+    tokens = _pointer_tokens(policy.pointer)
+    holder = _object_at(document, tokens[:-1], policy.pointer)
+    # `True == 1` in Python, yet JSON tells them apart: compare the types too.
+    held = holder.get(tokens[-1], _ABSENT)
+    if raw is not None and type(held) is type(policy.value) and held == policy.value:
+        return raw
+    holder[tokens[-1]] = policy.value
+    return _json_text(document, current)
+
+
+def _json_text(document: object, current: str | None) -> bytes:
+    """`document` in the indentation and line endings of the text it was read from."""
     indent = _indent_of(current) if current else DEFAULT_JSON_INDENT
     ending = _line_ending((current or "").splitlines(keepends=True))
     text = json.dumps(document, indent=indent, ensure_ascii=False).replace("\n", ending)
@@ -281,7 +305,7 @@ def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -
 def _removed(document: object, setting: RetiredSetting) -> bool:
     """Remove `setting` from `document` while it holds the value Praxion wrote, and each object
     the removal leaves empty (the document itself aside); whether it removed anything."""
-    keys = [token.replace("~1", "/").replace("~0", "~") for token in setting.pointer.split("/")[1:]]
+    keys = _pointer_tokens(setting.pointer)
     if not isinstance(document, dict):
         return False
     trail: list[dict[str, object]] = [document]
@@ -303,18 +327,27 @@ def _removed(document: object, setting: RetiredSetting) -> bool:
 
 def _array_at(document: object, pointer: str) -> list[object]:
     """The array at the RFC 6901 `pointer`, created (with the objects leading to it) when absent."""
-    tokens = [token.replace("~1", "/").replace("~0", "~") for token in pointer.split("/")[1:]]
+    tokens = _pointer_tokens(pointer)
+    array = _object_at(document, tokens[:-1], pointer).setdefault(tokens[-1], [])
+    if not isinstance(array, list):
+        raise ValueError(f"{pointer} is not an array")
+    return array
+
+
+def _object_at(document: object, tokens: list[str], pointer: str) -> dict[str, object]:
+    """The object `tokens` lead to, created (with the objects before it) when absent."""
     node = document
-    for token in tokens[:-1]:
+    for token in tokens:
         if not isinstance(node, dict):
             raise ValueError(f"{pointer} passes through a value that is not an object")
         node = node.setdefault(token, {})
     if not isinstance(node, dict):
         raise ValueError(f"{pointer} passes through a value that is not an object")
-    array = node.setdefault(tokens[-1], [])
-    if not isinstance(array, list):
-        raise ValueError(f"{pointer} is not an array")
-    return array
+    return node
+
+
+def _pointer_tokens(pointer: str) -> list[str]:
+    return [token.replace("~1", "/").replace("~0", "~") for token in pointer.split("/")[1:]]
 
 
 def _indent_of(text: str) -> str:

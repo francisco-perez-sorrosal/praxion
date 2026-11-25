@@ -1,4 +1,4 @@
-"""Unit tests for `_contract_obsidian.py`: the `obsidian` capability's rows.
+"""Unit tests for `_contract_obsidian.py`: the `obsidian` and `observability` capabilities' rows.
 
 The templates are read from this checkout, so the rows are judged against the very bytes Praxion
 ships. The classification tests read a scratch repository through the real snapshot reader,
@@ -30,9 +30,13 @@ PLUGIN_ROOT = next(
 )
 TOOL = Path(__file__).resolve().parent / "praxion-project"
 IGNORE_ROW = "obsidian-gitignore"
-LINK_SAFETY_ROW = "obsidian-link-safety"
+MARKDOWN_LINKS_ROW = "obsidian-link-safety-useMarkdownLinks"
+UPDATE_LINKS_ROW = "obsidian-link-safety-alwaysUpdateLinks"
+LINK_SAFETY_ROWS = {MARKDOWN_LINKS_ROW, UPDATE_LINKS_ROW}
 DENY_ROW = "obsidian-settings-deny"
-PLANNED_ROWS = {IGNORE_ROW, LINK_SAFETY_ROW, DENY_ROW}
+OPT_OUT_ROW = "observability-opt-out"
+PLANNED_ROWS = {IGNORE_ROW, *LINK_SAFETY_ROWS, DENY_ROW}
+LINK_SAFETY = {"useMarkdownLinks": True, "alwaysUpdateLinks": False}
 EXTERNAL_ROWS = {"obsidian-claude-cli", "obsidian-skills-plugin"}
 WITH_OBSIDIAN = Answers(
     surface.Mode.FULL,
@@ -64,13 +68,41 @@ def test_the_ignore_block_keeps_the_heading_an_earlier_onboarding_wrote_for_the_
     assert row.placements == frozenset({surface.Placement.IN_REPO})
 
 
-def test_the_link_safety_file_is_a_whole_file_pinning_both_link_keys_from_a_template_that_exists():
-    row = rows_by_id()[LINK_SAFETY_ROW]
+def test_each_link_safety_key_of_the_template_is_a_setting_row_of_its_own_in_the_vault_config():
+    rows = rows_by_id()
+    template = (PLUGIN_ROOT / obsidian.LINK_SAFETY_TEMPLATE).read_text(encoding="utf-8")
 
-    assert isinstance(row.policy, surface.CreateIfAbsent)
-    assert row.policy.path == ".obsidian/app.json"
-    template = (PLUGIN_ROOT / row.policy.template).read_text(encoding="utf-8")
-    assert json.loads(template) == {"useMarkdownLinks": True, "alwaysUpdateLinks": False}
+    assert json.loads(template) == LINK_SAFETY
+    assert {
+        (
+            rows[surface_id].policy.path,
+            rows[surface_id].policy.pointer,
+            rows[surface_id].policy.value,
+        )
+        for surface_id in LINK_SAFETY_ROWS
+    } == {(".obsidian/app.json", f"/{key}", value) for key, value in LINK_SAFETY.items()}
+
+
+def test_the_observability_opt_out_sets_the_disable_key_only_while_the_capability_is_not_chosen():
+    (row,) = obsidian.observability_surfaces()
+    contract = load_contract(PLUGIN_ROOT)
+    with_observability = Answers(
+        surface.Mode.FULL,
+        surface.Placement.IN_REPO,
+        frozenset({surface.Capability.CORE, surface.Capability.OBSERVABILITY}),
+    )
+
+    assert row.policy == surface.JsonSetting(
+        ".claude/settings.json", "/env/PRAXION_DISABLE_OBSERVABILITY", "1"
+    )
+    assert (row.capability, row.when) == (
+        surface.Capability.OBSERVABILITY,
+        surface.Condition.NOT_CHOSEN,
+    )
+    assert OPT_OUT_ROW in {spec.id for spec in contract.select(WITHOUT_OBSIDIAN, Profile.MANAGED)}
+    assert OPT_OUT_ROW not in {
+        spec.id for spec in contract.select(with_observability, Profile.MANAGED)
+    }
 
 
 def test_the_deny_row_names_every_dangerous_subcommand_in_the_settings_deny_list():
@@ -137,9 +169,8 @@ def obsidian_states(root: Path) -> dict[str, str]:
 
 
 def install_baselines(root: Path) -> None:
-    link_safety = rows_by_id()[LINK_SAFETY_ROW].policy
     (root / ".obsidian").mkdir()
-    (root / link_safety.path).write_bytes((PLUGIN_ROOT / link_safety.template).read_bytes())
+    (root / ".obsidian/app.json").write_text(json.dumps({"theme": "dark", **LINK_SAFETY}))
     (root / ".gitignore").write_bytes((PLUGIN_ROOT / obsidian.IGNORE_TEMPLATE).read_bytes())
     (root / ".claude").mkdir()
     (root / ".claude/settings.json").write_bytes(
@@ -157,11 +188,13 @@ def test_a_project_holding_every_baseline_reads_every_planned_row_ok(project):
     assert set(obsidian_states(project).values()) == {"Ok"}
 
 
-def test_a_vault_the_user_configured_reads_foreign(project):
+def test_a_vault_key_the_user_set_otherwise_reads_foreign_and_a_missing_one_absent(project):
     (project / ".obsidian").mkdir()
     (project / ".obsidian/app.json").write_text(USERS_VAULT_CONFIG)
 
-    assert obsidian_states(project)[LINK_SAFETY_ROW] == "Foreign"
+    states = obsidian_states(project)
+
+    assert (states[MARKDOWN_LINKS_ROW], states[UPDATE_LINKS_ROW]) == ("Foreign", "Absent")
 
 
 def test_a_settings_file_missing_one_deny_entry_reads_the_row_stale(project):
@@ -181,23 +214,32 @@ def test_applying_writes_every_planned_surface_and_status_reads_them_current(pro
     run(project, "apply", "--with", "obsidian")
     status_code, out = run(project, "status", "--json")
 
-    assert json.loads((project / ".obsidian/app.json").read_text()) == {
-        "useMarkdownLinks": True,
-        "alwaysUpdateLinks": False,
-    }
+    assert json.loads((project / ".obsidian/app.json").read_text()) == LINK_SAFETY
     states = {s["id"]: s["state"] for s in json.loads(out)["surfaces"]}
     assert {states[surface_id] for surface_id in PLANNED_ROWS} == {"ok"}
     assert status_code == 0, out
 
 
-def test_applying_leaves_a_vault_the_user_configured_as_it_was(project):
+def test_applying_adds_the_missing_key_to_a_configured_vault_and_keeps_the_users_own(project):
     (project / ".obsidian").mkdir()
     (project / ".obsidian/app.json").write_text(USERS_VAULT_CONFIG)
 
     run(project, "apply", "--with", "obsidian")
 
-    assert (project / ".obsidian/app.json").read_text() == USERS_VAULT_CONFIG
-    assert obsidian_states(project)[LINK_SAFETY_ROW] == "Foreign"
+    assert (project / ".obsidian/app.json").read_text() == (
+        '{\n  "theme": "obsidian",\n  "useMarkdownLinks": false,\n  "alwaysUpdateLinks": false\n}\n'
+    )
+    assert obsidian_states(project)[MARKDOWN_LINKS_ROW] == "Foreign"
+
+
+def test_applying_without_observability_writes_the_opt_out_beside_the_users_settings(project):
+    (project / ".claude").mkdir()
+    (project / ".claude/settings.json").write_text('{"env": {"FOO": "bar"}}\n')
+
+    run(project, "apply", "--without", "observability")
+
+    settings = json.loads((project / ".claude/settings.json").read_text())
+    assert settings["env"] == {"FOO": "bar", "PRAXION_DISABLE_OBSERVABILITY": "1"}
 
 
 def test_the_deny_entries_join_the_permissions_the_project_already_holds(project):

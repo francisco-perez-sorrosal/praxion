@@ -35,12 +35,14 @@ from _project_snapshot import (
     block_digest,
     bytes_digest,
     declared_region,
+    setting_digest,
     text_digest,
 )
 from _project_surface import (
     CreateIfAbsent,
     GitConfig,
     HookSlot,
+    JsonSetting,
     ManagedBlock,
     ManagedHeader,
     Seed,
@@ -138,6 +140,8 @@ def _render_of(
         return Render(digest, past.hooks.get(policy.name, frozenset()))
     if isinstance(policy, GitConfig):
         return Render(_merge_driver_value(policy, hooks_directory))
+    if isinstance(policy, JsonSetting):
+        return Render(setting_digest(policy.value))
     return None
 
 

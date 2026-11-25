@@ -24,6 +24,9 @@ FILE_POLICIES: dict[str, Callable[[str], Any]] = {
     "json-entries": lambda path: surface.JsonEntries(
         path, "/permissions/allow", ("Edit(.ai-work/**)",), ("Write(.ai-work/**)",)
     ),
+    "json-setting": lambda path: surface.JsonSetting(
+        path, "/env/PRAXION_DISABLE_OBSERVABILITY", "1"
+    ),
     "link": lambda path: surface.Link(path, "../sidecar/.ai-state"),
 }
 
@@ -149,6 +152,24 @@ def test_a_path_not_relative_or_outside_the_repository_is_rejected(
             lambda: surface.Link(".ai-state", ""), ValueError, "target", id="blank-target"
         ),
         pytest.param(lambda: surface.External(" "), ValueError, "installer", id="blank-installer"),
+        pytest.param(
+            lambda: surface.External("install.sh", uninstaller=" "),
+            ValueError,
+            "uninstaller",
+            id="blank-uninstaller",
+        ),
+        pytest.param(
+            lambda: surface.External("install.sh", check=""), ValueError, "check", id="blank-check"
+        ),
+        pytest.param(
+            lambda: surface.JsonSetting("a.json", "/", True), ValueError, "names a key", id="root"
+        ),
+        pytest.param(
+            lambda: surface.JsonSetting("a.json", "/k", ["x"]),  # type: ignore[arg-type]
+            TypeError,
+            "scalar",
+            id="non-scalar-setting",
+        ),
         pytest.param(lambda: surface.Remote(""), ValueError, "kind", id="blank-kind"),
     ],
 )
@@ -181,6 +202,19 @@ def test_a_json_pointer_must_start_at_the_document_root() -> None:
         surface.JsonEntries(".claude/settings.json", "permissions/allow", ("A",), ())
 
 
+def test_core_cannot_be_the_capability_a_row_waits_to_be_absent() -> None:
+    with pytest.raises(ValueError, match="core is always chosen"):
+        surface.SurfaceSpec(
+            id="opt-out",
+            scope=surface.Scope.COMMITTED,
+            klass=surface.Klass.MACHINERY,
+            policy=FILE_POLICIES["json-setting"](".claude/settings.json"),
+            since="0.70.0",
+            changed_in="0.70.0",
+            when=surface.Condition.NOT_CHOSEN,
+        )
+
+
 def test_a_hook_slot_is_a_bare_hook_name() -> None:
     assert surface.HookSlot("pre-commit").name == "pre-commit"
     with pytest.raises(ValueError, match="hook"):
@@ -196,6 +230,7 @@ def test_a_hook_slot_is_a_bare_hook_name() -> None:
         (FILE_POLICIES["seed"]("L.md"), frozenset({"ok", "absent"})),
         (FILE_POLICIES["ensure-lines"](".gitignore"), NEVER_MODIFIED),
         (FILE_POLICIES["json-entries"]("s.json"), NEVER_MODIFIED),
+        (FILE_POLICIES["json-setting"]("s.json"), EVERY_STATE),
         (surface.HookSlot("pre-commit"), NEVER_MODIFIED),
         (surface.HookBlock("pre-commit", "arch"), NEVER_MODIFIED),
         (
@@ -350,7 +385,10 @@ def test_the_vocabularies_have_their_wire_spellings() -> None:
         "aac",
         "ml",
         "obsidian",
+        "codex",
+        "cursor",
     ]
+    assert [condition.value for condition in surface.Condition] == ["chosen", "not-chosen"]
 
 
 def test_the_module_imports_only_the_standard_library() -> None:

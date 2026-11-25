@@ -14,16 +14,18 @@ missing checker silently. The block takes the place of the fragment `precommit-b
 which stays as it is: `reconcile_aac_surfaces.py` still repairs the copy a project onboarded
 before the composed gate holds, by comparing it with that fragment.
 
-Surfaces of the capability that are no row here, each for a reason a row cannot say:
+Surfaces of the capability that are no row at all, each for a reason a row cannot say:
 
 - The fence example appended to the architecture document is an edit inside a file a model
   writes per project, made only while that file holds no fence yet.
+Other surfaces of the capability:
+
 - The diagram kit (the style kit and example model, the regeneration command with the modules it
-  imports, the workflow that checks drift) installs only beside no other `*.c4` model, as one
-  set, and the workflow takes the project's diagrams directory and Python lower bound. A row
-  names one fixed path and one fixed template: it would lay a second style kit beside a model
-  kept elsewhere, and would write a workflow with its markers unfilled. `install_diagram_kit.py`
-  keeps installing it, and keeps judging each of those predicates.
+  imports) and the workflow that checks drift are `External` rows owned by
+  `install_diagram_kit.py` (dec-441). The kit installs only beside no other `*.c4` model, as one
+  set, and the workflow takes the project's diagrams directory and Python lower bound, so no
+  fixed-path row can say what the installer judges. Its dry run is the check, and it has no
+  uninstall. The workflow lives in the project's own CI, so it is in-repo only.
 - The empty `fitness/tests/__init__.py` has no template to copy, and the suite collects without it.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
@@ -34,10 +36,24 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from _contract_machinery import PRE_COMMIT_HOOK_NAME
-from _project_surface import Capability, HookBlock, Klass, Scope, Seed, SurfaceSpec
+from _project_surface import (
+    EVERY_PLACEMENT,
+    PROJECT,
+    Capability,
+    External,
+    HookBlock,
+    Klass,
+    Placement,
+    Policy,
+    Scope,
+    Seed,
+    SurfaceSpec,
+)
 
 AAC_TEMPLATES = "claude/aac-templates"
 RELEASE = "0.70.0"
+DIAGRAM_KIT_INSTALL = f"python3 scripts/install_diagram_kit.py --project-root {PROJECT}"
+DIAGRAM_KIT = External(installer=DIAGRAM_KIT_INSTALL, check=f"{DIAGRAM_KIT_INSTALL} --dry-run")
 
 # (id, path in the project, template under `AAC_TEMPLATES`)
 FITNESS_FILES = (
@@ -84,7 +100,15 @@ def aac_surfaces() -> tuple[SurfaceSpec, ...]:
         Scope.LOCAL,
         Klass.MACHINERY,
     )
-    return (*files, gate)
+    kit = _row("aac-diagram-kit", DIAGRAM_KIT, Scope.COMMITTED, Klass.ASSET)
+    workflow = _row(
+        "aac-architecture-workflow",
+        DIAGRAM_KIT,
+        Scope.COMMITTED,
+        Klass.MACHINERY,
+        placements=frozenset({Placement.IN_REPO}),
+    )
+    return (*files, gate, kit, workflow)
 
 
 def commit_gate_blocks() -> Mapping[str, str]:
@@ -92,7 +116,14 @@ def commit_gate_blocks() -> Mapping[str, str]:
     return {Capability.AAC.value: _GOLDEN_RULE_BLOCK}
 
 
-def _row(surface_id: str, policy: Seed | HookBlock, scope: Scope, klass: Klass) -> SurfaceSpec:
+def _row(
+    surface_id: str,
+    policy: Policy,
+    scope: Scope,
+    klass: Klass,
+    *,
+    placements: frozenset[Placement] = EVERY_PLACEMENT,
+) -> SurfaceSpec:
     return SurfaceSpec(
         id=surface_id,
         scope=scope,
@@ -101,4 +132,5 @@ def _row(surface_id: str, policy: Seed | HookBlock, scope: Scope, klass: Klass) 
         since=RELEASE,
         changed_in=RELEASE,
         capability=Capability.AAC,
+        placements=placements,
     )

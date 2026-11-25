@@ -7,7 +7,8 @@ exactly once:
 
 - the stamp, parsed (`StampReading`, or `None` for a project Praxion never touched);
 - one `Reading` per contract row that lives in a file, a git setting or a link: the hash of the
-  bytes or of the declared region, or which of the row's own elements are present;
+  bytes, of the declared region or of the JSON value at a row's pointer, or which of the row's
+  own elements are present;
 - the hook slots with their markers (`core.hooksPath`, what the slot holds, its hash, the
   capability blocks marked in it, the `.pre-praxion` sibling);
 - the tracked paths with uncommitted changes;
@@ -16,7 +17,8 @@ exactly once:
 
 The readings state what was found and never judge it: `Content` carries a digest, and whether
 that digest is the current render, a past one or the user's own is the classifier's call. The
-digest helpers (`bytes_digest`, `block_digest`, `declared_region`, `text_digest`) are public so
+digest helpers (`bytes_digest`, `block_digest`, `declared_region`, `text_digest`,
+`setting_digest`) are public so
 the classifier hashes a template the way a live file was hashed here.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
@@ -59,6 +61,7 @@ from _project_surface import (
     HookBlock,
     HookSlot,
     JsonEntries,
+    JsonSetting,
     Link,
     ManagedBlock,
     ManagedHeader,
@@ -378,6 +381,8 @@ def _read_surface(root: Path, policy: Policy) -> Reading | None:
         )
     if isinstance(policy, JsonEntries):
         return _from_bytes(root / policy.path, lambda data: _entries_reading(data, policy))
+    if isinstance(policy, JsonSetting):
+        return _from_bytes(root / policy.path, lambda data: _setting_reading(data, policy.pointer))
     if isinstance(policy, GitConfig):
         return _read_config(root, policy.key)
     if isinstance(policy, Link):
@@ -430,6 +435,11 @@ def _entries_reading(data: bytes, policy: JsonEntries) -> Reading:
         if json_value_at(text, setting.pointer) == setting.value
     }
     return Elements(frozenset(present))
+
+
+def _setting_reading(data: bytes, pointer: str) -> Reading:
+    found, value = json_lookup(data.decode("utf-8"), pointer)
+    return Content(setting_digest(value)) if found else RegionAbsent()
 
 
 def _read_link(path: Path) -> Reading:
@@ -485,16 +495,28 @@ def present_lines(text: str, wanted: Iterable[str]) -> frozenset[str]:
     return frozenset(line for line in wanted if line.strip() in found)
 
 
+def setting_digest(value: object) -> str:
+    """The hash of a JSON value, the same for every layout of the document that holds it."""
+    return text_digest(json.dumps(value, sort_keys=True, separators=(",", ":")))
+
+
 def json_value_at(text: str, pointer: str) -> object:
     """The value at the RFC 6901 `pointer`, `None` when the document has no such key. A
     document that is not JSON raises `ValueError`."""
+    return json_lookup(text, pointer)[1]
+
+
+def json_lookup(text: str, pointer: str) -> tuple[bool, object]:
+    """Whether the document has the RFC 6901 `pointer`, and the value there (`None` when it has
+    not), so a key holding `null` is told from a missing one. A document that is not JSON
+    raises `ValueError`."""
     node: object = json.loads(text)
     for token in pointer.split("/")[1:]:
         key = token.replace("~1", "/").replace("~0", "~")
         if not isinstance(node, dict) or key not in node:
-            return None
+            return False, None
         node = node[key]
-    return node
+    return True, node
 
 
 def json_array_at(text: str, pointer: str) -> list[str]:

@@ -4,6 +4,7 @@ names it and the digest that proves the version honest.
 `load_contract(plugin_root)` gathers the rows from the `_contract_*` modules and the template
 bytes they name, once, and returns a `Contract`. Everything on a `Contract` is pure: `select`
 picks the rows one project's answers and stacks call for, `digest` is a value computed at load.
+A row applies while its capability is chosen, or, when its `when` says so, while it is not.
 A row named in `stack_conditions` belongs to some stacks only and is selected for a project with
 one of them. The caller reads the project's stacks once and binds them with `for_stacks`, so every
 reader of that one value (the classifier, the planner, the writers) selects alike.
@@ -34,18 +35,19 @@ import _contract_tests
 from _contract_aac import aac_surfaces
 from _contract_aac import commit_gate_blocks as aac_gate_blocks
 from _contract_arch import ARCH_TEMPLATES, arch_surfaces, commit_gate_blocks
+from _contract_assistants import assistants_surfaces
 from _contract_blocks import block_surfaces
 from _contract_ci import ci_surfaces
 from _contract_core import core_surfaces
 from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
 from _contract_ml import ml_surfaces
-from _contract_obsidian import obsidian_surfaces
+from _contract_obsidian import observability_surfaces, obsidian_surfaces
 from _contract_quality import Stack, quality_surfaces
 from _contract_tests import tests_surfaces
 from _contract_version import CONTRACT_VERSION
 from _project_answers import Answers
 from _project_stamp import NOT_RECORDED, Profile, Stamp, SurfaceRecord, render_stamp
-from _project_surface import Capability, Mode, Placement, SurfaceSpec, _version_key
+from _project_surface import Capability, Condition, Mode, Placement, SurfaceSpec, _version_key
 
 # Rows that earlier releases managed and this one no longer does. A retired row keeps its policy
 # so an upgrade can remove what it installed once it is still in its baseline state, and so a
@@ -133,6 +135,8 @@ def load_contract(plugin_root: Path) -> Contract:
         *aac_surfaces(),
         *ml_surfaces(plugin_root),
         *obsidian_surfaces(plugin_root),
+        *observability_surfaces(),
+        *assistants_surfaces(),
     )
     conditions = {**_contract_quality.stack_conditions(), **_contract_tests.stack_conditions()}
     template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}
@@ -149,8 +153,9 @@ def load_contract(plugin_root: Path) -> Contract:
 
 
 def _applies(spec: SurfaceSpec, answers: Answers) -> bool:
+    chosen = spec.capability in answers.capabilities
     return (
-        spec.capability in answers.capabilities
+        chosen is (spec.when is Condition.CHOSEN)
         and answers.mode in spec.modes
         and answers.placement in spec.placements
     )
@@ -207,6 +212,7 @@ def _describe(spec: SurfaceSpec) -> dict[str, Any]:
         "capability": spec.capability.value,
         "modes": sorted(mode.value for mode in spec.modes),
         "placements": sorted(placement.value for placement in spec.placements),
+        "when": spec.when.value,
         "policy": {"kind": type(spec.policy).__name__, **asdict(spec.policy)},
     }
 

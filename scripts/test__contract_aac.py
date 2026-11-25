@@ -45,6 +45,7 @@ FITNESS_PATHS = {
     "aac-fitness-starter": "fitness/tests/test_starter.py",
 }
 GATE_ROW = "hook-pre-commit-aac"
+KIT_ROWS = {"aac-diagram-kit", "aac-architecture-workflow"}
 WITH_AAC = Answers(
     surface.Mode.FULL,
     surface.Placement.IN_REPO,
@@ -59,7 +60,7 @@ WITHOUT_AAC = Answers(
 
 
 def test_the_fitness_files_are_committed_seeds_copied_whole_from_templates_that_exist():
-    files = [spec for spec in aac.aac_surfaces() if spec.id != GATE_ROW]
+    files = [spec for spec in aac.aac_surfaces() if spec.id in FITNESS_PATHS]
 
     assert {spec.id: spec.policy.path for spec in files} == FITNESS_PATHS
     for spec in files:
@@ -85,7 +86,22 @@ def test_the_contract_selects_the_rows_only_for_a_project_that_chose_the_capabil
     chosen = {spec.id for spec in contract.select(WITH_AAC, Profile.MANAGED)}
     unchosen = {spec.id for spec in contract.select(WITHOUT_AAC, Profile.MANAGED)}
 
-    assert chosen - unchosen == {*FITNESS_PATHS, GATE_ROW}
+    assert chosen - unchosen == {*FITNESS_PATHS, GATE_ROW, *KIT_ROWS}
+
+
+def test_the_diagram_kit_and_its_workflow_are_installed_and_checked_by_the_kit_installer():
+    rows = {spec.id: spec for spec in aac.aac_surfaces() if spec.id in KIT_ROWS}
+    sidecar = Answers(surface.Mode.FULL, surface.Placement.SIDECAR, WITH_AAC.capabilities)
+    selected = {spec.id for spec in load_contract(PLUGIN_ROOT).select(sidecar, Profile.MANAGED)}
+
+    assert {spec.policy for spec in rows.values()} == {
+        surface.External(
+            installer="python3 scripts/install_diagram_kit.py --project-root {project}",
+            check="python3 scripts/install_diagram_kit.py --project-root {project} --dry-run",
+        )
+    }
+    assert (PLUGIN_ROOT / "scripts/install_diagram_kit.py").is_file()
+    assert KIT_ROWS & selected == {"aac-diagram-kit"}
 
 
 def test_no_row_names_a_release_the_contract_has_not_reached():
@@ -133,7 +149,7 @@ def test_a_project_holding_none_of_the_files_reads_every_fitness_row_absent(proj
 
 def test_a_project_holding_every_baseline_reads_every_fitness_row_ok(project):
     for spec in aac.aac_surfaces():
-        if spec.id == GATE_ROW:
+        if spec.id not in FITNESS_PATHS:
             continue
         target = project / spec.policy.path
         target.parent.mkdir(parents=True, exist_ok=True)

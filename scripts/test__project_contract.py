@@ -151,9 +151,37 @@ def test_the_obsidian_capability_selects_its_block_and_its_planned_surfaces_only
     assert {
         "claude-md-obsidian-integration",
         "obsidian-gitignore",
-        "obsidian-link-safety",
+        "obsidian-link-safety-useMarkdownLinks",
         "obsidian-settings-deny",
     } <= with_obsidian - without
+
+
+def test_a_row_waiting_for_its_capability_to_be_absent_applies_exactly_while_it_is_not_chosen() -> (
+    None
+):
+    opt_out = dataclasses.replace(
+        a_seed("opt-out"),
+        capability=surface.Capability.ML,
+        when=surface.Condition.NOT_CHOSEN,
+    )
+    contract = contract_module.Contract(CONTRACT_VERSION, (opt_out,), (), "digest")
+
+    assert selected_ids(contract, answers()) == {"opt-out"}
+    assert (
+        selected_ids(contract, answers(capabilities=CORE_ONLY | {surface.Capability.ML})) == set()
+    )
+
+
+def test_the_codex_and_cursor_rows_are_selected_only_for_the_assistant_chosen(
+    contract: contract_module.Contract,
+) -> None:
+    without = selected_ids(contract, answers())
+    with_codex = selected_ids(
+        contract, answers(capabilities=CORE_ONLY | {surface.Capability.CODEX})
+    )
+
+    assert with_codex - without == {"codex"}
+    assert {"codex", "cursor"}.isdisjoint(without)
 
 
 def test_the_quality_capability_selects_the_universal_editor_baseline_only_when_chosen(
@@ -218,6 +246,16 @@ def test_the_digest_changes_with_a_policys_element_set() -> None:
         return (dataclasses.replace(a_seed("one"), policy=policy),)
 
     assert digest_of(surfaces=lines("a")) != digest_of(surfaces=lines("a", "b"))
+
+
+def test_the_digest_changes_with_the_condition_a_row_waits_for() -> None:
+    waiting = dataclasses.replace(
+        a_seed("one"), capability=surface.Capability.ML, when=surface.Condition.NOT_CHOSEN
+    )
+
+    assert digest_of(surfaces=(waiting,)) != digest_of(
+        surfaces=(dataclasses.replace(waiting, when=surface.Condition.CHOSEN),)
+    )
 
 
 def test_the_digest_ignores_row_order_and_the_versions_a_row_names() -> None:

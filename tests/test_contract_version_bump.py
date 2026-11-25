@@ -24,7 +24,7 @@ from _contract_version import CONTRACT_VERSION  # noqa: E402
 from _project_contract import load_contract  # noqa: E402
 
 PINNED_VERSION = "0.70.0"
-PINNED_DIGEST = "a8c3d0c63b720d226263a3e84320e0a1ae53b086127773236e0f5e03d958e50e"
+PINNED_DIGEST = "bed3a294ef3f2cb92c35754d4935209e839b86b3ec8170a8fda7eccbe2317ac6"
 
 # A row's `since` and `changed_in` are facts about the past. Naming the moving current version
 # there would make a row silently claim the next release at the next bump.

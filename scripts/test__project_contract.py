@@ -131,7 +131,12 @@ def test_a_capability_selects_its_rows_only_when_the_project_chose_it(
         contract, answers(capabilities=CORE_ONLY | {surface.Capability.TESTS})
     )
 
-    assert with_tests - without == {"claude-md-testing"}
+    assert with_tests - without == {
+        "claude-md-testing",
+        "tests-acceptance-readme",
+        "tests-e2e-readme",
+        "tests-declared-deps",
+    }
 
 
 def test_selecting_for_a_profile_with_no_rows_defined_refuses() -> None:

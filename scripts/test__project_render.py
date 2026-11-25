@@ -1,0 +1,544 @@
+"""Unit tests for `_project_render.py`: golden text and JSON from values built in memory. The
+renderer reads no file and runs no git, so nothing here touches the world.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from _exit_contract import (
+    EXIT_ACTIONABLE,
+    EXIT_ENVIRONMENT,
+    EXIT_OK,
+    EXIT_REFUSED,
+    EXIT_USAGE,
+)
+from _project_answers import Answers
+from _project_plan import PLUGIN_UPDATE, ActionVerb, PlanRefused
+from _project_render import (
+    ClonePiece,
+    PieceStatus,
+    PlanReport,
+    PlanRow,
+    Problem,
+    ProjectInfo,
+    ProjectKind,
+    StatusReport,
+    StatusRow,
+    SurfaceRow,
+    ToolInfo,
+    Verdict,
+    error_json,
+    first_steps,
+    outcome_of,
+    plan_json,
+    render_plan,
+    render_refusal,
+    render_status,
+    status_json,
+)
+from _project_surface import (
+    Absent,
+    Capability,
+    Decision,
+    Foreign,
+    Klass,
+    Mode,
+    Modified,
+    Ok,
+    Placement,
+    Scope,
+    Stale,
+    Unchecked,
+)
+
+TOOL = ToolInfo("0.72.0", "0.70.0", "/plug/scripts/praxion-project", "plugin")
+PROJECT = ProjectInfo(
+    root="/home/me/my-app",
+    checkout="/home/me/my-app",
+    name="my-app",
+    kind=ProjectKind.MANAGED,
+    origin="github.com/acme/my-app",
+    registered=True,
+)
+ANSWERS = Answers(Mode.FULL, Placement.IN_REPO, frozenset({Capability.CORE, Capability.ARCH}))
+
+
+def surface(
+    surface_id: str,
+    path: str,
+    *,
+    label: str = "",
+    capability: Capability = Capability.CORE,
+    scope: Scope = Scope.COMMITTED,
+) -> SurfaceRow:
+    return SurfaceRow(surface_id, path, label, capability, scope, Klass.MACHINERY)
+
+
+def status_row(row: SurfaceRow, state, changed_in: str = "0.68.0") -> StatusRow:
+    return StatusRow(row, state, changed_in)
+
+
+PRINCIPLES = surface("principles", ".ai-state/principles.yaml")
+COMMIT_GATE = surface("hook:pre-commit", ".git/hooks/pre-commit", scope=Scope.LOCAL)
+PROCESS_BLOCK = surface("claude-md:process", "CLAUDE.md", label='"Praxion Process" block')
+CI_FILE = surface("ci-autofix", ".github/workflows/ci-autofix.yml", capability=Capability.CI)
+EDITORCONFIG = surface("editorconfig", ".editorconfig", capability=Capability.QUALITY)
+ALL_CLONE_PIECES_OK = (ClonePiece("commit gate", PieceStatus.OK),)
+
+
+def report(*rows: StatusRow, recorded: str | None = "0.70.0", **overrides) -> StatusReport:
+    fields = {
+        "project": PROJECT,
+        "answers": ANSWERS,
+        "recorded": recorded,
+        "current": "0.70.0",
+        "rows": rows,
+        "clone": ALL_CLONE_PIECES_OK,
+        "home": "/home/me",
+    }
+    return StatusReport(**{**fields, **overrides})
+
+
+def a_current_report(count: int = 3) -> StatusReport:
+    rows = tuple(status_row(surface(f"s{n}", f"file{n}.md"), Ok()) for n in range(count))
+    return report(*rows)
+
+
+# --- status text ---------------------------------------------------------------------------
+
+
+def test_status_names_every_kind_of_work_in_its_group_and_ends_with_verdict_and_fix():
+    behind = report(
+        status_row(PRINCIPLES, Absent()),
+        status_row(COMMIT_GATE, Absent()),
+        status_row(PROCESS_BLOCK, Stale(), "0.68.0"),
+        status_row(CI_FILE, Modified(Decision.PENDING)),
+        status_row(EDITORCONFIG, Foreign("not Praxion's")),
+        status_row(surface("ok", "x.md"), Ok()),
+        recorded="0.66.0",
+    )
+
+    assert render_status(behind, TOOL) == (
+        "my-app — full · in-repo\n"
+        "\n"
+        "  Project        ~/my-app  (origin github.com/acme/my-app)\n"
+        "  Checkout       ~/my-app  (main checkout)\n"
+        "  Capabilities   core, arch\n"
+        "  Contract       0.66.0 here · 0.70.0 current  (plugin 0.72.0, marketplace)\n"
+        "  This clone     commit gate ok\n"
+        "\n"
+        "  Missing        .ai-state/principles.yaml          core\n"
+        "                 .git/hooks/pre-commit              core · local\n"
+        '  Out of date    CLAUDE.md "Praxion Process" block  core · changed in 0.68.0\n'
+        "  Changed by you .github/workflows/ci-autofix.yml   "
+        "ci · Praxion's changed too — decide\n"
+        "  Not Praxion's  .editorconfig                      quality · yours, left as is\n"
+        "  Current        1 surface\n"
+        "\n"
+        "Behind: 2 missing, 1 out of date, 1 decision pending.\n"
+        "Fix: praxion-project upgrade   (in a session: /praxion:upgrade-project)\n"
+    )
+
+
+def test_a_report_with_every_surface_current_says_current_and_prints_no_fix():
+    text = render_status(a_current_report(), TOOL)
+
+    assert text.endswith("  Current        3 surfaces\n\nCurrent.\n")
+
+
+def test_kept_surfaces_count_toward_current_and_are_named_in_the_verdict():
+    kept = report(
+        status_row(CI_FILE, Modified(Decision.KEPT)),
+        status_row(surface("ok", "x.md"), Ok()),
+    )
+
+    assert report_verdict_line(render_status(kept, TOOL)) == (
+        "Current. (1 surface you changed is kept.)"
+    )
+    assert kept.exit_status == EXIT_OK
+
+
+def report_verdict_line(text: str) -> str:
+    return text.rstrip("\n").splitlines()[-1]
+
+
+def test_a_project_praxion_has_not_set_up_says_so_and_names_both_onboarding_entries():
+    unmanaged = report(answers=None, recorded=None, clone=None)
+
+    assert render_status(unmanaged, TOOL) == (
+        "my-app — not set up\n"
+        "\n"
+        "Not set up: Praxion has not been applied here.\n"
+        "Fix: praxion-project apply   (in a session: /praxion:onboard-project)\n"
+    )
+    assert unmanaged.exit_status == EXIT_ACTIONABLE
+
+
+@pytest.mark.parametrize(
+    "state",
+    [Absent(), Stale(), Modified(Decision.PENDING), Unchecked("could not read: permission denied")],
+)
+def test_no_surface_that_needs_a_person_ever_reads_current_or_up_to_date(state):
+    needing_attention = report(status_row(PRINCIPLES, state), status_row(CI_FILE, Ok()))
+    text = render_status(needing_attention, TOOL).lower()
+
+    assert needing_attention.verdict is not Verdict.CURRENT
+    assert needing_attention.exit_status == EXIT_ACTIONABLE
+    assert "up to date" not in text
+    assert "fully onboarded" not in text
+    assert not text.rstrip("\n").endswith("current.")
+
+
+def test_an_unchecked_surface_is_listed_with_its_reason_and_blocks_current():
+    unchecked = report(
+        status_row(COMMIT_GATE, Unchecked("could not read: permission denied")),
+        status_row(surface("ok", "x.md"), Ok()),
+    )
+
+    text = render_status(unchecked, TOOL)
+
+    assert (
+        "  Not checked    .git/hooks/pre-commit  core · local · could not read: permission denied"
+        in text
+    )
+    assert (
+        "Not checked: 1 surface could not be inspected (could not read: permission denied).\n"
+        in text
+    )
+    assert text.endswith("Fix: resolve the reason above, then: praxion-project status\n")
+
+
+def test_missing_local_machinery_alone_is_local_missing_and_says_which_pieces():
+    local = report(
+        status_row(COMMIT_GATE, Absent()),
+        clone=(
+            ClonePiece("commit gate", PieceStatus.MISSING),
+            ClonePiece("merge driver", PieceStatus.OK),
+        ),
+    )
+
+    text = render_status(local, TOOL)
+
+    assert local.verdict is Verdict.LOCAL_MISSING
+    assert "This clone is missing Praxion's commit gate.\n" in text
+    assert text.endswith("(changes no committed file; in a session: /praxion:onboard-project)\n")
+
+
+def test_a_project_set_up_by_a_newer_plugin_is_ahead_and_names_the_plugin_update():
+    ahead = report(status_row(PRINCIPLES, Absent()), recorded="0.71.0")
+
+    text = render_status(ahead, TOOL)
+
+    assert ahead.problems[0] is Verdict.AHEAD
+    assert f"Fix: {PLUGIN_UPDATE}\n" in text
+    assert "Ahead: this project's setup is contract 0.71.0; the installed plugin is older" in text
+
+
+def test_committed_only_status_says_the_clone_was_not_checked():
+    text = render_status(report(status_row(PRINCIPLES, Ok()), clone=None), TOOL)
+
+    assert "  This clone     not checked (--committed-only)\n" in text
+
+
+def test_a_project_with_no_recorded_contract_is_behind_and_says_none_recorded():
+    legacy = report(status_row(PRINCIPLES, Absent()), recorded=None)
+
+    text = render_status(legacy, TOOL)
+
+    assert legacy.verdict is Verdict.BEHIND
+    assert "none recorded · 0.70.0 current" in text
+
+
+# --- status JSON ---------------------------------------------------------------------------
+
+
+def test_status_json_is_one_object_whose_outcome_follows_the_exit_status():
+    needing = report(
+        status_row(PRINCIPLES, Absent()), status_row(CI_FILE, Modified(Decision.PENDING))
+    )
+
+    document = status_json(needing, TOOL)
+
+    assert json.loads(json.dumps(document)) == document
+    assert document["outcome"] == "actionable"
+    assert document["verdict"] == "incomplete"
+    assert document["problems"] == ["incomplete", "decision-pending"]
+    assert document["tool"]["version"] == "0.72.0"
+    assert document["answers"] == {
+        "mode": "full",
+        "capabilities": ["core", "arch"],
+        "placement": "in-repo",
+    }
+    assert document["counts"] == {"absent": 1, "modified": 1}
+    assert document["surfaces"][0] == {
+        "id": "principles",
+        "path": "/home/me/my-app/.ai-state/principles.yaml",
+        "label": "",
+        "capability": "core",
+        "scope": "committed",
+        "class": "machinery",
+        "state": "absent",
+        "changed_in": "0.68.0",
+    }
+    assert document["surfaces"][1]["decision"] == "pending"
+    assert document["next"] == ["praxion-project apply"]
+
+
+def test_status_json_of_a_current_project_is_ok_and_has_nothing_next():
+    document = status_json(a_current_report(), TOOL)
+
+    assert (document["outcome"], document["verdict"], document["next"]) == ("ok", "current", [])
+
+
+def test_status_json_omits_answers_for_a_project_that_is_not_set_up():
+    document = status_json(report(answers=None, recorded=None), TOOL)
+
+    assert "answers" not in document
+    assert document["verdict"] == "not-set-up"
+
+
+def test_outcome_words_mirror_the_five_exit_statuses():
+    statuses = (EXIT_OK, EXIT_ACTIONABLE, EXIT_USAGE, EXIT_REFUSED, EXIT_ENVIRONMENT)
+
+    assert [outcome_of(status) for status in statuses] == [
+        "ok",
+        "actionable",
+        "usage",
+        "refused",
+        "environment",
+    ]
+
+
+# --- plan text and JSON --------------------------------------------------------------------
+
+
+def plan_report(*rows: PlanRow, **overrides) -> PlanReport:
+    fields = {
+        "project": PROJECT,
+        "answers": ANSWERS,
+        "recorded": "0.66.0",
+        "current": "0.70.0",
+        "rows": rows,
+        "ok_count": 21,
+        "digest": "sha256:" + "ab" * 32,
+    }
+    return PlanReport(**{**fields, **overrides})
+
+
+def test_plan_lists_each_group_with_its_count_and_ends_with_the_command_to_run():
+    plan = plan_report(
+        PlanRow(PRINCIPLES, ActionVerb.ADD),
+        PlanRow(COMMIT_GATE, ActionVerb.ADD),
+        PlanRow(PROCESS_BLOCK, ActionVerb.UPDATE),
+        PlanRow(CI_FILE, ActionVerb.KEEP),
+        PlanRow(EDITORCONFIG, ActionVerb.UNTOUCHED),
+        run_next="upgrade",
+    )
+
+    assert render_plan(plan) == (
+        "my-app — full · in-repo · contract 0.66.0 → 0.70.0\n"
+        "\n"
+        "Add (2)\n"
+        "  .ai-state/principles.yaml          not there yet\n"
+        "  .git/hooks/pre-commit              not there yet · local\n"
+        "Update (1)\n"
+        '  CLAUDE.md "Praxion Process" block  replaced with the 0.70.0 text\n'
+        "You changed it — kept (1)\n"
+        "  .github/workflows/ci-autofix.yml   Praxion's changed too — see: "
+        "praxion-project plan --diff .github/workflows/ci-autofix.yml\n"
+        "Not Praxion's — untouched (1)\n"
+        "  .editorconfig                      yours; Praxion's baseline is not installed "
+        "over it\n"
+        "Up to date: 21 surfaces.\n"
+        "\n"
+        "2 to add · 1 to update · nothing is committed or staged.\n"
+        "Run: praxion-project upgrade\n"
+    )
+    assert plan.exit_status == EXIT_ACTIONABLE
+
+
+def test_an_empty_plan_says_up_to_date_with_the_contract_and_exits_zero():
+    plan = plan_report(ok_count=0, recorded="0.70.0")
+
+    assert render_plan(plan) == (
+        "my-app — full · in-repo · contract 0.70.0\n"
+        "\n"
+        "Up to date: nothing to change (contract 0.70.0).\n"
+    )
+    assert plan.exit_status == EXIT_OK
+
+
+def test_a_plan_with_only_a_pending_decision_never_claims_nothing_is_left():
+    plan = plan_report(PlanRow(CI_FILE, ActionVerb.KEEP), ok_count=0)
+
+    text = render_plan(plan)
+
+    assert "Up to date: nothing to change" not in text
+    assert text.endswith(
+        "Nothing to change; 1 decision pending: "
+        "praxion-project plan --diff .github/workflows/ci-autofix.yml, then --take or --keep\n"
+    )
+
+
+def test_a_new_setup_and_a_capability_change_show_in_the_plan_header():
+    new = plan_report(
+        PlanRow(PRINCIPLES, ActionVerb.ADD),
+        recorded=None,
+        new_setup=True,
+        added=(Capability.AAC,),
+        removed=(Capability.OBSIDIAN,),
+        ok_count=0,
+    )
+    unrecorded = plan_report(PlanRow(PRINCIPLES, ActionVerb.ADD), recorded=None, ok_count=0)
+
+    assert render_plan(new).splitlines()[0] == (
+        "my-app — new setup: full · in-repo · contract 0.70.0 · capabilities +aac -obsidian"
+    )
+    assert render_plan(unrecorded).splitlines()[0] == (
+        "my-app — full · in-repo · contract not recorded → 0.70.0"
+    )
+
+
+def test_plan_json_carries_the_digest_actions_counts_and_the_run_command():
+    plan = plan_report(PlanRow(PRINCIPLES, ActionVerb.ADD), PlanRow(COMMIT_GATE, ActionVerb.ADD))
+
+    document = plan_json(plan, TOOL)
+
+    assert document["verb"] == "plan"
+    assert document["outcome"] == "actionable"
+    assert document["dry_run"] is True
+    assert document["digest"] == "sha256:" + "ab" * 32
+    assert document["counts"] == {"add": 2, "ok": 21}
+    assert document["next"] == ["praxion-project apply"]
+    assert document["actions"][1] == {
+        "action": "add",
+        "surface": "hook:pre-commit",
+        "path": "/home/me/my-app/.git/hooks/pre-commit",
+        "label": "",
+        "scope": "local",
+        "class": "machinery",
+        "detail": "not there yet · local",
+    }
+
+
+def test_the_commands_a_report_prints_carry_the_tool_prefix_it_was_given():
+    prefixed = "praxion-project -C /elsewhere"
+    plan = plan_report(PlanRow(PRINCIPLES, ActionVerb.ADD), tool=prefixed)
+    status = report(status_row(PRINCIPLES, Absent()), tool=prefixed)
+
+    assert f"Run: {prefixed} apply\n" in render_plan(plan)
+    assert f"Fix: {prefixed} apply" in render_status(status, TOOL)
+
+
+# --- refusals ------------------------------------------------------------------------------
+
+
+def test_a_refusal_prints_what_why_the_items_the_fix_and_that_nothing_changed():
+    refusal = Problem(
+        "dirty-files",
+        EXIT_REFUSED,
+        "2 file(s) it would change have uncommitted changes.",
+        "Praxion's changes would mix with yours in the same diff.",
+        paths=("CLAUDE.md", ".gitignore"),
+        fixes=(
+            "commit or stash them, then: praxion-project apply",
+            "praxion-project apply --allow-dirty",
+        ),
+    )
+
+    assert render_refusal(refusal, "apply") == (
+        "Refusing to apply: 2 file(s) it would change have uncommitted changes.\n"
+        "Praxion's changes would mix with yours in the same diff.\n"
+        "  CLAUDE.md\n"
+        "  .gitignore\n"
+        "Fix: commit or stash them, then: praxion-project apply\n"
+        "Or:  praxion-project apply --allow-dirty\n"
+        "Nothing was changed.\n"
+    )
+
+
+def test_a_refusal_lists_at_most_ten_paths_and_counts_the_rest():
+    many = Problem("dirty-files", EXIT_REFUSED, "c.", paths=tuple(f"f{n}" for n in range(13)))
+
+    lines = render_refusal(many, "apply").splitlines()
+
+    assert lines[1:11] == [f"  f{n}" for n in range(10)]
+    assert lines[11] == "  …and 3 more"
+
+
+def test_usage_and_environment_problems_take_their_own_first_line():
+    usage = Problem("illegal-combination", EXIT_USAGE, "--local-only cannot be used with --mode.")
+    environment = Problem(
+        "not-a-repo", EXIT_ENVIRONMENT, "/x is not inside a git repository.", fixes=("git init",)
+    )
+
+    assert render_refusal(usage, "apply") == (
+        "Usage error: --local-only cannot be used with --mode.\nNothing was changed.\n"
+    )
+    assert render_refusal(environment, "status here") == (
+        "Cannot status here: /x is not inside a git repository.\nFix: git init\n"
+    )
+
+
+def test_a_plan_refusal_becomes_a_problem_whose_first_fix_is_the_fix():
+    refused = PlanRefused(
+        "not-set-up",
+        "Praxion is not set up in /r.",
+        "Nothing to bring current.",
+        "praxion-project apply",
+    )
+
+    problem = Problem.of(refused)
+
+    assert (problem.code, problem.status, problem.fixes) == (
+        "not-set-up",
+        EXIT_REFUSED,
+        ("praxion-project apply",),
+    )
+
+
+def test_a_problem_that_is_not_exit_two_three_or_four_cannot_be_built():
+    with pytest.raises(ValueError, match="2, 3 or 4"):
+        Problem("x", EXIT_ACTIONABLE, "cause")
+
+
+def test_error_json_maps_the_exit_status_and_makes_paths_absolute():
+    refusal = Problem(
+        "dirty-files",
+        EXIT_REFUSED,
+        "1 file(s) have uncommitted changes.",
+        "Mixed diffs.",
+        paths=("CLAUDE.md",),
+        fixes=("commit them", "apply --allow-dirty"),
+    )
+
+    document = error_json(refusal, "apply", TOOL, "/home/me/my-app")
+
+    assert document["outcome"] == "refused"
+    assert document["verb"] == "apply"
+    assert document["error"] == {
+        "code": "dirty-files",
+        "message": "Refusing to apply: 1 file(s) have uncommitted changes.",
+        "why": "Mixed diffs.",
+        "paths": ["/home/me/my-app/CLAUDE.md"],
+        "fix": ["commit them"],
+        "alternatives": ["apply --allow-dirty"],
+    }
+
+
+# --- the first-steps card ------------------------------------------------------------------
+
+
+def test_the_first_steps_card_is_one_to_ten_lines_and_starts_a_session_by_hand():
+    card = first_steps("new-app")
+
+    assert card == (
+        "Next\n"
+        "  cd new-app && claude\n"
+        "  Ask for the first thing to build; Praxion sizes the process and picks the agents.\n"
+        "  Commit the setup when you are ready: /praxion:co\n"
+        "  Check it any time: praxion-project status\n"
+    )
+    assert 1 <= len(card.splitlines()) <= 10

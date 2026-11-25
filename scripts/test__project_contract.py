@@ -139,6 +139,17 @@ def test_a_capability_selects_its_rows_only_when_the_project_chose_it(
     }
 
 
+def test_the_quality_capability_selects_the_universal_editor_baseline_only_when_chosen(
+    contract: contract_module.Contract,
+) -> None:
+    without = selected_ids(contract, answers())
+    with_quality = selected_ids(
+        contract, answers(capabilities=CORE_ONLY | {surface.Capability.QUALITY})
+    )
+
+    assert with_quality - without == {"quality-editorconfig"}
+
+
 def test_selecting_for_a_profile_with_no_rows_defined_refuses() -> None:
     held = contract_module.Contract("1.0.0", (a_seed("one"),), (), "digest")
 

@@ -1,0 +1,209 @@
+"""The answers a project is set up with: its mode, its placement and its capabilities.
+
+`Answers` holds the three judgment choices; `Answers.parse(flags, recorded)` decides them from
+the options a person gave and what the project already recorded. A recorded answer wins over
+silence, a given one overrides it within two limits: placement is chosen once, at the first
+setup, and mode moves only from hackathon to full (the promotion), never back. A project never
+set up has no recorded answers; its capabilities come from `default_capabilities`, the one
+derivation the onboarding skill preselects from as well.
+
+Hackathon mode with sidecar placement is the one illegal pair, kept from the onboarding gate
+this module replaces. Construction refuses it, so no `Answers` value can hold it.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+import enum
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import ClassVar, Optional, TypeVar, Union
+
+from _exit_contract import EXIT_REFUSED, EXIT_USAGE, ContractError
+from _project_surface import Capability, Mode, Placement
+
+# The ids `--with` and `--without` accept, in the order every message lists them; core is
+# always on, so naming it is as unknown as naming nothing.
+SELECTABLE_CAPABILITIES: tuple[Capability, ...] = tuple(
+    capability for capability in Capability if capability is not Capability.CORE
+)
+ILLEGAL_PAIRS: frozenset[tuple[Mode, Placement]] = frozenset({(Mode.HACKATHON, Placement.SIDECAR)})
+DEFAULT_MODE = Mode.FULL
+DEFAULT_PLACEMENT = Placement.IN_REPO
+
+
+@dataclass(frozen=True)
+class AnswerFlags:
+    """The answer options exactly as given: `None` or empty when absent. Each `--with` and
+    `--without` value may hold several comma-separated ids."""
+
+    mode: Optional[str] = None  # noqa: UP045 -- runtime value, 3.9 floor
+    placement: Optional[str] = None  # noqa: UP045
+    with_capabilities: tuple[str, ...] = ()
+    without_capabilities: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DetectedSignals:
+    """What a repository never set up shows about itself, read once at its first setup."""
+
+    new_project: bool  # an empty directory or a repository with no files yet
+    stack_detected: bool  # a language stack the quality baseline can configure
+    architecture_documented: bool  # `.ai-state/DESIGN.md` or `docs/architecture.md` exists
+    ml_signals: bool  # ML training code, an ML framework dependency or an ML `program.md`
+    obsidian_available: bool  # the `claude` CLI and the `obsidian@obsidian-skills` plugin
+
+
+@dataclass(frozen=True)
+class NotSetUp:
+    """A project with no recorded answers, and the signals its defaults derive from."""
+
+    signals: DetectedSignals
+
+
+@dataclass(frozen=True)
+class Answers:
+    mode: Mode
+    placement: Placement
+    capabilities: frozenset[Capability]
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(capability, Capability) for capability in self.capabilities):
+            raise ValueError(f"capabilities must be Capability values, got {self.capabilities!r}")
+        if Capability.CORE not in self.capabilities:
+            raise ValueError("capabilities must include core, which is always on")
+        if (self.mode, self.placement) in ILLEGAL_PAIRS:
+            raise InvalidAnswers(
+                "illegal-combination",
+                f"--mode {self.mode.value} cannot be used with --placement {self.placement.value}.",
+            )
+
+    @classmethod
+    def parse(cls, flags: AnswerFlags, recorded: Union[Answers, NotSetUp]) -> Answers:  # noqa: UP007
+        """The answers to act on: `flags` over `recorded`, or over the defaults when the
+        project is not set up."""
+        asked_mode = _parse_choice("--mode", flags.mode, Mode)
+        asked_placement = _parse_choice("--placement", flags.placement, Placement)
+        added = _parse_capabilities(flags.with_capabilities)
+        removed = _parse_capabilities(flags.without_capabilities)
+        if isinstance(recorded, NotSetUp):
+            mode = asked_mode or DEFAULT_MODE
+            placement = asked_placement or DEFAULT_PLACEMENT
+            base = default_capabilities(mode, recorded.signals)
+        else:
+            mode = _keep_or_promote(recorded.mode, asked_mode)
+            placement = _keep_placement(recorded.placement, asked_placement)
+            base = recorded.capabilities
+        return cls(mode, placement, (base | added) - removed)
+
+
+def default_capabilities(mode: Mode, signals: DetectedSignals) -> frozenset[Capability]:
+    """The capabilities a first setup preselects. Hackathon mode offers no optional one; ci
+    (it needs repository secrets set by hand) and aac are never preselected."""
+    if mode is Mode.HACKATHON:
+        return ALWAYS_PRESELECTED
+    detected = {capability for capability, is_on in _DETECTED.items() if is_on(signals)}
+    return ALWAYS_PRESELECTED | detected
+
+
+ALWAYS_PRESELECTED: frozenset[Capability] = frozenset({Capability.CORE, Capability.OBSERVABILITY})
+
+# Full mode's preselection rule for each capability that depends on the repository.
+_DETECTED: Mapping[Capability, Callable[[DetectedSignals], bool]] = {
+    Capability.ARCH: lambda signals: not signals.architecture_documented,
+    Capability.QUALITY: lambda signals: signals.stack_detected,
+    Capability.TESTS: lambda signals: signals.new_project,
+    Capability.ML: lambda signals: signals.ml_signals,
+    Capability.OBSIDIAN: lambda signals: signals.obsidian_available,
+}
+
+
+# --- Refusals ------------------------------------------------------------------------------
+
+
+class AnswersError(ContractError):
+    """Answers that cannot be acted on. `code` is the error's wire name and `cause` its
+    message without the verb, which the caller prefixes; `fixes` are commands to offer."""
+
+    def __init__(self, code: str, cause: str, *fixes: str) -> None:
+        super().__init__(cause)
+        self.code = code
+        self.cause = cause
+        self.fixes = fixes
+
+
+class InvalidAnswers(AnswersError):  # noqa: N818 - named for what the answers are, as `UsageError`
+    status: ClassVar[int] = EXIT_USAGE
+
+
+class AnswersRefused(AnswersError):  # noqa: N818 - a refusal to act, as `Refused`
+    """Understood and declined: acting on these answers would undo the project's setup."""
+
+    status: ClassVar[int] = EXIT_REFUSED
+
+
+# --- Recorded answers ----------------------------------------------------------------------
+
+# Moving the record between the repository and a sidecar is its own operation, owned by the
+# sidecar command; the key is the placement the person asked for.
+_PLACEMENT_MOVE: Mapping[Placement, str] = {
+    Placement.SIDECAR: "praxion-sidecar absorb",
+    Placement.IN_REPO: "praxion-sidecar publish",
+}
+
+
+def _keep_or_promote(recorded: Mode, asked: Optional[Mode]) -> Mode:  # noqa: UP045
+    if asked is None or asked is recorded:
+        return recorded
+    if recorded is Mode.HACKATHON:
+        return asked  # the promotion
+    raise AnswersRefused(
+        "mode-change",
+        f"this project is set up in {recorded.value} mode; "
+        f"--mode {asked.value} would take its machinery away.",
+        f"praxion-project remove, then praxion-project apply --mode {asked.value}",
+    )
+
+
+def _keep_placement(recorded: Placement, asked: Optional[Placement]) -> Placement:  # noqa: UP045
+    if asked is None or asked is recorded:
+        return recorded
+    raise AnswersRefused(
+        "placement-change",
+        f"this project's placement is {recorded.value}; "
+        f"--placement {asked.value} would move its record.",
+        _PLACEMENT_MOVE[asked],
+    )
+
+
+# --- Parsing the options -------------------------------------------------------------------
+
+
+_Choice = TypeVar("_Choice", bound=enum.Enum)
+
+
+def _parse_choice(
+    option: str,
+    value: str | None,
+    kind: type[_Choice],  # noqa: UP045
+) -> Optional[_Choice]:  # noqa: UP045
+    if value is None:
+        return None
+    try:
+        return kind(value)
+    except ValueError:
+        known = " or ".join(member.value for member in kind)
+        raise InvalidAnswers("usage", f"{option} must be {known} (got '{value}').") from None
+
+
+def _parse_capabilities(values: tuple[str, ...]) -> frozenset[Capability]:
+    by_id = {capability.value: capability for capability in SELECTABLE_CAPABILITIES}
+    named = [name.strip() for value in values for name in value.split(",")]
+    unknown = next((name for name in named if name not in by_id), None)
+    if unknown is not None:
+        known = ", ".join(capability.value for capability in SELECTABLE_CAPABILITIES)
+        raise InvalidAnswers(
+            "unknown-capability", f"unknown capability '{unknown}'. Known: {known}."
+        )
+    return frozenset(by_id[name] for name in named)

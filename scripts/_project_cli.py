@@ -4,10 +4,11 @@
 Each verb is gather -> compute -> render. The edge reads the world once (the contract's
 templates, the repository as a `ProjectSnapshot`, a handful of git facts); the core classifies
 and plans from those values alone (`_project_classify`, `_project_plan`); the views turn the
-result into text or one JSON object (`_project_render`, `_project_render_plan`). `apply` is `plan`
-followed by the one use stage: the committed files, then this clone's machinery. `upgrade` is
-`apply` for a project already set up, under the answers it recorded. Every stop leaves through one
-`except` that maps the error's exit status, so no verb invents its own code.
+result into text or one JSON object (`_project_report`, `_project_render`,
+`_project_render_plan`). `apply` is `plan` followed by the one use stage: the committed files, then
+this clone's machinery. `upgrade` is `apply` for a project already set up, under the answers it
+recorded. Every stop leaves through one `except` that maps the error's exit status, so no verb
+invents its own code.
 
 Not available yet, and said so rather than ignored: the verbs `init`, `remove` and `list`, and
 the options `--all`, `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
@@ -59,7 +60,6 @@ from _project_detect import (
 )
 from _project_messages import HELP, Problem, error_json, render_refusal, version_line
 from _project_plan import (
-    STAMP_SURFACE_ID,
     Action,
     ActionVerb,
     Command,
@@ -70,39 +70,37 @@ from _project_plan import (
     surface_path,
 )
 from _project_render import (
-    SEPARATOR,
     AnswersSource,
     StatusReport,
-    StatusRow,
     Style,
-    SurfaceRow,
     ToolInfo,
-    capability_values,
-    join_blocks,
     outcome_of,
-    plural,
     render_status,
     status_json,
     terminal_columns,
     use_color,
 )
 from _project_render_plan import (
-    CAPABILITY_SUMMARIES,
-    NewCapability,
     PlanReport,
-    PlanRow,
     plan_json,
-    plan_listing,
     render_plan,
 )
 from _project_renders import build_renders
+from _project_report import (
+    count_current,
+    kept_rows,
+    new_capabilities,
+    performed_text,
+    plan_diff,
+    plan_rows,
+    status_rows,
+)
 from _project_snapshot import (
     ProjectSnapshot,
     gather,
 )
 from _project_stamp import (
     NOT_RECORDED,
-    STAMP_PATH,
     Ahead,
     FirstOnboarding,
     LegacyStamp,
@@ -111,32 +109,15 @@ from _project_stamp import (
 )
 from _project_surface import (
     Capability,
-    Decision,
-    EnsureLines,
-    GitConfig,
-    JsonEntries,
-    Klass,
-    ManagedBlock,
     Mode,
-    Modified,
-    Ok,
     Placement,
-    Policy,
-    Scope,
-    SurfaceSpec,
     SurfaceState,
-    _version_key,
 )
 
 DEFAULT_VERB = "status"  # the verb named in the JSON of a run that never got as far as one
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 UNKNOWN_VERSION = "unknown"
 INSTANT_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-NOTHING_STAGED = "Nothing was committed or staged. Review: git status"
-
-STAMP_ROW = SurfaceRow(
-    STAMP_SURFACE_ID, STAMP_PATH, "", Capability.CORE, Scope.COMMITTED, Klass.RECORD
-)
 
 # --- Problems: every way a run stops ---------------------------------------------------------
 
@@ -361,7 +342,7 @@ def _status(args: argparse.Namespace, world: World) -> Outcome:
         answers,
         _recorded_contract(snapshot),
         world.contract.version,
-        _status_rows(world, states),
+        status_rows(world.contract, snapshot, states),
         None if args.committed_only else clone_pieces(states),
         world.terminal.environ.get("HOME", ""),
         world.command,
@@ -493,8 +474,15 @@ def _plan_report(
         answers,
         _recorded_contract(snapshot),
         contract.version,
-        (*_plan_rows(world, actions), *(_kept_rows(world, planned) if with_kept else ())),
-        _count_current(contract, planned.states, local_only=_local_only(args)),
+        (
+            *plan_rows(contract, actions),
+            *(
+                kept_rows(contract, snapshot, planned.plan.actions, planned.states)
+                if with_kept
+                else ()
+            ),
+        ),
+        count_current(contract, planned.states, local_only=_local_only(args)),
         f"sha256:{planned.plan.digest}",
         args.verb,
         _carry_out(args),
@@ -503,7 +491,7 @@ def _plan_report(
         removed,
         dry_run,
         world.command,
-        _new_capabilities(contract, snapshot, answers),
+        new_capabilities(contract, _recorded_contract(snapshot), answers),
     )
 
 
@@ -538,66 +526,10 @@ def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outc
     status_code = EXIT_ACTIONABLE if pending else EXIT_OK
     document = plan_json(performed, world.tool)
     document["outcome"] = outcome_of(status_code)
-    document["next"] = [_plan_diff(performed, pending[0])] if pending else []
+    document["next"] = [plan_diff(performed, pending[0])] if pending else []
     style = world.terminal.style(verbose=args.verbose)
-    text = _performed_text(listing, changes, pending, style, local_only=_local_only(args))
+    text = performed_text(listing, changes, pending, style, local_only=_local_only(args))
     return Outcome(text, document, status_code)
-
-
-def _plan_diff(report: PlanReport, action: Action) -> str:
-    return f"{report.tool} plan --diff {action.path}"
-
-
-def _performed_text(
-    report: PlanReport,
-    changes: Sequence[Action],
-    pending: Sequence[Action],
-    style: Style,
-    *,
-    local_only: bool,
-) -> str:
-    """The defaults line, the listing `plan` prints, then the trailer of a run that wrote."""
-    blocks: list[list[str]] = []
-    if report.project.answers_source is AnswersSource.DEFAULTS:
-        blocks.append([_named_defaults(report.answers)])
-    blocks.extend(plan_listing(report, style))
-    if changes:
-        blocks.append([_done_line(changes, local_only=local_only)])
-    elif not pending:
-        blocks.append([f"Up to date: nothing to change (contract {report.current})."])
-    if pending:
-        decisions = plural(len(pending), "decision")
-        first = _plan_diff(report, pending[0])
-        blocks.append([f"{decisions} pending: {first}, then --take or --keep"])
-    return join_blocks(blocks)
-
-
-def _named_defaults(answers: Answers) -> str:
-    chosen = ", ".join(capability_values(answers.capabilities))
-    return (
-        "No answers were recorded here, so this repository's defaults are used and recorded: "
-        f"{answers.mode.value}{SEPARATOR}{answers.placement.value}{SEPARATOR}capabilities {chosen}"
-    )
-
-
-# What a real run calls each verb it performed; a verb not listed is said by its own name.
-_DONE_WORDS: Mapping[ActionVerb, str] = {
-    ActionVerb.ADD: "added",
-    ActionVerb.UPDATE: "updated",
-    ActionVerb.CHAIN: "chained",
-    ActionVerb.TAKE: "replaced",
-    ActionVerb.KEEP: "kept",
-}
-
-
-def _done_line(changes: Sequence[Action], *, local_only: bool) -> str:
-    verbs = [verb for verb in ActionVerb if any(action.verb is verb for action in changes)]
-    counts = [
-        f"{sum(action.verb is verb for action in changes)} {_DONE_WORDS.get(verb, verb.value)}"
-        for verb in verbs
-    ]
-    ending = "No committed file changed." if local_only else NOTHING_STAGED
-    return f"Done: {SEPARATOR.join(counts)}. {ending}"
 
 
 # --- Compute: answers, rows and the values the views take ------------------------------------
@@ -702,93 +634,3 @@ def _carry_out(args: argparse.Namespace) -> str:
     if _local_only(args):
         words.append("--local-only")
     return " ".join(shlex.quote(word) for word in words)
-
-
-def _count_current(
-    contract: Contract, states: Mapping[str, SurfaceState], *, local_only: bool
-) -> int:
-    scopes = {spec.id: spec.scope for spec in contract.surfaces}
-    return sum(
-        isinstance(state, Ok) and (not local_only or scopes[surface_id] is Scope.LOCAL)
-        for surface_id, state in states.items()
-    )
-
-
-def _status_rows(world: World, states: Mapping[str, SurfaceState]) -> tuple[StatusRow, ...]:
-    return tuple(
-        StatusRow(
-            _surface_row(spec, surface_path(spec, world.snapshot)), states[spec.id], spec.changed_in
-        )
-        for spec in world.contract.surfaces
-        if spec.id in states
-    )
-
-
-def _plan_rows(world: World, actions: Sequence[Action]) -> tuple[PlanRow, ...]:
-    specs = {spec.id: spec for spec in world.contract.surfaces}
-    return tuple(
-        PlanRow(
-            STAMP_ROW
-            if action.surface_id == STAMP_SURFACE_ID
-            else _surface_row(specs[action.surface_id], action.path),
-            action.verb,
-        )
-        for action in actions
-    )
-
-
-def _kept_rows(world: World, planned: Planned) -> tuple[PlanRow, ...]:
-    """The surfaces the user changed that Praxion has nothing new to say about: no action, but
-    a run says it left them be."""
-    acted = {action.surface_id for action in planned.plan.actions}
-    return tuple(
-        PlanRow(_surface_row(spec, surface_path(spec, world.snapshot)), ActionVerb.KEEP, True)
-        for spec in world.contract.surfaces
-        if spec.id not in acted and _is_settled_keep(planned.states.get(spec.id))
-    )
-
-
-def _is_settled_keep(state: SurfaceState | None) -> bool:
-    return isinstance(state, Modified) and state.decision is Decision.KEPT
-
-
-def _new_capabilities(
-    contract: Contract, snapshot: ProjectSnapshot, answers: Answers
-) -> tuple[NewCapability, ...]:
-    """Capabilities the project has not selected that the contract added after its own setup."""
-    recorded = _recorded_contract(snapshot)
-    if recorded is None:
-        return ()
-    first_seen: dict[Capability, str] = {}
-    for spec in contract.surfaces:
-        known = first_seen.get(spec.capability, spec.since)
-        first_seen[spec.capability] = min(known, spec.since, key=_version_key)
-    return tuple(
-        NewCapability(capability.value, since, CAPABILITY_SUMMARIES[capability])
-        for capability, since in first_seen.items()
-        if capability is not Capability.CORE
-        and capability not in answers.capabilities
-        and _version_key(since) > _version_key(recorded)
-    )
-
-
-def _surface_row(spec: SurfaceSpec, path: str) -> SurfaceRow:
-    policy = spec.policy
-    if isinstance(policy, GitConfig):
-        # A setting lives in a file Praxion does not own, the clone's own config. Naming the key
-        # in the path keeps the row from reading as a file that can be rewritten or deleted whole.
-        return SurfaceRow(
-            spec.id, f"{path}#{policy.key}", "", spec.capability, spec.scope, spec.klass
-        )
-    return SurfaceRow(spec.id, path, _label(policy), spec.capability, spec.scope, spec.klass)
-
-
-def _label(policy: Policy) -> str:
-    """What qualifies a shared file's row: the block, the lines or the entries Praxion owns in it."""
-    if isinstance(policy, ManagedBlock):
-        return f'"{policy.fence_id.removeprefix("## ")}" block'
-    if isinstance(policy, EnsureLines):
-        return f'"{policy.block_id}" lines'
-    if isinstance(policy, JsonEntries):
-        return f"{policy.pointer.rsplit('/', 1)[-1]} entries"
-    return ""

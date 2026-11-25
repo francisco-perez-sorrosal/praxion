@@ -21,7 +21,6 @@ from __future__ import annotations
 from typing import Any
 
 from _contract_core import ORIGINAL_VERSION
-from _contract_version import CONTRACT_VERSION
 from _project_surface import (
     GitConfig,
     HookSlot,
@@ -79,13 +78,10 @@ def _hook_rows() -> tuple[SurfaceSpec, ...]:
         _local_spec(
             "hook-shim",
             HookSlot(SHIM_NAME),
-            since=CONTRACT_VERSION,
-            changed_in=CONTRACT_VERSION,
+            since="0.70.0",
+            changed_in="0.70.0",
         ),
-        *(
-            _local_spec(f"hook-{name}", HookSlot(name), changed_in=CONTRACT_VERSION)
-            for name in hook_names
-        ),
+        *(_local_spec(f"hook-{name}", HookSlot(name), changed_in="0.70.0") for name in hook_names),
     )
 
 
@@ -93,7 +89,7 @@ def _merge_driver_row() -> SurfaceSpec:
     return _local_spec(
         "merge-driver",
         GitConfig(MERGE_DRIVER_KEY, MERGE_DRIVER_VALUE_TEMPLATE),
-        changed_in=CONTRACT_VERSION,
+        changed_in="0.70.0",
     )
 
 

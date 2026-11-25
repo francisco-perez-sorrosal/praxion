@@ -22,7 +22,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from _contract_version import CONTRACT_VERSION
 from _project_surface import (
     EnsureLines,
     JsonEntries,
@@ -94,8 +93,8 @@ def _surfaces_from(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
 
 
 def _shared_file_rows(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
-    ignore_heading, ignore_lines = _commented_block(texts[GITIGNORE_TEMPLATE])
-    attribute_heading, attribute_lines = _commented_block(texts[GITATTRIBUTES_TEMPLATE])
+    ignore_heading, ignore_lines = commented_block(texts[GITIGNORE_TEMPLATE])
+    attribute_heading, attribute_lines = commented_block(texts[GITATTRIBUTES_TEMPLATE])
     settings = json.loads(texts[SETTINGS_TEMPLATE])
     return (
         # Under sidecar placement the tracked ignore file stays untouched: the sidecar writes its own
@@ -125,7 +124,7 @@ def _shared_file_rows(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
                 entries=tuple(settings["baseline"]["permissions"]["allow"]),
                 retired=tuple(settings["retired"]["permissions"]["allow"]),
             ),
-            changed_in=CONTRACT_VERSION,
+            changed_in="0.70.0",
         ),
     )
 
@@ -167,7 +166,7 @@ def _ledger_rows(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
                 BLIND_CLASSIFICATION_MARKER,
                 CONSULT_PRIORS_TEMPLATE,
             ),
-            changed_in=CONTRACT_VERSION,
+            changed_in="0.70.0",
         ),
     )
 
@@ -222,7 +221,7 @@ def _spec(surface_id: str, klass: Klass, policy: Policy, **overrides: Any) -> Su
     return SurfaceSpec(**fields)
 
 
-def _commented_block(text: str) -> tuple[str, tuple[str, ...]]:
+def commented_block(text: str) -> tuple[str, tuple[str, ...]]:
     """A template that opens with one `# heading` line: the heading's words, then every other
     non-blank line. The heading is how a project's file is searched for the block."""
     first, *rest = text.splitlines()

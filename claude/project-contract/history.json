@@ -1,0 +1,719 @@
+{
+  "schema": 1,
+  "releases": [
+    "0.8.0",
+    "0.9.0",
+    "0.60.0",
+    "0.61.0",
+    "0.62.0",
+    "0.63.0",
+    "0.64.0",
+    "0.65.0",
+    "0.65.1",
+    "0.66.0",
+    "0.67.0",
+    "0.68.0",
+    "0.69.0"
+  ],
+  "surfaces": {
+    "gitignore": {
+      "0.8.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local"
+        ]
+      },
+      "0.9.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local"
+        ]
+      },
+      "0.60.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.61.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.62.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.63.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.64.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.65.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.65.1": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.66.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.67.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.68.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.69.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      }
+    },
+    "gitattributes": {
+      "0.8.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.9.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.60.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.61.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.62.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.63.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.64.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.65.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.65.1": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.66.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.67.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.68.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.69.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      }
+    },
+    "settings": {
+      "0.8.0": {
+        "entries": []
+      },
+      "0.9.0": {
+        "entries": []
+      },
+      "0.60.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.61.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.62.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.63.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.64.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.65.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.65.1": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.66.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.67.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.68.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.69.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      }
+    },
+    "tech-debt-ledger": {
+      "0.8.0": {
+        "sha256": "c944f4907d2f5eb5c74868bb346086b15265348605161563eebde9526790dac9"
+      },
+      "0.9.0": {
+        "sha256": "c944f4907d2f5eb5c74868bb346086b15265348605161563eebde9526790dac9"
+      },
+      "0.60.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.61.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.62.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.63.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.64.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.65.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.65.1": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.66.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.67.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.68.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.69.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      }
+    },
+    "consult-ledger": {
+      "0.60.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.61.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.62.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.63.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.64.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.65.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.65.1": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.66.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.67.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.68.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.69.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      }
+    },
+    "consult-costs": {
+      "0.60.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.61.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.62.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.63.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.64.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.65.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.65.1": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.66.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.67.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.68.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.69.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      }
+    },
+    "consult-priors": {
+      "0.60.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.61.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.62.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.63.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.64.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.65.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.65.1": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.66.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.67.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.68.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.69.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      }
+    },
+    "decisions-index": {
+      "0.8.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.9.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.60.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.61.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.62.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.63.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.64.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.65.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.65.1": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.66.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.67.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.68.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.69.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      }
+    },
+    "calibration-log": {
+      "0.8.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.9.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.60.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.61.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.62.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.63.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.64.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.65.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.65.1": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.66.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.67.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.68.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.69.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      }
+    },
+    "praxion-feedback": {
+      "0.60.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.61.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.62.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.63.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.64.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.65.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.65.1": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.66.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.67.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.68.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.69.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      }
+    },
+    "principles": {
+      "0.60.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.61.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.62.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.63.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.64.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.65.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.65.1": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.66.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.67.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.68.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.69.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      }
+    },
+    "metrics-stub": {
+      "0.8.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.9.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.60.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.61.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.62.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.63.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.64.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.65.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.65.1": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.66.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.67.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.68.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.69.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      }
+    }
+  }
+}

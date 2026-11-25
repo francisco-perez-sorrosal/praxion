@@ -13,6 +13,7 @@ is cut, a changed digest needs a new version, never a re-pin.
 
 from __future__ import annotations
 
+import ast
 import sys
 from pathlib import Path
 
@@ -24,6 +25,12 @@ from _project_contract import load_contract  # noqa: E402
 
 PINNED_VERSION = "0.70.0"
 PINNED_DIGEST = "5bbecc76905caaf20c78c5f187fb545e85c96540f690a722b32e92f3786e95b9"
+
+# A row's `since` and `changed_in` are facts about the past. Naming the moving current version
+# there would make a row silently claim the next release at the next bump.
+ROW_MODULES = sorted((REPO_ROOT / "scripts").glob("_contract_*.py"))
+PAST_FACT_KEYWORDS = ("since", "changed_in")
+MOVING_VERSION_NAME = "CONTRACT_VERSION"
 
 
 def bump_problem(pinned: tuple[str, str], current: tuple[str, str]) -> str | None:
@@ -70,3 +77,55 @@ def test_a_bump_and_a_digest_change_still_need_the_pin_moved() -> None:
 
 def test_an_unchanged_pair_is_fine() -> None:
     assert bump_problem(("1.0.0", "aaa"), ("1.0.0", "aaa")) is None
+
+
+def moving_version_pins(source: str) -> list[int]:
+    """The lines where a call hands the moving `CONTRACT_VERSION` name to `since` or `changed_in`."""
+    return [
+        keyword.value.lineno
+        for call in ast.walk(ast.parse(source))
+        if isinstance(call, ast.Call)
+        for keyword in call.keywords
+        if keyword.arg in PAST_FACT_KEYWORDS and _names_moving_version(keyword.value)
+    ]
+
+
+def _names_moving_version(expression: ast.expr) -> bool:
+    return any(
+        isinstance(node, ast.Name) and node.id == MOVING_VERSION_NAME
+        for node in ast.walk(expression)
+    )
+
+
+def test_no_row_names_the_moving_contract_version_as_a_past_fact() -> None:
+    offenders = {
+        module.name: lines
+        for module in ROW_MODULES
+        if (lines := moving_version_pins(module.read_text(encoding="utf-8")))
+    }
+
+    assert ROW_MODULES, "the scan found no row module"
+    assert offenders == {}, "pin these rows to the literal release they changed in"
+
+
+def test_a_row_that_passes_the_moving_version_to_changed_in_or_since_is_found() -> None:
+    planted = (
+        "spec = SurfaceSpec(id='x', since=ORIGINAL_VERSION, changed_in=CONTRACT_VERSION)\n"
+        "other = _spec('y', since=CONTRACT_VERSION)\n"
+    )
+
+    assert moving_version_pins(planted) == [1, 2]
+
+
+def test_a_row_pinned_to_a_literal_or_a_named_original_is_not_found() -> None:
+    pinned = "spec = SurfaceSpec(since=ORIGINAL_VERSION, changed_in='0.70.0')\n"
+
+    assert moving_version_pins(pinned) == []
+
+
+def test_the_moving_version_outside_a_past_fact_is_not_found() -> None:
+    elsewhere = (
+        "contract = Contract(CONTRACT_VERSION, rows)\nspec = SurfaceSpec(id=CONTRACT_VERSION)\n"
+    )
+
+    assert moving_version_pins(elsewhere) == []

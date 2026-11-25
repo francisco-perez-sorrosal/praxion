@@ -246,8 +246,24 @@ def test_a_v1_stamp_is_legacy_even_when_its_version_is_newer_than_the_reader():
     assert reading == stamps.LegacyStamp(stamps.FirstOnboarding(version="9.0.0", at=None))
 
 
-def test_a_record_with_no_stamp_has_no_first_onboarding_recorded():
-    assert stamps.LegacyStamp(stamps.NOT_RECORDED).first == stamps.FirstOnboarding(None, None)
+def test_a_v1_stamp_whose_version_was_not_captured_is_legacy_with_the_version_not_known():
+    reading = _parse({"onboarded_with_version": "unknown", "onboarded_at": "2026-11-25T05:18:24Z"})
+
+    assert reading == stamps.LegacyStamp(
+        stamps.FirstOnboarding(version=None, at="2026-11-25T05:18:24Z")
+    )
+
+
+@pytest.mark.parametrize(
+    "v1",
+    [
+        {"onboarded_at": "2026-11-25"},
+        {"onboarded_with_version": 68, "onboarded_at": None},
+        {},
+    ],
+)
+def test_a_v1_stamp_recording_nothing_readable_has_no_first_onboarding_recorded(v1):
+    assert _parse(v1) == stamps.LegacyStamp(stamps.NOT_RECORDED)
 
 
 # --- Committed scope only --------------------------------------------------------------------
@@ -314,7 +330,6 @@ def test_a_stamp_naming_a_surface_the_contract_does_not_know_is_unreadable():
         ),
         (json.dumps(_document(surfaces={"gitignore": {"baseline": "abc"}})), "sha256"),
         (json.dumps(_document(surfaces={"gitignore": "abc"})), "object"),
-        (json.dumps({"onboarded_at": "2026-11-25T05:18:24Z"}), "onboarded_with_version"),
     ],
 )
 def test_a_malformed_stamp_is_unreadable_and_names_what_is_wrong(text, names):

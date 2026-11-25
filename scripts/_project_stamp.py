@@ -31,8 +31,16 @@ from typing import Any, Union
 from _exit_contract import EnvironmentProblem
 from _project_answers import Answers, AnswersError
 
-# One order for contract versions, shared with the surface table's `since` and `changed_in`.
-from _project_surface import Capability, Mode, Placement, Scope, SurfaceSpec, _version_key
+# One form and order for versions, shared with the surface table's `since` and `changed_in`.
+from _project_surface import (
+    _VERSION,
+    Capability,
+    Mode,
+    Placement,
+    Scope,
+    SurfaceSpec,
+    _version_key,
+)
 
 STAMP_PATH = ".ai-state/.praxion-onboard.json"
 STAMP_SCHEMA = 2
@@ -111,8 +119,8 @@ class Stamp:
 @dataclass(frozen=True)
 class LegacyStamp:
     """A project set up before stamps carried baselines: a v1 stamp, whose first onboarding is
-    the version and time it recorded, or a v0 record with no stamp, `LegacyStamp(NOT_RECORDED)`.
-    Always behind."""
+    the version and time it recorded in a readable form, or a v0 record with no stamp,
+    `LegacyStamp(NOT_RECORDED)`. Always behind."""
 
     first: FirstOnboarding
 
@@ -238,10 +246,19 @@ def _surface_record(surface_id: str, entry: Any, scopes: Mapping[str, Scope]) ->
 
 
 def _legacy_first(document: Mapping[str, Any]) -> FirstOnboarding:
+    """A v1 field that does not read as its form is not known, never a reason to refuse the
+    stamp: the v1 writer was prose, which records `"unknown"` when it could not capture the
+    version and leaves the timestamp's form to the model, and a legacy project must read as
+    behind so that upgrading it can begin."""
     return FirstOnboarding(
-        version=_text(document, "onboarded_with_version"),
-        at=_optional_text(document, "onboarded_at"),
+        version=_legacy_value(document, "onboarded_with_version", _VERSION),
+        at=_legacy_value(document, "onboarded_at", _ISO_8601_INSTANT),
     )
+
+
+def _legacy_value(document: Mapping[str, Any], key: str, form: re.Pattern[str]) -> str | None:
+    value = document.get(key)
+    return value if isinstance(value, str) and form.fullmatch(value) else None
 
 
 def _schema(document: Mapping[str, Any]) -> int:

@@ -1,5 +1,5 @@
-"""The command line of `praxion-project`: its arguments, its exit contract and the verbs `status`,
-`plan`, `apply` and `upgrade`.
+"""The command line of `praxion-project`: its arguments, its exit contract and the verbs `init`,
+`status`, `plan`, `apply` and `upgrade`.
 
 Each verb is gather -> compute -> render. The edge reads the world once (the contract's
 templates, the repository as a `ProjectSnapshot`, a handful of git facts); the core classifies
@@ -7,11 +7,11 @@ and plans from those values alone (`_project_classify`, `_project_plan`); the vi
 result into text or one JSON object (`_project_report`, `_project_render`,
 `_project_render_plan`). `apply` is `plan` followed by the one use stage: the committed files, then
 this clone's machinery. `upgrade` is `apply` for a project already set up, under the answers it
-recorded. Every stop leaves through one `except` that maps the error's exit status, so no verb
-invents its own code.
+recorded. `init` is `apply` on a repository it has just made in a directory with no files. Every
+stop leaves through one `except` that maps the error's exit status, so no verb invents its own code.
 
-Not available yet, and said so rather than ignored: the verbs `init`, `remove` and `list`, and
-the options `--all`, `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
+Not available yet, and said so rather than ignored: the verbs `remove` and `list`, `init --dry-run`,
+and the options `--all`, `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -24,7 +24,7 @@ import os
 import shlex
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
@@ -40,6 +40,7 @@ from _exit_contract import (
 from _project_answers import (
     AnswerFlags,
     Answers,
+    DetectedSignals,
     NotSetUp,
 )
 from _project_apply import WriteFailed, apply_committed, template_reader
@@ -58,6 +59,7 @@ from _project_detect import (
     describe_project,
     hooks_warnings,
 )
+from _project_init import ask_answers, create_repository, first_steps, refuse_unless_new
 from _project_messages import HELP, Problem, error_json, render_refusal, version_line
 from _project_plan import (
     Action,
@@ -114,6 +116,7 @@ from _project_surface import (
     SurfaceState,
 )
 
+INIT_VERB = "init"  # the one verb that starts before there is a repository to gather
 DEFAULT_VERB = "status"  # the verb named in the JSON of a run that never got as far as one
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 UNKNOWN_VERSION = "unknown"
@@ -196,6 +199,18 @@ class Terminal:
     environ: Mapping[str, str]
     is_terminal: bool
     started_at: str
+    stdin: IO[str]
+    stdout: IO[str]
+
+    @property
+    def can_ask(self) -> bool:
+        """Questions go to a person only when both ends are a terminal."""
+        return self.is_terminal and bool(getattr(self.stdin, "isatty", lambda: False)())
+
+    def ask(self, prompt: str) -> str:
+        self.stdout.write(prompt)
+        self.stdout.flush()
+        return self.stdin.readline().strip()
 
     def style(self, *, verbose: bool) -> Style:
         return Style(
@@ -209,6 +224,7 @@ def main(
     tool_path: Path,
     cwd: Path | None = None,
     environ: Mapping[str, str] | None = None,
+    stdin: IO[str] | None = None,
     stdout: IO[str] | None = None,
     stderr: IO[str] | None = None,
 ) -> int:
@@ -220,6 +236,8 @@ def main(
         os.environ if environ is None else environ,
         bool(getattr(out, "isatty", lambda: False)()),
         datetime.now(timezone.utc).strftime(INSTANT_FORMAT),
+        stdin or sys.stdin,
+        out,
     )
     if "--help" in words or "-h" in words:
         out.write(HELP)
@@ -285,24 +303,35 @@ def _plugin_version(plugin_root: Path) -> str:
 
 
 def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Terminal) -> Outcome:
-    if args.verb not in _VERBS:
+    if args.verb != INIT_VERB and args.verb not in _VERBS:
         raise NotYetAvailable(f"praxion-project {args.verb}")
-    start = (terminal.start / args.directory).resolve() if args.directory else terminal.start
-    if PLUGIN_CACHE in f"{start.as_posix()}/":
-        raise PluginCacheRoot(start)
+    start = _start_of(args, terminal)
     plugin_root = tool_path.resolve().parent.parent
     contract = load_contract(plugin_root)
+    if args.verb == INIT_VERB:
+        return _init(args, tool, plugin_root, contract, start, terminal)
     world = World(
         tool, plugin_root, contract, gather(start, contract), start, terminal, _prefix(args)
     )
     return _VERBS[args.verb](args, world)
 
 
+def _start_of(args: argparse.Namespace, terminal: Terminal) -> Path:
+    """The directory the run is about: `init`'s target, else `-C`, else where it was started."""
+    named = args.target if args.verb == INIT_VERB else args.directory
+    start = (terminal.start / named).resolve() if named else terminal.start
+    if PLUGIN_CACHE in f"{start.as_posix()}/":
+        raise PluginCacheRoot(start)
+    return start
+
+
 def _prefix(args: argparse.Namespace) -> str:
     """The command as this run was addressed, so a printed command is runnable as printed."""
-    return (
-        f"praxion-project -C {shlex.quote(args.directory)}" if args.directory else "praxion-project"
-    )
+    return _prefix_for(args.directory)
+
+
+def _prefix_for(directory: str | Path | None) -> str:
+    return f"praxion-project -C {shlex.quote(str(directory))}" if directory else "praxion-project"
 
 
 # --- What a verb reads: the world, gathered once ---------------------------------------------
@@ -404,6 +433,56 @@ def _refuse_unbuilt_options(args: argparse.Namespace) -> None:
     for dest, flag in _NOT_YET_AVAILABLE.items():
         if getattr(args, dest, None) not in (None, [], False):
             raise NotYetAvailable(f"{flag} of praxion-project {args.verb}")
+
+
+# --- `init`: apply, on a repository made here -----------------------------------------------
+
+# What the options are judged against before anything is made: only a new project is accepted.
+_NEW_PROJECT = DetectedSignals(True, False, False, False, False)
+
+
+def _init(
+    args: argparse.Namespace,
+    tool: ToolInfo,
+    plugin_root: Path,
+    contract: Contract,
+    target: Path,
+    terminal: Terminal,
+) -> Outcome:
+    """Make `target` a repository, ask what the options left open when a person is there, set
+    Praxion up in it and end with the first steps. A directory that holds files, or an option
+    that cannot be acted on, stops the run before anything is made."""
+    _refuse_unbuilt_options(args)
+    if args.dry_run:
+        raise NotYetAvailable("--dry-run of praxion-project init")
+    flags = AnswerFlags(
+        args.mode, args.placement, tuple(args.with_ids), tuple(args.without_ids), args.profile
+    )
+    Answers.parse(flags, NotSetUp(_NEW_PROJECT))
+    refuse_unless_new(target)
+    create_repository(target)
+    snapshot = gather(target, contract)
+    if terminal.can_ask and snapshot.signals is not None:
+        flags = ask_answers(flags, snapshot.signals, terminal.ask)
+    world = World(tool, plugin_root, contract, snapshot, target, terminal, _prefix_for(target))
+    outcome = _converge(_as_apply(args, flags), world, Command.APPLY)
+    return replace(outcome, text=outcome.text + first_steps(args.target))
+
+
+def _as_apply(args: argparse.Namespace, flags: AnswerFlags) -> argparse.Namespace:
+    """`init`'s arguments as `apply` reads them: the answers chosen, and the options `init` has
+    no use for left off."""
+    return argparse.Namespace(
+        **{
+            **vars(args),
+            "mode": flags.mode,
+            "with_ids": list(flags.with_capabilities),
+            "without_ids": list(flags.without_capabilities),
+            "take": [],
+            "keep": [],
+            "allow_dirty": False,
+        }
+    )
 
 
 # --- A run that plans: the answers it chose and the plan that reaches them -------------------

@@ -1273,7 +1273,9 @@
     "ml-experiments-readme": {},
     "ml-gpu-budget": {},
     "ml-program": {},
-    "ml-checkpoint-gitignore": {}
+    "ml-checkpoint-gitignore": {},
+    "obsidian-gitignore": {},
+    "obsidian-settings-deny": {}
   },
   "hooks": {
     "pre-commit": {

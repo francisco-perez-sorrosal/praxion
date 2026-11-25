@@ -140,6 +140,22 @@ def test_a_capability_selects_its_rows_only_when_the_project_chose_it(
     }
 
 
+def test_the_obsidian_capability_selects_its_block_and_its_planned_surfaces_only_when_chosen(
+    contract: contract_module.Contract,
+) -> None:
+    without = selected_ids(contract, answers())
+    with_obsidian = selected_ids(
+        contract, answers(capabilities=CORE_ONLY | {surface.Capability.OBSIDIAN})
+    )
+
+    assert {
+        "claude-md-obsidian-integration",
+        "obsidian-gitignore",
+        "obsidian-link-safety",
+        "obsidian-settings-deny",
+    } <= with_obsidian - without
+
+
 def test_the_quality_capability_selects_the_universal_editor_baseline_only_when_chosen(
     contract: contract_module.Contract,
 ) -> None:

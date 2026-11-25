@@ -85,6 +85,9 @@ PROSE_FENCES = {
     "gitignore": ("Phase 1", "gitignore"),
     "gitattributes": ("Phase 3", "gitattributes"),
 }
+# The one `JsonEntries` row a release's prose gave a baseline for; a capability's own entries
+# (the Obsidian deny list) are in no past release's settings fence, so they have no past.
+SETTINGS_ROW = "settings"
 SETTINGS_PHASE = "Phase 5"
 # The permission the prose of a release names without putting it in the settings fence.
 PROSE_PERMISSION = "Write(.ai-work/**)"
@@ -200,7 +203,7 @@ def read_row(release: Release, spec: SurfaceSpec) -> dict[str, Any]:
             block_id, lines = commented_block(prose_block(release, spec.id))
             return {"block_id": block_id, "lines": list(lines)}
         case JsonEntries():
-            return {"entries": settings_entries(release)}
+            return {"entries": settings_entries(release, spec.id)}
         case _:
             raise TypeError(f"{type(policy).__name__} has no history reader")
 
@@ -226,7 +229,9 @@ def prose_block(release: Release, surface_id: str) -> str:
     return first_fence(section(release.phases, phase), language, surface_id)
 
 
-def settings_entries(release: Release) -> list[str]:
+def settings_entries(release: Release, surface_id: str) -> list[str]:
+    if surface_id != SETTINGS_ROW:
+        raise ExtractionError(f"{release.tag} prose holds no settings baseline for {surface_id}")
     phase_five = section(release.phases, SETTINGS_PHASE)
     first_fence(phase_five, "json", "the settings baseline")
     return [PROSE_PERMISSION] if PROSE_PERMISSION in phase_five else []

@@ -124,6 +124,17 @@ def test_a_capabilitys_own_ignore_block_does_not_inherit_the_core_block_past(
     assert "ml-checkpoint-gitignore" in {gap.surface for gap in gaps}
 
 
+def test_a_capabilitys_own_settings_entries_do_not_inherit_the_settings_baseline_past(
+    tmp_path: Path,
+) -> None:
+    release = _release_with_prose(tmp_path, PHASES_PROSE)
+
+    history, gaps = generator.read_history([release], COVERED_ROWS)
+
+    assert history["surfaces"]["obsidian-settings-deny"] == {}
+    assert "obsidian-settings-deny" in {gap.surface for gap in gaps}
+
+
 def test_a_release_whose_prose_lacks_a_phase_is_reported_for_every_row_that_reads_it(
     tmp_path: Path,
 ) -> None:

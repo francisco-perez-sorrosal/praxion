@@ -5,10 +5,10 @@ up and, at most, when and with which release; it holds no answers and no baselin
 are recovered from evidence, never guessed:
 
 - the answers are the ones the project's surfaces imply (`implied_answers`): hackathon mode when
-  its instruction-file block is there, sidecar placement when `.ai-state/` is a sidecar's mount,
-  and every optional capability one of whose surfaces is there, over the defaults a first setup
-  preselects from the same repository. A release that offered no such capability left no surface
-  for it, so an absent surface is no evidence that the project declined one;
+  its instruction-file block is there, sidecar placement unless `.ai-state/` is an ordinary
+  directory, and every optional capability one of whose surfaces is there, over the defaults a
+  first setup preselects from the same repository. A release that offered no such capability left
+  no surface for it, so an absent surface is no evidence that the project declined one;
 - each surface is then judged against what Praxion's releases wrote, by the classifier under the
   legacy evidence: a match to the current render is ok, to a past render stale, to neither the
   user's edit, pending. The past renders come from the instruction-file block history. The
@@ -27,9 +27,23 @@ from _project_answers import ALWAYS_PRESELECTED, Answers, default_capabilities
 from _project_contract import Contract
 from _project_snapshot import Content, Elements, ProjectSnapshot
 from _project_surface import Capability, HookBlock, Mode, Placement, SurfaceSpec
-from _state_repo import NotYetLinked, SidecarOwned
+from _state_repo import Dangling, InRepo, NotYetLinked, SidecarOwned
+from _state_repo import Foreign as ForeignShadow
 
 HACKATHON_BLOCK = row_id("hackathon-mode")
+
+# Every release put state outside the repository only as a sidecar, so any state placement but an
+# ordinary directory is sidecar evidence: a linked worktree before its own `link` belongs to a
+# sidecar-owned project, a dangling shadow is a mount awaiting its heal, and a shadow resolving
+# into a sidecar not recognised as this project's still says the state was moved out of the repo.
+# Implying in-repo for any of them would answer the opposite of what the surface shows.
+PLACEMENT_OF_STATE = {
+    InRepo: Placement.IN_REPO,
+    SidecarOwned: Placement.SIDECAR,
+    NotYetLinked: Placement.SIDECAR,
+    Dangling: Placement.SIDECAR,
+    ForeignShadow: Placement.SIDECAR,
+}
 
 
 def implied_answers(snapshot: ProjectSnapshot, contract: Contract) -> Answers:
@@ -46,9 +60,7 @@ def implied_answers(snapshot: ProjectSnapshot, contract: Contract) -> Answers:
 
 
 def _placement(snapshot: ProjectSnapshot) -> Placement:
-    # A linked worktree not yet linked still belongs to a sidecar-owned project.
-    is_sidecar = isinstance(snapshot.placement, (SidecarOwned, NotYetLinked))
-    return Placement.SIDECAR if is_sidecar else Placement.IN_REPO
+    return PLACEMENT_OF_STATE[type(snapshot.placement)]
 
 
 def _mode(snapshot: ProjectSnapshot, placement: Placement) -> Mode:

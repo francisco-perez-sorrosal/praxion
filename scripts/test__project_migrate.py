@@ -11,13 +11,14 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import typing
 from pathlib import Path
 
 import pytest
 from _project_answers import ALWAYS_PRESELECTED, Answers, DetectedSignals
 from _project_classify import classify
 from _project_contract import load_contract
-from _project_migrate import HACKATHON_BLOCK, implied_answers
+from _project_migrate import HACKATHON_BLOCK, PLACEMENT_OF_STATE, implied_answers
 from _project_plan import STAMP_SURFACE_ID, Command, PlanOptions, build
 from _project_renders import build_renders
 from _project_snapshot import (
@@ -45,6 +46,7 @@ from _project_surface import (
     EnsureLines,
     Foreign,
     JsonEntries,
+    ManagedHeader,
     Mode,
     Modified,
     Ok,
@@ -52,7 +54,16 @@ from _project_surface import (
     Scope,
     Stale,
 )
-from _state_repo import InRepo, NotYetLinked, SidecarIdentity
+from _state_repo import (
+    Dangling,
+    ForeignReason,
+    InRepo,
+    NotYetLinked,
+    SidecarIdentity,
+    SidecarOwned,
+)
+from _state_repo import Foreign as ForeignShadow
+from _state_repo import Placement as StatePlacement
 
 CHECKOUT = next(
     parent
@@ -64,6 +75,8 @@ HISTORY = CHECKOUT / "claude/project-contract/history.json"
 CONTRACT = load_contract(CHECKOUT)
 SHAPES = ("version-only-stamp", "no-stamp", "partial-onboarding")
 # A frozen `.html` file carries this suffix on disk; the fixture builder's own convention.
+# Keep in step with `FROZEN_MARK` in tests/acceptance/fixtures/past_releases/build_fixtures.py and
+# tests/acceptance/drivers/project_lifecycle.py.
 FROZEN_MARK = ".frozen"
 
 NO_SIGNALS = DetectedSignals(
@@ -94,9 +107,16 @@ def snapshot_of(surfaces=None, slots=None, placement=None) -> ProjectSnapshot:
     )
 
 
-def sidecar_placement() -> NotYetLinked:
-    identity = SidecarIdentity(schema=1, id="my-app", origin=None)
-    return NotYetLinked(ROOT, ROOT, ROOT / "sidecar.git", identity)
+IDENTITY = SidecarIdentity(schema=1, id="my-app", origin=None)
+STATE = ROOT / ".ai-state"
+MOUNT = ROOT / ".ai-state-mount"
+SIDECAR = ROOT / "sidecar.git"
+STATES_OUTSIDE_THE_REPO = {
+    "a sidecar mount": SidecarOwned(ROOT, STATE, MOUNT, MOUNT, SIDECAR, "main", IDENTITY),
+    "a worktree before its link": NotYetLinked(ROOT, ROOT, SIDECAR, IDENTITY),
+    "a dangling shadow": Dangling(ROOT, STATE, MOUNT),
+    "a foreign shadow": ForeignShadow(ROOT, STATE, MOUNT, ForeignReason.IDENTITY_MISMATCH),
+}
 
 
 # --- The answers a project's surfaces imply -----------------------------------------------------
@@ -135,14 +155,24 @@ def test_the_hackathon_block_implies_hackathon_mode_with_no_optional_capability(
     assert answers == Answers(Mode.HACKATHON, Placement.IN_REPO, ALWAYS_PRESELECTED)
 
 
-def test_a_sidecar_mount_implies_sidecar_placement():
-    answers = implied_answers(snapshot_of(placement=sidecar_placement()), CONTRACT)
+@pytest.mark.parametrize(
+    "state", STATES_OUTSIDE_THE_REPO.values(), ids=STATES_OUTSIDE_THE_REPO.keys()
+)
+def test_state_placed_anywhere_but_an_ordinary_directory_implies_sidecar_placement(state):
+    answers = implied_answers(snapshot_of(placement=state), CONTRACT)
 
     assert answers.placement is Placement.SIDECAR
 
 
-def test_a_hackathon_block_in_a_sidecar_project_leaves_it_in_full_mode():
-    snapshot = snapshot_of({HACKATHON_BLOCK: PRESENT}, placement=sidecar_placement())
+def test_every_state_placement_implies_a_placement_answer():
+    assert set(PLACEMENT_OF_STATE) == set(typing.get_args(StatePlacement))
+
+
+@pytest.mark.parametrize(
+    "state", STATES_OUTSIDE_THE_REPO.values(), ids=STATES_OUTSIDE_THE_REPO.keys()
+)
+def test_a_hackathon_block_in_a_sidecar_project_leaves_it_in_full_mode(state):
+    snapshot = snapshot_of({HACKATHON_BLOCK: PRESENT}, placement=state)
 
     answers = implied_answers(snapshot, CONTRACT)
 
@@ -190,6 +220,16 @@ def test_a_v1_stamp_that_is_not_json_is_the_one_still_refused():
 
 # --- Judging a past release's tree by evidence ---------------------------------------------------
 
+# Each record header a past release's tree holds, so every header is held to the claim that every
+# release wrote its region as the current one does.
+RECORD_HEADERS_WRITTEN = [
+    pytest.param(shape, spec, id=f"{shape}-{spec.id}")
+    for shape in SHAPES
+    for spec in CONTRACT.surfaces
+    if isinstance(spec.policy, ManagedHeader)
+    and (PAST_RELEASES / shape / "project" / spec.policy.path).is_file()
+]
+
 
 def past_project(shape: str, destination: Path) -> Path:
     """The tree a past release's onboarding left, in a repository of its own; hooks aside."""
@@ -224,15 +264,21 @@ def test_an_instruction_file_block_a_past_release_wrote_reads_as_stale(shape, tm
     assert states["claude-md-praxion-process"] == Stale()
 
 
-@pytest.mark.parametrize("shape", SHAPES)
+def test_every_record_header_the_contract_names_is_held_by_a_past_release_tree():
+    held = {param.values[1].id for param in RECORD_HEADERS_WRITTEN}
+
+    assert held == {spec.id for spec in CONTRACT.surfaces if isinstance(spec.policy, ManagedHeader)}
+
+
+@pytest.mark.parametrize(("shape", "header"), RECORD_HEADERS_WRITTEN)
 def test_a_record_header_every_release_wrote_alike_reads_as_current_under_appended_rows(
-    shape, tmp_path
+    shape, header, tmp_path
 ):
     root = past_project(shape, tmp_path / "old")
-    with (root / LEDGER).open("a", encoding="utf-8") as ledger:
-        ledger.write("| td-001 | low | a row the pipeline appended |\n")
+    with (root / header.policy.path).open("a", encoding="utf-8") as record:
+        record.write("| row-001 | low | a row the pipeline appended |\n")
 
-    assert committed_states(root)["tech-debt-ledger"] == Ok()
+    assert committed_states(root)[header.id] == Ok()
 
 
 @pytest.mark.parametrize("shape", SHAPES)
@@ -295,13 +341,13 @@ def first_apply(root: Path):
     )
 
 
-@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize(("shape", "header"), RECORD_HEADERS_WRITTEN)
 def test_the_first_apply_writes_a_baseline_for_every_record_header_it_leaves_current(
-    shape, tmp_path
+    shape, header, tmp_path
 ):
     plan = first_apply(past_project(shape, tmp_path / "old"))
 
-    assert "tech-debt-ledger" in plan.stamp.surfaces
+    assert header.id in plan.stamp.surfaces
 
 
 def test_the_first_apply_keeps_the_v1_stamps_first_onboarding(tmp_path):

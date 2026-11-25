@@ -19,15 +19,19 @@ from _project_plan import ActionVerb
 from _project_render import (
     BOLD,
     DEFAULT_TOOL,
+    EXTERNAL_LABEL,
     GAP,
     INDENT,
     SEPARATOR,
+    ExternalRow,
     ProjectInfo,
     Style,
     SurfaceRow,
     ToolInfo,
     absolute,
     envelope,
+    external_json,
+    external_lines,
     fit_detail,
     join_blocks,
     paint,
@@ -95,6 +99,7 @@ class PlanReport:
     dry_run: bool = True
     tool: str = DEFAULT_TOOL
     new_capabilities: tuple[NewCapability, ...] = ()
+    external: tuple[ExternalRow, ...] = ()
 
     def rows_of(self, verb: ActionVerb) -> tuple[PlanRow, ...]:
         return tuple(row for row in self.rows if row.verb is verb)
@@ -131,7 +136,7 @@ _PLAN_GROUPS: tuple[tuple[ActionVerb, str, str | None], ...] = (
     (ActionVerb.PURGE, "Delete for good", "to delete"),
     (ActionVerb.KEEP, "You changed it — kept", None),
     (ActionVerb.UNTOUCHED, "Not Praxion's — untouched", None),
-    (ActionVerb.EXTERNAL, "Yours to do — outside this repo", None),
+    (ActionVerb.EXTERNAL, EXTERNAL_LABEL, None),
 )
 
 
@@ -178,6 +183,7 @@ def _plan_groups(report: PlanReport, style: Style) -> list[str]:
             lead = len(INDENT) + max(len(shown), width) + len(GAP)
             detail = fit_detail(lead, _plan_detail(row, report), style)
             lines.append(f"{INDENT}{shown:<{width}}{GAP}{detail}".rstrip())
+    lines.extend(external_lines(report.external))
     if report.ok_count:
         lines.append(f"Up to date: {plural(report.ok_count, 'surface')}.")
     return lines
@@ -224,6 +230,7 @@ _PLAN_DETAILS: Mapping[ActionVerb, str] = {
     ActionVerb.UPDATE: "replaced with the {current} text",
     ActionVerb.CHAIN: "your hook keeps running first; restored by remove",
     ActionVerb.TAKE: "yours is replaced with the {current} text",
+    ActionVerb.REMOVE: "no longer selected; unchanged since Praxion wrote it",
     ActionVerb.KEEP: "Praxion's changed too — see: {tool} plan --diff {path}",
     ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
 }
@@ -277,6 +284,8 @@ def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
     if report.ok_count:
         counts["ok"] = report.ok_count
     document["counts"] = counts
+    if report.external:
+        document["external"] = external_json(report.external)
     if report.new_capabilities:
         document["new_capabilities"] = [
             {"id": new.id, "since": new.since, "summary": new.summary}

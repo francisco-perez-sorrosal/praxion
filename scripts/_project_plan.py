@@ -7,6 +7,14 @@ file left untouched; an `ok` or `unchecked` surface gets none. The stamp is the 
 only when its bytes would change, so a run on a current project plans nothing. `status` is the
 same classification, reported rather than acted on.
 
+A row the recorded answers select and the new ones do not is withdrawn: the machinery of the
+mode a promotion leaves, of a capability dropped with `--without`, and an opt-out whose
+capability is chosen again. Judged under the recorded answers, a withdrawn row still holding what
+Praxion wrote (`ok` or `stale`) is removed and one the user changed is kept; the stamp forgets
+the baseline of each. Only committed machinery in a file Praxion can take its part
+out of is withdrawn: a record is the project's, and this clone's machinery is composed from the
+new answers alone.
+
 A `Plan` is sorted by (order, surface id), the order coming from one sequence, `APPLY_ORDER`:
 the record skeleton first, then the ignore lines, the attributes, the settings, the instruction
 blocks, the other files, this clone's machinery, and the stamp last; removal walks it backwards.
@@ -250,12 +258,18 @@ def build(
     project's first stamp; it is the one clock reading a plan holds, read by the caller."""
     _refuse_ahead(command, snapshot.stamp, contract.version)
     _refuse_not_set_up(command, snapshot, options)
-    rows = _acted_on(contract, classify(snapshot, answers, contract, renders), options.local_only)
+    states = classify(snapshot, answers, contract, renders)
+    rows = _acted_on(contract, states, options.local_only)
     actions = [
         action
         for spec, state in rows
         if (action := _action(spec, state, snapshot, renders, options)) is not None
     ]
+    if not options.local_only:
+        actions.extend(
+            _withdrawal(spec, state, snapshot)
+            for spec, state in _withdrawn(snapshot, answers, states, contract, renders)
+        )
     stamp = None
     if not options.local_only:
         stamp = _next_stamp(
@@ -417,6 +431,53 @@ def _decide(
     return ActionVerb.KEEP, baseline, current if spec.id in options.keep else baseline
 
 
+def _withdrawn(
+    snapshot: ProjectSnapshot,
+    answers: Answers,
+    selected: Mapping[str, SurfaceState],
+    contract: Contract,
+    renders: Mapping[str, Expected],
+) -> tuple[tuple[SurfaceSpec, SurfaceState], ...]:
+    """The rows the recorded answers select and `answers` (whose rows are `selected`) do not,
+    each in the state it has under the recorded answers, that a withdrawal acts on."""
+    stamp = snapshot.stamp
+    if not isinstance(stamp, Stamp) or stamp.answers == answers:
+        return ()
+    recorded = classify(snapshot, stamp.answers, contract, renders)
+    return tuple(
+        (spec, recorded[spec.id])
+        for spec in contract.surfaces
+        if spec.id in recorded
+        and spec.id not in selected
+        and _is_withdrawable(spec)
+        and isinstance(recorded[spec.id], (Ok, Stale, Modified))
+    )
+
+
+def _is_withdrawable(spec: SurfaceSpec) -> bool:
+    return (
+        spec.scope is Scope.COMMITTED
+        and spec.klass is Klass.MACHINERY
+        and isinstance(spec.policy, WITHDRAWABLE_POLICIES)
+    )
+
+
+def _withdrawal(spec: SurfaceSpec, state: SurfaceState, snapshot: ProjectSnapshot) -> Action:
+    """Remove what Praxion wrote; keep what the user changed. Either way Praxion leaves nothing
+    of its own there, so `after_sha` is `None` and the stamp forgets the surface's baseline,
+    which is the one write a withdrawn keep makes."""
+    removing = isinstance(state, (Ok, Stale))
+    return Action(
+        order=APPLY_ORDER.index(stage_of(spec)),
+        surface_id=spec.id,
+        verb=ActionVerb.REMOVE if removing else ActionVerb.KEEP,
+        path=surface_path(spec, snapshot),
+        before_sha=_live_sha(spec, snapshot) if removing else _baseline(snapshot.stamp, spec.id),
+        after_sha=None,
+        scope=spec.scope,
+    )
+
+
 def _is_hook_file(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
     """A foreign hook slot holding a file: Praxion chains it, running it first."""
     policy = spec.policy
@@ -425,6 +486,9 @@ def _is_hook_file(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
 
 # --- Paths and content hashes ----------------------------------------------------------------
 
+
+# The committed files whose Praxion part apply can take out again, the rest of the file staying.
+WITHDRAWABLE_POLICIES = (CreateIfAbsent, ManagedBlock, EnsureLines, JsonEntries, JsonSetting)
 
 _FILE_POLICIES = (
     CreateIfAbsent,
@@ -540,7 +604,8 @@ def _next_stamp(
     first_onboarding: FirstOnboarding,
 ) -> Stamp:
     """The stamp after this run: the answers, the contract, and a baseline for each committed
-    surface left holding Praxion's current text; any other surface keeps the baseline it had.
+    surface left holding Praxion's current text, none for a surface withdrawn; any other surface
+    keeps the baseline it had.
     The first onboarding is the project's own record when it has one, else `first_onboarding`."""
     if isinstance(previous, Stamp):
         stamp = replace(previous, contract=contract_version, answers=answers)
@@ -548,6 +613,11 @@ def _next_stamp(
         first = previous.first if isinstance(previous, LegacyStamp) else first_onboarding
         stamp = Stamp(contract_version, Profile.MANAGED, first, answers)
     by_id = {action.surface_id: action for action in actions}
+    # An action on a row the answers no longer select is a withdrawal.
+    withdrawn = {action.surface_id for action in actions} - {spec.id for spec, _ in rows}
+    if withdrawn:
+        kept = {key: record for key, record in stamp.surfaces.items() if key not in withdrawn}
+        stamp = replace(stamp, surfaces=kept)
     for spec, state in rows:
         expected = renders.get(spec.id)
         if _ends_current(spec, state, by_id.get(spec.id)) and isinstance(expected, Render):

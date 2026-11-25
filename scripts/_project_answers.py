@@ -3,7 +3,8 @@
 `Answers` holds the three judgment choices; `Answers.parse(flags, recorded)` decides them from
 the options a person gave and what the project already recorded. A recorded answer wins over
 silence, a given one overrides it within two limits: placement is chosen once, at the first
-setup, and mode moves only from hackathon to full (the promotion), never back. A project never
+setup, and mode moves only from hackathon to full (the promotion), never back. A promotion adds
+to the recorded capabilities those a first full setup would preselect from the project's signals. A project never
 set up has no recorded answers; its capabilities come from `default_capabilities`, the one
 derivation the onboarding skill preselects from as well.
 
@@ -89,9 +90,16 @@ class Answers:
         _refuse_illegal_pair(self.mode, self.placement)
 
     @classmethod
-    def parse(cls, flags: AnswerFlags, recorded: Answers | NotSetUp) -> Answers:
+    def parse(
+        cls,
+        flags: AnswerFlags,
+        recorded: Answers | NotSetUp,
+        *,
+        signals: DetectedSignals | None = None,
+    ) -> Answers:
         """The answers to act on: `flags` over `recorded`, or over the defaults when the
-        project is not set up."""
+        project is not set up. `signals` are what a recorded hackathon project shows about
+        itself now; a promotion preselects from them as a first full setup would."""
         asked_mode = _parse_choice("--mode", flags.mode, Mode)
         asked_placement = _parse_choice("--placement", flags.placement, Placement)
         preset = _parse_choice("--profile", flags.profile, CapabilityPreset)
@@ -107,7 +115,7 @@ class Answers:
         else:
             mode = _keep_or_promote(recorded.mode, asked_mode)
             placement = _keep_placement(recorded.placement, asked_placement)
-            standard = recorded.capabilities
+            standard = _standard_after(recorded, mode, signals)
         base = _preset_capabilities(preset, mode, standard)
         return cls(mode, placement, (base | added) - removed)
 
@@ -119,6 +127,18 @@ def default_capabilities(mode: Mode, signals: DetectedSignals) -> frozenset[Capa
         return ALWAYS_PRESELECTED
     detected = {capability for capability, is_on in _DETECTED.items() if is_on(signals)}
     return ALWAYS_PRESELECTED | detected
+
+
+def _standard_after(
+    recorded: Answers, mode: Mode, signals: DetectedSignals | None
+) -> frozenset[Capability]:
+    """What `standard` is on a recorded project: what it has, and at a promotion also what a
+    first full setup of it would preselect, so it ends as a fresh full setup would while
+    nothing it chose is dropped."""
+    promoted = recorded.mode is Mode.HACKATHON and mode is Mode.FULL
+    if not promoted or signals is None:
+        return recorded.capabilities
+    return recorded.capabilities | default_capabilities(mode, signals)
 
 
 def _preset_capabilities(

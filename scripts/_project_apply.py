@@ -18,6 +18,11 @@ pure function of its current text, so what Praxion adds is the whole difference:
   still, byte for byte, a template an earlier release seeded is replaced by today's, as a seed is;
 - a retired setting is removed while it holds the value Praxion wrote, and an object it leaves
   empty goes with it;
+- a `remove` takes Praxion's part out again and leaves the rest of the file as it was: a whole
+  file Praxion wrote is deleted; a block goes with the blank line that set it off, lines with
+  their heading once none is left, entries with an array they leave empty, and a setting with
+  each object it leaves empty;
+- a new file whose text opens with `#!` is a script, and is made executable as it is created;
 - the stamp keeps the keys it does not know (`render_stamp`).
 
 Each file lands by a temporary file renamed into place, so a reader sees the old file or the new
@@ -56,7 +61,6 @@ from _project_surface import (
     ManagedBlock,
     ManagedHeader,
     Policy,
-    RetiredSetting,
     Scope,
     Seed,
     SurfaceSpec,
@@ -67,8 +71,9 @@ from canonical_block_identity import find_heading_span
 DIGEST_PREFIX = "sha256:"
 DEFAULT_JSON_INDENT = "  "
 
-# The verbs that leave Praxion's text in a file; a keep only moves a baseline the stamp records.
-_WRITING_VERBS = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb.TAKE})
+# The verbs that change a file; a keep only moves a baseline the stamp records.
+_WRITING_VERBS = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb.TAKE, ActionVerb.REMOVE})
+_SHEBANG = b"#!"
 _LEADING_WHITESPACE = re.compile(r"^([ \t]+)\S", re.MULTILINE)
 _SECTION_HEADING = "## "
 _ABSENT = object()
@@ -162,13 +167,18 @@ def _carry_out(
     if action.surface_id == STAMP_SURFACE_ID:
         if plan.stamp is None:
             raise ValueError("the plan holds a stamp action and no stamp")
-        edited = render_stamp(plan.stamp)
+        edited: bytes | None = render_stamp(plan.stamp)
+    elif action.verb is ActionVerb.REMOVE:
+        edited = _without(specs[action.surface_id], current)
     else:
         spec = specs[action.surface_id]
         edited = _edited(spec, current, template_text, past_templates.get(spec.id, frozenset()))
     if edited == current:
         return False
-    _write_atomically(path, edited)
+    if edited is None:
+        path.unlink()
+    else:
+        _write_atomically(path, edited)
     return True
 
 
@@ -202,6 +212,23 @@ def _edited(
     if isinstance(policy, JsonSetting):
         return _json_setting(before, policy, current)
     raise ValueError(f"surface {spec.id} is not a committed file Praxion writes")
+
+
+def _without(spec: SurfaceSpec, current: bytes | None) -> bytes | None:
+    """The file with Praxion's part of it taken out; `None` deletes it."""
+    policy: Policy = spec.policy
+    if current is None or isinstance(policy, CreateIfAbsent):
+        return None
+    before = current.decode("utf-8")
+    if isinstance(policy, ManagedBlock):
+        return _without_block(before, policy.fence_id).encode("utf-8")
+    if isinstance(policy, EnsureLines):
+        return _without_lines(before, policy).encode("utf-8")
+    if isinstance(policy, JsonEntries):
+        return _without_entries(before, policy, current)
+    if isinstance(policy, JsonSetting):
+        return _without_setting(before, policy, current)
+    raise ValueError(f"surface {spec.id} is not a committed file Praxion removes its part of")
 
 
 def _is_past_template(current: bytes | None, past_templates: frozenset[str]) -> bool:
@@ -268,7 +295,9 @@ def _ensure_lines(current: str | None, policy: EnsureLines) -> str:
 
 def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -> bytes:
     document = json.loads(current) if current is not None and current.strip() else {}
-    removed = [_removed(document, setting) for setting in policy.retired_settings]
+    removed = [
+        _removed(document, setting.pointer, setting.value) for setting in policy.retired_settings
+    ]
     array = _array_at(document, policy.pointer)
     retired = set(policy.retired)
     kept = [entry for entry in array if not (isinstance(entry, str) and entry in retired)]
@@ -299,13 +328,62 @@ def _json_text(document: object, current: str | None) -> bytes:
     return (text + (ending if current is None or current.endswith("\n") else "")).encode("utf-8")
 
 
+# --- Removals: each a pure function of the file's current text -------------------------------
+
+
+def _without_block(current: str, heading: str) -> str:
+    lines = current.splitlines(keepends=True)
+    span = find_heading_span(lines, heading)
+    if span is None:
+        return current
+    start, end = span
+    if end == len(lines):
+        # The last block was appended after a blank line; that line goes with it.
+        while start > 0 and not lines[start - 1].strip():
+            start -= 1
+    return "".join([*lines[:start], *lines[end:]])
+
+
+def _without_lines(current: str, policy: EnsureLines) -> str:
+    owned = {line.strip() for line in policy.lines}
+    kept = [line for line in current.splitlines(keepends=True) if line.strip() not in owned]
+    heading = f"# {policy.block_id}"
+    at = next((index for index, line in enumerate(kept) if line.strip() == heading), None)
+    if at is None or (at + 1 < len(kept) and kept[at + 1].strip()):
+        return "".join(kept)
+    # The heading heads nothing now: it goes, with the blank line that set its block off.
+    start = at - 1 if at > 0 and not kept[at - 1].strip() else at
+    return "".join([*kept[:start], *kept[at + 1 :]])
+
+
+def _without_entries(current: str, policy: JsonEntries, raw: bytes) -> bytes:
+    document = json.loads(current) if current.strip() else {}
+    array = _array_at(document, policy.pointer)
+    owned = set(policy.entries)
+    kept = [entry for entry in array if not (isinstance(entry, str) and entry in owned)]
+    if kept == array:
+        return raw
+    array[:] = kept
+    if not kept:
+        _removed(document, policy.pointer, [])
+    return _json_text(document, current)
+
+
+def _without_setting(current: str, policy: JsonSetting, raw: bytes) -> bytes:
+    document = json.loads(current) if current.strip() else {}
+    if not _removed(document, policy.pointer, policy.value):
+        return raw
+    return _json_text(document, current)
+
+
 # --- Text helpers ----------------------------------------------------------------------------
 
 
-def _removed(document: object, setting: RetiredSetting) -> bool:
-    """Remove `setting` from `document` while it holds the value Praxion wrote, and each object
-    the removal leaves empty (the document itself aside); whether it removed anything."""
-    keys = _pointer_tokens(setting.pointer)
+def _removed(document: object, pointer: str, value: object) -> bool:
+    """Remove the key at `pointer` from `document` while it holds `value`, the one Praxion
+    wrote, and each object the removal leaves empty (the document itself aside); whether it
+    removed anything."""
+    keys = _pointer_tokens(pointer)
     if not isinstance(document, dict):
         return False
     trail: list[dict[str, object]] = [document]
@@ -314,7 +392,9 @@ def _removed(document: object, setting: RetiredSetting) -> bool:
         if not isinstance(child, dict):
             return False
         trail.append(child)
-    if trail[-1].get(keys[-1]) != setting.value:
+    held = trail[-1].get(keys[-1], _ABSENT)
+    # `True == 1` in Python, yet JSON tells them apart: compare the types too.
+    if type(held) is not type(value) or held != value:
         return False
     del trail[-1][keys[-1]]
     # `trail[depth + 1]` is `trail[depth][keys[depth]]`: prune upward while the child is empty.
@@ -420,7 +500,14 @@ def _write_atomically(path: Path, data: bytes) -> None:
             os.fsync(handle.fileno())
         if target.exists():
             os.chmod(temporary, target.stat().st_mode & 0o7777)
+        elif data.startswith(_SHEBANG):
+            os.chmod(temporary, _executable(temporary.stat().st_mode))
         os.replace(temporary, target)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
+
+
+def _executable(mode: int) -> int:
+    """`mode` with execute permission for each class that may read, as `chmod +x` gives it."""
+    return (mode | (mode & 0o444) >> 2) & 0o7777

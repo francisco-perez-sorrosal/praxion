@@ -537,3 +537,77 @@ def test_a_failed_write_says_how_many_files_were_already_changed(tmp_path):
 
 def test_the_module_never_runs_a_command(tmp_path):
     assert not hasattr(_project_apply, "subprocess")
+
+
+# --- Removal: Praxion's part taken out, the rest of the file as it was --------------------------
+
+LAUNCHER = row("launcher", CreateIfAbsent("scripts/launch", "t/launch.tmpl"))
+NOTES = row("notes", CreateIfAbsent("NOTES.md", "t/notes.tmpl"))
+
+
+def test_a_removed_file_praxion_wrote_is_deleted(tmp_path):
+    put(tmp_path, "scripts/launch", "#!/bin/sh\n")
+
+    apply(tmp_path, [LAUNCHER], [act(LAUNCHER, ActionVerb.REMOVE)])
+
+    assert not (tmp_path / "scripts" / "launch").exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("# Mine\n\n## Process\n\nOld.\n\n## Yours\n\nKept.\n", "# Mine\n\n## Yours\n\nKept.\n"),
+        ("# Mine\n\nKept.\n\n## Process\n\nOld.\n", "# Mine\n\nKept.\n"),
+    ],
+    ids=["between-sections", "last-in-the-file"],
+)
+def test_a_removed_block_goes_with_the_blank_line_that_set_it_off(tmp_path, text, left):
+    put(tmp_path, "CLAUDE.md", text)
+
+    apply(tmp_path, [BLOCK], [act(BLOCK, ActionVerb.REMOVE)])
+
+    assert read(tmp_path, "CLAUDE.md") == left
+
+
+def test_removed_lines_take_their_heading_once_it_heads_nothing(tmp_path):
+    put(tmp_path, ".gitignore", "build/\n\n# AI assistants\n.ai-work/\n.env\n")
+
+    apply(tmp_path, [IGNORE], [act(IGNORE, ActionVerb.REMOVE)])
+
+    assert read(tmp_path, ".gitignore") == "build/\n"
+
+
+def test_removed_entries_leave_the_users_keys_and_take_an_emptied_array(tmp_path):
+    put(tmp_path, ".claude/settings.json", '{"permissions": {"allow": ["Edit(x)"]}, "a": 1}\n')
+
+    apply(tmp_path, [SETTINGS], [act(SETTINGS, ActionVerb.REMOVE)])
+
+    assert json.loads(read(tmp_path, ".claude/settings.json")) == {"a": 1}
+
+
+def test_a_removed_setting_takes_each_object_it_leaves_empty_and_a_changed_one_stays(tmp_path):
+    put(tmp_path, ".claude/settings.json", '{"env": {"PRAXION_DISABLE_OBSERVABILITY": "1"}}\n')
+    put(tmp_path, ".obsidian/app.json", '{"useMarkdownLinks": 1}\n')
+
+    apply(
+        tmp_path,
+        [OPT_OUT, LINK_KEY],
+        [act(OPT_OUT, ActionVerb.REMOVE), act(LINK_KEY, ActionVerb.REMOVE)],
+    )
+
+    assert json.loads(read(tmp_path, ".claude/settings.json")) == {}
+    assert read(tmp_path, ".obsidian/app.json") == '{"useMarkdownLinks": 1}\n'
+
+
+def test_a_new_file_opening_with_a_shebang_is_made_executable(tmp_path):
+    templates = {LAUNCHER.id: "#!/bin/sh\nexit 0\n", NOTES.id: "plain\n"}
+
+    apply(
+        tmp_path,
+        [LAUNCHER, NOTES],
+        [act(LAUNCHER, ActionVerb.ADD), act(NOTES, ActionVerb.ADD)],
+        templates=templates,
+    )
+
+    assert os.access(tmp_path / "scripts" / "launch", os.X_OK)
+    assert not os.access(tmp_path / "NOTES.md", os.X_OK)

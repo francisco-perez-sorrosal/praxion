@@ -239,6 +239,45 @@ class StatusRow:
     changed_in: str
 
 
+@dataclass(frozen=True)
+class ExternalRow:
+    """A surface another installer owns, listed under the capability that selects it: the
+    command that sets it up and the one that checks it (`None` when its owner has none), each
+    run from the plugin root. Praxion never runs either; the onboarding skill runs the first."""
+
+    id: str
+    capability: Capability
+    installer: str
+    check: str | None = None
+
+
+EXTERNAL_LABEL = "Yours to do — outside this repo"
+
+
+def external_lines(rows: Sequence[ExternalRow]) -> list[str]:
+    """One line per external surface, under the label the plan view groups them by."""
+    if not rows:
+        return []
+    width = max(len(row.capability.value) for row in rows)
+    lines = [f"{EXTERNAL_LABEL} ({len(rows)})"]
+    for row in rows:
+        check = f"{SEPARATOR}check: {row.check}" if row.check else ""
+        lines.append(f"{INDENT}{row.capability.value:<{width}}{GAP}run: {row.installer}{check}")
+    return lines
+
+
+def external_json(rows: Sequence[ExternalRow]) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": row.id,
+            "capability": row.capability.value,
+            "installer": row.installer,
+            "check": row.check,
+        }
+        for row in rows
+    ]
+
+
 class PieceStatus(enum.Enum):
     OK = "ok"
     MISSING = "missing"
@@ -279,6 +318,7 @@ class StatusReport:
     clone: tuple[ClonePiece, ...] | None = None
     home: str = ""
     tool: str = DEFAULT_TOOL
+    external: tuple[ExternalRow, ...] = ()
 
     @property
     def problems(self) -> tuple[Verdict, ...]:
@@ -349,7 +389,7 @@ def render_status(report: StatusReport, tool: ToolInfo, style: Style = Style()) 
     blocks: list[list[str]] = [[_status_header(report)]]
     if report.answers is not None:
         blocks.append(_facts(report, tool))
-        blocks.append(_state_groups(report, style))
+        blocks.append([*_state_groups(report, style), *external_lines(report.external)])
     blocks.append([_verdict_line(report, style), *_fix_lines(report)])
     return join_blocks(blocks)
 
@@ -590,6 +630,8 @@ def status_json(report: StatusReport, tool: ToolInfo) -> dict[str, Any]:
     document["problems"] = [problem.value for problem in report.problems]
     document["counts"] = _state_counts(report.rows)
     document["surfaces"] = [_surface_json(row, report.project.root) for row in report.rows]
+    if report.external:
+        document["external"] = external_json(report.external)
     return document
 
 

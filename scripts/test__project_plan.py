@@ -57,6 +57,7 @@ from _project_stamp import (
 )
 from _project_surface import (
     Capability,
+    Condition,
     CreateIfAbsent,
     EnsureLines,
     GitConfig,
@@ -747,3 +748,70 @@ def test_allow_dirty_plans_over_uncommitted_changes():
     snapshot = stale_snapshot(FILE, dirty={"CONTRIBUTING.md"})
     plan = plan_of(snapshot, options=PlanOptions(allow_dirty=True))
     assert verbs(plan)[FILE.id] is ActionVerb.UPDATE
+
+
+# --- A row the new answers no longer select is withdrawn ---------------------------------------
+
+ML_ANSWERS = Answers(Mode.FULL, Placement.IN_REPO, frozenset({Capability.CORE, Capability.ML}))
+ML_FILE = replace(row("ml-notes", CreateIfAbsent("ML.md", "t/ml.tmpl")), capability=Capability.ML)
+ML_RECORD = replace(
+    row("ml-log", Seed(".ai-state/ml_log.md", "t/l.tmpl"), klass=Klass.RECORD),
+    capability=Capability.ML,
+)
+
+
+def withdrawn_plan(reading, rows=(ML_FILE,), baseline=CURRENT) -> Plan:
+    """A plan dropping `ml`, which the stamp records, while ML.md reads `reading`."""
+    baselines = {**{spec.id: CURRENT for spec in BASELINED}, ML_FILE.id: baseline}
+    stamp = replace(stamp_of(baselines), answers=ML_ANSWERS)
+    surfaces = {ML_FILE.id: reading, ML_RECORD.id: Content(CURRENT)}
+    snapshot = snapshot_of(surfaces=surfaces, stamp=stamp)
+    renders = {**RENDERS, ML_FILE.id: Render(CURRENT, frozenset({OLDER}))}
+    return plan_of(snapshot, rows=(*EVERY_ROW, *rows), renders=renders)
+
+
+@pytest.mark.parametrize("live", [CURRENT, OLDER], ids=["ok", "stale"])
+def test_a_withdrawn_surface_still_holding_praxions_text_is_removed(live):
+    action = by_id(withdrawn_plan(Content(live), baseline=live))[ML_FILE.id]
+
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.REMOVE, live, None)
+
+
+def test_a_withdrawn_surface_the_user_changed_is_kept_and_its_baseline_forgotten():
+    plan = withdrawn_plan(Content(EDITED))
+
+    action = by_id(plan)[ML_FILE.id]
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.KEEP, CURRENT, None)
+    assert action.writes, "forgetting the baseline is the stamp write a withdrawn keep makes"
+    assert plan.stamp is not None
+    assert ML_FILE.id not in plan.stamp.surfaces
+
+
+def test_a_removed_surface_leaves_the_stamp_without_its_baseline():
+    plan = withdrawn_plan(Content(CURRENT))
+
+    assert plan.stamp is not None
+    assert ML_FILE.id not in plan.stamp.surfaces
+
+
+def test_a_withdrawn_record_or_an_absent_surface_is_never_acted_on():
+    plan = withdrawn_plan(Missing(), rows=(ML_FILE, ML_RECORD))
+
+    assert {ML_FILE.id, ML_RECORD.id}.isdisjoint(verbs(plan))
+
+
+def test_an_opt_out_is_withdrawn_when_its_capability_is_chosen_again():
+    opt_out = replace(
+        row("opt-out", ManagedBlock("CLAUDE.md", "## Opt Out", "b/o.md")),
+        capability=Capability.OBSERVABILITY,
+        when=Condition.NOT_CHOSEN,
+    )
+    stamp = replace(stamp_of(), answers=ANSWERS)
+    snapshot = snapshot_of(surfaces={opt_out.id: Content(CURRENT)}, stamp=stamp)
+    contract = contract_of(*EVERY_ROW, opt_out)
+    observed = replace(ANSWERS, capabilities=ANSWERS.capabilities | {Capability.OBSERVABILITY})
+    renders = {**RENDERS, opt_out.id: Render(CURRENT)}
+
+    plan = build(Command.APPLY, snapshot, observed, contract, renders)
+
+    assert verbs(plan)[opt_out.id] is ActionVerb.REMOVE

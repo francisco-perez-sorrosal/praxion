@@ -23,8 +23,7 @@ Surfaces of the contract that this module declares no row for:
 Observability is on without any key in the project, so the capability's one row is the opt-out:
 `PRAXION_DISABLE_OBSERVABILITY` set to `"1"` in the settings, applied while the capability is not
 chosen. The core settings row retires the `"0"` an earlier release wrote. Choosing the capability
-again does not yet take the `"1"` away: a plan acts only on the rows the answers select, and
-taking back a row that stopped applying is the removal work's (TODO, owned by `remove`).
+again withdraws the row, so the plan takes the `"1"` away while it still holds what Praxion wrote.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """

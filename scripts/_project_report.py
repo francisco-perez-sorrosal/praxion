@@ -17,6 +17,7 @@ from _project_plan import STAMP_SURFACE_ID, Action, ActionVerb, surface_path
 from _project_render import (
     SEPARATOR,
     AnswersSource,
+    ExternalRow,
     StatusRow,
     Style,
     SurfaceRow,
@@ -32,14 +33,17 @@ from _project_render_plan import (
     plan_listing,
 )
 from _project_snapshot import ProjectSnapshot
-from _project_stamp import STAMP_PATH
+from _project_stamp import STAMP_PATH, Profile
 from _project_surface import (
+    PROJECT,
     Capability,
     Condition,
     Decision,
     EnsureLines,
+    External,
     GitConfig,
     JsonEntries,
+    JsonSetting,
     Klass,
     ManagedBlock,
     Modified,
@@ -64,6 +68,7 @@ _DONE_WORDS: Mapping[ActionVerb, str] = {
     ActionVerb.CHAIN: "chained",
     ActionVerb.TAKE: "replaced",
     ActionVerb.KEEP: "kept",
+    ActionVerb.REMOVE: "removed",
 }
 
 # --- The closing lines of a run that wrote ---------------------------------------------------
@@ -126,6 +131,20 @@ def status_rows(
         for spec in contract.surfaces
         if spec.id in states
     )
+
+
+def external_rows(contract: Contract, answers: Answers, root: str) -> tuple[ExternalRow, ...]:
+    """The surfaces other installers own that `answers` select, their commands naming `root`."""
+    return tuple(
+        ExternalRow(spec.id, spec.capability, *_commands(spec.policy, root))
+        for spec in contract.select(answers, Profile.MANAGED)
+        if isinstance(spec.policy, External)
+    )
+
+
+def _commands(policy: External, root: str) -> tuple[str, str | None]:
+    check = None if policy.check is None else policy.check.replace(PROJECT, root)
+    return policy.installer.replace(PROJECT, root), check
 
 
 def plan_rows(contract: Contract, actions: Sequence[Action]) -> tuple[PlanRow, ...]:
@@ -211,4 +230,6 @@ def _label(policy: Policy) -> str:
         return f'"{policy.block_id}" lines'
     if isinstance(policy, JsonEntries):
         return f"{policy.pointer.rsplit('/', 1)[-1]} entries"
+    if isinstance(policy, JsonSetting):
+        return f'"{policy.pointer.rsplit("/", 1)[-1]}" setting'
     return ""

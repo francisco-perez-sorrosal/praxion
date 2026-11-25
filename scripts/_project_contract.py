@@ -39,6 +39,7 @@ from _contract_assistants import assistants_surfaces
 from _contract_blocks import block_surfaces
 from _contract_ci import ci_surfaces
 from _contract_core import core_surfaces
+from _contract_hackathon import hackathon_surfaces
 from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
 from _contract_ml import ml_surfaces
 from _contract_obsidian import observability_surfaces, obsidian_surfaces
@@ -128,6 +129,7 @@ def load_contract(plugin_root: Path) -> Contract:
         *core_surfaces(plugin_root),
         *machinery_surfaces(),
         *block_surfaces(plugin_root),
+        *hackathon_surfaces(),
         *arch_surfaces(),
         *quality_surfaces(Stack),
         *tests_surfaces(),

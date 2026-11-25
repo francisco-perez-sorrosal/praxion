@@ -23,6 +23,7 @@ from _project_render import (
     ClonePiece,
     Committed,
     Detected,
+    ExternalRow,
     HooksInfo,
     HooksTarget,
     Location,
@@ -725,3 +726,38 @@ def test_color_needs_a_terminal_that_wants_it(terminal, environ, expected):
 )
 def test_the_terminal_width_is_the_columns_variable_when_it_is_a_positive_number(environ, expected):
     assert terminal_columns(environ) == expected
+
+
+# --- Surfaces other installers own ---------------------------------------------------------------
+
+CODEX = ExternalRow(
+    "codex", Capability.CODEX, "install.sh codex /work/proj", "install.sh codex /work/proj --check"
+)
+CLI_PROBE = ExternalRow("obsidian-claude-cli", Capability.OBSIDIAN, "claude")
+
+
+def test_status_lists_each_external_surface_under_its_capability_with_its_commands():
+    text = render_status(report(external=(CODEX, CLI_PROBE)), TOOL)
+
+    assert f"codex     run: {CODEX.installer} · check: {CODEX.check}" in text
+    assert "obsidian  run: claude" in text
+
+
+def test_external_surfaces_never_change_the_status_verdict():
+    assert report(external=(CODEX,)).exit_status == report().exit_status
+
+
+def test_status_and_plan_json_carry_each_external_surface_and_its_check():
+    status_document = status_json(report(external=(CLI_PROBE,)), TOOL)
+    plan_document = plan_json(plan_report(external=(CODEX,)), TOOL)
+
+    assert status_document["external"] == [
+        {"id": CLI_PROBE.id, "capability": "obsidian", "installer": "claude", "check": None}
+    ]
+    assert plan_document["external"][0]["check"] == CODEX.check
+
+
+def test_the_plan_lists_external_surfaces_as_yours_to_do():
+    text = render_plan(plan_report(external=(CODEX,)))
+
+    assert "Yours to do — outside this repo (1)" in text

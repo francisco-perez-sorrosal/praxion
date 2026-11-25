@@ -1,14 +1,15 @@
-"""The command line of `praxion-project`: its arguments, its exit contract and the verbs `status`
-and `plan`.
+"""The command line of `praxion-project`: its arguments, its exit contract and the verbs `status`,
+`plan` and `apply`.
 
 Each verb is gather -> compute -> render. The edge reads the world once (the contract's
 templates, the repository as a `ProjectSnapshot`, a handful of git facts); the core classifies
 and plans from those values alone (`_project_classify`, `_project_plan`); the views turn the
-result into text or one JSON object (`_project_render`, `_project_render_plan`). Every stop
-leaves through one `except` that maps the error's exit status, so no verb invents its own code.
+result into text or one JSON object (`_project_render`, `_project_render_plan`). `apply` is `plan`
+followed by the one use stage: the committed files, then this clone's machinery. Every stop leaves
+through one `except` that maps the error's exit status, so no verb invents its own code.
 
-Not available yet, and said so rather than ignored: the verbs `init`, `apply`, `upgrade`, `remove`
-and `list`, and the options `--profile`, `--diff` and `--restore-record` of `plan`.
+Not available yet, and said so rather than ignored: the verbs `init`, `upgrade`, `remove` and
+`list`, and the options `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -22,11 +23,13 @@ import shlex
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
 from _contract_version import CONTRACT_VERSION
 from _exit_contract import (
+    EXIT_ACTIONABLE,
     EXIT_OK,
     ContractError,
     EnvironmentProblem,
@@ -37,6 +40,8 @@ from _project_answers import (
     Answers,
     NotSetUp,
 )
+from _project_apply import WriteFailed, apply_committed, template_reader
+from _project_apply_local import apply_local
 from _project_args import (
     ANSWER_FLAGS,
     SURFACE_FLAGS,
@@ -54,6 +59,8 @@ from _project_detect import (
 from _project_messages import HELP, Problem, error_json, render_refusal, version_line
 from _project_plan import (
     STAMP_SURFACE_ID,
+    Action,
+    ActionVerb,
     Command,
     Plan,
     PlanOptions,
@@ -62,12 +69,17 @@ from _project_plan import (
     surface_path,
 )
 from _project_render import (
+    SEPARATOR,
     AnswersSource,
     StatusReport,
     StatusRow,
     Style,
     SurfaceRow,
     ToolInfo,
+    capability_values,
+    join_blocks,
+    outcome_of,
+    plural,
     render_status,
     status_json,
     terminal_columns,
@@ -85,6 +97,7 @@ from _project_stamp import (
     Ahead,
     FirstOnboarding,
     LegacyStamp,
+    Profile,
     Stamp,
 )
 from _project_surface import (
@@ -106,6 +119,8 @@ from _project_surface import (
 DEFAULT_VERB = "status"  # the verb named in the JSON of a run that never got as far as one
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 UNKNOWN_VERSION = "unknown"
+INSTANT_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+NOTHING_STAGED = "Nothing was committed or staged. Review: git status"
 
 STAMP_ROW = SurfaceRow(
     STAMP_SURFACE_ID, STAMP_PATH, "", Capability.CORE, Scope.COMMITTED, Klass.RECORD
@@ -141,15 +156,22 @@ def problem_of(error: ContractError, start: Path) -> Problem:
     """The one adapter from a raised error to the value every stopped run prints."""
     code = getattr(error, "code", "unexpected")
     fixes = tuple(getattr(error, "fixes", ()))
+    why = getattr(error, "why", "")
+    changes_made = None
     if code == "not-a-repo":
         fixes = _not_a_repo_fixes(start)
+    if isinstance(error, WriteFailed):
+        changes_made = error.written
+        why = f"{error.written} change(s) were made before the failure."
+        fixes = ("resolve the cause, then: praxion-project apply   (it finishes the job)",)
     return Problem(
         code,
         error.status,
         getattr(error, "cause", str(error)),
-        getattr(error, "why", ""),
+        why,
         tuple(getattr(error, "paths", ())),
         fixes,
+        changes_made,
     )
 
 
@@ -174,11 +196,13 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Terminal:
-    """What the process was started with, read once by `main` and handed down."""
+    """What the process was started with, read once by `main` and handed down. `started_at` is
+    the one clock reading a run may record, as an ISO-8601 UTC instant."""
 
     start: Path
     environ: Mapping[str, str]
     is_terminal: bool
+    started_at: str
 
     def style(self, *, verbose: bool) -> Style:
         return Style(
@@ -202,6 +226,7 @@ def main(
         (cwd or Path.cwd()).resolve(),
         os.environ if environ is None else environ,
         bool(getattr(out, "isatty", lambda: False)()),
+        datetime.now(timezone.utc).strftime(INSTANT_FORMAT),
     )
     if "--help" in words or "-h" in words:
         out.write(HELP)
@@ -339,15 +364,67 @@ def _status(args: argparse.Namespace, world: World) -> Outcome:
 
 
 def _plan(args: argparse.Namespace, world: World) -> Outcome:
-    for given, what in (
-        (args.profile, "--profile"),
-        (args.diff, "--diff"),
-        (args.restore_record, "--restore-record"),
-    ):
-        if given is not None:
-            raise NotYetAvailable(f"{what} of praxion-project plan")
+    return _preview(args, world, "plan")
+
+
+def _apply(args: argparse.Namespace, world: World) -> Outcome:
+    if args.dry_run:
+        return _preview(args, world, "apply")
+    first_onboarding = _first_onboarding(world.tool.version, world.terminal.started_at)
+    planned = _planned(args, world, first_onboarding, allow_dirty=args.allow_dirty)
+    _carry_out_plan(args, world, planned)
+    return _performed(args, world, planned)
+
+
+def _preview(args: argparse.Namespace, world: World, verb: str) -> Outcome:
+    """What `verb` would change, printed the same for `plan` and for `apply --dry-run`. A preview
+    only reports: the dirty-file refusal belongs to the run that would write."""
+    planned = _planned(args, world, _first_onboarding(world.tool.version, None), allow_dirty=True)
+    report = _plan_report(args, world, planned, planned.plan.actions, verb=verb, dry_run=True)
+    style = world.terminal.style(verbose=args.verbose)
+    return Outcome(render_plan(report, style), plan_json(report, world.tool), report.exit_status)
+
+
+_VERBS = {"status": _status, "plan": _plan, "apply": _apply}
+
+# The options of the interface that this build does not carry out, by the name argparse gives them.
+_NOT_YET_AVAILABLE = {
+    "diff": "--diff",
+    "restore_record": "--restore-record",
+    "shadow": "--shadow",
+    "share": "--share",
+    "brief": "--brief",
+}
+
+
+def _refuse_unbuilt_options(args: argparse.Namespace) -> None:
+    for dest, flag in _NOT_YET_AVAILABLE.items():
+        if getattr(args, dest, None) not in (None, []):
+            raise NotYetAvailable(f"{flag} of praxion-project {args.verb}")
+
+
+# --- A run that plans: the answers it chose and the plan that reaches them -------------------
+
+
+@dataclass(frozen=True)
+class Planned:
+    """What `plan` and `apply` work from: the answers chosen and where they came from, the state
+    of every surface they call for, and the plan that brings the project to them."""
+
+    answers: Answers
+    source: AnswersSource
+    states: Mapping[str, SurfaceState]
+    plan: Plan
+
+
+def _planned(
+    args: argparse.Namespace, world: World, first_onboarding: FirstOnboarding, *, allow_dirty: bool
+) -> Planned:
+    _refuse_unbuilt_options(args)
     snapshot, contract = world.snapshot, world.contract
-    flags = AnswerFlags(args.mode, args.placement, tuple(args.with_ids), tuple(args.without_ids))
+    flags = AnswerFlags(
+        args.mode, args.placement, tuple(args.with_ids), tuple(args.without_ids), args.profile
+    )
     answers, source = _answers_to_apply(snapshot, flags)
     renders = build_renders(contract, world.plugin_root, snapshot.hooks.directory)
     plan = build(
@@ -356,35 +433,133 @@ def _plan(args: argparse.Namespace, world: World) -> Outcome:
         answers,
         contract,
         renders,
-        _plan_options(args, world),
-        first_onboarding=_first_onboarding(world.tool.version),
+        _plan_options(args, world, allow_dirty=allow_dirty),
+        first_onboarding=first_onboarding,
     )
-    states = status(snapshot, answers, contract, renders)
+    return Planned(answers, source, status(snapshot, answers, contract, renders), plan)
+
+
+def _plan_report(
+    args: argparse.Namespace,
+    world: World,
+    planned: Planned,
+    actions: Sequence[Action],
+    *,
+    verb: str,
+    dry_run: bool,
+) -> PlanReport:
+    """The report of `actions`: all the plan's for a preview, those performed for a real run."""
+    snapshot, contract, answers = world.snapshot, world.contract, planned.answers
     project = describe_project(
-        snapshot, world.start, contract, answers, source, states, committed_only=False
+        snapshot,
+        world.start,
+        contract,
+        answers,
+        planned.source,
+        planned.states,
+        committed_only=False,
     )
     added, removed = _capability_change(snapshot, answers)
-    report = PlanReport(
+    return PlanReport(
         project,
         answers,
         _recorded_contract(snapshot),
         contract.version,
-        _plan_rows(world, plan),
-        _count_current(contract, states, local_only=args.local_only),
-        f"sha256:{plan.digest}",
-        "plan",
+        _plan_rows(world, actions),
+        _count_current(contract, planned.states, local_only=args.local_only),
+        f"sha256:{planned.plan.digest}",
+        verb,
         _carry_out(args),
         snapshot.stamp is None,
         added,
         removed,
-        True,
+        dry_run,
         world.command,
     )
-    style = world.terminal.style(verbose=args.verbose)
-    return Outcome(render_plan(report, style), plan_json(report, world.tool), report.exit_status)
 
 
-_VERBS = {"status": _status, "plan": _plan}
+# --- Use: write the plan, committed files first and this clone's machinery after -------------
+
+
+def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) -> None:
+    """Write what `planned.plan` calls for. The `--expect` digest is judged before the first
+    write. The stamp lands with the committed files: it records baselines for those alone, so a
+    run that stops before the local machinery claims nothing it did not reach."""
+    root = world.snapshot.root
+    apply_committed(
+        planned.plan, world.contract, root, template_reader(world.plugin_root), expect=args.expect
+    )
+    # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
+    rows = world.contract.select(planned.answers, Profile.MANAGED)
+    # No capability row carries a commit-gate block yet; each arrives with its row.
+    apply_local(planned.plan, rows, root, world.plugin_root, block_bodies={})
+
+
+def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outcome:
+    """What a real run reports: the actions it performed and the digest of the plan it carried
+    out. Its exit status is 1 only while a decision of the user's is still pending."""
+    changes = planned.plan.changes
+    pending = tuple(
+        action
+        for action in planned.plan.actions
+        if action.verb is ActionVerb.KEEP and not action.writes
+    )
+    report = _plan_report(args, world, planned, changes, verb="apply", dry_run=False)
+    status_code = EXIT_ACTIONABLE if pending else EXIT_OK
+    document = plan_json(report, world.tool)
+    document["outcome"] = outcome_of(status_code)
+    document["next"] = [_plan_diff(report, pending[0])] if pending else []
+    text = _performed_text(report, changes, pending, local_only=args.local_only)
+    return Outcome(text, document, status_code)
+
+
+def _plan_diff(report: PlanReport, action: Action) -> str:
+    return f"{report.tool} plan --diff {action.path}"
+
+
+def _performed_text(
+    report: PlanReport, changes: Sequence[Action], pending: Sequence[Action], *, local_only: bool
+) -> str:
+    blocks: list[list[str]] = []
+    if report.project.answers_source is AnswersSource.DEFAULTS:
+        blocks.append([_named_defaults(report.answers)])
+    if changes:
+        blocks.append([_done_line(changes, local_only=local_only)])
+    elif not pending:
+        blocks.append([f"Up to date: nothing to change (contract {report.current})."])
+    if pending:
+        decisions = plural(len(pending), "decision")
+        first = _plan_diff(report, pending[0])
+        blocks.append([f"{decisions} pending: {first}, then --take or --keep"])
+    return join_blocks(blocks)
+
+
+def _named_defaults(answers: Answers) -> str:
+    chosen = ", ".join(capability_values(answers.capabilities))
+    return (
+        "No answers were recorded here, so this repository's defaults are used and recorded: "
+        f"{answers.mode.value}{SEPARATOR}{answers.placement.value}{SEPARATOR}capabilities {chosen}"
+    )
+
+
+# What a real run calls each verb it performed; a verb not listed is said by its own name.
+_DONE_WORDS: Mapping[ActionVerb, str] = {
+    ActionVerb.ADD: "added",
+    ActionVerb.UPDATE: "updated",
+    ActionVerb.CHAIN: "chained",
+    ActionVerb.TAKE: "replaced",
+    ActionVerb.KEEP: "kept",
+}
+
+
+def _done_line(changes: Sequence[Action], *, local_only: bool) -> str:
+    verbs = [verb for verb in ActionVerb if any(action.verb is verb for action in changes)]
+    counts = [
+        f"{sum(action.verb is verb for action in changes)} {_DONE_WORDS.get(verb, verb.value)}"
+        for verb in verbs
+    ]
+    ending = "No committed file changed." if local_only else NOTHING_STAGED
+    return f"Done: {SEPARATOR.join(counts)}. {ending}"
 
 
 # --- Compute: answers, rows and the values the views take ------------------------------------
@@ -420,13 +595,12 @@ def _recorded_contract(snapshot: ProjectSnapshot) -> str | None:
     return stamp.contract if isinstance(stamp, (Stamp, Ahead)) else None
 
 
-def _plan_options(args: argparse.Namespace, world: World) -> PlanOptions:
+def _plan_options(args: argparse.Namespace, world: World, *, allow_dirty: bool) -> PlanOptions:
     take = _resolve_surfaces(args.take, world)
     keep = _resolve_surfaces(args.keep, world)
     if take & keep:
         raise UsageProblem("illegal-combination", "--take and --keep cannot name the same surface.")
-    # `plan` only reports: the dirty-file refusal belongs to the run that would write.
-    return PlanOptions(take, keep, local_only=args.local_only, allow_dirty=True)
+    return PlanOptions(take, keep, local_only=args.local_only, allow_dirty=allow_dirty)
 
 
 def _resolve_surfaces(names: Sequence[str], world: World) -> frozenset[str]:
@@ -453,11 +627,11 @@ def _resolve_surface(name: str, world: World) -> str:
     )
 
 
-def _first_onboarding(plugin_version: str) -> FirstOnboarding:
-    """What a first stamp records of this run, minus the clock: a plan reads none, and the
-    digest it prints must equal the one `apply` computes later."""
+def _first_onboarding(plugin_version: str, at: str | None) -> FirstOnboarding:
+    """What a first stamp records of this run. A preview passes no instant: the digest it prints
+    must equal the one the real run computes later, and the stamp's sha leaves the instant out."""
     try:
-        return FirstOnboarding(plugin_version, None)
+        return FirstOnboarding(plugin_version, at)
     except ValueError:
         return NOT_RECORDED
 
@@ -507,7 +681,7 @@ def _status_rows(world: World, states: Mapping[str, SurfaceState]) -> tuple[Stat
     )
 
 
-def _plan_rows(world: World, plan: Plan) -> tuple[PlanRow, ...]:
+def _plan_rows(world: World, actions: Sequence[Action]) -> tuple[PlanRow, ...]:
     specs = {spec.id: spec for spec in world.contract.surfaces}
     return tuple(
         PlanRow(
@@ -516,12 +690,19 @@ def _plan_rows(world: World, plan: Plan) -> tuple[PlanRow, ...]:
             else _surface_row(specs[action.surface_id], action.path),
             action.verb,
         )
-        for action in plan.actions
+        for action in actions
     )
 
 
 def _surface_row(spec: SurfaceSpec, path: str) -> SurfaceRow:
-    return SurfaceRow(spec.id, path, _label(spec.policy), spec.capability, spec.scope, spec.klass)
+    policy = spec.policy
+    if isinstance(policy, GitConfig):
+        # A setting lives in a file Praxion does not own, the clone's own config. Naming the key
+        # in the path keeps the row from reading as a file that can be rewritten or deleted whole.
+        return SurfaceRow(
+            spec.id, f"{path}#{policy.key}", "", spec.capability, spec.scope, spec.klass
+        )
+    return SurfaceRow(spec.id, path, _label(policy), spec.capability, spec.scope, spec.klass)
 
 
 def _label(policy: Policy) -> str:
@@ -532,6 +713,4 @@ def _label(policy: Policy) -> str:
         return f'"{policy.block_id}" lines'
     if isinstance(policy, JsonEntries):
         return f"{policy.pointer.rsplit('/', 1)[-1]} entries"
-    if isinstance(policy, GitConfig):
-        return policy.key
     return ""

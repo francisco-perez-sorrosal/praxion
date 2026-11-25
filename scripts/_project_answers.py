@@ -7,6 +7,10 @@ setup, and mode moves only from hackathon to full (the promotion), never back. A
 set up has no recorded answers; its capabilities come from `default_capabilities`, the one
 derivation the onboarding skill preselects from as well.
 
+`--profile` names the capability set `--with` and `--without` then adjust (`CapabilityPreset`):
+`minimal` is core alone, `all` is every capability the mode offers, and `standard` is what the
+project already has: the defaults at a first setup, the recorded set afterwards.
+
 Hackathon mode with sidecar placement is the one illegal pair, kept from the onboarding gate
 this module replaces. Construction refuses it, so no `Answers` value can hold it.
 
@@ -42,6 +46,15 @@ class AnswerFlags:
     placement: str | None = None
     with_capabilities: tuple[str, ...] = ()
     without_capabilities: tuple[str, ...] = ()
+    profile: str | None = None
+
+
+class CapabilityPreset(enum.Enum):
+    """The named capability sets of `--profile`; `STANDARD` is the default."""
+
+    MINIMAL = "minimal"
+    STANDARD = "standard"
+    ALL = "all"
 
 
 @dataclass(frozen=True)
@@ -81,6 +94,7 @@ class Answers:
         project is not set up."""
         asked_mode = _parse_choice("--mode", flags.mode, Mode)
         asked_placement = _parse_choice("--placement", flags.placement, Placement)
+        preset = _parse_choice("--profile", flags.profile, CapabilityPreset)
         added = _parse_capabilities(flags.with_capabilities)
         removed = _parse_capabilities(flags.without_capabilities)
         if asked_mode is not None and asked_placement is not None:
@@ -89,11 +103,12 @@ class Answers:
         if isinstance(recorded, NotSetUp):
             mode = asked_mode or DEFAULT_MODE
             placement = asked_placement or DEFAULT_PLACEMENT
-            base = default_capabilities(mode, recorded.signals)
+            standard = default_capabilities(mode, recorded.signals)
         else:
             mode = _keep_or_promote(recorded.mode, asked_mode)
             placement = _keep_placement(recorded.placement, asked_placement)
-            base = recorded.capabilities
+            standard = recorded.capabilities
+        base = _preset_capabilities(preset, mode, standard)
         return cls(mode, placement, (base | added) - removed)
 
 
@@ -104,6 +119,17 @@ def default_capabilities(mode: Mode, signals: DetectedSignals) -> frozenset[Capa
         return ALWAYS_PRESELECTED
     detected = {capability for capability, is_on in _DETECTED.items() if is_on(signals)}
     return ALWAYS_PRESELECTED | detected
+
+
+def _preset_capabilities(
+    preset: CapabilityPreset | None, mode: Mode, standard: frozenset[Capability]
+) -> frozenset[Capability]:
+    if preset is CapabilityPreset.MINIMAL:
+        return frozenset({Capability.CORE})
+    if preset is CapabilityPreset.ALL:
+        # Hackathon mode offers no optional capability, so every one it allows is the always-on set.
+        return ALWAYS_PRESELECTED if mode is Mode.HACKATHON else frozenset(Capability)
+    return standard
 
 
 ALWAYS_PRESELECTED: frozenset[Capability] = frozenset({Capability.CORE, Capability.OBSERVABILITY})

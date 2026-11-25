@@ -182,6 +182,59 @@ def test_an_unknown_mode_or_placement_is_a_usage_error(option: str, value: str) 
     assert value in refused.value.cause
 
 
+# --- Profile presets -------------------------------------------------------------------------
+
+EVERYTHING = frozenset(Capability)
+DETECTED = _signals(new_project=True, stack_detected=True)
+
+
+def test_without_a_profile_a_first_setup_takes_the_defaults_and_standard_names_them() -> None:
+    assert _first_setup(DETECTED, profile="standard") == _first_setup(DETECTED)
+
+
+def test_the_minimal_profile_is_core_alone_whatever_was_detected() -> None:
+    assert _first_setup(DETECTED, profile="minimal").capabilities == {CORE}
+
+
+def test_the_all_profile_is_every_capability_a_full_project_offers() -> None:
+    assert _first_setup(profile="all").capabilities == EVERYTHING
+
+
+def test_the_all_profile_in_hackathon_mode_is_the_set_hackathon_always_has() -> None:
+    parsed = _first_setup(mode="hackathon", profile="all")
+
+    assert parsed.capabilities == {CORE, OBSERVABILITY}
+
+
+def test_with_and_without_adjust_the_profile_they_are_given_beside() -> None:
+    parsed = _first_setup(profile="minimal", with_capabilities=("arch",))
+    everything_but = _first_setup(profile="all", without_capabilities=("ci,aac",))
+
+    assert parsed.capabilities == {CORE, Capability.ARCH}
+    assert everything_but.capabilities == EVERYTHING - {Capability.CI, Capability.AAC}
+
+
+def test_standard_on_a_recorded_project_keeps_what_it_has_and_the_others_replace_it() -> None:
+    recorded = _recorded(Mode.FULL, Placement.IN_REPO, Capability.ARCH)
+
+    def with_profile(profile: str) -> frozenset[Capability]:
+        return answers.Answers.parse(answers.AnswerFlags(profile=profile), recorded).capabilities
+
+    assert with_profile("standard") == recorded.capabilities
+    assert with_profile("minimal") == {CORE}
+    assert with_profile("all") == EVERYTHING
+
+
+def test_an_unknown_profile_is_a_usage_error_naming_the_known_ones() -> None:
+    with pytest.raises(answers.InvalidAnswers) as refused:
+        _first_setup(profile="everything")
+
+    assert refused.value.code == "usage"
+    assert refused.value.cause == (
+        "--profile must be minimal or standard or all (got 'everything')."
+    )
+
+
 # --- Recorded answers ------------------------------------------------------------------------
 
 

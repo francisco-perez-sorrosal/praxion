@@ -1,5 +1,5 @@
-"""The `praxion-project` command line: arguments, exit statuses and the `status` and `plan` verbs,
-run in-process over throwaway repositories built under `tmp_path`.
+"""The `praxion-project` command line: arguments, exit statuses and the `status`, `plan` and
+`apply` verbs, run in-process over throwaway repositories built under `tmp_path`.
 """
 
 from __future__ import annotations
@@ -11,12 +11,21 @@ from pathlib import Path
 
 import pytest
 from _contract_blocks import row_id
+from _project_answers import CapabilityPreset
+from _project_args import PROFILES
 from _project_classify import PresenceOnly, Render
 from _project_cli import main
 from _project_contract import load_contract
 from _project_renders import build_renders
 from _project_snapshot import bytes_digest
-from _project_surface import CreateIfAbsent, GitConfig, HookSlot, ManagedBlock, ManagedHeader
+from _project_surface import (
+    Capability,
+    CreateIfAbsent,
+    GitConfig,
+    HookSlot,
+    ManagedBlock,
+    ManagedHeader,
+)
 
 SCRIPTS = Path(__file__).resolve().parent
 TOOL = SCRIPTS / "praxion-project"
@@ -133,6 +142,165 @@ def test_plan_refuses_a_surface_it_does_not_know_before_reading_anything_else(re
     assert err.endswith("Nothing was changed.\n")
 
 
+# --- apply ----------------------------------------------------------------------------------
+
+
+def staged(repo: Path) -> str:
+    return subprocess.run(
+        ["git", "diff", "--cached", "--name-only"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def recorded_capabilities(repo: Path) -> set[str]:
+    return set(json.loads(run(repo, "status", "--json")[1])["answers"]["capabilities"])
+
+
+def test_a_first_apply_names_the_default_answers_records_them_and_stages_nothing(repo):
+    status, out, _ = run(repo, "apply")
+
+    assert status == 0
+    assert out.startswith("No answers were recorded here, so this repository's defaults are used")
+    assert "full · in-repo · capabilities core, observability" in out
+    assert "\nDone: " in out
+    assert out.endswith("Nothing was committed or staged. Review: git status\n")
+    assert staged(repo) == ""
+    assert json.loads(run(repo, "status", "--json")[1])["answers_source"] == "stamp"
+
+
+def test_a_second_apply_says_the_project_is_up_to_date_and_exits_zero(repo):
+    run(repo, "apply")
+
+    status, out, _ = run(repo, "apply")
+
+    assert (status, out.startswith("Up to date: nothing to change (contract ")) == (0, True)
+
+
+def test_apply_dry_run_prints_the_bytes_of_plan_and_writes_nothing(repo):
+    planned = run(repo, "plan", "--with", "aac")
+
+    previewed = run(repo, "apply", "--dry-run", "--with", "aac")
+
+    assert previewed == planned
+    assert not (repo / ".ai-state").exists()
+
+
+def test_a_dry_run_json_names_the_verb_it_previews_and_its_digest_is_the_plans(repo):
+    planned = json.loads(run(repo, "plan", "--json")[1])
+    previewed = json.loads(run(repo, "apply", "--dry-run", "--json")[1])
+
+    assert (previewed["verb"], previewed["dry_run"]) == ("apply", True)
+    assert previewed["digest"] == planned["digest"]
+
+
+def test_a_real_run_json_lists_the_actions_it_performed_and_exits_ok(repo):
+    digest = json.loads(run(repo, "plan", "--json")[1])["digest"]
+
+    status, out, _ = run(repo, "apply", "--json", "--expect", digest)
+    document = json.loads(out)
+
+    assert (status, document["outcome"], document["dry_run"]) == (0, "ok", False)
+    assert document["digest"] == digest
+    assert {action["action"] for action in document["actions"]} == {"add"}
+    assert any(action["surface"] == "stamp" for action in document["actions"])
+
+
+def test_apply_refuses_a_plan_that_is_not_the_one_approved_and_writes_nothing(repo):
+    status, _, err = run(repo, "apply", "--expect", "sha256:" + "0" * 64)
+
+    assert status == 3
+    assert "Refusing to apply: the plan is no longer the one that was approved." in err
+    assert not (repo / ".ai-state").exists()
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected"),
+    [
+        ("minimal", {"core"}),
+        ("all", {capability.value for capability in Capability}),
+    ],
+)
+def test_a_profile_chooses_the_capabilities_a_first_apply_records(repo, profile, expected):
+    run(repo, "apply", "--profile", profile)
+
+    assert recorded_capabilities(repo) == expected
+
+
+def test_the_standard_profile_is_the_default_so_both_plan_the_same_setup(repo):
+    default = json.loads(run(repo, "plan", "--json")[1])
+    standard = json.loads(run(repo, "plan", "--profile", "standard", "--json")[1])
+
+    assert standard["digest"] == default["digest"]
+
+
+def test_with_and_without_adjust_the_profile_beside_them(repo):
+    run(repo, "apply", "--profile", "minimal", "--with", "aac,ml")
+
+    assert recorded_capabilities(repo) == {"core", "aac", "ml"}
+
+
+def test_every_profile_the_parser_accepts_is_a_preset_and_the_other_way_round():
+    assert set(PROFILES) == {preset.value for preset in CapabilityPreset}
+
+
+def test_apply_refuses_to_write_into_a_file_with_uncommitted_changes_until_told_to(repo):
+    (repo / ".gitignore").write_text("build/\n")
+    subprocess.run(["git", "add", ".gitignore"], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ignore"],
+        cwd=repo,
+        check=True,
+    )
+    (repo / ".gitignore").write_text("build/\ndist/\n")
+
+    refused = run(repo, "apply")
+    allowed = run(repo, "apply", "--allow-dirty")
+
+    assert refused[0] == 3
+    assert "Refusing to apply: 1 file(s) it would change have uncommitted changes." in refused[2]
+    assert allowed[0] == 0
+    assert "dist/" in (repo / ".gitignore").read_text()
+
+
+@pytest.mark.parametrize("verb", ["plan", "apply"])
+@pytest.mark.parametrize("option", ["--brief", "--shadow", "--share", "--restore-record"])
+def test_an_option_this_build_does_not_carry_out_is_refused_by_name(repo, verb, option):
+    argument = () if option == "--restore-record" else ("x",)
+
+    status, out, err = run(repo, verb, option, *argument)
+
+    assert (status, out) == (4, "")
+    assert f"{option} of praxion-project {verb} is not available in this build yet." in err
+
+
+def test_a_write_that_fails_part_way_says_how_many_changes_were_made_and_how_to_finish(repo):
+    (repo / ".claude").write_text("a file where the settings directory has to go\n")
+
+    status, out, err = run(repo, "apply", "--json")
+    error = json.loads(out)["error"]
+
+    assert status == 4
+    assert "Cannot apply: writing .claude/settings.json failed" in err
+    assert "change(s) were made before the failure." in err
+    assert "Fix: resolve the cause, then: praxion-project apply" in err
+    assert error["code"] == "write-failed"
+    assert error["changes_made"] > 0
+
+
+def test_local_only_apply_of_a_set_up_project_changes_no_committed_file(repo):
+    run(repo, "apply")
+    (repo / ".git" / "hooks" / "post-merge").unlink()
+
+    status, out, _ = run(repo, "apply", "--local-only")
+
+    assert status == 0
+    assert "Done: 1 added. No committed file changed." in out
+    assert (repo / ".git" / "hooks" / "post-merge").exists()
+
+
 # --- arguments and the exit contract --------------------------------------------------------
 
 
@@ -199,10 +367,10 @@ def test_upgrade_refuses_an_answer_it_would_have_to_change_and_names_apply(repo)
 
 
 def test_a_verb_this_build_does_not_carry_out_says_so_instead_of_pretending(repo):
-    status, out, err = run(repo, "apply")
+    status, out, err = run(repo, "upgrade")
 
     assert (status, out) == (4, "")
-    assert "Cannot apply: praxion-project apply is not available in this build yet." in err
+    assert "Cannot upgrade: praxion-project upgrade is not available in this build yet." in err
 
 
 def test_version_and_help_exit_zero_wherever_they_appear(repo):

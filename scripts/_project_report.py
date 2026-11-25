@@ -35,6 +35,7 @@ from _project_snapshot import ProjectSnapshot
 from _project_stamp import STAMP_PATH
 from _project_surface import (
     Capability,
+    Condition,
     Decision,
     EnsureLines,
     GitConfig,
@@ -174,7 +175,8 @@ def new_capabilities(
     if recorded is None:
         return ()
     first_seen: dict[Capability, str] = {}
-    for spec in contract.surfaces:
+    # A row applied while its capability is absent (an opt-out) is nothing choosing it would add.
+    for spec in (spec for spec in contract.surfaces if spec.when is Condition.CHOSEN):
         known = first_seen.get(spec.capability, spec.since)
         first_seen[spec.capability] = min(known, spec.since, key=_version_key)
     return tuple(

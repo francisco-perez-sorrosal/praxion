@@ -68,6 +68,8 @@ CAPABILITY_SUMMARIES: Mapping[Capability, str] = {
     Capability.AAC: "Architecture-as-Code: fitness tests, diagrams, golden-rule gate",
     Capability.ML: "ML: evaluation-driven conventions for model work",
     Capability.OBSIDIAN: "Obsidian: the project's notes readable as a vault",
+    Capability.CODEX: "Codex: AGENTS.md and the Codex adapter, set up by its installer",
+    Capability.CURSOR: "Cursor: the project's .cursor/ rules and skills, set up by its installer",
 }
 
 

@@ -66,6 +66,7 @@ from _project_surface import (
     HookBlock,
     HookSlot,
     JsonEntries,
+    JsonSetting,
     Klass,
     Link,
     ManagedBlock,
@@ -425,7 +426,16 @@ def _is_hook_file(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
 # --- Paths and content hashes ----------------------------------------------------------------
 
 
-_FILE_POLICIES = (CreateIfAbsent, ManagedBlock, Seed, ManagedHeader, EnsureLines, JsonEntries, Link)
+_FILE_POLICIES = (
+    CreateIfAbsent,
+    ManagedBlock,
+    Seed,
+    ManagedHeader,
+    EnsureLines,
+    JsonEntries,
+    JsonSetting,
+    Link,
+)
 
 
 def surface_path(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> str:
@@ -516,7 +526,7 @@ def _action_to_wire(action: Action) -> dict[str, Any]:
 
 # --- The stamp -------------------------------------------------------------------------------
 
-_BASELINE_POLICIES = (CreateIfAbsent, ManagedBlock, ManagedHeader)
+_BASELINE_POLICIES = (CreateIfAbsent, ManagedBlock, ManagedHeader, JsonSetting)
 _LEAVES_PRAXIONS_TEXT = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb.TAKE})
 
 

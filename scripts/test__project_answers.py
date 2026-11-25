@@ -168,7 +168,7 @@ def test_an_unknown_capability_or_core_is_a_usage_error_naming_the_known_ones(
     assert refused.value.status == EXIT_USAGE
     assert refused.value.cause == (
         f"unknown capability '{named}'. "
-        "Known: observability, arch, quality, tests, ci, aac, ml, obsidian."
+        "Known: observability, arch, quality, tests, ci, aac, ml, obsidian, codex, cursor."
     )
 
 

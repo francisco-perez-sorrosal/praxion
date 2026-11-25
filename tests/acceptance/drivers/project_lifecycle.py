@@ -152,8 +152,9 @@ def surface_states(report: dict) -> dict[str, str]:
 
 
 def edit_inside_a_praxion_block(repo: Path, line: str) -> Path:
-    """Add `line` under the first section heading of a CLAUDE.md Praxion wrote whole, so the
-    edit lands inside one of its blocks (rows added to a record file are no edit, by design)."""
+    """Add `line` under the first `## ` heading of CLAUDE.md, which is Praxion's when the user's
+    own text holds no such heading, so the edit lands inside one of Praxion's blocks (rows added
+    to a record file are no edit, by design)."""
     instructions = repo / "CLAUDE.md"
     lines = instructions.read_text().splitlines(keepends=True)
     heading = next(index for index, text in enumerate(lines) if text.startswith("## "))

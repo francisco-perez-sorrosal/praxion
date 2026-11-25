@@ -73,14 +73,12 @@ def test_removal_keeps_the_users_settings_gitignore_lines_and_instruction_text(s
 
 def test_removal_keeps_a_praxion_file_the_user_edited_and_reports_it(sb, managed):
     repo, _ = managed
-    edited = lc.whole_file_surface(lc.status(sb, repo).report, repo)
-    edited.write_text(edited.read_text() + "\n# ours now\n")
+    edited = lc.edit_inside_a_praxion_block(repo, "Ours now.")
     lc.commit_all(sb, repo, "chore: customize")
 
     result = lc.remove(sb, repo)
 
-    assert edited.exists()
-    assert edited.read_text().endswith("# ours now\n")
+    assert "Ours now." in edited.read_text().splitlines()
     assert edited.name in result.stdout + result.stderr, str(result)
 
 

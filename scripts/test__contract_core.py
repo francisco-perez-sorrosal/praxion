@@ -14,6 +14,7 @@ from typing import Any
 import _contract_core as core
 import _project_surface as surface
 import pytest
+from _contract_version import CONTRACT_VERSION
 
 PLUGIN_ROOT = next(
     parent
@@ -122,7 +123,7 @@ def test_a_consult_priors_file_without_the_blind_classification_header_is_a_stal
 
     assert policy.region == core.BLIND_CLASSIFICATION_MARKER
     assert policy.region in template
-    assert rows["consult-priors"].changed_in == core.REPAIRED_IN
+    assert rows["consult-priors"].changed_in == CONTRACT_VERSION
 
 
 def test_the_ignore_block_ships_every_template_line_and_covers_a_rotation_archive(
@@ -159,7 +160,7 @@ def test_the_settings_row_requires_edit_and_retires_the_inert_write_entry(
     assert spec.policy.pointer == "/permissions/allow"
     assert spec.policy.entries == ("Edit(.ai-work/**)",)
     assert spec.policy.retired == ("Write(.ai-work/**)",)
-    assert spec.changed_in == core.REPAIRED_IN
+    assert spec.changed_in == CONTRACT_VERSION
     assert surface.Modified not in surface.legal_states(spec.policy)
 
 

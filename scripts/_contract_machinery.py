@@ -21,6 +21,7 @@ from __future__ import annotations
 from typing import Any
 
 from _contract_core import ORIGINAL_VERSION
+from _contract_version import CONTRACT_VERSION
 from _project_surface import (
     GitConfig,
     HookSlot,
@@ -35,6 +36,9 @@ from _project_surface import (
 HOOK_TEMPLATES = "claude/project-contract/templates/hooks"
 SHIM_TEMPLATE = f"{HOOK_TEMPLATES}/praxion-run.sh"
 FINALIZE_HOOK_TEMPLATE = f"{HOOK_TEMPLATES}/finalize-hook.sh"
+# The hook files are copied by name, not through a policy, so no row names them: the contract's
+# digest reads them from here.
+MACHINERY_TEMPLATES = (SHIM_TEMPLATE, FINALIZE_HOOK_TEMPLATE)
 
 SHIM_NAME = "praxion-run"
 PRE_COMMIT_HOOK_NAME = "pre-commit"
@@ -45,10 +49,6 @@ MERGE_DRIVER_KEY = "merge.observations-jsonl.driver"
 # shell, so the path is quoted.
 SHIM_PATH_PLACEHOLDER = "{{PRAXION_RUN}}"
 MERGE_DRIVER_VALUE_TEMPLATE = f'"{SHIM_PATH_PLACEHOLDER}" merge_driver_observations.py %O %A %B'
-
-# The release that first ships the shim, the hooks and the driver value that stopped naming a
-# versioned plugin path. Folds into the contract version constant when the contract is assembled.
-SHIM_RELEASE = "0.69.0"
 
 # (id, path, target): the shadows `praxion-sidecar init` projects by default. The targets are
 # relative, so each resolves inside its own checkout.
@@ -79,11 +79,11 @@ def _hook_rows() -> tuple[SurfaceSpec, ...]:
         _local_spec(
             "hook-shim",
             HookSlot(SHIM_NAME),
-            since=SHIM_RELEASE,
-            changed_in=SHIM_RELEASE,
+            since=CONTRACT_VERSION,
+            changed_in=CONTRACT_VERSION,
         ),
         *(
-            _local_spec(f"hook-{name}", HookSlot(name), changed_in=SHIM_RELEASE)
+            _local_spec(f"hook-{name}", HookSlot(name), changed_in=CONTRACT_VERSION)
             for name in hook_names
         ),
     )
@@ -93,7 +93,7 @@ def _merge_driver_row() -> SurfaceSpec:
     return _local_spec(
         "merge-driver",
         GitConfig(MERGE_DRIVER_KEY, MERGE_DRIVER_VALUE_TEMPLATE),
-        changed_in=SHIM_RELEASE,
+        changed_in=CONTRACT_VERSION,
     )
 
 

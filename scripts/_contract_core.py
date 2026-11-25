@@ -22,6 +22,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from _contract_version import CONTRACT_VERSION
 from _project_surface import (
     EnsureLines,
     JsonEntries,
@@ -57,8 +58,6 @@ TEXT_TEMPLATES = (
 # A project onboarded before a stamp could name a contract version reads as this one; the
 # contract history, not this module, knows which release first shipped each row.
 ORIGINAL_VERSION = "0.8.0"
-# The release that made the settings entry and the consult-priors header detectably stale.
-REPAIRED_IN = "0.69.0"
 
 # The consult-priors header declares from when a blind second reader classifies challenges. A
 # project onboarded before it existed holds the file without this line, so its absence is what
@@ -126,7 +125,7 @@ def _shared_file_rows(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
                 entries=tuple(settings["baseline"]["permissions"]["allow"]),
                 retired=tuple(settings["retired"]["permissions"]["allow"]),
             ),
-            changed_in=REPAIRED_IN,
+            changed_in=CONTRACT_VERSION,
         ),
     )
 
@@ -168,7 +167,7 @@ def _ledger_rows(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
                 BLIND_CLASSIFICATION_MARKER,
                 CONSULT_PRIORS_TEMPLATE,
             ),
-            changed_in=REPAIRED_IN,
+            changed_in=CONTRACT_VERSION,
         ),
     )
 

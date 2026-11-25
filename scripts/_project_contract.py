@@ -1,0 +1,170 @@
+"""The project contract assembled: every surface Praxion manages in a project, the version that
+names it and the digest that proves the version honest.
+
+`load_contract(plugin_root)` gathers the rows from the `_contract_*` modules and the template
+bytes they name, once, and returns a `Contract`. Everything on a `Contract` is pure: `select`
+picks the rows one project's answers call for, `digest` is a value computed at load.
+
+The digest covers what a project would receive differently: each row's policy (paths, element
+sets, template names), the bytes of every template, and the key set of the stamp skeleton.
+`since` and `changed_in` are left out on purpose: they name contract versions, so counting them
+would make every bump change the digest and the bump test could never fail. The contract's
+version advances exactly when the digest does (`tests/test_contract_version_bump.py`).
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from _contract_blocks import block_surfaces
+from _contract_core import core_surfaces
+from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
+from _contract_version import CONTRACT_VERSION
+from _project_answers import Answers
+from _project_stamp import NOT_RECORDED, Profile, Stamp, SurfaceRecord, render_stamp
+from _project_surface import Capability, Mode, Placement, SurfaceSpec, _version_key
+
+# Rows that earlier releases managed and this one no longer does. A retired row keeps its policy
+# so an upgrade can remove what it installed once it is still in its baseline state, and so a
+# stamp from an older contract still names it. The first retirement is evidence-driven: it
+# arrives with the contract history, which is where a row's past bytes are known.
+RETIRED: tuple[SurfaceSpec, ...] = ()
+
+# The profiles whose rows are defined; `plugin-source` joins when Praxion manages its own checkout.
+DEFINED_PROFILES: frozenset[Profile] = frozenset({Profile.MANAGED})
+
+
+@dataclass(frozen=True)
+class Contract:
+    """The contract at `version`: its current rows, its retired rows and its `digest`."""
+
+    version: str
+    surfaces: tuple[SurfaceSpec, ...]
+    retired: tuple[SurfaceSpec, ...]
+    digest: str
+
+    def __post_init__(self) -> None:
+        duplicates = sorted(
+            surface_id
+            for surface_id, count in Counter(spec.id for spec in self.every_row).items()
+            if count > 1
+        )
+        if duplicates:
+            raise ValueError(f"surface ids are not unique: {duplicates}")
+        newer = sorted(
+            spec.id
+            for spec in self.every_row
+            if _version_key(spec.changed_in) > _version_key(self.version)
+        )
+        if newer:
+            raise ValueError(f"rows changed after contract version {self.version}: {newer}")
+
+    @property
+    def every_row(self) -> tuple[SurfaceSpec, ...]:
+        """Current and retired: the ids a stamp from any past contract may name."""
+        return (*self.surfaces, *self.retired)
+
+    def select(self, answers: Answers, profile: Profile) -> tuple[SurfaceSpec, ...]:
+        """The current rows a project with `answers` under `profile` is brought to."""
+        if profile not in DEFINED_PROFILES:
+            raise ValueError(f"profile {profile.value!r} has no rows defined yet")
+        return tuple(spec for spec in self.surfaces if _applies(spec, answers))
+
+
+def load_contract(plugin_root: Path) -> Contract:
+    """The contract of the plugin at `plugin_root`; the one place the templates are read."""
+    surfaces = (*core_surfaces(plugin_root), *machinery_surfaces(), *block_surfaces(plugin_root))
+    template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}
+    digest = _digest(surfaces, RETIRED, template_bytes, _stamp_skeleton_keys())
+    return Contract(CONTRACT_VERSION, surfaces, RETIRED, digest)
+
+
+def _applies(spec: SurfaceSpec, answers: Answers) -> bool:
+    return (
+        spec.capability in answers.capabilities
+        and answers.mode in spec.modes
+        and answers.placement in spec.placements
+    )
+
+
+# --- The digest ----------------------------------------------------------------------------
+
+
+def _template_paths(surfaces: Iterable[SurfaceSpec]) -> list[str]:
+    named = {
+        template
+        for spec in surfaces
+        if (template := getattr(spec.policy, "template", None)) is not None
+    }
+    return sorted(named | set(MACHINERY_TEMPLATES))
+
+
+def _digest(
+    surfaces: Iterable[SurfaceSpec],
+    retired: Iterable[SurfaceSpec],
+    template_bytes: Mapping[str, bytes],
+    stamp_keys: Iterable[str],
+) -> str:
+    description = {
+        "surfaces": _describe_all(surfaces),
+        "retired": _describe_all(retired),
+        "templates": {
+            path: hashlib.sha256(data).hexdigest() for path, data in template_bytes.items()
+        },
+        "stamp-keys": sorted(stamp_keys),
+    }
+    canonical = json.dumps(description, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _describe_all(surfaces: Iterable[SurfaceSpec]) -> list[dict[str, Any]]:
+    # Sorted by id: reordering rows changes nothing a project receives.
+    return [_describe(spec) for spec in sorted(surfaces, key=lambda spec: spec.id)]
+
+
+def _describe(spec: SurfaceSpec) -> dict[str, Any]:
+    return {
+        "id": spec.id,
+        "scope": spec.scope.value,
+        "klass": spec.klass.value,
+        "capability": spec.capability.value,
+        "modes": sorted(mode.value for mode in spec.modes),
+        "placements": sorted(placement.value for placement in spec.placements),
+        "policy": {"kind": type(spec.policy).__name__, **asdict(spec.policy)},
+    }
+
+
+# The key set of a rendered stamp is part of the contract: a key a reader of this version would
+# not round-trip changes what a project holds. `*` stands for any surface id.
+_ANY_SURFACE_ID = "*"
+_SAMPLE_BASELINE = "0" * 64
+
+
+def _stamp_skeleton_keys() -> list[str]:
+    sample = Stamp(
+        contract=CONTRACT_VERSION,
+        profile=Profile.MANAGED,
+        first=NOT_RECORDED,
+        answers=Answers(Mode.FULL, Placement.IN_REPO, frozenset({Capability.CORE})),
+        surfaces={_ANY_SURFACE_ID: SurfaceRecord(_SAMPLE_BASELINE)},
+    )
+    return sorted(_key_paths(json.loads(render_stamp(sample))))
+
+
+def _key_paths(node: Any, prefix: str = "") -> list[str]:
+    if not isinstance(node, dict):
+        return []
+    paths: list[str] = []
+    for key, child in node.items():
+        path = f"{prefix}{key}"
+        paths.append(path)
+        paths.extend(_key_paths(child, f"{path}/"))
+    return paths

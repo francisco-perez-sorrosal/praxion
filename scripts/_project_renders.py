@@ -64,18 +64,28 @@ class PastDigests:
 
 
 def read_past_digests(plugin_root: Path) -> PastDigests:
-    """The contract history's digests; a plugin that ships none has no past to recognise."""
+    """The contract history's digests; a plugin that ships none has no past to recognise.
+
+    Raises ValueError naming the file when it is there but cannot be read as the history."""
+    path = plugin_root / HISTORY_TEMPLATE
     try:
-        history = json.loads((plugin_root / HISTORY_TEMPLATE).read_text(encoding="utf-8"))
+        history = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return PastDigests({}, {})
-    templates = {
-        surface_id: frozenset(
-            reading["sha256"] for reading in by_release.values() if "sha256" in reading
-        )
-        for surface_id, by_release in history["surfaces"].items()
-    }
-    hooks = {name: frozenset(by_release.values()) for name, by_release in history["hooks"].items()}
+    except (OSError, ValueError) as error:
+        raise ValueError(f"the contract history {path} cannot be read: {error}") from error
+    try:
+        templates = {
+            surface_id: frozenset(
+                reading["sha256"] for reading in by_release.values() if "sha256" in reading
+            )
+            for surface_id, by_release in history["surfaces"].items()
+        }
+        hooks = {
+            name: frozenset(by_release.values()) for name, by_release in history["hooks"].items()
+        }
+    except (AttributeError, KeyError, TypeError) as error:
+        raise ValueError(f"the contract history {path} is not in its shape: {error!r}") from error
     return PastDigests(templates, hooks)
 
 

@@ -65,10 +65,15 @@ def test_a_surface_a_release_wrote_no_template_for_has_no_past_digest(tmp_path):
     )
 
 
-def test_a_history_that_is_not_json_is_refused(tmp_path):
+@pytest.mark.parametrize(
+    "text",
+    ["{not json", '{"surfaces": {}}', '{"surfaces": [], "hooks": {}}'],
+    ids=["not-json", "no-hooks-key", "surfaces-not-a-mapping"],
+)
+def test_a_history_that_cannot_be_read_is_refused_naming_the_file(tmp_path, text):
     history = tmp_path / HISTORY_TEMPLATE
     history.parent.mkdir(parents=True)
-    history.write_text("not json")
+    history.write_text(text)
 
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(ValueError, match="contract history"):
         read_past_digests(tmp_path)

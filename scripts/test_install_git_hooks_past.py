@@ -79,3 +79,14 @@ def test_a_past_gate_the_team_edited_is_chained_like_any_other_hook(repo, plugin
 
     assert (slot.parent / "pre-commit.pre-praxion").read_text() == edited
     assert isinstance(hooks.classify_hook_slot(slot.parent, "pre-commit"), hooks.PraxionWrapperFile)
+
+
+def test_a_damaged_history_still_installs_and_chains_the_past_gate(repo, plugin_root):
+    (plugin_root / HISTORY_TEMPLATE).write_text("{not json")
+    slot = _occupy_commit_gate(repo, PAST_GATE)
+
+    result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+
+    assert not result.refused, result.reason
+    assert (slot.parent / "pre-commit.pre-praxion").read_text() == PAST_GATE
+    assert any(HISTORY_TEMPLATE in message for message in result.messages), result.messages

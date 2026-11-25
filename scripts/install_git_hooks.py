@@ -372,14 +372,20 @@ def _write_wrapper_bodies(
 
 
 def _install_plain_slots(repo_root: Path, plugin_root: Path, bodies: HookBodies) -> InstallResult:
-    past_hooks = read_past_digests(plugin_root).hooks
+    messages: list[str] = []
+    try:
+        past_hooks = read_past_digests(plugin_root).hooks
+    except ValueError as error:
+        # A heal runs at session start, so a damaged history must not stop it: with no past to
+        # recognise, an earlier release's gate is chained beside Praxion's, never lost.
+        past_hooks = {}
+        messages.append(f"{error}; an earlier release's gate is chained, not replaced")
     hooks_dir = hooks_dir_for(repo_root)
     hooks_dir.mkdir(parents=True, exist_ok=True)
     # The shim comes first: the finalize hooks and the merge driver run through it.
     shim = hooks_dir / SHIM_NAME
     changed = write_if_changed(shim, bodies.shim)
     changed |= ensure_merge_driver(repo_root, shim)
-    messages: list[str] = []
     for name in ALL_HOOK_NAMES:
         past = past_hooks.get(name, frozenset())
         wrote, message = _install_plain_slot(hooks_dir, name, plugin_root, bodies, past)

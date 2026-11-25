@@ -58,6 +58,11 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from _git_runner import git_output, run_git  # noqa: E402
+from _hook_composition import (  # noqa: E402
+    FINALIZE_DISPATCHER,
+    chain_call_marker,
+    compose_wrapper,
+)
 from _repo_root import resolve_repo_root  # noqa: E402
 
 WRAPPER_MARKER = "# praxion-hook-wrapper v1"
@@ -74,7 +79,6 @@ DELEGATE_RECORD_FILENAME = ".praxion-delegate"
 FINALIZE_HOOK_NAMES = ("post-merge", "post-commit", "post-checkout", "post-rewrite")
 ALL_HOOK_NAMES = ("pre-commit", *FINALIZE_HOOK_NAMES)
 PRECOMMIT_MARKER = "Praxion commit gate (installed by /onboard-project)"
-FINALIZE_DISPATCHER = "git-finalize-hook.sh"
 WRAPPER_TEMPLATE_PATH = SCRIPT_DIR / "assets" / "praxion-hook-wrapper.sh.tmpl"
 PRECOMMIT_TEMPLATE_PATH = SCRIPT_DIR / "assets" / "praxion-precommit-hook.sh.tmpl"
 
@@ -272,72 +276,18 @@ def _has_marker(path: Path, marker: str) -> bool:
 
 # ---- Wrapper rendering ------------------------------------------------------
 
-# The two exit-code policies are two distinct, statically-chosen bash
-# snippets substituted at render time -- never a runtime `if $HOOK_CLASS`
-# branch. A future edit to one class's handling cannot silently touch the
-# other because there is no shared code path to edit.
-_BLOCK_EXIT_HANDLING = (
-    '    if [ "$_DELEGATE_STATUS" -ne 0 ]; then\n        exit "$_DELEGATE_STATUS"\n    fi\n'
-)
-_CONTINUE_EXIT_HANDLING = (
-    '    if [ "$_DELEGATE_STATUS" -ne 0 ]; then\n'
-    '        echo "praxion-hook-wrapper ({{HOOK_NAME}}): delegate exited'
-    ' $_DELEGATE_STATUS (reported, chain continues)" >&2\n'
-    "    fi\n"
-)
-
 
 def render_wrapper(
     *, hook_name: str, delegate_raw: str, delegate_mode: str, plugin_root: Path
 ) -> str:
-    """Render one hook's wrapper body from the shared template.
-
-    ``delegate_mode`` is ``"dir"`` (the delegate is a directory; the wrapper
-    appends ``/<hook_name>``) or ``"file"`` (the delegate is already the
-    exact executable -- the ``<name>.pre-praxion`` backup case).
-    """
-    template = WRAPPER_TEMPLATE_PATH.read_text(encoding="utf-8")
-    if hook_name == "pre-commit":
-        exit_handling = _BLOCK_EXIT_HANDLING
-        praxion_step = f'bash "{plugin_root}/scripts/assets/praxion-precommit-hook.sh.tmpl"\n'
-    else:
-        exit_handling = _CONTINUE_EXIT_HANDLING.replace("{{HOOK_NAME}}", hook_name)
-        # git-finalize-hook.sh dispatches on `basename "$0"`. A subprocess
-        # exec (even `exec -a`) loses that identity the moment the target
-        # re-execs through its own `#!/usr/bin/env bash` shebang -- the
-        # kernel's shebang handling discards the caller-supplied argv[0].
-        # Sourcing runs the dispatcher IN this process instead, so `$0`
-        # stays exactly what git invoked this wrapper file as (which
-        # already equals `{hook_name}`, since that is this file's own
-        # name). The subshell isolates the dispatcher's own variables/exit
-        # from the wrapper without touching `$0` (subshells inherit it).
-        praxion_step = (
-            f'if ( . "{plugin_root}/scripts/{FINALIZE_DISPATCHER}" "$@" ); then\n'
-            "    :\n"
-            "else\n"
-            f'    echo "praxion-hook-wrapper ({hook_name}): Praxion finalize step reported'
-            ' a failure (non-blocking)" >&2\n'
-            "fi\n"
-            "exit 0\n"
-        )
-    return (
-        template.replace("{{HOOK_NAME}}", hook_name)
-        .replace("{{DELEGATE_RAW}}", delegate_raw)
-        .replace("{{DELEGATE_MODE}}", delegate_mode)
-        .replace("{{DELEGATE_EXIT_HANDLING}}", exit_handling)
-        .replace("{{PRAXION_STEP}}", praxion_step)
+    """Render one hook's wrapper body from the shipped template (read here, at the edge)."""
+    return compose_wrapper(
+        WRAPPER_TEMPLATE_PATH.read_text(encoding="utf-8"),
+        hook_name=hook_name,
+        delegate_raw=delegate_raw,
+        delegate_mode=delegate_mode,
+        plugin_root=plugin_root,
     )
-
-
-# The literal render_wrapper() bakes into a hook class's own {{PRAXION_STEP}}
-# block (see that function) -- present in a wrapper's body iff the chain call
-# to Praxion's own step survived, which is exactly what `hooks-chained`
-# (`_sidecar_checks.py`) reports on.
-_PRECOMMIT_CHAIN_MARKER = "praxion-precommit-hook.sh.tmpl"
-
-
-def _chain_call_marker(hook_name: str) -> str:
-    return _PRECOMMIT_CHAIN_MARKER if hook_name == "pre-commit" else FINALIZE_DISPATCHER
 
 
 def _wrapper_chain_intact(path: Path, hook_name: str) -> bool:
@@ -346,7 +296,7 @@ def _wrapper_chain_intact(path: Path, hook_name: str) -> bool:
         content = path.read_text(encoding="utf-8")
     except OSError:
         return False
-    return _chain_call_marker(hook_name) in content
+    return chain_call_marker(hook_name) in content
 
 
 def _write_wrapper_bodies(

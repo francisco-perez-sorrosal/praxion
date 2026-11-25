@@ -129,6 +129,11 @@ MUST_RUN = [
     ("pyproject.toml", "pytest"),
     ("biome.json", "biome"),
     ("eslint.config.mjs", "eslint"),
+    ("tsconfig.json", "typescript"),
+    (".prettierrc.json", "prettier"),
+    (".pre-commit-config.yaml", "pre-commit"),
+    ("rustfmt.toml", "rustfmt"),
+    ("Cargo.toml", "clippy"),
 ]
 
 
@@ -192,9 +197,8 @@ def test_the_pre_commit_config_lists_pre_commit_itself_apart_from_its_pinned_hoo
     assert itself, f"{PRE_COMMIT_CONFIG} does not list pre-commit itself as an unpinned reader"
 
 
-# Provisional while the question of which further readers join the check is open: each of these
-# readers is listed, unpinned, with a standing of its own (run, or not run with a reason).
-OPEN_READERS = [
+# These shipped files' readers are run, and none of them is marked not run to reach a green run.
+RUN_NEVER_SKIPPED = [
     ("skills/typescript-development/assets/tsconfig.json", "typescript"),
     ("skills/typescript-development/assets/prettierrc.json", "prettier"),
     (PRE_COMMIT_CONFIG, "pre-commit"),
@@ -203,13 +207,11 @@ OPEN_READERS = [
 ]
 
 
-@pytest.mark.parametrize(("shipped", "tool"), OPEN_READERS)
-def test_a_reader_whose_inclusion_is_open_is_listed_unpinned(shipped, tool):
+@pytest.mark.parametrize(("shipped", "tool"), RUN_NEVER_SKIPPED)
+def test_a_required_reader_of_the_shipped_file_is_run_and_never_marked_not_run(shipped, tool):
     standings = [
         r.standing for r in entry_for(inventory_entries(), shipped).readers if r.tool == tool
     ]
 
-    assert standings, f"{shipped} lists no {tool} reader"
-    assert set(standings) <= {"run", "not run"}, (
-        f"{tool} reading {shipped} is listed as {standings}"
-    )
+    assert "run" in standings, f"{tool} reading {shipped} is not marked run: {standings}"
+    assert "not run" not in standings, f"{tool} reading {shipped} is also marked not run"

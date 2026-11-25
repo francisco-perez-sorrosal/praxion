@@ -5,7 +5,8 @@ package registries. On the tree as it stands it passes: every pair the inventory
 each tool is named with the exact version it ran, that version is the newest a plain install
 resolves today, the canary was rejected, and the copy is left as it was found. With the starter
 contract as it stood before its citation moved to `broken_contract_guidance`, or with a
-placeholder left unfilled in it, the same check is red and says where.
+placeholder left unfilled in it, the same check is red and says where; a GitHub workflow
+expression (a dollar sign before the two braces) is no placeholder and turns nothing red.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ STARTER_CONTRACT = "claude/aac-templates/fitness-import-linter.cfg.tmpl"
 RENDERED_CONTRACT = "fitness/import-linter.cfg"
 EXACT_VERSION = re.compile(r"^\d+(?:\.\d+)+(?:[.-]?[0-9A-Za-z]+)*$")
 LEFTOVER = "{{UNFILLED_STAND_IN_OWNER}}"
+WORKFLOW_EXPRESSION = "${{ github.ref }}"
 
 
 @pytest.fixture(scope="module")
@@ -140,3 +142,16 @@ def test_a_placeholder_left_unfilled_in_a_shipped_file_is_red_naming_file_and_pl
     named = [ln for ln in run.output.splitlines() if RENDERED_CONTRACT in ln and LEFTOVER in ln]
     assert run.exit_code != 0, run.tail()
     assert named, f"no line names {RENDERED_CONTRACT} with {LEFTOVER}:\n{run.tail()}"
+
+
+def test_a_workflow_expression_in_a_shipped_file_is_no_placeholder_and_turns_nothing_red(tmp_path):
+    copy = make_copy(tmp_path)
+    copy.write(STARTER_CONTRACT, copy.read(STARTER_CONTRACT) + f"# ref: {WORKFLOW_EXPRESSION}\n")
+    copy.commit("a GitHub workflow expression, which no one replaces")
+
+    run = run_check(copy)
+
+    flagged = [ln for ln in run.output.splitlines() if WORKFLOW_EXPRESSION in ln]
+    assert run.pair(RENDERED_CONTRACT, "import-linter").outcome == "passed", run.tail()
+    assert flagged == [], f"the run reports the workflow expression: {flagged}"
+    assert run.exit_code == 0, run.tail()

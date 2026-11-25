@@ -1,24 +1,30 @@
 """Sidecar placement as the project command carries it out: the project repository gets nothing
 to commit, and the state lives in a sidecar repository `praxion-sidecar` creates and links.
 
-Three parts, read top-down:
+Read top-down:
 
-- `placed_contract(contract, root, asked=...)` is the contract as a sidecar project sees it. The
-  rows are the contract's own with three differences: the `.gitattributes` row is gone (the
-  sidecar carries its own), the rows on `.claude/settings.json` land in the shadowed
-  `.claude/settings.local.json`, and one row, `sidecar-exclude`, declares the ignore entries that
-  keep the links out of the project's index. When the project's `CLAUDE.md` is the team's own
-  file, its blocks land in `CLAUDE.local.md`: `praxion-sidecar init` leaves that file alone.
-- `calls_for_sidecar(plan, rows)` says whether a plan has links or ignore entries to bring about.
-- `set_up_sidecar(root, plugin_root, first_setup=...)` runs `praxion-sidecar init` (the first
-  setup) or `link` (repair of a project already set up) and answers its exit statuses with the
+- `placed_contract(contract, root, asked=..., shares=..., shadows=...)` is the contract as a
+  sidecar project sees it, the capability table of sidecar placement applied to its rows:
+  - the `.gitattributes` row is gone (the sidecar carries its own), the rows on
+    `.claude/settings.json` land in the shadowed `.claude/settings.local.json`, and when the
+    project's `CLAUDE.md` is the team's own file its blocks land in `CLAUDE.local.md`;
+  - a capability's `.gitignore` block goes to `.git/info/exclude`, and so does `program.md`,
+    which the sidecar has no shadow slot for;
+  - `aac` gets the `architecture/` and `fitness/` shadows, so its files land in the sidecar;
+  - any other tracked file is written only when its path is named with `--share` (or the stamp
+    records it, shared by an earlier run); the rest are withheld and listed as not installed.
+    `docs/architecture.md` is the sidecar's own default share, which `--shadow` opts out of.
+- `refuse_unplaceable(answers)` refuses `ci`, which has no invisible variant.
+- `place_in_sidecar(...)` runs `praxion-sidecar init` (the first setup, with the shadows and
+  shares) or `link` (repair of a project already set up), then writes the ignore entries the
+  sidecar does not own; `set_up_sidecar` answers the sidecar's exit statuses with the
   `_exit_contract` types.
 
-Checklist: the sidecar writes the links and the ignore entries, so a plan that calls for them is
+Checklist: the sidecar writes the links and its ignore entries, so a plan that calls for them is
 carried out before any committed file is written, which then lands through the links.
 
-Declared limit: the capabilities that write ordinary tracked files (`quality`, `tests`, `obsidian`,
-`aac`, `ml`) are not redirected; they still write in the project.
+Declared limit: the shadows are chosen at the first setup, so `aac` added to a sidecar project
+set up without it reports its two links missing; the sidecar cannot add a shadow to a manifest.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -27,7 +33,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -42,10 +48,16 @@ from _exit_contract import (
     Refused,
     UsageError,
 )
+from _project_answers import Answers
+from _project_apply import apply_committed
+from _project_args import UsageProblem
 from _project_contract import Contract
 from _project_plan import Plan
+from _project_render_plan import NotInstalledRow
 from _project_snapshot import main_repository_root
+from _project_stamp import STAMP_PATH, Profile, Stamp, parse_stamp
 from _project_surface import (
+    Capability,
     EnsureLines,
     JsonEntries,
     JsonSetting,
@@ -56,22 +68,41 @@ from _project_surface import (
     Scope,
     SurfaceSpec,
 )
+from _sidecar_manifest import SHADOWABLE_PATHS
 from _state_repo import Dangling, NotYetLinked, SidecarOwned, resolve_placement
 
 SIDECAR_TOOL = "praxion-sidecar"
 FIRST_SETUP, REPAIR = "init", "link"
+SIDECAR_ONLY = frozenset({Placement.SIDECAR})
 
-MOUNT_EXCLUDE = "/.praxion-state/"
+MOUNT_DIRECTORY = ".praxion-state"
+MOUNT_EXCLUDE = f"/{MOUNT_DIRECTORY}/"
 EXCLUDE_PATH = ".git/info/exclude"
 EXCLUDE_BLOCK_ID = "praxion:sidecar"  # the markers `praxion-sidecar` fences its own lines with
 EXCLUDE_ROW_ID = "sidecar-exclude"
 ROWS_SINCE = "0.70.0"
 
 ATTRIBUTES_ROW_ID = "gitattributes"
+IGNORE_PATH = ".gitignore"
 SETTINGS_PATH = ".claude/settings.json"
 LOCAL_SETTINGS_PATH = ".claude/settings.local.json"
 INSTRUCTIONS_PATH = "CLAUDE.md"
 LOCAL_INSTRUCTIONS_PATH = "CLAUDE.local.md"
+
+# `aac`'s directories, shadowed into the sidecar, spelled as the sidecar's own allowlist has them.
+AAC_SHADOWS = ("architecture/", "fitness/")
+# `ml`'s file the sidecar has no shadow slot for, kept out of the index instead.
+KEPT_LOCAL_PATH = "program.md"
+# Where a sidecar project's writes land without reaching the project's index: the sidecar's
+# shadows, the instruction file `praxion-sidecar init` claims, and the clone's git directory.
+OUT_OF_THE_INDEX = (
+    ".ai-state/",
+    ".git/",
+    INSTRUCTIONS_PATH,
+    LOCAL_INSTRUCTIONS_PATH,
+    LOCAL_SETTINGS_PATH,
+    KEPT_LOCAL_PATH,
+)
 
 # A state placement that `praxion-sidecar` made: the project's record is not in the repository.
 _SIDECAR_STATES = (SidecarOwned, NotYetLinked, Dangling)
@@ -80,21 +111,77 @@ _SIDECAR_STATES = (SidecarOwned, NotYetLinked, Dangling)
 # --- The contract as a sidecar project sees it -------------------------------------------------
 
 
-def placed_contract(contract: Contract, start: Path, *, asked: str | None) -> Contract:
+def placed_contract(
+    contract: Contract,
+    start: Path,
+    *,
+    asked: str | None,
+    shares: Sequence[str] = (),
+    shadows: Sequence[str] = (),
+) -> Contract:
     """`contract` for the project containing `start`: unchanged unless it is, or is being set up
-    as, a sidecar project. `asked` is the `--placement` the run was given."""
+    as, a sidecar project. `asked` is the `--placement` the run was given, `shares` and `shadows`
+    its `--share` and `--shadow` paths, which only a sidecar project takes."""
     root = main_repository_root(start)
     if asked != Placement.SIDECAR.value and not isinstance(
         resolve_placement(root), _SIDECAR_STATES
     ):
+        _refuse_in_repository(shares, shadows)
         return contract
-    return sidecar_view(contract, team_instructions=_is_team_file(root / INSTRUCTIONS_PATH))
+    view = sidecar_view(
+        contract,
+        team_instructions=_is_team_file(root / INSTRUCTIONS_PATH),
+        shares=frozenset(shares),
+        recorded=_recorded_surfaces(root, contract),
+    )
+    _refuse_unknown_shares(shares, view)
+    return view
 
 
-def sidecar_view(contract: Contract, *, team_instructions: bool) -> Contract:
-    kept = (spec for spec in contract.surfaces if spec.id != ATTRIBUTES_ROW_ID)
-    redirected = tuple(_redirected(spec, team_instructions) for spec in kept)
-    return replace(contract, surfaces=(*redirected, _exclude_row()))
+def sidecar_view(
+    contract: Contract,
+    *,
+    team_instructions: bool,
+    shares: frozenset[str] = frozenset(),
+    recorded: frozenset[str] = frozenset(),
+) -> Contract:
+    """`contract` under sidecar placement. `shares` are the paths written in the project as the
+    team's own files, `recorded` the surfaces the stamp records, which an earlier run shared."""
+    placed = tuple(
+        _redirected(spec, team_instructions)
+        for spec in contract.surfaces
+        if spec.id != ATTRIBUTES_ROW_ID
+    )
+    landing = (*OUT_OF_THE_INDEX, *_aac_shadows(shares), *shares)
+    withheld_ids = {
+        spec.id for spec in placed if spec.id not in recorded and not _lands_in(spec, landing)
+    }
+    kept = tuple(spec for spec in placed if spec.id not in withheld_ids)
+    withheld = tuple(spec for spec in placed if spec.id in withheld_ids)
+    rows = (*kept, _exclude_row(), *_kept_local_rows(shares), *_aac_link_rows(shares))
+    return replace(contract, surfaces=rows, withheld=withheld)
+
+
+def refuse_unplaceable(answers: Answers) -> None:
+    """`ci` writes what GitHub shows by construction, so a sidecar project cannot have it."""
+    if answers.placement is Placement.SIDECAR and Capability.CI in answers.capabilities:
+        raise UsageProblem(
+            "ci-under-sidecar",
+            "ci cannot be set up under sidecar placement: its workflows, labels and secrets "
+            "are visible on GitHub by construction.",
+            "praxion-project apply --without ci",
+            why="The local hook chain is the nearest equivalent: it runs the checks on every "
+            "commit, in this clone only.",
+        )
+
+
+def not_installed_rows(contract: Contract, answers: Answers) -> tuple[NotInstalledRow, ...]:
+    """The tracked files the chosen capabilities would write that this placement withholds, one
+    row per file (the first row that writes it names it)."""
+    rows: dict[str, NotInstalledRow] = {}
+    for spec in contract.select_withheld(answers, Profile.MANAGED):
+        rows.setdefault(_path_of(spec), NotInstalledRow(spec.id, spec.capability, _path_of(spec)))
+    return tuple(rows.values())
 
 
 def _redirected(spec: SurfaceSpec, team_instructions: bool) -> SurfaceSpec:
@@ -103,26 +190,128 @@ def _redirected(spec: SurfaceSpec, team_instructions: bool) -> SurfaceSpec:
         return replace(spec, policy=replace(policy, path=LOCAL_SETTINGS_PATH))
     if team_instructions and isinstance(policy, ManagedBlock) and policy.path == INSTRUCTIONS_PATH:
         return replace(spec, policy=replace(policy, path=LOCAL_INSTRUCTIONS_PATH))
+    # Core's own ignore lines are not moved: they name `.ai-state/`, which is a link here, and
+    # paths the sidecar's own entries already cover.
+    is_capability_ignore = (
+        isinstance(policy, EnsureLines)
+        and policy.path == IGNORE_PATH
+        and spec.capability is not Capability.CORE
+    )
+    if is_capability_ignore:
+        return replace(
+            spec,
+            scope=Scope.LOCAL,
+            policy=replace(policy, path=EXCLUDE_PATH),
+            placements=SIDECAR_ONLY,
+        )
     return spec
+
+
+def _lands_in(spec: SurfaceSpec, roots: Iterable[str]) -> bool:
+    """Whether `spec` writes no tracked file, or writes under one of `roots` (a directory ends
+    in `/`). A row a sidecar project never selects is left to the selection."""
+    path = _path_of(spec)
+    if spec.scope is not Scope.COMMITTED or not path or Placement.SIDECAR not in spec.placements:
+        return True
+    return any(path == root or (root.endswith("/") and path.startswith(root)) for root in roots)
+
+
+def _path_of(spec: SurfaceSpec) -> str:
+    """The repository path `spec` writes; empty for a surface that is not a file."""
+    path = getattr(spec.policy, "path", None)
+    return path if isinstance(path, str) else ""
+
+
+def _aac_shadows(shares: frozenset[str]) -> tuple[str, ...]:
+    return tuple(path for path in AAC_SHADOWS if path not in shares)
 
 
 def _exclude_row() -> SurfaceSpec:
     """The ignore entries `praxion-sidecar` adds for the mount and the three links it makes."""
     lines = (MOUNT_EXCLUDE, *(f"/{path}" for _, path, _ in SIDECAR_LINKS))
+    return _local_row(EXCLUDE_ROW_ID, EnsureLines(EXCLUDE_PATH, EXCLUDE_BLOCK_ID, lines, ()))
+
+
+def _kept_local_rows(shares: frozenset[str]) -> tuple[SurfaceSpec, ...]:
+    """The ignore entries the sidecar does not write, one block per capability: `ml`'s
+    `program.md`, and the links of `aac`'s shadows, which the sidecar's own `/<directory>/`
+    entries miss (git matches a pattern ending in `/` against directories only, and a link to
+    one is not a directory)."""
+    links = tuple(f"/{path.rstrip('/')}" for path in _aac_shadows(shares))
+    kept = ((Capability.ML, (f"/{KEPT_LOCAL_PATH}",)), (Capability.AAC, links))
+    return tuple(
+        _local_row(
+            f"sidecar-exclude-{capability.value}",
+            EnsureLines(EXCLUDE_PATH, f"praxion:{capability.value}-local", lines, ()),
+            capability,
+        )
+        for capability, lines in kept
+        if lines
+    )
+
+
+def _aac_link_rows(shares: frozenset[str]) -> tuple[SurfaceSpec, ...]:
+    """The links `praxion-sidecar init` makes for `aac`'s shadows: a top-level directory points
+    straight into the mount."""
+    names = (path.rstrip("/") for path in _aac_shadows(shares))
+    return tuple(
+        _local_row(f"sidecar-link-{name}", Link(name, f"{MOUNT_DIRECTORY}/{name}"), Capability.AAC)
+        for name in names
+    )
+
+
+def _local_row(
+    surface_id: str, policy: EnsureLines | Link, capability: Capability = Capability.CORE
+) -> SurfaceSpec:
     return SurfaceSpec(
-        EXCLUDE_ROW_ID,
+        surface_id,
         Scope.LOCAL,
         Klass.MACHINERY,
-        EnsureLines(EXCLUDE_PATH, EXCLUDE_BLOCK_ID, lines, ()),
+        policy,
         since=ROWS_SINCE,
         changed_in=ROWS_SINCE,
-        placements=frozenset({Placement.SIDECAR}),
+        capability=capability,
+        placements=SIDECAR_ONLY,
     )
 
 
 def _is_team_file(path: Path) -> bool:
     """The team's own file: a real one, where a shadow the sidecar made is a link."""
     return path.is_file() and not path.is_symlink()
+
+
+def _recorded_surfaces(root: Path, contract: Contract) -> frozenset[str]:
+    """The committed surfaces the project's stamp records; none for a project without one. A
+    stamp that cannot be read is left for the snapshot to report."""
+    try:
+        text = (root / STAMP_PATH).read_text(encoding="utf-8")
+        stamp = parse_stamp(text, contract.every_row, contract.version)
+    except (OSError, UnicodeDecodeError, ContractError):
+        return frozenset()
+    return frozenset(stamp.surfaces) if isinstance(stamp, Stamp) else frozenset()
+
+
+def _refuse_in_repository(shares: Sequence[str], shadows: Sequence[str]) -> None:
+    given = [*(f"--share {path}" for path in shares), *(f"--shadow {path}" for path in shadows)]
+    if given:
+        raise UsageProblem(
+            "needs-sidecar",
+            f"{given[0]} chooses what a sidecar project shares; this project is placed in its "
+            "repository.",
+            f"praxion-project apply --placement sidecar {given[0]}",
+        )
+
+
+def _refuse_unknown_shares(shares: Sequence[str], view: Contract) -> None:
+    writable = {_path_of(spec) for spec in view.every_row} | SHADOWABLE_PATHS
+    unknown = [path for path in shares if path not in writable]
+    if unknown:
+        raise UsageProblem(
+            "unknown-share",
+            f"--share {unknown[0]} names no file a sidecar setup writes in the project.",
+            "praxion-project plan --placement sidecar",
+            why="The plan lists the files left to share under Not installed.",
+        )
 
 
 # --- What a plan calls for ---------------------------------------------------------------------
@@ -133,7 +322,8 @@ def calls_for_sidecar(plan: Plan, rows: Iterable[SurfaceSpec]) -> bool:
     wanted = {
         spec.id
         for spec in rows
-        if spec.scope is Scope.LOCAL and isinstance(spec.policy, (Link, EnsureLines))
+        if spec.scope is Scope.LOCAL
+        and (isinstance(spec.policy, Link) or spec.id == EXCLUDE_ROW_ID)
     }
     return any(action.surface_id in wanted and action.writes for action in plan.actions)
 
@@ -145,17 +335,73 @@ def sidecar_id_for(root: Path, placement: Placement) -> str | None:
     return _sidecar_identity.slug(_sidecar_identity.derive_project_id(root))
 
 
+def sidecar_options(
+    answers: Answers, shadows: Sequence[str], shares: Sequence[str]
+) -> tuple[str, ...]:
+    """The options of `praxion-sidecar init` for this setup: the shadows given and `aac`'s when
+    it is chosen, and the shares among the paths the sidecar itself links."""
+    chosen = _aac_shadows(frozenset(shares)) if Capability.AAC in answers.capabilities else ()
+    shadowed = dict.fromkeys((*shadows, *chosen))
+    linked = [path for path in shares if path in SHADOWABLE_PATHS]
+    return (
+        *(word for path in shadowed for word in ("--shadow", path)),
+        *(word for path in linked for word in ("--share", path)),
+    )
+
+
+# --- Use: the sidecar first, then the ignore entries it does not own ---------------------------
+
+
+def place_in_sidecar(
+    plan: Plan,
+    contract: Contract,
+    rows: Sequence[SurfaceSpec],
+    root: Path,
+    plugin_root: Path,
+    *,
+    first_setup: bool,
+    options: Sequence[str] = (),
+) -> None:
+    """Bring about what `plan` calls for of the sidecar, then write this clone's other ignore
+    entries. Those go through the committed-file writer, the one line-set writer, in a plan
+    with no stamp action: the stamp records nothing of a clone's own lines."""
+    if calls_for_sidecar(plan, rows):
+        set_up_sidecar(root, plugin_root, first_setup=first_setup, options=options)
+    own_entries = {
+        spec.id
+        for spec in rows
+        if spec.scope is Scope.LOCAL
+        and isinstance(spec.policy, EnsureLines)
+        and spec.id != EXCLUDE_ROW_ID
+    }
+    entries = tuple(
+        replace(action, scope=Scope.COMMITTED)
+        for action in plan.actions
+        if action.surface_id in own_entries and action.writes
+    )
+    if entries:
+        local_plan = Plan(entries, None, plan.contract_version, plan.contract_digest)
+        apply_committed(local_plan, contract, root, _no_template)
+
+
+def _no_template(spec: SurfaceSpec) -> str:
+    raise ValueError(f"surface {spec.id} has no template")
+
+
 # --- `praxion-sidecar`, as a subprocess --------------------------------------------------------
 
 
-def set_up_sidecar(root: Path, plugin_root: Path, *, first_setup: bool) -> None:
-    """Create the sidecar and link it into `root`, or, for a project already set up, link it
-    again. Its refusals and failures stop the run with the status it answered with."""
-    verb = FIRST_SETUP if first_setup else REPAIR
+def set_up_sidecar(
+    root: Path, plugin_root: Path, *, first_setup: bool, options: Sequence[str] = ()
+) -> None:
+    """Create the sidecar with `options` (its shadows and shares) and link it into `root`, or,
+    for a project already set up, link it again. Its refusals and failures stop the run with
+    the status it answered with."""
+    command = [FIRST_SETUP, *options] if first_setup else [REPAIR]
     tool = plugin_root / "scripts" / SIDECAR_TOOL
     try:
         done = subprocess.run(
-            [str(tool), verb, "--quiet"], cwd=str(root), capture_output=True, text=True
+            [str(tool), *command, "--quiet"], cwd=str(root), capture_output=True, text=True
         )
     except OSError as error:
         raise SidecarUnavailable(f"{SIDECAR_TOOL} cannot be run: {error}") from error

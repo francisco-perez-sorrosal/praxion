@@ -69,7 +69,8 @@ class Contract:
     """The contract at `version`: its current rows, its retired rows and its `digest`.
     `gate_blocks` holds the commit gate's block body of each capability that has one,
     `stack_conditions` the stacks each stack row is kept for, and `stacks` those of the project
-    this value is bound to (none until `for_stacks`)."""
+    this value is bound to (none until `for_stacks`). `withheld` holds the rows the project's
+    placement leaves unwritten, which a report lists as not installed."""
 
     version: str
     surfaces: tuple[SurfaceSpec, ...]
@@ -80,6 +81,7 @@ class Contract:
         default_factory=lambda: MappingProxyType({})
     )
     stacks: frozenset[Stack] = frozenset()
+    withheld: tuple[SurfaceSpec, ...] = ()
 
     def __post_init__(self) -> None:
         duplicates = sorted(
@@ -96,23 +98,31 @@ class Contract:
         )
         if newer:
             raise ValueError(f"rows changed after contract version {self.version}: {newer}")
-        unknown = sorted(self.stack_conditions.keys() - {spec.id for spec in self.surfaces})
+        kept = {spec.id for spec in (*self.surfaces, *self.withheld)}
+        unknown = sorted(self.stack_conditions.keys() - kept)
         if unknown:
             raise ValueError(f"stack conditions name no current row: {unknown}")
 
     @property
     def every_row(self) -> tuple[SurfaceSpec, ...]:
-        """Current and retired: the ids a stamp from any past contract may name."""
-        return (*self.surfaces, *self.retired)
+        """Current, withheld and retired: the ids a stamp from any past contract may name."""
+        return (*self.surfaces, *self.withheld, *self.retired)
 
     def select(self, answers: Answers, profile: Profile) -> tuple[SurfaceSpec, ...]:
         """The current rows a project with `answers` under `profile`, and with the stacks this
         value is bound to, is brought to."""
+        return self._selected(self.surfaces, answers, profile)
+
+    def select_withheld(self, answers: Answers, profile: Profile) -> tuple[SurfaceSpec, ...]:
+        """The withheld rows `select` would choose, were they current."""
+        return self._selected(self.withheld, answers, profile)
+
+    def _selected(
+        self, rows: tuple[SurfaceSpec, ...], answers: Answers, profile: Profile
+    ) -> tuple[SurfaceSpec, ...]:
         if profile not in DEFINED_PROFILES:
             raise ValueError(f"profile {profile.value!r} has no rows defined yet")
-        return tuple(
-            spec for spec in self.surfaces if _applies(spec, answers) and self._suits(spec)
-        )
+        return tuple(spec for spec in rows if _applies(spec, answers) and self._suits(spec))
 
     def for_stacks(self, stacks: Iterable[Stack]) -> Contract:
         """This contract, selecting for a project with `stacks`."""

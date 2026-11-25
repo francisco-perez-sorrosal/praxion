@@ -343,3 +343,130 @@ def test_a_plan_that_is_not_the_approved_one_creates_no_sidecar(tmp_path, scratc
     assert status == 3, said
     assert not (scratch_home / ".praxion").exists()
     assert not (root / ".praxion-state").exists()
+
+
+# --- the capability table of sidecar placement -----------------------------------------------
+
+EVERY_PLACEABLE = ("arch", "quality", "tests", "aac", "ml", "obsidian")
+
+
+def answers_with(*capabilities: Capability) -> Answers:
+    return Answers(Mode.FULL, Placement.SIDECAR, frozenset({Capability.CORE, *capabilities}))
+
+
+def paths_of(rows) -> set[str]:
+    return {getattr(spec.policy, "path", None) for spec in rows}
+
+
+def selected_rows(view: Contract, capability: Capability) -> dict:
+    return {spec.id: spec for spec in view.select(answers_with(capability), Profile.MANAGED)}
+
+
+def test_a_tracked_file_is_withheld_unless_it_is_shared_or_recorded(contract):
+    unshared = sidecar.sidecar_view(contract, team_instructions=False)
+    shared = sidecar.sidecar_view(
+        contract, team_instructions=False, shares=frozenset({".editorconfig"})
+    )
+    recorded = sidecar.sidecar_view(
+        contract, team_instructions=False, recorded=frozenset({"quality-editorconfig"})
+    )
+
+    assert ".editorconfig" in paths_of(unshared.withheld) - paths_of(unshared.surfaces)
+    assert ".editorconfig" in paths_of(shared.surfaces) - paths_of(shared.withheld)
+    assert ".editorconfig" in paths_of(recorded.surfaces) - paths_of(recorded.withheld)
+
+
+def test_the_withheld_files_are_listed_once_each_under_the_capability_that_writes_them(contract):
+    view = sidecar.sidecar_view(contract, team_instructions=False)
+
+    rows = sidecar.not_installed_rows(view, answers_with(Capability.OBSIDIAN))
+
+    assert [(row.capability, row.path) for row in rows] == [
+        (Capability.OBSIDIAN, ".obsidian/app.json")
+    ]
+
+
+def test_a_capabilitys_ignore_block_goes_to_this_clones_exclude_file(contract):
+    view = sidecar.sidecar_view(contract, team_instructions=False)
+
+    rows = selected_rows(view, Capability.ML)
+
+    checkpoints = rows["ml-checkpoint-gitignore"]
+    assert (checkpoints.scope, checkpoints.policy.path) == (Scope.LOCAL, ".git/info/exclude")
+    assert rows["sidecar-exclude-ml"].policy.lines == ("/program.md",)
+
+
+def test_aac_is_shadowed_into_the_sidecar_and_its_links_kept_out_of_the_index(contract):
+    view = sidecar.sidecar_view(contract, team_instructions=False)
+
+    rows = selected_rows(view, Capability.AAC)
+
+    links = {rows[f"sidecar-link-{name}"].policy.path for name in ("architecture", "fitness")}
+    assert links == {"architecture", "fitness"}
+    assert rows["sidecar-exclude-aac"].policy.lines == ("/architecture", "/fitness")
+    assert "fitness/README.md" not in paths_of(view.withheld)
+
+
+def test_the_sidecar_is_set_up_with_the_shadows_aac_needs_and_the_shares_it_links():
+    options = sidecar.sidecar_options(
+        answers_with(Capability.AAC), ["docs/architecture.md"], [".editorconfig", "fitness/"]
+    )
+
+    assert options == (
+        "--shadow",
+        "docs/architecture.md",
+        "--shadow",
+        "architecture/",
+        "--share",
+        "fitness/",
+    )
+
+
+def test_ci_under_sidecar_placement_is_refused_naming_the_local_hook_chain():
+    with pytest.raises(UsageError) as refused:
+        sidecar.refuse_unplaceable(answers_with(Capability.CI))
+
+    assert "local hook chain" in refused.value.why
+
+
+@pytest.mark.parametrize(
+    ("asked", "shares", "code"),
+    [(None, [".editorconfig"], "needs-sidecar"), ("sidecar", ["nowhere.txt"], "unknown-share")],
+    ids=["a project in its repository", "a path no setup writes"],
+)
+def test_a_share_a_sidecar_setup_cannot_honour_is_a_usage_error(
+    tmp_path, contract, asked, shares, code
+):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+
+    with pytest.raises(UsageError) as refused:
+        sidecar.placed_contract(contract, tmp_path, asked=asked, shares=shares)
+
+    assert refused.value.code == code
+
+
+def test_a_sidecar_setup_naming_no_share_leaves_nothing_to_commit_whatever_it_chooses(
+    tmp_path, scratch_home
+):
+    root = team_repository(tmp_path / "plain", {"README.md": b"# plain\n"})
+    chosen = [word for capability in EVERY_PLACEABLE for word in ("--with", capability)]
+
+    applied, said = run(root, scratch_home, "apply", "--placement", "sidecar", *chosen)
+    upgraded, _ = run(root, scratch_home, "upgrade")
+
+    assert (applied, upgraded) == (0, 0), said
+    assert "Not installed" in said
+    assert porcelain(root) == ""
+
+
+def test_a_shared_file_is_the_one_thing_left_to_commit_and_it_stays_through_an_upgrade(
+    tmp_path, scratch_home
+):
+    root = team_repository(tmp_path / "plain", {"README.md": b"# plain\n"})
+    sharing = ("--with", "quality", "--share", ".editorconfig")
+
+    applied, said = run(root, scratch_home, "apply", "--placement", "sidecar", *sharing)
+    upgraded, _ = run(root, scratch_home, "upgrade")
+
+    assert (applied, upgraded) == (0, 0), said
+    assert porcelain(root) == "?? .editorconfig\n"

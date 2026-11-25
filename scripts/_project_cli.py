@@ -11,7 +11,7 @@ recorded. `init` is `apply` on a repository it has just made in a directory with
 stop leaves through one `except` that maps the error's exit status, so no verb invents its own code.
 
 Not available yet, and said so rather than ignored: the verbs `remove` and `list`, `init --dry-run`,
-and the options `--all`, `--diff`, `--restore-record`, `--shadow`, `--share` and `--brief`.
+and the options `--all`, `--diff`, `--restore-record` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
-from _contract_fills import read_template_facts, template_fills
+from _contract_fills import filled_templates, read_template_facts
 from _contract_quality import detect_stacks
 from _contract_version import CONTRACT_VERSION
 from _exit_contract import (
@@ -50,7 +50,6 @@ from _project_apply import (
     TemplateText,
     WriteFailed,
     apply_committed,
-    template_reader,
 )
 from _project_apply_local import apply_local
 from _project_args import (
@@ -106,7 +105,14 @@ from _project_report import (
     plan_rows,
     status_rows,
 )
-from _project_sidecar import calls_for_sidecar, placed_contract, set_up_sidecar, sidecar_id_for
+from _project_sidecar import (
+    not_installed_rows,
+    place_in_sidecar,
+    placed_contract,
+    refuse_unplaceable,
+    sidecar_id_for,
+    sidecar_options,
+)
 from _project_snapshot import (
     ProjectSnapshot,
     gather,
@@ -322,7 +328,9 @@ def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Te
     contract = load_contract(plugin_root)
     if args.verb == INIT_VERB:
         return _init(args, tool, plugin_root, contract, start, terminal)
-    contract = placed_contract(contract, start, asked=getattr(args, "placement", None))
+    asked = getattr(args, "placement", None)
+    choices = {"shares": getattr(args, "share", ()), "shadows": getattr(args, "shadow", ())}
+    contract = placed_contract(contract, start, asked=asked, **choices)
     snapshot = gather(start, contract)
     world = World(
         tool,
@@ -449,8 +457,6 @@ _NOT_YET_AVAILABLE = {
     "all": "--all",
     "diff": "--diff",
     "restore_record": "--restore-record",
-    "shadow": "--shadow",
-    "share": "--share",
     "brief": "--brief",
 }
 
@@ -487,7 +493,9 @@ def _init(
     Answers.parse(flags, NotSetUp(_NEW_PROJECT))
     refuse_unless_new(target)
     create_repository(target)
-    contract = placed_contract(contract, target, asked=args.placement)
+    contract = placed_contract(
+        contract, target, asked=args.placement, shares=args.share, shadows=args.shadow
+    )
     snapshot = gather(target, contract)
     if terminal.can_ask and snapshot.signals is not None:
         flags = ask_answers(flags, snapshot.signals, terminal.ask)
@@ -548,6 +556,7 @@ def _planned(
         args.mode, args.placement, tuple(args.with_ids), tuple(args.without_ids), args.profile
     )
     answers, source = _answers_to_apply(snapshot, flags)
+    refuse_unplaceable(answers)
     renders = build_renders(contract, world.plugin_root, snapshot.hooks.directory)
     plan = build(
         command,
@@ -607,6 +616,7 @@ def _plan_report(
         world.command,
         new_capabilities(contract, _recorded_contract(snapshot), answers),
         external_rows(contract, answers, str(snapshot.root)),
+        not_installed_rows(contract, answers),
     )
 
 
@@ -624,8 +634,16 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
     # A digest that is not the plan's stops `apply_committed` before it writes: leave the sidecar
     # uncreated, so a refused run has changed nothing.
     approved = args.expect is None or args.expect.removeprefix(DIGEST_PREFIX) == planned.plan.digest
-    if approved and calls_for_sidecar(planned.plan, rows):
-        set_up_sidecar(root, world.plugin_root, first_setup=world.snapshot.stamp is None)
+    if approved:
+        place_in_sidecar(
+            planned.plan,
+            world.contract,
+            rows,
+            root,
+            world.plugin_root,
+            first_setup=world.snapshot.stamp is None,
+            options=sidecar_options(planned.answers, args.shadow, args.share),
+        )
     apply_committed(
         planned.plan,
         world.contract,
@@ -648,13 +666,7 @@ def _template_text(world: World, placement: Placement) -> TemplateText:
         new_project=new_project,
         sidecar_id=sidecar_id_for(snapshot.root, placement),
     )
-    fills = template_fills(facts)
-    plain = template_reader(world.plugin_root)
-    return lambda spec: fills.get(spec.id, _as_written)(plain(spec))
-
-
-def _as_written(text: str) -> str:
-    return text
+    return filled_templates(world.plugin_root, facts)
 
 
 def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outcome:

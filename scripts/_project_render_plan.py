@@ -62,6 +62,19 @@ class NewCapability:
     summary: str
 
 
+@dataclass(frozen=True)
+class NotInstalledRow:
+    """A file the chosen capabilities would write in the project and its placement withholds:
+    under sidecar placement a tracked file is written only when it is named with `--share`."""
+
+    id: str
+    capability: Capability
+    path: str
+
+
+NOT_INSTALLED_LABEL = "Not installed — tracked in the project, not shared"
+
+
 # One line per capability a person can add; `core` is always on and is never offered.
 CAPABILITY_SUMMARIES: Mapping[Capability, str] = {
     Capability.OBSERVABILITY: "Observability: a log of what agents did in each session",
@@ -100,6 +113,7 @@ class PlanReport:
     tool: str = DEFAULT_TOOL
     new_capabilities: tuple[NewCapability, ...] = ()
     external: tuple[ExternalRow, ...] = ()
+    not_installed: tuple[NotInstalledRow, ...] = ()
 
     def rows_of(self, verb: ActionVerb) -> tuple[PlanRow, ...]:
         return tuple(row for row in self.rows if row.verb is verb)
@@ -184,8 +198,20 @@ def _plan_groups(report: PlanReport, style: Style) -> list[str]:
             detail = fit_detail(lead, _plan_detail(row, report), style)
             lines.append(f"{INDENT}{shown:<{width}}{GAP}{detail}".rstrip())
     lines.extend(external_lines(report.external))
+    lines.extend(_not_installed_lines(report.not_installed))
     if report.ok_count:
         lines.append(f"Up to date: {plural(report.ok_count, 'surface')}.")
+    return lines
+
+
+def _not_installed_lines(rows: Sequence[NotInstalledRow]) -> list[str]:
+    if not rows:
+        return []
+    width = max(len(row.capability.value) for row in rows)
+    lines = [f"{NOT_INSTALLED_LABEL} ({len(rows)})"]
+    for row in rows:
+        share = f"{row.path}{GAP}to write it: --share {row.path}"
+        lines.append(f"{INDENT}{row.capability.value:<{width}}{GAP}{share}")
     return lines
 
 
@@ -286,6 +312,11 @@ def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
     document["counts"] = counts
     if report.external:
         document["external"] = external_json(report.external)
+    if report.not_installed:
+        document["not_installed"] = [
+            {"id": row.id, "capability": row.capability.value, "path": row.path}
+            for row in report.not_installed
+        ]
     if report.new_capabilities:
         document["new_capabilities"] = [
             {"id": new.id, "since": new.since, "summary": new.summary}

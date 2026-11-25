@@ -47,6 +47,7 @@ from _project_render import (
 )
 from _project_render_plan import (
     NewCapability,
+    NotInstalledRow,
     PlanReport,
     PlanRow,
     plan_json,
@@ -761,3 +762,21 @@ def test_the_plan_lists_external_surfaces_as_yours_to_do():
     text = render_plan(plan_report(external=(CODEX,)))
 
     assert "Yours to do — outside this repo (1)" in text
+
+
+WITHHELD = NotInstalledRow("quality-editorconfig", Capability.QUALITY, ".editorconfig")
+
+
+def test_the_plan_names_each_file_left_unshared_and_the_option_that_writes_it():
+    text = render_plan(plan_report(not_installed=(WITHHELD,)))
+
+    assert "Not installed — tracked in the project, not shared (1)" in text
+    assert "to write it: --share .editorconfig" in text
+
+
+def test_the_plan_document_lists_the_files_left_unshared():
+    document = plan_json(plan_report(not_installed=(WITHHELD,)), TOOL)
+
+    assert document["not_installed"] == [
+        {"id": "quality-editorconfig", "capability": "quality", "path": ".editorconfig"}
+    ]

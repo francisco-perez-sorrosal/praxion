@@ -292,6 +292,10 @@ def test_an_existing_project_with_no_coverage_report_has_no_floor(project):
         "<coverage",
         "<coverage></coverage>",
         *(f'<coverage line-rate="{rate}"/>' for rate in ("x", "inf", "nan", "1.5", "-0.2")),
+        *(
+            f'<?xml version="1.0" encoding="{name}"?><coverage line-rate="0.5"/>'
+            for name in ("euc-jp", "bogus")
+        ),
     ],
 )
 def test_an_existing_project_whose_report_measured_nothing_readable_has_no_floor(project, report):

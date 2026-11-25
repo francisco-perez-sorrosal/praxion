@@ -230,10 +230,12 @@ def _layout(tracked: tuple[str, ...]) -> Layout:
 
 def _measured_coverage(root: Path) -> int:
     """The report's root `line-rate` as a whole percentage, rounded down; 0, no floor yet, for no
-    report or a rate that is not a fraction in [0, 1]. Decimal, since a float reads 0.29 as 28."""
+    report or a rate that is not a fraction in [0, 1]. Decimal, since a float reads 0.29 as 28.
+    A report declaring an encoding the parser cannot read (`ValueError`, `LookupError`) is no
+    report either."""
     try:
         rate = Decimal(ElementTree.parse(root / COVERAGE_REPORT).getroot().get("line-rate", ""))
-    except (OSError, ElementTree.ParseError, InvalidOperation):
+    except (OSError, ElementTree.ParseError, InvalidOperation, ValueError, LookupError):
         return 0
     return int(rate * 100) if rate.is_finite() and 0 <= rate <= 1 else 0
 

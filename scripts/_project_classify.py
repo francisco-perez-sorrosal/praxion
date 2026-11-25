@@ -1,0 +1,290 @@
+"""Each surface of a project, classified into its state: the compute step between the snapshot and
+the plan.
+
+`classify(snapshot, answers, contract, renders)` takes the rows the answers call for and judges
+each one by its policy, from nothing but its arguments:
+
+- a file, a fenced block or a declared region follows the baseline rule. With L the live digest,
+  B the stamp's baseline and R the current render: `L == R` is ok; `L == B != R` is stale, the
+  user never touched Praxion's old version; `L != B` with `B == R` is modified and kept, since
+  Praxion has nothing new to offer over the user's text; `L != B != R` is modified and pending.
+  The decision is derived here every time, never stored. With no baseline a match to a past
+  render is stale, and any other text is the user's when a Praxion record claims the project and
+  foreign when none does;
+- a seeded record file is judged by its presence only: once it exists it is the project's;
+- lines and JSON entries are judged by set inclusion: every required element present and no
+  retired one left; an element Praxion never shipped is ignored, so these never read as edited;
+- hooks, git settings and links are judged by their markers in this clone;
+- a surface another installer owns, or one on a remote service, gets no state here: its owner
+  reports it.
+
+`unchecked` comes only from a reading that failed; nothing here guesses past one.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from types import MappingProxyType
+from typing import NoReturn, Union
+
+from _hook_composition import FINALIZE_DISPATCHER
+from _project_answers import Answers
+from _project_contract import Contract
+from _project_snapshot import (
+    ConfigValue,
+    Content,
+    Elements,
+    HookSlotReading,
+    LinkTarget,
+    Missing,
+    Occupied,
+    ProjectSnapshot,
+    Reading,
+    RegionAbsent,
+    SlotKind,
+    Unreadable,
+)
+from _project_stamp import Ahead, LegacyStamp, Profile, Stamp, StampReading
+from _project_surface import (
+    Absent,
+    CreateIfAbsent,
+    Decision,
+    EnsureLines,
+    External,
+    Foreign,
+    GitConfig,
+    HookBlock,
+    HookSlot,
+    JsonEntries,
+    Link,
+    ManagedBlock,
+    ManagedHeader,
+    Modified,
+    Ok,
+    Remote,
+    Seed,
+    Stale,
+    SurfaceSpec,
+    SurfaceState,
+    Unchecked,
+)
+
+NOT_PRAXIONS = "Praxion has no record of writing it"
+FOREIGN_HOOK = "a hook Praxion did not install"
+UNUSABLE_SLOT = "the hook slot holds a directory or a link that leads nowhere"
+
+
+@dataclass(frozen=True)
+class Render:
+    """What the installed plugin writes for one surface, in the form the snapshot reads the live
+    surface in: the digest of the file, the block body, the declared region or the hook, or the
+    value of a git setting. `past` holds the same for what earlier releases wrote."""
+
+    current: str
+    past: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class PresenceOnly:
+    """A surface whose render holds a value filled in per project, so no render can match it:
+    only whether it is there is judged."""
+
+
+Expected = Union[Render, PresenceOnly]  # noqa: UP007 -- runtime value, 3.9 floor
+
+
+def classify(
+    snapshot: ProjectSnapshot,
+    answers: Answers,
+    contract: Contract,
+    renders: Mapping[str, Expected],
+) -> Mapping[str, SurfaceState]:
+    """The state of every row `answers` call for, keyed by surface id. `renders` holds an entry
+    for each row judged against a render: files, blocks, regions, hook slots and git settings."""
+    rows = contract.select(answers, _profile(snapshot.stamp))
+    evidence = _Evidence.of(snapshot.stamp)
+    states = ((spec.id, _classify_row(spec, snapshot, evidence, renders)) for spec in rows)
+    return MappingProxyType(
+        {surface_id: state for surface_id, state in states if state is not None}
+    )
+
+
+@dataclass(frozen=True)
+class _Evidence:
+    """What the stamp says about who wrote a surface: its baselines, and the state of a present
+    surface that matches no render and has no baseline."""
+
+    baselines: Mapping[str, str]
+    unbaselined: SurfaceState
+
+    @classmethod
+    def of(cls, stamp: StampReading | None) -> _Evidence:
+        if isinstance(stamp, Stamp):
+            baselines = {
+                surface_id: record.baseline for surface_id, record in stamp.surfaces.items()
+            }
+            # A current stamp records a baseline for everything Praxion writes, so a surface it
+            # holds none for was written by someone else.
+            return cls(baselines, Foreign(NOT_PRAXIONS))
+        if isinstance(stamp, (LegacyStamp, Ahead)):
+            # Praxion set the project up but left no baseline this reader can use: the text may
+            # be the user's edit, so it is never replaced without asking.
+            return cls({}, Modified(Decision.PENDING))
+        return cls({}, Foreign(NOT_PRAXIONS))
+
+
+def _profile(stamp: StampReading | None) -> Profile:
+    return stamp.profile if isinstance(stamp, Stamp) else Profile.MANAGED
+
+
+def _classify_row(
+    spec: SurfaceSpec,
+    snapshot: ProjectSnapshot,
+    evidence: _Evidence,
+    renders: Mapping[str, Expected],
+) -> SurfaceState | None:
+    policy = spec.policy
+    if isinstance(policy, Seed):
+        return _by_presence(snapshot.surfaces[spec.id])
+    if isinstance(policy, EnsureLines):
+        return _by_inclusion(snapshot.surfaces[spec.id], policy.lines, policy.retired)
+    if isinstance(policy, JsonEntries):
+        return _by_inclusion(snapshot.surfaces[spec.id], policy.entries, policy.retired)
+    if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader)):
+        return _by_baseline_reading(
+            spec, snapshot.surfaces[spec.id], evidence, _render(renders, spec)
+        )
+    if isinstance(policy, HookSlot):
+        return _hook_slot(snapshot.hooks.slots[policy.name], _render(renders, spec))
+    if isinstance(policy, HookBlock):
+        return _hook_block(snapshot.hooks.slots[policy.slot], policy.capability_block)
+    if isinstance(policy, GitConfig):
+        return _git_setting(snapshot.surfaces[spec.id], _render(renders, spec))
+    if isinstance(policy, Link):
+        return _link(snapshot.surfaces[spec.id], policy.target)
+    if isinstance(policy, (External, Remote)):
+        return None
+    _unreachable(policy)
+
+
+def _render(renders: Mapping[str, Expected], spec: SurfaceSpec) -> Expected:
+    try:
+        return renders[spec.id]
+    except KeyError:
+        raise ValueError(f"no render was given for surface {spec.id}") from None
+
+
+# --- The baseline rule: files, blocks and declared regions -------------------------------------
+
+
+def _by_baseline_reading(
+    spec: SurfaceSpec, reading: Reading, evidence: _Evidence, expected: Expected
+) -> SurfaceState:
+    if isinstance(reading, RegionAbsent) and isinstance(spec.policy, ManagedBlock):
+        return Absent()  # the shared file is there and the block is not
+    if isinstance(reading, (Content, RegionAbsent)):
+        # A declared region gone from a file that is there is a change to it, judged like any.
+        live = reading.digest if isinstance(reading, Content) else None
+        return _by_baseline(live, evidence.baselines.get(spec.id), expected, evidence.unbaselined)
+    return _without_content(reading)
+
+
+def _by_baseline(
+    live: str | None, baseline: str | None, expected: Expected, unbaselined: SurfaceState
+) -> SurfaceState:
+    """`live` is `None` when the file is there without the region the row declares."""
+    if isinstance(expected, PresenceOnly):
+        return Absent() if live is None else Ok()
+    if live == expected.current:
+        return Ok()
+    if baseline is None:
+        return Stale() if live in expected.past else unbaselined
+    if live == baseline:
+        return Stale()
+    return Modified(Decision.KEPT if baseline == expected.current else Decision.PENDING)
+
+
+# --- Presence and set inclusion: records, lines and entries ------------------------------------
+
+
+def _by_presence(reading: Reading) -> SurfaceState:
+    # Whatever holds a record file's path is the project's; only an empty path is Praxion's work.
+    return Absent() if isinstance(reading, Missing) else Ok()
+
+
+def _by_inclusion(
+    reading: Reading, required: tuple[str, ...], retired: tuple[str, ...]
+) -> SurfaceState:
+    if not isinstance(reading, Elements):
+        return _without_content(reading)
+    complete = reading.present.issuperset(required) and reading.present.isdisjoint(retired)
+    return Ok() if complete else Stale()
+
+
+# --- Markers in this clone: hooks, git settings and links --------------------------------------
+
+
+def _hook_slot(slot: HookSlotReading, expected: Expected) -> SurfaceState:
+    if slot.kind is SlotKind.ABSENT:
+        return Absent()
+    if slot.kind is SlotKind.OTHER:
+        return Foreign(UNUSABLE_SLOT)
+    if isinstance(expected, PresenceOnly) or slot.digest == expected.current:
+        return Ok()
+    return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK)
+
+
+def _is_praxions_hook(slot: HookSlotReading, expected: Render) -> bool:
+    """A hook an earlier release wrote: its exact bytes, a composed hook's marked blocks, or the
+    link to the finalize dispatcher every finalize hook was before the shim."""
+    is_dispatcher_link = (
+        slot.symlink_target is not None
+        and PurePosixPath(slot.symlink_target).name == FINALIZE_DISPATCHER
+    )
+    return slot.digest in expected.past or bool(slot.blocks) or is_dispatcher_link
+
+
+def _hook_block(slot: HookSlotReading, block: str) -> SurfaceState:
+    if slot.kind is SlotKind.OTHER:
+        return Foreign(UNUSABLE_SLOT)
+    return Ok() if block in slot.blocks else Absent()
+
+
+def _git_setting(reading: Reading, expected: Expected) -> SurfaceState:
+    if not isinstance(reading, ConfigValue):
+        return _without_content(reading)
+    if reading.value is None:
+        return Absent()
+    if isinstance(expected, PresenceOnly) or reading.value == expected.current:
+        return Ok()
+    # The keys Praxion sets name a driver only Praxion defines, so another value is one an
+    # earlier release wrote: until the shim, each pinned a versioned plugin path.
+    return Stale()
+
+
+def _link(reading: Reading, target: str) -> SurfaceState:
+    if not isinstance(reading, LinkTarget):
+        return _without_content(reading)
+    return Ok() if reading.target == target else Foreign(f"a link to {reading.target}")
+
+
+# --- Readings that carry no content -------------------------------------------------------------
+
+
+def _without_content(reading: Reading) -> SurfaceState:
+    if isinstance(reading, Missing):
+        return Absent()
+    if isinstance(reading, Occupied):
+        return Foreign(reading.evidence)
+    if isinstance(reading, Unreadable):
+        return Unchecked(reading.reason)
+    raise AssertionError(f"a reading this row's policy never produces: {reading!r}")
+
+
+def _unreachable(value: NoReturn) -> NoReturn:
+    """Closes an exhaustive `isinstance` chain; `typing.assert_never` is 3.11+."""
+    raise AssertionError(f"unhandled case: {value!r}")

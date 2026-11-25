@@ -10,7 +10,7 @@ pure function of its current text, so what Praxion adds is the whole difference:
   file) and retired lines are dropped; every other line stays, in order;
 - JSON entries are added to the array at the pointer, retired ones dropped, and every entry Praxion
   never shipped stays, in order. A document that needs no change is not rewritten at all; one that
-  does is written back with its own indentation, so only its formatting can differ;
+  does is written back with its own indentation and line endings, so only its layout can differ;
 - a ledger's declared region is repaired and the rows under it are never read;
 - the stamp keeps the keys it does not know (`render_stamp`).
 
@@ -184,11 +184,11 @@ def _managed_block(current: str | None, template: str, heading: str) -> str:
     if current is None:
         return block
     lines = current.splitlines(keepends=True)
+    block = block.replace("\n", _line_ending(lines))
     span = find_heading_span(lines, heading)
     if span is None:
         return _appended(current, block)
     start, end = span
-    block = block.replace("\n", _line_ending(lines))
     return "".join([*lines[:start], block, *_trailing_blank_lines(lines, start, end), *lines[end:]])
 
 
@@ -244,8 +244,9 @@ def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -
         return raw
     array[:] = kept
     indent = _indent_of(current) if current else DEFAULT_JSON_INDENT
-    text = json.dumps(document, indent=indent, ensure_ascii=False)
-    return (text + ("\n" if current is None or current.endswith("\n") else "")).encode("utf-8")
+    ending = _line_ending((current or "").splitlines(keepends=True))
+    text = json.dumps(document, indent=indent, ensure_ascii=False).replace("\n", ending)
+    return (text + (ending if current is None or current.endswith("\n") else "")).encode("utf-8")
 
 
 # --- Text helpers ----------------------------------------------------------------------------

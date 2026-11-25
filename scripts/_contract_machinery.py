@@ -46,7 +46,8 @@ MERGE_DRIVER_KEY = "merge.observations-jsonl.driver"
 SHIM_PATH_PLACEHOLDER = "{{PRAXION_RUN}}"
 MERGE_DRIVER_VALUE_TEMPLATE = f'"{SHIM_PATH_PLACEHOLDER}" merge_driver_observations.py %O %A %B'
 
-# The release whose hooks, driver value and shim stopped naming a versioned plugin path.
+# The release that first ships the shim, the hooks and the driver value that stopped naming a
+# versioned plugin path. Folds into the contract version constant when the contract is assembled.
 SHIM_RELEASE = "0.69.0"
 
 # (id, path, target): the shadows `praxion-sidecar init` projects by default. The targets are

@@ -63,7 +63,14 @@ give_up() {
 }
 
 if root="$(checkout_root)" || root="$(installed_plugin_root)"; then
-  exec "$root/scripts/$script_name" "$@"
+  # A Python script runs through the interpreter: a checkout does not always keep its execute bit.
+  case "$script_name" in
+    *.py)
+      command -v python3 >/dev/null 2>&1 || give_up "python3 is not on PATH"
+      exec python3 "$root/scripts/$script_name" "$@"
+      ;;
+    *) exec "$root/scripts/$script_name" "$@" ;;
+  esac
 fi
 if command -v python3 >/dev/null 2>&1; then
   give_up "this repository is not a Praxion checkout and no installed Praxion plugin provides scripts/$script_name (registry: ~/.claude/plugins/installed_plugins.json)"

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,13 @@ SHELLS = [
 PROBE = "probe.sh"
 PRAXION_ENTRY = "praxion@bit-agora"
 RETIRED_ENTRY = "i-am@bit-agora"
+PYTHON_PROBE = "probe.py"
+REFUSAL_FIX_LINES = [
+    "  Fix: install the Praxion plugin (claude plugin install praxion@bit-agora --scope user), "
+    "then retry.",
+    "  If this project no longer uses Praxion, delete the hook or merge driver that called this.",
+    "  To commit once without a commit gate: git commit --no-verify",
+]
 
 
 @pytest.fixture(scope="module")
@@ -169,9 +177,13 @@ def _install_plugin(home: Path, plugin_dir: Path, entry: str = PRAXION_ENTRY) ->
     )
 
 
-def _run_shim(shell: str, cwd: Path, home: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def _run_shim(
+    shell: str, cwd: Path, home: Path, *args: str, path: str | None = None
+) -> subprocess.CompletedProcess[str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env["HOME"] = str(home)
+    if path is not None:
+        env["PATH"] = path
     return subprocess.run(
         [shell, str(SHIM), *args], cwd=cwd, env=env, capture_output=True, text=True, check=False
     )
@@ -255,10 +267,7 @@ def test_a_gate_the_shim_cannot_resolve_is_refused_with_its_cause_and_fix(
         "Praxion checkout and no installed Praxion plugin provides "
         "scripts/check_id_citation_discipline.py "
         "(registry: ~/.claude/plugins/installed_plugins.json).",
-        "  Fix: install the Praxion plugin (claude plugin install praxion@bit-agora --scope user), "
-        "then retry.",
-        "  If this project no longer uses Praxion, delete the hook or merge driver that called this.",
-        "  To commit once without a commit gate: git commit --no-verify",
+        *REFUSAL_FIX_LINES,
     ]
 
 
@@ -291,3 +300,80 @@ def test_a_script_name_that_is_not_a_bare_file_name_is_a_usage_error(
 
     assert result.returncode == 2
     assert result.stderr.startswith("praxion-run: usage: praxion-run <script-name>")
+
+
+@pytest.fixture
+def path_with_only_git(tmp_path: Path) -> str:
+    """A PATH holding `git` alone, so `python3` is really missing."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "git").symlink_to(shutil.which("git") or "git")
+    return str(bin_dir)
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_gate_run_without_python3_is_refused_naming_the_missing_interpreter(
+    tmp_path: Path, home: Path, shell: str, path_with_only_git: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+
+    result = _run_shim(
+        shell, repo, home, "check_id_citation_discipline.py", path=path_with_only_git
+    )
+
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        "praxion-run: cannot run check_id_citation_discipline.py: python3 is not on PATH, "
+        "and this repository is not a Praxion checkout.",
+        *REFUSAL_FIX_LINES,
+    ]
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_finalize_hook_run_without_python3_warns_once_and_lets_git_go_on(
+    tmp_path: Path, home: Path, shell: str, path_with_only_git: str
+) -> None:
+    repo = _checkout(tmp_path / "project", None)
+
+    result = _run_shim(shell, repo, home, "git-finalize-hook.sh", path=path_with_only_git)
+
+    assert result.returncode == 0
+    assert result.stderr.splitlines() == [
+        "praxion-run: skipped git-finalize-hook.sh: python3 is not on PATH, and this repository "
+        "is not a Praxion checkout. Reinstall the Praxion plugin to restore Praxion's git hooks."
+    ]
+
+
+def _write_python_probe(scripts_dir: Path) -> None:
+    """A Python script without the execute bit, as a checkout may keep it."""
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    probe = scripts_dir / PYTHON_PROBE
+    probe.write_text("import sys\nprint('python', *sys.argv[1:])\n", encoding="utf-8")
+    probe.chmod(0o644)
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_python_script_runs_through_the_interpreter_whatever_its_mode(
+    tmp_path: Path, home: Path, shell: str
+) -> None:
+    repo = _checkout(tmp_path / "praxion", "checkout")
+    _write_python_probe(repo / "scripts")
+
+    result = _run_shim(shell, repo, home, PYTHON_PROBE, "a", "b")
+
+    assert (result.returncode, result.stdout) == (0, "python a b\n")
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_python_script_in_a_checkout_without_python3_is_refused_naming_the_interpreter(
+    tmp_path: Path, home: Path, shell: str, path_with_only_git: str
+) -> None:
+    repo = _checkout(tmp_path / "praxion", "checkout")
+    _write_python_probe(repo / "scripts")
+
+    result = _run_shim(shell, repo, home, PYTHON_PROBE, path=path_with_only_git)
+
+    assert result.returncode == 1
+    assert result.stderr.splitlines()[0] == (
+        f"praxion-run: cannot run {PYTHON_PROBE}: python3 is not on PATH."
+    )

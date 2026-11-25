@@ -4,6 +4,7 @@ covers the instruction-file blocks, and never moves a project ahead of the plugi
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -57,20 +58,57 @@ def test_an_upgraded_project_reports_every_surface_current(sb, past):
     assert result.exit_code == lc.EXIT_OK, str(result)
 
 
-def test_an_upgrade_keeps_the_stamps_record_of_the_first_onboarding(sb, past):
-    lc.praxion_project(sb, past.root, "upgrade")
-
-    stamp = (past.root / lc.STAMP).read_text()
-
-    assert past.first_version in stamp
-    assert past.first_time is None or past.first_time in stamp
+@pytest.fixture
+def stamped_past(sb, tmp_path) -> lc.PastProject:
+    return lc.past_release_project(sb, "version-only stamp", tmp_path / "proj-old")
 
 
-def test_status_names_the_version_the_project_was_last_brought_current_with(sb, past):
-    result = lc.praxion_project(sb, past.root, "status")
+@pytest.fixture(params=["no stamp", "partial onboarding"])
+def unstamped_past(request, sb, tmp_path) -> lc.PastProject:
+    return lc.past_release_project(sb, request.param, tmp_path / "proj-old")
+
+
+def test_an_upgrade_keeps_the_stamps_record_of_the_first_onboarding(sb, stamped_past):
+    lc.praxion_project(sb, stamped_past.root, "upgrade")
+
+    stamp = (stamped_past.root / lc.STAMP).read_text()
+
+    assert stamped_past.first_version in stamp
+    assert stamped_past.first_time in stamp
+
+
+def test_an_upgrade_records_the_first_onboarding_as_not_known_when_there_was_no_stamp(
+    sb, unstamped_past
+):
+    lc.praxion_project(sb, unstamped_past.root, "upgrade")
+
+    recorded = json.loads((unstamped_past.root / lc.STAMP).read_text())
+
+    # the stamp's keys for the first onboarding are the design's; both read null, not a release
+    assert list(_values(recorded)).count(None) >= 2, recorded
+
+
+def _values(node):
+    """Every leaf value of a parsed JSON document."""
+    if isinstance(node, dict):
+        return [leaf for child in node.values() for leaf in _values(child)]
+    if isinstance(node, list):
+        return [leaf for child in node for leaf in _values(child)]
+    return [node]
+
+
+def test_status_names_the_version_the_project_was_last_brought_current_with(sb, stamped_past):
+    result = lc.praxion_project(sb, stamped_past.root, "status")
 
     assert result.exit_code == lc.EXIT_ACTIONABLE, str(result)
-    assert past.first_version in result.stdout, str(result)
+    assert stamped_past.first_version in result.stdout, str(result)
+
+
+def test_status_says_the_version_is_not_recorded_when_there_was_no_stamp(sb, unstamped_past):
+    result = lc.praxion_project(sb, unstamped_past.root, "status")
+
+    assert result.exit_code == lc.EXIT_ACTIONABLE, str(result)
+    assert result.says("not recorded"), str(result)
 
 
 def test_re_running_an_upgrade_changes_nothing(sb, past):

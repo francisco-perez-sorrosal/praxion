@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+# AI assistants
+.ai-work/
+.ai-state/*.lock
+.ai-state/**/*.lock
+.ai-state/*.backup.json
+.claude/settings.local.json
+.claude/worktrees/
+.env
+.env.*
+.env.local
+.ai-state/observations.jsonl
+.ai-state/observations.jsonl.*

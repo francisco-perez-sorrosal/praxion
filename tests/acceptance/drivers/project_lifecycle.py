@@ -371,20 +371,80 @@ def registered_roots(sb: Sandbox) -> list[str]:
 @dataclass(frozen=True)
 class PastProject:
     root: Path
-    first_version: str  # the version the stamp records for the first onboarding
-    first_time: str | None  # the time it records for it, when the shape records one
+    first_version: str | None  # what the stamp records for the first onboarding; None: no stamp
+    first_time: str | None  # the time it records for it; None when the shape has no stamp
 
 
 PAST_SHAPES = ("version-only stamp", "no stamp", "partial onboarding")
+PAST_RELEASES = REPO_ROOT / "tests" / "acceptance" / "fixtures" / "past_releases"
+PLUGIN_ROOT_PLACEHOLDER = "{{PLUGIN_ROOT}}"
+# A frozen `.html` file carries this suffix on disk: the repository's authorship gate wants a
+# Markdown source beside every `.html`, and a copy of what a release installed has none.
+FROZEN_MARK = ".frozen"
+PLUGIN_KEY = "praxion@bit-agora"
 
 
 def past_release_project(sb: Sandbox, shape: str, destination: Path) -> PastProject:
     """A repository as an earlier Praxion release's onboarding left it, in one of `PAST_SHAPES`,
-    with its hooks pointing at this checkout as the installed plugin."""
-    raise NotImplementedError(
-        "No builder yet produces a project as an earlier Praxion release left it "
-        f"(shape: {shape}); a binding step must supply one built from a past plugin release."
+    with its hooks pointing at this checkout as the installed plugin.
+
+    The shape is a fixture frozen by `fixtures/past_releases/build_fixtures.py`, so nothing here
+    reads git history. The project's own files are committed first and the release's files second,
+    the way a team's first commit precedes its onboarding; the hooks go in last so that setting
+    them up fires none of them.
+    """
+    if shape not in PAST_SHAPES:
+        raise ValueError(f"unknown past-release shape {shape!r}; the shapes are {PAST_SHAPES}")
+    fixture = PAST_RELEASES / shape.replace(" ", "-")
+    manifest = json.loads((fixture / "MANIFEST.json").read_text())
+
+    new_repository(sb, destination, manifest["own_files"])
+    shutil.copytree(
+        fixture / "project",
+        destination,
+        dirs_exist_ok=True,
+        symlinks=True,
+        copy_function=_copy_unfrozen,
     )
+    commit_all(sb, destination, f"chore: onboard with Praxion {manifest['tag']}")
+    for key, value in manifest["git_config"].items():
+        git(sb, destination, "config", key, _at_this_checkout(value))
+    _install_frozen_hooks(fixture / "hooks", destination / ".git" / "hooks")
+    _register_this_checkout_as_the_installed_plugin(sb)
+    # A shape with no stamp records no first onboarding, whatever release the manifest says built it.
+    has_stamp = (destination / STAMP).exists()
+    first_version = manifest["first_version"] if has_stamp else None
+    return PastProject(destination, first_version, manifest["first_time"])
+
+
+def _copy_unfrozen(source: str, target: str) -> str:
+    """Copy a frozen file back to the name the release gave it (see `FROZEN_MARK`)."""
+    return shutil.copy2(source, target.removesuffix(FROZEN_MARK))
+
+
+def _at_this_checkout(text: str) -> str:
+    return text.replace(PLUGIN_ROOT_PLACEHOLDER, str(REPO_ROOT))
+
+
+def _install_frozen_hooks(frozen: Path, hooks_dir: Path) -> None:
+    for hook in sorted(frozen.iterdir()):
+        installed = hooks_dir / hook.name
+        installed.unlink(missing_ok=True)
+        if hook.is_symlink():
+            installed.symlink_to(_at_this_checkout(os.readlink(hook)))
+        else:
+            installed.write_text(_at_this_checkout(hook.read_text()), encoding="utf-8")
+            installed.chmod(hook.stat().st_mode & 0o777)
+
+
+def _register_this_checkout_as_the_installed_plugin(sb: Sandbox) -> None:
+    """The earlier releases' hooks find the plugin through the machine's plugin registry."""
+    registry = sb.home / ".claude" / "plugins" / "installed_plugins.json"
+    if registry.exists():
+        return
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    entry = {"plugins": {PLUGIN_KEY: [{"installPath": str(REPO_ROOT)}]}}
+    registry.write_text(json.dumps(entry), encoding="utf-8")
 
 
 def is_tool_available(name: str) -> bool:

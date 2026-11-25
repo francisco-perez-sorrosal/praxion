@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Praxion id-citation-discipline check (installed by /onboard-project).
+# Blocks commits that reference ephemeral pipeline ids (REQ-*, AC-*, Step N)
+# in committed source code. Rationale: rules/swe/id-citation-discipline.md.
+set -eo pipefail
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -z "$REPO_ROOT" ] && exit 0
+PLUGIN_ROOT="$(jq -r '.plugins["i-am@bit-agora"][0].installPath' "$HOME/.claude/plugins/installed_plugins.json" 2>/dev/null)"
+CHECK="${PLUGIN_ROOT}/scripts/check_id_citation_discipline.py"
+[ ! -f "$CHECK" ] && exit 0
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR || true)"
+[ -z "$STAGED" ] && exit 0
+# shellcheck disable=SC2086
+python3 "$CHECK" --repo-root "$REPO_ROOT" --files $STAGED

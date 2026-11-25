@@ -1,0 +1,21 @@
+{
+  "plugin": "i-am@bit-agora",
+  "onboarded_with_version": "0.68.0",
+  "onboarded_at": "2026-11-25T05:18:24Z",
+  "scope": "user",
+  "artifacts": {
+    "hooks": [
+      "pre-commit",
+      "post-merge",
+      "post-commit",
+      "post-checkout",
+      "post-rewrite"
+    ],
+    "merge_drivers": [
+      "observations-jsonl"
+    ],
+    "gitattributes": [
+      ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+    ]
+  }
+}

@@ -416,19 +416,19 @@ t13_scaffold_seeds_permissions_baseline() {
             fail "T13: $project_dir/.claude/settings.json does not parse as JSON with .permissions.allow"
             return
         fi
-        if ! jq -e '.permissions.allow | index("Write(.ai-work/**)")' "$project_dir/.claude/settings.json" >/dev/null 2>&1; then
-            fail "T13: .permissions.allow is missing the required entry Write(.ai-work/**)"
+        if ! jq -e '.permissions.allow | index("Edit(.ai-work/**)")' "$project_dir/.claude/settings.json" >/dev/null 2>&1; then
+            fail "T13: .permissions.allow is missing the required entry Edit(.ai-work/**)"
             return
         fi
     fi
 
     # Grep-based agreement half runs unconditionally (no jq dependency).
-    if ! grep -qF 'Write(.ai-work/**)' "$PHASES_CORE_DOC"; then
-        fail "T13: phases-core.md's § Phase 5 no longer states the canonical Write(.ai-work/**) value"
+    if ! grep -qF 'Edit(.ai-work/**)' "$PHASES_CORE_DOC"; then
+        fail "T13: phases-core.md's § Phase 5 no longer states the canonical Edit(.ai-work/**) value"
         return
     fi
-    if ! grep -qF 'Write(.ai-work/**)' "$project_dir/.claude/settings.json"; then
-        fail "T13: scaffolded settings.json does not carry the canonical Write(.ai-work/**) value"
+    if ! grep -qF 'Edit(.ai-work/**)' "$project_dir/.claude/settings.json"; then
+        fail "T13: scaffolded settings.json does not carry the canonical Edit(.ai-work/**) value"
         return
     fi
 

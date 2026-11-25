@@ -22,7 +22,11 @@ _SKILL_ROOT = REPO_ROOT / "skills" / "onboard-project"
 ONBOARD_FILE = _SKILL_ROOT / "references" / "phases-core.md"
 SKILL_FILE = _SKILL_ROOT / "SKILL.md"
 
-AI_WORK_WRITE_ENTRY = "Write(.ai-work/**)"
+# An Edit(path) rule covers every built-in file-editing tool, Write included;
+# the harness ignores a Write(path) allow rule, so the entry earlier versions
+# installed never matched and a re-run must retire it.
+AI_WORK_EDIT_ENTRY = "Edit(.ai-work/**)"
+RETIRED_AI_WORK_ENTRY = "Write(.ai-work/**)"
 
 
 def _onboard_body() -> str:
@@ -73,10 +77,30 @@ def test_phase_5_installs_a_permissions_allow_baseline() -> None:
 
 
 def test_baseline_grants_subagent_writes_to_the_ephemeral_pipeline_tree() -> None:
-    assert AI_WORK_WRITE_ENTRY in _granted_entries(), (
-        f"The baseline must grant {AI_WORK_WRITE_ENTRY}. A spawned subagent cannot answer "
+    assert AI_WORK_EDIT_ENTRY in _granted_entries(), (
+        f"The baseline must grant {AI_WORK_EDIT_ENTRY}. A spawned subagent cannot answer "
         "an interactive permission prompt, so without it the pipeline stalls mid-run on a "
         "denial the orchestrator never sees."
+    )
+
+
+def test_baseline_never_grants_the_inert_write_rule() -> None:
+    assert RETIRED_AI_WORK_ENTRY not in _granted_entries(), (
+        f"{RETIRED_AI_WORK_ENTRY} is ignored by the harness; granting it leaves every "
+        "subagent write to .ai-work/ promptable"
+    )
+
+
+def test_rerun_retires_the_inert_write_rule_from_an_onboarded_project() -> None:
+    body = _allow_sub_step()
+    assert f'.permissions.allow -= ["{RETIRED_AI_WORK_ENTRY}"]' in body, (
+        "The merge must remove the retired entry, or a project onboarded by an earlier "
+        "version keeps a rule that never matched"
+    )
+    predicate = re.search(r"\*\*Predicate.*?\*\*.*?(?=\*\*Action|\Z)", body, re.DOTALL)
+    assert predicate, "Sub-step must document a Predicate"
+    assert RETIRED_AI_WORK_ENTRY in predicate.group(0), (
+        "The predicate must not skip a project that still carries the retired entry"
     )
 
 

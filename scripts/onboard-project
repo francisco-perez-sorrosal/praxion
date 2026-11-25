@@ -647,7 +647,7 @@ scaffold_project() {
 {
   "permissions": {
     "allow": [
-      "Write(.ai-work/**)"
+      "Edit(.ai-work/**)"
     ]
   }
 }

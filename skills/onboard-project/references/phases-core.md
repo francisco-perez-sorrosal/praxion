@@ -361,21 +361,23 @@ If `.claude/settings.json` already exists with other keys (e.g., `permissions`, 
 
 **Why this sub-step exists.** A spawned subagent has no way to answer an interactive permission prompt. When one fires, the subagent's tool call is simply denied — and the pipeline stalls mid-run, with a failure that reads like a path or sandbox problem rather than a missing permission. The main session never sees it, because the orchestrator *can* answer the prompt. The baseline below pre-approves the one call that provably hits this, so a managed project's first pipeline does not fail on a prompt nobody can answer.
 
-**Predicate.** A subset check, so a project onboarded under an older (smaller) entry set gains the missing entries on re-run:
+**Predicate.** A subset check, so a project onboarded under an older (smaller) entry set gains the missing entries on re-run, and a check that no retired entry is left:
 ```bash
-jq -e --argjson req '["Write(.ai-work/**)"]' \
-  '($req - (.permissions.allow // [])) | length == 0' \
+jq -e --argjson req '["Edit(.ai-work/**)"]' --argjson retired '["Write(.ai-work/**)"]' \
+  '(.permissions.allow // []) as $allow
+   | (($req - $allow) | length == 0) and (($retired - ($retired - $allow)) | length == 0)' \
   .claude/settings.json 2>/dev/null
 ```
-If exit 0 (no required entry missing): skip with notice `5b: skipped (permissions.allow baseline already present)`.
+If exit 0 (no required entry missing, no retired entry present): skip with notice `5b: skipped (permissions.allow baseline already present)`.
 
 **Action.** Read `.claude/settings.json` (create `{"permissions":{}}` if absent) and merge `permissions.allow` non-destructively:
 - Preserve all existing top-level keys.
 - Preserve the existing `permissions.deny` array (§Phase 8d sub-step 8d.5b writes it and preserves `allow` reciprocally, so the two compose in either order).
-- Never remove or rewrite an entry the user added. `unique` dedupes, so the merge is idempotent.
+- Never remove or rewrite an entry the user added. `unique` dedupes, so the merge is idempotent. The one entry removed is the retired `Write(.ai-work/**)`, which earlier versions of this sub-step installed and which never matched anything.
 
 ```bash
-jq '.permissions.allow = ((.permissions.allow // []) + ["Write(.ai-work/**)"] | unique)' \
+jq '.permissions.allow = ((.permissions.allow // []) + ["Edit(.ai-work/**)"] | unique)
+    | .permissions.allow -= ["Write(.ai-work/**)"]' \
   .claude/settings.json > .claude/settings.json.tmp && \
   mv .claude/settings.json.tmp .claude/settings.json
 ```
@@ -384,13 +386,13 @@ jq '.permissions.allow = ((.permissions.allow // []) + ["Write(.ai-work/**)"] | 
 
 | Entry | What it pre-approves | Why |
 |-------|----------------------|-----|
-| `Write(.ai-work/**)` | Subagent writes into the ephemeral pipeline scratch tree | Every pipeline agent writes its artifact here (`SYSTEMS_PLAN.md`, `WIP.md`, `VERIFICATION_REPORT.md`, …). Denied, the agent has no fallback and the stage is lost. The path is gitignored and deleted at pipeline cleanup, so the grant covers nothing durable and nothing shipped. |
+| `Edit(.ai-work/**)` | Subagent writes and edits in the ephemeral pipeline scratch tree | Every pipeline agent writes its artifact here (`SYSTEMS_PLAN.md`, `WIP.md`, `VERIFICATION_REPORT.md`, …). Denied, the agent has no fallback and the stage is lost. The path is gitignored and deleted at pipeline cleanup, so the grant covers nothing durable and nothing shipped. An `Edit(path)` rule covers every built-in file-editing tool, `Write` included; the harness ignores a `Write(path)` allow rule, which is why the entry this sub-step used to install is retired on re-run. |
 
-**Why the list is one entry.** Each entry is a standing grant the user is never asked about again, so the bar is a denial that is both *observed* and *unanswerable-by-design*. Only `Write(.ai-work/**)` clears it. Writes to `.ai-state/` are committed project intelligence and should stay promptable; `Bash(...)` grants are never installed on a user's behalf; and `Edit` under `.ai-work/` has not been observed to fail, so pre-approving it would be a guess. Extend this list when a real denial is observed and the entry can be justified in one line — never in anticipation.
+**Why the list is one entry.** Each entry is a standing grant the user is never asked about again, so the bar is a denial that is both *observed* and *unanswerable-by-design*. Only `Edit(.ai-work/**)` clears it. Writes to `.ai-state/` are committed project intelligence and should stay promptable, and `Bash(...)` grants are never installed on a user's behalf. Extend this list when a real denial is observed and the entry can be justified in one line — never in anticipation.
 
 Print: `5b: permissions.allow baseline written to .claude/settings.json`.
 
-**Canonical value, hoisted for `new` mode (td-130).** This sub-step's baseline value (`["Write(.ai-work/**)"]`) is canonical here — every other site that seeds or checks it points at this section rather than restating it. In `new` mode this sub-step also runs before Phase 0s (SKILL.md's §Mode × Phase Matrix `5b′` row), so the seed pipeline's subagents are covered from their first spawn, which the bash layer cannot reach directly; `scripts/onboard-project::scaffold_project` seeds the same value at scaffold time so the window between scaffold and Phase 5b's own run is never uncovered. When Phase 5 runs afterward, the predicate above finds nothing missing and skips as a no-op.
+**Canonical value, hoisted for `new` mode (td-130).** This sub-step's baseline value (`["Edit(.ai-work/**)"]`) is canonical here — every other site that seeds or checks it points at this section rather than restating it. In `new` mode this sub-step also runs before Phase 0s (SKILL.md's §Mode × Phase Matrix `5b′` row), so the seed pipeline's subagents are covered from their first spawn, which the bash layer cannot reach directly; `scripts/onboard-project::scaffold_project` seeds the same value at scaffold time so the window between scaffold and Phase 5b's own run is never uncovered. When Phase 5 runs afterward, the predicate above finds nothing missing and skips as a no-op.
 
 ### Optional: Rule Blacklist Configuration
 

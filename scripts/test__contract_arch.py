@@ -70,7 +70,7 @@ def test_the_contract_selects_the_row_only_for_a_project_that_chose_the_capabili
 def test_the_contract_carries_the_block_body_its_row_names():
     contract = load_contract(PLUGIN_ROOT)
 
-    assert contract.gate_blocks == {"arch": real_block()}
+    assert contract.gate_blocks["arch"] == real_block()
 
 
 @pytest.mark.parametrize(

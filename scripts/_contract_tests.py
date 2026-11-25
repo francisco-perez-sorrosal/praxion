@@ -27,11 +27,11 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 from __future__ import annotations
 
 import enum
-import math
 import re
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 
 from _contract_blocks import row_id
@@ -64,7 +64,9 @@ STACK_BLOCKS: Mapping[str, frozenset[Stack]] = {
     "JS/TS": JS_TS_STACKS,
     "RUST": frozenset({Stack.RUST}),
 }
-# (id, path in the project, template under `BASELINE`, the blocks the template holds)
+# (id, path in the project, template under `BASELINE`, the blocks the template holds). Selection
+# reads the blocks from here and the render from the template's markers: keep the two equal (a
+# test pins it), or a selected project's render is refused.
 WORKFLOWS = (
     ("tests-workflow", ".github/workflows/test.yml", "test.yml.tmpl", ("PYTHON", "JS/TS", "RUST")),
     (
@@ -227,11 +229,13 @@ def _layout(tracked: tuple[str, ...]) -> Layout:
 
 
 def _measured_coverage(root: Path) -> int:
+    """The report's root `line-rate` as a whole percentage, rounded down; 0, no floor yet, for no
+    report or a rate that is not a fraction in [0, 1]. Decimal, since a float reads 0.29 as 28."""
     try:
-        rate = ElementTree.parse(root / COVERAGE_REPORT).getroot().get("line-rate")
-        return math.floor(float(rate) * 100) if rate is not None else 0
-    except (OSError, ElementTree.ParseError, ValueError):
-        return 0  # no report, or one that measured nothing readable: no floor yet
+        rate = Decimal(ElementTree.parse(root / COVERAGE_REPORT).getroot().get("line-rate", ""))
+    except (OSError, ElementTree.ParseError, InvalidOperation):
+        return 0
+    return int(rate * 100) if rate.is_finite() and 0 <= rate <= 1 else 0
 
 
 def _default_branch(root: Path) -> str:

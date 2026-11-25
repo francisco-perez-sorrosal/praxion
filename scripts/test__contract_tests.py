@@ -7,11 +7,13 @@ classifier, with a contract built from these rows alone.
 
 from __future__ import annotations
 
+import io
 import re
 import subprocess
 from pathlib import Path
 
 import _contract_tests as tests_rows
+import _project_cli
 import _project_surface as surface
 import pytest
 from _contract_quality import Stack
@@ -229,6 +231,13 @@ def test_the_scheduled_workflow_fetches_the_audit_from_the_pinned_hub():
     assert not re.search(r"(?<!\$)\{\{", text)
 
 
+@pytest.mark.parametrize(("template", "blocks"), [(row[2], row[3]) for row in tests_rows.WORKFLOWS])
+def test_the_blocks_a_workflow_declares_are_the_ones_its_template_marks(template, blocks):
+    _, marked_blocks = tests_rows._split_blocks(workflow_template(template))
+
+    assert [name for name, _ in marked_blocks] == list(blocks)
+
+
 def test_a_workflow_with_no_block_of_the_projects_stacks_is_refused():
     with pytest.raises(ValueError, match="no block"):
         tests_rows.render_workflow(workflow_template("test-scheduled.yml.tmpl"), facts(Stack.RUST))
@@ -264,17 +273,27 @@ def test_a_new_project_starts_at_the_ratchet_floor(project):
     assert read(project, new_project=True).coverage_floor == 80
 
 
-def test_an_existing_projects_floor_is_its_measured_line_rate_rounded_down(project):
-    (project / "coverage.xml").write_text('<coverage line-rate="0.8739"></coverage>\n')
+@pytest.mark.parametrize(
+    ("rate", "floor"), [("0.8739", 87), ("0.29", 29), ("0.58", 58), ("1", 100)]
+)
+def test_an_existing_projects_floor_is_its_measured_line_rate_rounded_down(project, rate, floor):
+    (project / "coverage.xml").write_text(f'<coverage line-rate="{rate}"></coverage>\n')
 
-    assert read(project).coverage_floor == 87
+    assert read(project).coverage_floor == floor
 
 
 def test_an_existing_project_with_no_coverage_report_has_no_floor(project):
     assert read(project).coverage_floor == 0
 
 
-@pytest.mark.parametrize("report", ["<coverage", "<coverage></coverage>"])
+@pytest.mark.parametrize(
+    "report",
+    [
+        "<coverage",
+        "<coverage></coverage>",
+        *(f'<coverage line-rate="{rate}"/>' for rate in ("x", "inf", "nan", "1.5", "-0.2")),
+    ],
+)
 def test_an_existing_project_whose_report_measured_nothing_readable_has_no_floor(project, report):
     (project / "coverage.xml").write_text(report)
 
@@ -295,3 +314,37 @@ def test_the_layout_is_read_from_where_the_tests_live(project, paths, layout):
 
 def test_a_repository_whose_remote_names_no_default_branch_uses_main(project):
     assert read(project).base_branch == "main"
+
+
+# --- end to end ----------------------------------------------------------------------------
+
+
+def run_apply_with_tests(root: Path) -> int:
+    (root / "pyproject.toml").write_text("[project]\nname = 'app'\n")
+    return _project_cli.main(
+        ["apply", "--with", "tests"],
+        tool_path=PLUGIN_ROOT / "scripts" / "praxion-project",
+        cwd=root,
+        environ={"HOME": str(root)},
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
+    )
+
+
+def test_apply_with_tests_writes_the_workflows_and_the_block_filled_from_the_project(project):
+    assert run_apply_with_tests(project) == 0
+
+    for path in WORKFLOWS.values():
+        assert not re.search(r"(?<!\$)\{\{", (project / path).read_text())
+    assert "uv run pytest" in (project / WORKFLOWS["tests-workflow"]).read_text()
+    instructions = (project / "CLAUDE.md").read_text()
+    assert "`mirrored`: `src/core.py` is tested by `tests/test_core.py`" in instructions
+    assert not re.search(r"<(layout|source file|test file|base branch|full run)>", instructions)
+
+
+def test_apply_with_a_render_that_leaves_a_placeholder_writes_no_workflow(project, monkeypatch):
+    monkeypatch.setattr(tests_rows, "FULL_TEST_COMMAND", "{{NO_SUCH_PLACEHOLDER}}")
+
+    assert run_apply_with_tests(project) != 0
+
+    assert not any((project / path).exists() for path in WORKFLOWS.values())

@@ -1,3 +1,4 @@
+# -- template-doc (stripped at install) ------------------------------------
 # Canonical Praxion baseline .editorconfig — universal, stack-agnostic.
 #
 # Single source of truth for the project editor baseline. /onboard-project
@@ -7,6 +8,7 @@
 #
 # Encodes whitespace, charset, and newline rules every editor honors, so humans
 # and agents emit byte-consistent files regardless of local settings.
+# ---------------------------------------------------------------------------
 
 root = true
 

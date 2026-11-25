@@ -22,6 +22,7 @@ from _project_plan import ActionVerb, Command, build
 from _project_renders import build_renders
 from _project_snapshot import gather
 from _project_stamp import Profile
+from _template_doc import installed_text
 
 PLUGIN_ROOT = next(
     parent
@@ -131,7 +132,9 @@ def write_baselines(root: Path, contract: Contract) -> None:
     for spec in contract.surfaces:
         target = root / spec.policy.path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((PLUGIN_ROOT / spec.policy.template).read_bytes())
+        target.write_text(
+            installed_text((PLUGIN_ROOT / spec.policy.template).read_text(encoding="utf-8"))
+        )
 
 
 @pytest.mark.parametrize("stack", list(Stack))

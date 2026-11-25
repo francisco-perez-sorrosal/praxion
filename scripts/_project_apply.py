@@ -57,6 +57,7 @@ from _project_surface import (
     Seed,
     SurfaceSpec,
 )
+from _template_doc import installed_text
 from canonical_block_identity import find_heading_span
 
 DIGEST_PREFIX = "sha256:"
@@ -87,14 +88,15 @@ class WriteFailed(EnvironmentProblem):
 
 
 def template_reader(plugin_root: Path) -> TemplateText:
-    """The plain reader of a row's template, byte for byte. A caller whose templates carry a
-    per-project value (an instant, a layout) fills it in and hands in its own `TemplateText`."""
+    """The plain reader of a row's template: the text it installs, its maintainer header
+    stripped. A caller whose templates carry a per-project value (an instant, a layout) fills
+    it in and hands in its own `TemplateText`."""
 
     def read(spec: SurfaceSpec) -> str:
         template = getattr(spec.policy, "template", None)
         if template is None:
             raise ValueError(f"surface {spec.id} has no template")
-        return (plugin_root / template).read_bytes().decode("utf-8")
+        return installed_text((plugin_root / template).read_bytes().decode("utf-8"))
 
     return read
 

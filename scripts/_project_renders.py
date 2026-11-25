@@ -46,6 +46,7 @@ from _project_surface import (
     Seed,
     SurfaceSpec,
 )
+from _template_doc import installed_text
 
 HISTORY_TEMPLATE = "claude/project-contract/history.json"
 
@@ -141,7 +142,9 @@ def _render_of(
 
 
 def _template(plugin_root: Path, relative: str) -> bytes:
-    return (plugin_root / relative).read_bytes()
+    """The bytes a template installs, the form the writer writes, so the two never differ."""
+    raw = (plugin_root / relative).read_bytes().decode("utf-8")
+    return installed_text(raw).encode("utf-8")
 
 
 def _hook_bytes(name: str, plugin_root: Path) -> bytes:

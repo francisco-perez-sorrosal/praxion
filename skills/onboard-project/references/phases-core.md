@@ -127,7 +127,7 @@ If the user agrees, remove that line. If they decline, proceed without changing 
 
   Append-only log of tier selections (Direct / Lightweight / Standard / Full / Spike). Used by `sentinel` to analyze tier-selection accuracy over time.
 
-  | timestamp | task | signals | recommended-tier | actual-tier | source | retrospective |
+  | Timestamp | Task | Signals | Recommended Tier | Actual Tier | Source | Retrospective |
   |-----------|------|---------|------------------|-------------|--------|---------------|
   ```
 - `.ai-state/metrics_reports/index.html` — copy from `${PLUGIN_INSTALL_PATH}/claude/aac-templates/metrics-viewer.html.tmpl`. This is a static redirect stub that points users to `praxion-dashboard` for interactive metrics charts, trend history, and sentinel health sparkline. Co-locating the stub with the data means a bookmarked `index.html` still resolves to something helpful even when the dashboard is not running.

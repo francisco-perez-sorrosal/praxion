@@ -205,6 +205,7 @@ _BC05_OUT_OF_SCOPE: tuple[str, ...] = (
     ".ai-work/",
     "eval/",
     "tests/acceptance/fixtures/project_gating/",
+    "tests/acceptance/fixtures/past_releases/",
     "docs/context-prj-comparison-",
     "docs/independent-analysis/",
     "tmp/",

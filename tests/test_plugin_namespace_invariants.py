@@ -114,6 +114,9 @@ HISTORICAL_PATHS: tuple[str, ...] = (
     # Frozen archive of prior spec texts, kept byte-identical as the oracle for
     # the spec-lint regression guard; one archived text predates the rename.
     "tests/acceptance/fixtures/spec_lint_before.jsonl",
+    # Frozen copies of projects as earlier releases left them (the upgrade
+    # scenarios' past-release fixtures); the oldest predate the rename.
+    "tests/acceptance/fixtures/past_releases/",
 )
 
 
@@ -187,17 +190,24 @@ def test_manifest_declares_the_current_namespace():
     assert manifest["name"] == CURRENT_NAMESPACE
 
 
+def _tracked_text(rel: str) -> str:
+    """A tracked file's text, or "" when it is binary or cannot be read.
+
+    A tracked symlink whose target does not exist (a frozen fixture's hook link
+    keeps a placeholder target) is unreadable, not an error: nothing to assert.
+    """
+    try:
+        return (REPO_ROOT / rel).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
 def test_no_live_surface_carries_the_retired_namespace():
     offenders: list[str] = []
     for rel in _tracked_files():
         if _is_historical(rel) or rel in MIGRATION_REFERENCES or rel in DERIVED_INDEXES:
             continue
-        path = REPO_ROOT / rel
-        try:
-            content = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue  # binary or unreadable; nothing to assert
-        if _names_retired_namespace(content):
+        if _names_retired_namespace(_tracked_text(rel)):
             offenders.append(rel)
 
     assert not offenders, (
@@ -243,8 +253,7 @@ def test_historical_records_are_left_intact():
     preserved = [
         rel
         for rel in _tracked_files()
-        if _is_historical(rel)
-        and _names_retired_namespace((REPO_ROOT / rel).read_text(errors="ignore"))
+        if _is_historical(rel) and _names_retired_namespace(_tracked_text(rel))
     ]
     assert preserved, (
         "no historical record carries the retired namespace -- either history was "

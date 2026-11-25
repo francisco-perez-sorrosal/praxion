@@ -85,7 +85,7 @@ from _project_render_plan import (
     plan_json,
     render_plan,
 )
-from _project_renders import build_renders
+from _project_renders import build_renders, read_past_digests
 from _project_report import (
     count_current,
     kept_rows,
@@ -504,7 +504,12 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
     run that stops before the local machinery claims nothing it did not reach."""
     root = world.snapshot.root
     apply_committed(
-        planned.plan, world.contract, root, template_reader(world.plugin_root), expect=args.expect
+        planned.plan,
+        world.contract,
+        root,
+        template_reader(world.plugin_root),
+        expect=args.expect,
+        past_templates=read_past_digests(world.plugin_root).templates,
     )
     # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
     rows = world.contract.select(planned.answers, Profile.MANAGED)
@@ -560,7 +565,11 @@ def _answers_to_apply(
 
 
 def _recorded_contract(snapshot: ProjectSnapshot) -> str | None:
+    """The contract the project was last brought current with: a legacy stamp recorded only the
+    release that first onboarded it, which is that contract; a v0 record recorded none."""
     stamp = snapshot.stamp
+    if isinstance(stamp, LegacyStamp):
+        return stamp.first.version
     return stamp.contract if isinstance(stamp, (Stamp, Ahead)) else None
 
 

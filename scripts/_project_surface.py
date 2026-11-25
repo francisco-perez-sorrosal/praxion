@@ -168,20 +168,38 @@ class EnsureLines:
 
 
 @dataclass(frozen=True)
+class RetiredSetting:
+    """A key at `pointer` (RFC 6901) an earlier release wrote with `value`. It is Praxion's to
+    remove only while it still holds that value: any other value is the user's choice."""
+
+    pointer: str
+    value: str
+
+    def __post_init__(self) -> None:
+        _require_pointer(self.pointer)
+
+
+@dataclass(frozen=True)
 class JsonEntries:
-    """Entries that must be present in the JSON array at `pointer` (RFC 6901), and retired
-    entries that must be gone. Entries Praxion never shipped are ignored."""
+    """Entries that must be present in the JSON array at `pointer` (RFC 6901), retired entries
+    that must be gone, and retired settings elsewhere in the document that must be gone. Entries
+    Praxion never shipped are ignored. A retired setting counts among the row's elements by its
+    pointer."""
 
     path: str
     pointer: str
     entries: tuple[str, ...]
     retired: tuple[str, ...]
+    retired_settings: tuple[RetiredSetting, ...] = ()
 
     def __post_init__(self) -> None:
         _require_repository_path(self.path)
-        if not self.pointer.startswith("/"):
-            raise ValueError(f"JSON pointer must start at the document root, got {self.pointer!r}")
+        _require_pointer(self.pointer)
         _require_element_sets(self.entries, self.retired)
+
+    @property
+    def retired_elements(self) -> tuple[str, ...]:
+        return (*self.retired, *(setting.pointer for setting in self.retired_settings))
 
 
 @dataclass(frozen=True)
@@ -405,6 +423,11 @@ def _is_relative_inside(path: str) -> bool:
 def _require_text(name: str, value: str) -> None:
     if not value.strip():
         raise ValueError(f"{name} must not be blank")
+
+
+def _require_pointer(pointer: str) -> None:
+    if not pointer.startswith("/"):
+        raise ValueError(f"JSON pointer must start at the document root, got {pointer!r}")
 
 
 def _require_hook_name(name: str) -> None:

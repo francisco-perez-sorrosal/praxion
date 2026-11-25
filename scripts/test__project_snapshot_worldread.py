@@ -325,7 +325,7 @@ def test_a_block_whose_heading_is_not_in_the_file_reads_region_absent(repo: Path
 def test_a_ledger_reads_only_its_header_so_appended_rows_change_nothing(repo: Path):
     _write(repo / ".ai-state" / "ledger.md", f"# L\n\n{TABLE_HEADER}\n|---|---|\n| 1 | open |\n")
 
-    assert _gather(repo).surfaces["ledger"] == snap.Content(snap.text_digest(TABLE_HEADER))
+    assert _gather(repo).surfaces["ledger"].digest == snap.text_digest(TABLE_HEADER)
 
 
 def test_a_ledger_with_no_table_reads_region_absent(repo: Path):

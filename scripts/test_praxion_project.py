@@ -79,7 +79,7 @@ def test_status_of_a_project_with_a_record_and_no_stamp_lists_what_is_missing(re
     status, out, _ = run(recorded_project, "status")
 
     assert status == 1
-    assert "none recorded · " in out
+    assert "not recorded · " in out
     assert "Missing" in out
     assert ".ai-state/principles.yaml" in out
 

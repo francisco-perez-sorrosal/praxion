@@ -5,12 +5,19 @@ A baseline the stamp records and a live file are therefore never hashed two ways
 against bytes gets a `Render`; a block holding per-project text gets `PresenceOnly`; the rest (a
 record seeded once, lines, entries, links) are judged without one.
 
+What earlier releases wrote comes from `claude/project-contract/history.json`: the sha256 of each
+record file's old templates and of each commit-gate hook an onboarding left. Those digests go in
+`Render.past` (a ledger's, the current template's aside), so an untouched old copy reads as stale
+and is replaced, while a file or hook the team wrote matches none of them and stays theirs.
+
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from _contract_blocks import BlockBaseline, block_baselines, row_id
@@ -36,12 +43,40 @@ from _project_surface import (
     HookSlot,
     ManagedBlock,
     ManagedHeader,
+    Seed,
     SurfaceSpec,
 )
+
+HISTORY_TEMPLATE = "claude/project-contract/history.json"
 
 # Each block a project holds with per-project text filled in (`<layout>`, `<sidecar-id>`) can only
 # be judged by its presence. Cross-file obligation: a block with a placeholder gets its slug here.
 PRESENCE_ONLY_ROWS = frozenset({row_id("testing"), row_id("sidecar-placement")})
+
+
+@dataclass(frozen=True)
+class PastDigests:
+    """The digests of what earlier releases wrote: a record file's templates by surface id, a
+    hook by its name in the hooks directory."""
+
+    templates: Mapping[str, frozenset[str]]
+    hooks: Mapping[str, frozenset[str]]
+
+
+def read_past_digests(plugin_root: Path) -> PastDigests:
+    """The contract history's digests; a plugin that ships none has no past to recognise."""
+    try:
+        history = json.loads((plugin_root / HISTORY_TEMPLATE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return PastDigests({}, {})
+    templates = {
+        surface_id: frozenset(
+            reading["sha256"] for reading in by_release.values() if "sha256" in reading
+        )
+        for surface_id, by_release in history["surfaces"].items()
+    }
+    hooks = {name: frozenset(by_release.values()) for name, by_release in history["hooks"].items()}
+    return PastDigests(templates, hooks)
 
 
 def build_renders(
@@ -50,20 +85,28 @@ def build_renders(
     """A render for every row judged against bytes, in the form the snapshot reads the live
     surface in, so a baseline the stamp records and a live file are never hashed two ways."""
     blocks = block_baselines(plugin_root)
+    past = read_past_digests(plugin_root)
     renders: dict[str, Expected] = {}
     for spec in contract.surfaces:
-        render = _render_of(spec, plugin_root, blocks, hooks_directory)
+        render = _render_of(spec, plugin_root, blocks, hooks_directory, past)
         if render is not None:
             renders[spec.id] = render
     return renders
 
 
 def _render_of(
-    spec: SurfaceSpec, plugin_root: Path, blocks: Mapping[str, BlockBaseline], hooks_directory: Path
+    spec: SurfaceSpec,
+    plugin_root: Path,
+    blocks: Mapping[str, BlockBaseline],
+    hooks_directory: Path,
+    past: PastDigests,
 ) -> Expected | None:
     policy = spec.policy
     if isinstance(policy, CreateIfAbsent):
         return Render(bytes_digest(_template(plugin_root, policy.template)))
+    if isinstance(policy, Seed):
+        seeded = bytes_digest(_template(plugin_root, policy.template))
+        return Render(seeded, past.templates.get(spec.id, frozenset()))
     if isinstance(policy, ManagedBlock):
         if spec.id in PRESENCE_ONLY_ROWS:
             return PresenceOnly()
@@ -73,13 +116,15 @@ def _render_of(
             raise ValueError(f"template {policy.template} lacks its heading {policy.fence_id!r}")
         return Render(digest, baseline.past_hashes)
     if isinstance(policy, ManagedHeader):
-        text = _template(plugin_root, policy.template).decode("utf-8")
-        region = declared_region(text, policy.region)
+        template = _template(plugin_root, policy.template)
+        region = declared_region(template.decode("utf-8"), policy.region)
         if region is None:
             raise ValueError(f"template {policy.template} lacks its region {policy.region!r}")
-        return Render(text_digest(region))
+        earlier = past.templates.get(spec.id, frozenset()) - {bytes_digest(template)}
+        return Render(text_digest(region), earlier)
     if isinstance(policy, HookSlot):
-        return Render(bytes_digest(_hook_bytes(policy.name, plugin_root)))
+        digest = bytes_digest(_hook_bytes(policy.name, plugin_root))
+        return Render(digest, past.hooks.get(policy.name, frozenset()))
     if isinstance(policy, GitConfig):
         return Render(_merge_driver_value(policy, hooks_directory))
     return None

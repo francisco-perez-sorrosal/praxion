@@ -19,11 +19,16 @@ past is a template or an element set:
     EnsureLines           {"block_id": ..., "lines": [...]} the heading and lines the block held
     JsonEntries           {"entries": [...]}                the entries the release wrote
 
-Hooks, links, the merge driver and the instruction-file blocks have no history here: the hook
-files are composed from the answers, and the blocks keep theirs in `block-history.json`. A
-release that shipped no template for a covered row is reported, not recorded. Only a row that
-is untouched can be told from its template's hash: rows a project appends below a header are the
-project's own.
+Links, the merge driver and the instruction-file blocks have no history here, and the blocks
+keep theirs in `block-history.json`. A release that shipped no template for a covered row is
+reported, not recorded. Only a row that is untouched can be told from its template's hash: rows a
+project appends below a header are the project's own.
+
+The commit gate has a history of its own under `hooks`, keyed by hook name, then release, holding
+the sha256 of the file the release's onboarding put in `.git/hooks/`: every release's hook
+resolved the plugin when it ran, so those bytes hold no machine path and an upgrade can tell
+Praxion's own old gate from a hook the team wrote. A hook that does hold the scratch path would
+match no project, so it is reported and not recorded.
 """
 
 from __future__ import annotations
@@ -54,7 +59,10 @@ from _project_surface import (  # noqa: E402
 from build_fixtures import (  # noqa: E402
     ExtractionError,
     Release,
+    add_hooks,
     first_fence,
+    git_env,
+    run,
     section,
     skeleton_files,
     unpack,
@@ -81,6 +89,10 @@ PROSE_PERMISSION = "Write(.ai-work/**)"
 
 COVERED_POLICIES = (Seed, ManagedHeader, EnsureLines, JsonEntries)
 
+# The hooks with a history: the commit gate is the one slot every release filled with Praxion's
+# own text and the one a project's team may also have written.
+HOOKS_WITH_HISTORY = ("pre-commit",)
+
 
 @dataclass(frozen=True)
 class Gap:
@@ -97,6 +109,8 @@ def main() -> None:
         scratch = Path(scratch_name).resolve()
         releases = [unpack(tag, scratch) for tag in tags_to_read()]
         history, gaps = read_history(releases, rows)
+        history["hooks"], hook_gaps = read_hook_history(releases)
+    gaps.extend(hook_gaps)
     HISTORY_PATH.write_text(render_history(history), encoding="utf-8")
     print(f"wrote {HISTORY_PATH.relative_to(CHECKOUT)}: {len(rows)} rows, {len(releases)} releases")
     for gap in gaps:
@@ -136,6 +150,39 @@ def read_history(
         "surfaces": surfaces,
     }
     return history, gaps
+
+
+def read_hook_history(
+    releases: Sequence[Release],
+) -> tuple[dict[str, dict[str, str]], list[Gap]]:
+    """The digest of each hook in `HOOKS_WITH_HISTORY` as each release's onboarding left it."""
+    hooks: dict[str, dict[str, str]] = {name: {} for name in HOOKS_WITH_HISTORY}
+    gaps: list[Gap] = []
+    for release in releases:
+        for name in HOOKS_WITH_HISTORY:
+            try:
+                hooks[name][release.version] = hashlib.sha256(
+                    onboarded_hook(release, name)
+                ).hexdigest()
+            except ExtractionError as missing:
+                gaps.append(Gap(release.version, f"hook-{name}", str(missing)))
+    return hooks, gaps
+
+
+def onboarded_hook(release: Release, name: str) -> bytes:
+    """The bytes `release` left in `.git/hooks/<name>` of a scratch repository, written by the
+    fixture builder's own `add_hooks` so a fixture and this history share one reading."""
+    with tempfile.TemporaryDirectory() as scratch_name:
+        scratch = Path(scratch_name).resolve()
+        repository = scratch / "repository"
+        repository.mkdir()
+        env = git_env(scratch / "home")
+        run("git", "init", "-q", cwd=repository, env=env)
+        add_hooks(release, repository, env)
+        hook = (repository / ".git/hooks" / name).read_bytes()
+    if str(scratch).encode() in hook or str(release.tree).encode() in hook:
+        raise ExtractionError(f"{release.tag} {name} names the machine it was written on")
+    return hook
 
 
 def render_history(history: dict[str, Any]) -> str:

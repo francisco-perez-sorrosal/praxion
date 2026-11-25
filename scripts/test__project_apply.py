@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 import _project_apply
@@ -26,6 +27,7 @@ from _project_surface import (
     ManagedHeader,
     Mode,
     Placement,
+    RetiredSetting,
     Scope,
     Seed,
     SurfaceSpec,
@@ -49,11 +51,16 @@ def stamp_with(**keywords) -> Stamp:
     return Stamp(VERSION, Profile.MANAGED, NOT_RECORDED, ANSWERS, **keywords)
 
 
-def apply(root, specs, actions, *, templates=None, stamp=None, expect=None):
+def apply(root, specs, actions, *, templates=None, stamp=None, expect=None, past=None):
     contract = Contract(VERSION, tuple(specs), (), "contract-digest")
     plan = Plan(tuple(actions), stamp, VERSION, "contract-digest")
     return apply_committed(
-        plan, contract, root, lambda spec: (templates or {})[spec.id], expect=expect
+        plan,
+        contract,
+        root,
+        lambda spec: (templates or {})[spec.id],
+        expect=expect,
+        past_templates=past or {},
     )
 
 
@@ -166,6 +173,49 @@ def test_a_document_that_needs_no_change_is_not_rewritten(tmp_path):
     assert path.read_bytes() == compact.encode()
 
 
+RETIRED_SWITCH = RetiredSetting("/env/SWITCH", "0")
+SETTINGS_WITH_RETIRED_SWITCH = row(
+    "settings",
+    JsonEntries(
+        ".claude/settings.json",
+        "/permissions/allow",
+        ("Edit(x)",),
+        (),
+        retired_settings=(RETIRED_SWITCH,),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("env", "left"),
+    [
+        ({"SWITCH": "0"}, {}),
+        ({"SWITCH": "0", "MINE": "on"}, {"env": {"MINE": "on"}}),
+        ({"SWITCH": "1"}, {"env": {"SWITCH": "1"}}),
+    ],
+    ids=["praxions-value-goes-with-its-emptied-object", "other-keys-stay", "the-users-value-stays"],
+)
+def test_a_retired_setting_goes_only_while_it_holds_the_value_praxion_wrote(tmp_path, env, left):
+    put(tmp_path, ".claude/settings.json", json.dumps({"env": env, "permissions": {"allow": []}}))
+
+    apply(tmp_path, [SETTINGS_WITH_RETIRED_SWITCH], [act(SETTINGS_WITH_RETIRED_SWITCH)])
+
+    document = json.loads(read(tmp_path, ".claude/settings.json"))
+    assert document == {**left, "permissions": {"allow": ["Edit(x)"]}}
+
+
+def test_a_retired_setting_alone_is_enough_to_rewrite_the_document(tmp_path):
+    current = '{"env": {"SWITCH": "0"}, "permissions": {"allow": ["Edit(x)"]}}'
+    put(tmp_path, ".claude/settings.json", current)
+
+    written = apply(tmp_path, [SETTINGS_WITH_RETIRED_SWITCH], [act(SETTINGS_WITH_RETIRED_SWITCH)])
+
+    assert written == (".claude/settings.json",)
+    assert json.loads(read(tmp_path, ".claude/settings.json")) == {
+        "permissions": {"allow": ["Edit(x)"]}
+    }
+
+
 def test_entries_build_the_array_and_its_objects_in_a_new_file(tmp_path):
     apply(tmp_path, [SETTINGS], [act(SETTINGS, ActionVerb.ADD)])
 
@@ -194,6 +244,41 @@ def test_a_ledgers_header_is_repaired_and_the_rows_under_it_are_never_touched(tm
     assert read(tmp_path, ".ai-state/LEDGER.md") == (
         "# Mine\n\n| id | note | owner |\r\n|----|------|\n| 1 | a |\n"
     )
+
+
+EARLIER_LEDGER_TEMPLATE = (
+    "# Ledger\n\nOlder prose.\n\n| id | note | owner |\n|----|------|-------|\n"
+)
+EARLIER_RELEASES = {LEDGER.id: frozenset({sha256(EARLIER_LEDGER_TEMPLATE.encode()).hexdigest()})}
+
+
+def test_a_ledger_still_an_earlier_releases_template_is_replaced_by_todays_whole(tmp_path):
+    put(tmp_path, ".ai-state/LEDGER.md", EARLIER_LEDGER_TEMPLATE)
+
+    apply(
+        tmp_path,
+        [LEDGER],
+        [act(LEDGER)],
+        templates={LEDGER.id: LEDGER_TEMPLATE},
+        past=EARLIER_RELEASES,
+    )
+
+    assert read(tmp_path, ".ai-state/LEDGER.md") == LEDGER_TEMPLATE
+
+
+def test_a_ledger_with_rows_below_an_earlier_template_keeps_everything_but_its_region(tmp_path):
+    with_a_row = EARLIER_LEDGER_TEMPLATE + "| 1 | a | me |\n"
+    put(tmp_path, ".ai-state/LEDGER.md", with_a_row)
+
+    apply(
+        tmp_path,
+        [LEDGER],
+        [act(LEDGER)],
+        templates={LEDGER.id: LEDGER_TEMPLATE},
+        past=EARLIER_RELEASES,
+    )
+
+    assert read(tmp_path, ".ai-state/LEDGER.md") == with_a_row
 
 
 def test_a_declared_label_missing_from_a_ledger_is_added_before_its_first_section(tmp_path):

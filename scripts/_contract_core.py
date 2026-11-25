@@ -29,6 +29,7 @@ from _project_surface import (
     ManagedHeader,
     Placement,
     Policy,
+    RetiredSetting,
     Scope,
     Seed,
     SurfaceSpec,
@@ -73,6 +74,9 @@ RETIRED_ATTRIBUTE_LINES = (
 
 SETTINGS_PATH = ".claude/settings.json"
 SETTINGS_ARRAY_POINTER = "/permissions/allow"
+# Earlier releases wrote observability as on (`"0"`) into the project's settings; it is on
+# without the key. A `"1"` there is the team's opt-out, so only the value Praxion wrote retires.
+RETIRED_SETTINGS = (RetiredSetting("/env/PRAXION_DISABLE_OBSERVABILITY", "0"),)
 
 
 def core_surfaces(plugin_root: Path) -> tuple[SurfaceSpec, ...]:
@@ -123,6 +127,7 @@ def _shared_file_rows(texts: Mapping[str, str]) -> tuple[SurfaceSpec, ...]:
                 SETTINGS_ARRAY_POINTER,
                 entries=tuple(settings["baseline"]["permissions"]["allow"]),
                 retired=tuple(settings["retired"]["permissions"]["allow"]),
+                retired_settings=RETIRED_SETTINGS,
             ),
             changed_in="0.70.0",
         ),

@@ -123,6 +123,65 @@ def test_a_release_whose_prose_lacks_a_phase_is_reported_for_every_row_that_read
     assert {"gitignore", "gitattributes", "settings"} <= {gap.surface for gap in gaps}
 
 
+@pytest.mark.parametrize("shape", ["version-only-stamp", "no-stamp", "partial-onboarding"])
+def test_each_past_release_fixtures_commit_gate_is_the_one_the_history_records(
+    shape: str,
+) -> None:
+    directory = FIXTURES / shape
+    manifest = json.loads((directory / "MANIFEST.json").read_text(encoding="utf-8"))
+    frozen = hashlib.sha256((directory / "hooks/pre-commit").read_bytes()).hexdigest()
+
+    recorded = HISTORY["hooks"]["pre-commit"][_onboarding_release(manifest)]
+
+    assert recorded == frozen
+
+
+def test_the_history_records_a_commit_gate_for_every_release_it_reads() -> None:
+    assert set(HISTORY["hooks"]["pre-commit"]) == set(HISTORY["releases"])
+
+
+def test_a_release_with_an_installer_has_the_gate_it_installed_recorded(tmp_path: Path) -> None:
+    release = _release_with_installer(tmp_path, "#!/bin/sh\necho gate\n")
+
+    hooks, gaps = generator.read_hook_history([release])
+
+    assert hooks == {"pre-commit": {"9.9.9": hashlib.sha256(b"#!/bin/sh\necho gate\n").hexdigest()}}
+    assert gaps == []
+
+
+def test_a_release_without_an_installer_has_its_phase_four_script_recorded(tmp_path: Path) -> None:
+    script = "#!/usr/bin/env bash\necho gate"
+    release = _release_with_prose(tmp_path, f"## §Phase 4 — hooks\n```bash\n{script}\n```\n")
+
+    hooks, _ = generator.read_hook_history([release])
+
+    assert hooks["pre-commit"]["9.9.9"] == hashlib.sha256(f"{script}\n".encode()).hexdigest()
+
+
+def test_a_gate_that_names_the_machine_it_was_written_on_is_reported_and_not_recorded(
+    tmp_path: Path,
+) -> None:
+    release = _release_with_installer(tmp_path, f"#!/bin/sh\necho {tmp_path}\n")
+
+    hooks, gaps = generator.read_hook_history([release])
+
+    assert hooks == {"pre-commit": {}}
+    assert [gap.surface for gap in gaps] == ["hook-pre-commit"]
+
+
+def _release_with_installer(root: Path, gate: str) -> Release:
+    """A release tree whose installer leaves `gate` in the repository's pre-commit slot."""
+    scripts = root / "scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "install_git_hooks.py").write_text(
+        "import pathlib, sys\n"
+        "repo = pathlib.Path(sys.argv[sys.argv.index('--repo-root') + 1])\n"
+        f"(repo / '.git/hooks/pre-commit').write_text({gate!r})\n",
+        encoding="utf-8",
+    )
+    return Release("v9.9.9", root)
+
+
 def _release_with_prose(root: Path, prose: str) -> Release:
     references = root / "skills/onboard-project/references"
     references.mkdir(parents=True)

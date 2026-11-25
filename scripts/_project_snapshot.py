@@ -125,9 +125,12 @@ class RegionAbsent:
 
 @dataclass(frozen=True)
 class Content:
-    """The sha256 of the file's bytes, or of the row's declared region of it."""
+    """The sha256 of the file's bytes, or of the row's declared region of it. A ledger's reading
+    also carries `file_digest`, the sha256 of the whole file, since only an untouched copy of an
+    earlier release's template can be told from the region alone being current."""
 
     digest: str
+    file_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -413,13 +416,20 @@ def _region(digest: str | None) -> Reading:
 
 def _header_reading(data: bytes, region: str) -> Reading:
     found = declared_region(data.decode("utf-8"), region)
-    return RegionAbsent() if found is None else Content(text_digest(found))
+    return RegionAbsent() if found is None else Content(text_digest(found), bytes_digest(data))
 
 
 def _entries_reading(data: bytes, policy: JsonEntries) -> Reading:
-    entries = json_array_at(data.decode("utf-8"), policy.pointer)
+    text = data.decode("utf-8")
+    entries = json_array_at(text, policy.pointer)
     wanted = {*policy.entries, *policy.retired}
-    return Elements(frozenset(entry for entry in entries if entry in wanted))
+    present = {entry for entry in entries if entry in wanted}
+    present |= {
+        setting.pointer
+        for setting in policy.retired_settings
+        if json_value_at(text, setting.pointer) == setting.value
+    }
+    return Elements(frozenset(present))
 
 
 def _read_link(path: Path) -> Reading:
@@ -473,6 +483,18 @@ def present_lines(text: str, wanted: Iterable[str]) -> frozenset[str]:
     counts anywhere in the file: git reads an ignore or attributes file as one list."""
     found = {line.strip() for line in text.splitlines()}
     return frozenset(line for line in wanted if line.strip() in found)
+
+
+def json_value_at(text: str, pointer: str) -> object:
+    """The value at the RFC 6901 `pointer`, `None` when the document has no such key. A
+    document that is not JSON raises `ValueError`."""
+    node: object = json.loads(text)
+    for token in pointer.split("/")[1:]:
+        key = token.replace("~1", "/").replace("~0", "~")
+        if not isinstance(node, dict) or key not in node:
+            return None
+        node = node[key]
+    return node
 
 
 def json_array_at(text: str, pointer: str) -> list[str]:

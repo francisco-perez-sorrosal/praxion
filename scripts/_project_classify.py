@@ -12,7 +12,10 @@ each one by its policy, from nothing but its arguments:
   render is stale. Any other text is the user's, modified and pending, when a legacy or newer
   stamp says Praxion set the project up without recording baselines; it is foreign under a
   current stamp, which records a baseline for everything Praxion writes, and under no stamp;
-- a seeded record file is judged by its presence only: once it exists it is the project's;
+- a seeded record file is judged by its presence: once it exists it is the project's, unless it
+  is byte for byte a template an earlier release seeded, which nobody has written in since and
+  which reads as stale. A ledger read by its declared region reads stale the same way while it
+  is still such a template whole; once rows are added only its region is Praxion's;
 - lines and JSON entries are judged by set inclusion: every required element present and no
   retired one left; an element Praxion never shipped is ignored, so these never read as edited;
 - hooks, git settings and links are judged by their markers in this clone;
@@ -84,7 +87,9 @@ UNUSABLE_SLOT = "the hook slot holds a directory or a link that leads nowhere"
 class Render:
     """What the installed plugin writes for one surface, in the form the snapshot reads the live
     surface in: the digest of the file, the block body, the declared region or the hook, or the
-    value of a git setting. `past` holds the same for what earlier releases wrote."""
+    value of a git setting. `past` holds the same for what earlier releases wrote; a ledger's
+    region never changed between releases, so its `past` holds instead the file digests of the
+    earlier templates that differ from today's."""
 
     current: str
     past: frozenset[str] = frozenset()
@@ -151,11 +156,15 @@ def _classify_row(
 ) -> SurfaceState | None:
     policy = spec.policy
     if isinstance(policy, Seed):
-        return _by_presence(snapshot.surfaces[spec.id])
+        return _seeded(snapshot.surfaces[spec.id], renders.get(spec.id))
     if isinstance(policy, EnsureLines):
         return _by_inclusion(snapshot.surfaces[spec.id], policy.lines, policy.retired)
     if isinstance(policy, JsonEntries):
-        return _by_inclusion(snapshot.surfaces[spec.id], policy.entries, policy.retired)
+        return _by_inclusion(snapshot.surfaces[spec.id], policy.entries, policy.retired_elements)
+    if isinstance(policy, ManagedHeader) and _is_past_template(
+        snapshot.surfaces[spec.id], _render(renders, spec)
+    ):
+        return Stale()
     if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader)):
         return _by_baseline_reading(
             spec, snapshot.surfaces[spec.id], evidence, _render(renders, spec)
@@ -219,6 +228,28 @@ def _by_baseline(
 
 
 # --- Presence and set inclusion: records, lines and entries ------------------------------------
+
+
+def _is_past_template(reading: Reading, expected: Expected) -> bool:
+    # A ledger nobody has written in since an earlier release seeded it is that release's text,
+    # whole: its `past` holds those templates' file digests, the current template's left out.
+    return (
+        isinstance(reading, Content)
+        and isinstance(expected, Render)
+        and reading.file_digest in expected.past
+    )
+
+
+def _seeded(reading: Reading, expected: Expected | None) -> SurfaceState:
+    # An untouched copy of an old template is Praxion's text, not the project's.
+    if (
+        isinstance(reading, Content)
+        and isinstance(expected, Render)
+        and reading.digest in expected.past
+        and reading.digest != expected.current
+    ):
+        return Stale()
+    return _by_presence(reading)
 
 
 def _by_presence(reading: Reading) -> SurfaceState:

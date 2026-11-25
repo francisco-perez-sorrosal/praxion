@@ -380,7 +380,7 @@ def _facts(report: StatusReport, tool: ToolInfo) -> list[str]:
 
 def _contract_fact(report: StatusReport, tool: ToolInfo) -> str:
     if report.recorded is None:
-        contract = f"none recorded{SEPARATOR}{report.current} current"
+        contract = f"not recorded{SEPARATOR}{report.current} current"
     elif report.recorded == report.current:
         contract = report.current
     else:

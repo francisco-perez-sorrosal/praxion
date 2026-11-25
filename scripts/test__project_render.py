@@ -256,13 +256,13 @@ def test_committed_only_status_says_the_clone_was_not_checked():
     assert "  This clone     not checked (--committed-only)\n" in text
 
 
-def test_a_project_with_no_recorded_contract_is_behind_and_says_none_recorded():
+def test_a_project_with_no_recorded_contract_is_behind_and_says_not_recorded():
     legacy = report(status_row(PRINCIPLES, Absent()), recorded=None)
 
     text = render_status(legacy, TOOL)
 
     assert legacy.verdict is Verdict.BEHIND
-    assert "none recorded · 0.70.0 current" in text
+    assert "not recorded · 0.70.0 current" in text
 
 
 # --- status JSON ---------------------------------------------------------------------------

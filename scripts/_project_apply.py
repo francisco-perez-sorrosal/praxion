@@ -11,7 +11,10 @@ pure function of its current text, so what Praxion adds is the whole difference:
 - JSON entries are added to the array at the pointer, retired ones dropped, and every entry Praxion
   never shipped stays, in order. A document that needs no change is not rewritten at all; one that
   does is written back with its own indentation and line endings, so only its layout can differ;
-- a ledger's declared region is repaired and the rows under it are never read;
+- a ledger's declared region is repaired and the rows under it are never read; a ledger that is
+  still, byte for byte, a template an earlier release seeded is replaced by today's, as a seed is;
+- a retired setting is removed while it holds the value Praxion wrote, and an object it leaves
+  empty goes with it;
 - the stamp keeps the keys it does not know (`render_stamp`).
 
 Each file lands by a temporary file renamed into place, so a reader sees the old file or the new
@@ -28,12 +31,14 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 
 from _exit_contract import EnvironmentProblem
 from _project_contract import Contract
@@ -47,6 +52,7 @@ from _project_surface import (
     ManagedBlock,
     ManagedHeader,
     Policy,
+    RetiredSetting,
     Scope,
     Seed,
     SurfaceSpec,
@@ -62,6 +68,9 @@ _LEADING_WHITESPACE = re.compile(r"^([ \t]+)\S", re.MULTILINE)
 _SECTION_HEADING = "## "
 
 TemplateText = Callable[[SurfaceSpec], str]
+# The sha256 of each whole template earlier releases seeded, by surface id.
+PastTemplates = Mapping[str, frozenset[str]]
+NO_PAST_TEMPLATES: PastTemplates = MappingProxyType({})
 
 
 class WriteFailed(EnvironmentProblem):
@@ -97,9 +106,11 @@ def apply_committed(
     template_text: TemplateText,
     *,
     expect: str | None = None,
+    past_templates: PastTemplates = NO_PAST_TEMPLATES,
 ) -> tuple[str, ...]:
     """Write the committed-file actions of `plan` under `root`, in the plan's order; the paths
-    written, in that order. Local machinery is not touched."""
+    written, in that order. Local machinery is not touched. `past_templates` are what earlier
+    releases seeded, so a ledger still holding one whole is replaced rather than repaired."""
     _refuse_unapproved(plan, expect)
     specs = {spec.id: spec for spec in contract.surfaces}
     written: list[str] = []
@@ -107,7 +118,7 @@ def apply_committed(
         if not _is_file_write(action):
             continue
         try:
-            changed = _carry_out(action, specs, plan, root, template_text)
+            changed = _carry_out(action, specs, plan, root, template_text, past_templates)
         except (OSError, ValueError) as error:
             reason = getattr(error, "strerror", None) or str(error)
             raise WriteFailed(action.path, reason, len(written)) from error
@@ -136,6 +147,7 @@ def _carry_out(
     plan: Plan,
     root: Path,
     template_text: TemplateText,
+    past_templates: PastTemplates,
 ) -> bool:
     """Gather the file's current bytes, compute the new ones, write them when they differ."""
     path = root / action.path
@@ -146,7 +158,7 @@ def _carry_out(
         edited = render_stamp(plan.stamp)
     else:
         spec = specs[action.surface_id]
-        edited = _edited(spec, current, template_text)
+        edited = _edited(spec, current, template_text, past_templates.get(spec.id, frozenset()))
     if edited == current:
         return False
     _write_atomically(path, edited)
@@ -160,13 +172,20 @@ def _read_current(path: Path) -> bytes | None:
         return None
 
 
-def _edited(spec: SurfaceSpec, current: bytes | None, template_text: TemplateText) -> bytes:
+def _edited(
+    spec: SurfaceSpec,
+    current: bytes | None,
+    template_text: TemplateText,
+    past_templates: frozenset[str],
+) -> bytes:
     policy: Policy = spec.policy
     before = None if current is None else current.decode("utf-8")
     if isinstance(policy, (CreateIfAbsent, Seed)):
         return template_text(spec).encode("utf-8")
     if isinstance(policy, ManagedBlock):
         return _managed_block(before, template_text(spec), policy.fence_id).encode("utf-8")
+    if isinstance(policy, ManagedHeader) and _is_past_template(current, past_templates):
+        return template_text(spec).encode("utf-8")
     if isinstance(policy, ManagedHeader):
         return _managed_header(before, template_text(spec), policy.region).encode("utf-8")
     if isinstance(policy, EnsureLines):
@@ -174,6 +193,10 @@ def _edited(spec: SurfaceSpec, current: bytes | None, template_text: TemplateTex
     if isinstance(policy, JsonEntries):
         return _json_entries(before, policy, current)
     raise ValueError(f"surface {spec.id} is not a committed file Praxion writes")
+
+
+def _is_past_template(current: bytes | None, past_templates: frozenset[str]) -> bool:
+    return current is not None and hashlib.sha256(current).hexdigest() in past_templates
 
 
 # --- Edits: each a pure function of the file's current text ----------------------------------
@@ -236,11 +259,12 @@ def _ensure_lines(current: str | None, policy: EnsureLines) -> str:
 
 def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -> bytes:
     document = json.loads(current) if current is not None and current.strip() else {}
+    removed = [_removed(document, setting) for setting in policy.retired_settings]
     array = _array_at(document, policy.pointer)
     retired = set(policy.retired)
     kept = [entry for entry in array if not (isinstance(entry, str) and entry in retired)]
     kept.extend(entry for entry in policy.entries if entry not in kept)
-    if kept == array and raw is not None:
+    if kept == array and not any(removed) and raw is not None:
         return raw
     array[:] = kept
     indent = _indent_of(current) if current else DEFAULT_JSON_INDENT
@@ -250,6 +274,29 @@ def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -
 
 
 # --- Text helpers ----------------------------------------------------------------------------
+
+
+def _removed(document: object, setting: RetiredSetting) -> bool:
+    """Remove `setting` from `document` while it holds the value Praxion wrote, and each object
+    the removal leaves empty (the document itself aside); whether it removed anything."""
+    keys = [token.replace("~1", "/").replace("~0", "~") for token in setting.pointer.split("/")[1:]]
+    if not isinstance(document, dict):
+        return False
+    trail: list[dict[str, object]] = [document]
+    for key in keys[:-1]:
+        child = trail[-1].get(key)
+        if not isinstance(child, dict):
+            return False
+        trail.append(child)
+    if trail[-1].get(keys[-1]) != setting.value:
+        return False
+    del trail[-1][keys[-1]]
+    # `trail[depth + 1]` is `trail[depth][keys[depth]]`: prune upward while the child is empty.
+    for depth in reversed(range(len(keys) - 1)):
+        if trail[depth + 1]:
+            break
+        del trail[depth][keys[depth]]
+    return True
 
 
 def _array_at(document: object, pointer: str) -> list[object]:

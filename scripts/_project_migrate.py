@@ -11,11 +11,12 @@ are recovered from evidence, never guessed:
   no surface for it, so an absent surface is no evidence that the project declined one;
 - each surface is then judged against what Praxion's releases wrote, by the classifier under the
   legacy evidence: a match to the current render is ok, to a past render stale, to neither the
-  user's edit, pending. The past renders come from the instruction-file block history. The
-  contract history adds none: every release it covers wrote each record header's region as the
-  current release does, and every line or entry it wrote is current or retired, so its whole-
-  template hashes (which rows appended below a header never match) are not needed. The first
-  apply then writes a baseline for each surface it leaves current.
+  user's edit, pending. The past renders come from the instruction-file block history and the
+  contract history (`_project_renders`): each record file's earlier whole templates, so a copy
+  still byte-equal to one reads stale and is replaced, while one with rows added below its header
+  is judged by the header region alone; and each commit-gate hook an onboarding left, so Praxion's
+  own old hook is replaced rather than chained. The first apply then writes a baseline for each
+  surface it leaves current.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """

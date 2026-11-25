@@ -27,6 +27,12 @@ Observation -> action table (five branches, ``install_or_heal``):
                                  hooks, written as files in .git/hooks
     Unset + ForeignOccupied  -> preserve occupant at <name>.pre-praxion, install a
                                  wrapper FILE in .git/hooks/<name>
+
+A slot holding, byte for byte, a hook an earlier release's onboarding wrote is Praxion's own,
+not an occupant: those releases' hooks carried no header marker this script knows, so they are
+recognised by the digests the contract history records (`_project_renders.read_past_digests`,
+the same digests the upgrade plan judges the slot by) and replaced in place. A past hook the
+team edited matches no digest and is chained like any other occupant.
     Foreign(d)                -> wrapper directory in the git COMMON dir, delegate
                                  recorded, core.hooksPath re-pointed
     PraxionWrapper            -> refresh wrapper bodies only, no config write
@@ -51,6 +57,7 @@ a git repository).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -85,6 +92,7 @@ from _hook_files import (  # noqa: E402
     write_chaining_files,
     write_if_changed,
 )
+from _project_renders import read_past_digests  # noqa: E402
 from _repo_root import resolve_repo_root  # noqa: E402
 
 WRAPPER_DIRNAME = "praxion-hooks"
@@ -262,8 +270,11 @@ def _safe_resolve(path: Path) -> Path:
         return path
 
 
-def classify_hook_slot(hooks_dir: Path, name: str) -> HookSlotState:
-    """Classify one ``.git/hooks/<name>`` slot. Pure and read-only."""
+def classify_hook_slot(
+    hooks_dir: Path, name: str, past_digests: frozenset[str] = frozenset()
+) -> HookSlotState:
+    """Classify one ``.git/hooks/<name>`` slot. Pure and read-only. ``past_digests`` are the
+    sha256 of the hooks earlier releases wrote in this slot; an exact copy of one is Praxion's."""
     slot = hooks_dir / name
     if slot.is_symlink():
         if not slot.exists():
@@ -281,7 +292,16 @@ def classify_hook_slot(hooks_dir: Path, name: str) -> HookSlotState:
         return PraxionWrapperFile()
     if _has_marker(slot, PRECOMMIT_MARKER) or _runs_through_shim(slot):
         return PraxionSymlink()
+    if _file_digest(slot) in past_digests:
+        return PraxionSymlink()
     return ForeignOccupied(path=slot)
+
+
+def _file_digest(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 def _has_marker(path: Path, marker: str) -> bool:
@@ -352,6 +372,7 @@ def _write_wrapper_bodies(
 
 
 def _install_plain_slots(repo_root: Path, plugin_root: Path, bodies: HookBodies) -> InstallResult:
+    past_hooks = read_past_digests(plugin_root).hooks
     hooks_dir = hooks_dir_for(repo_root)
     hooks_dir.mkdir(parents=True, exist_ok=True)
     # The shim comes first: the finalize hooks and the merge driver run through it.
@@ -360,14 +381,15 @@ def _install_plain_slots(repo_root: Path, plugin_root: Path, bodies: HookBodies)
     changed |= ensure_merge_driver(repo_root, shim)
     messages: list[str] = []
     for name in ALL_HOOK_NAMES:
-        wrote, message = _install_plain_slot(hooks_dir, name, plugin_root, bodies)
+        past = past_hooks.get(name, frozenset())
+        wrote, message = _install_plain_slot(hooks_dir, name, plugin_root, bodies, past)
         changed |= wrote
         messages.append(message)
     return InstallResult(changed=changed, messages=messages)
 
 
 def _install_plain_slot(
-    hooks_dir: Path, name: str, plugin_root: Path, bodies: HookBodies
+    hooks_dir: Path, name: str, plugin_root: Path, bodies: HookBodies, past: frozenset[str]
 ) -> tuple[bool, str]:
     """Install (or idempotently refresh) one slot; return whether it wrote and what to report.
 
@@ -375,7 +397,7 @@ def _install_plain_slot(
     template (a pre-shim symlink to the dispatcher included) is replaced in place, and one
     comparison keeps a current hook from ever being touched.
     """
-    slot_state = classify_hook_slot(hooks_dir, name)
+    slot_state = classify_hook_slot(hooks_dir, name, past)
     if isinstance(slot_state, PraxionWrapperFile):
         wrote = write_chaining_files(hooks_dir, bodies) | _write_wrapper_file(
             hooks_dir, name, plugin_root

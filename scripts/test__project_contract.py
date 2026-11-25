@@ -14,6 +14,7 @@ from pathlib import Path
 import _project_contract as contract_module
 import _project_surface as surface
 import pytest
+from _contract_quality import Stack
 from _contract_version import CONTRACT_VERSION
 from _project_answers import Answers
 from _project_stamp import Profile
@@ -168,8 +169,9 @@ def digest_of(
     retired: tuple[surface.SurfaceSpec, ...] = (),
     templates: dict[str, bytes] = BASE_TEMPLATES,
     stamp_keys: tuple[str, ...] = BASE_KEYS,
+    stack_conditions: dict[str, frozenset[Stack]] | None = None,
 ) -> str:
-    return contract_module._digest(surfaces, retired, templates, stamp_keys)
+    return contract_module._digest(surfaces, retired, templates, stamp_keys, stack_conditions or {})
 
 
 def test_the_digest_is_deterministic_for_one_checkout(contract: contract_module.Contract) -> None:
@@ -186,6 +188,7 @@ def test_the_digest_changes_with_a_template_byte_a_stamp_key_a_row_or_a_retireme
     assert digest_of(stamp_keys=(*BASE_KEYS, "added")) != base
     assert digest_of(surfaces=(ledger,)) != base
     assert digest_of(retired=(a_seed("gone"),)) != base
+    assert digest_of(stack_conditions={"one": frozenset({Stack.RUST})}) != base
 
 
 def test_the_digest_changes_with_a_policys_element_set() -> None:

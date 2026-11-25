@@ -29,6 +29,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
+from _contract_ci import HUB_SHA, ci_template_fills
+from _contract_quality import detect_stacks
+from _contract_tests import read_test_facts, tests_template_fills
 from _contract_version import CONTRACT_VERSION
 from _exit_contract import (
     EXIT_ACTIONABLE,
@@ -43,7 +46,7 @@ from _project_answers import (
     DetectedSignals,
     NotSetUp,
 )
-from _project_apply import WriteFailed, apply_committed, template_reader
+from _project_apply import TemplateText, WriteFailed, apply_committed, template_reader
 from _project_apply_local import apply_local
 from _project_args import (
     ANSWER_FLAGS,
@@ -111,8 +114,10 @@ from _project_stamp import (
 )
 from _project_surface import (
     Capability,
+    External,
     Mode,
     Placement,
+    Remote,
     SurfaceState,
 )
 
@@ -310,10 +315,22 @@ def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Te
     contract = load_contract(plugin_root)
     if args.verb == INIT_VERB:
         return _init(args, tool, plugin_root, contract, start, terminal)
+    snapshot = gather(start, contract)
     world = World(
-        tool, plugin_root, contract, gather(start, contract), start, terminal, _prefix(args)
+        tool,
+        plugin_root,
+        _for_project(contract, snapshot),
+        snapshot,
+        start,
+        terminal,
+        _prefix(args),
     )
     return _VERBS[args.verb](args, world)
+
+
+def _for_project(contract: Contract, snapshot: ProjectSnapshot) -> Contract:
+    """`contract` bound to the stacks the project's manifests show, which select its stack rows."""
+    return contract.for_stacks(detect_stacks(snapshot.root))
 
 
 def _start_of(args: argparse.Namespace, terminal: Terminal) -> Path:
@@ -464,7 +481,15 @@ def _init(
     snapshot = gather(target, contract)
     if terminal.can_ask and snapshot.signals is not None:
         flags = ask_answers(flags, snapshot.signals, terminal.ask)
-    world = World(tool, plugin_root, contract, snapshot, target, terminal, _prefix_for(target))
+    world = World(
+        tool,
+        plugin_root,
+        _for_project(contract, snapshot),
+        snapshot,
+        target,
+        terminal,
+        _prefix_for(target),
+    )
     outcome = _converge(_as_apply(args, flags), world, Command.APPLY)
     return replace(outcome, text=outcome.text + first_steps(args.target))
 
@@ -586,13 +611,28 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
         planned.plan,
         world.contract,
         root,
-        template_reader(world.plugin_root),
+        _template_text(world),
         expect=args.expect,
         past_templates=read_past_digests(world.plugin_root).templates,
     )
     # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
     rows = world.contract.select(planned.answers, Profile.MANAGED)
     apply_local(planned.plan, rows, root, world.plugin_root, world.contract.gate_blocks)
+
+
+def _template_text(world: World) -> TemplateText:
+    """The writer's reader of templates, each row's placeholders filled from the project as this
+    run found it. The facts are read here, by a run that writes, and never for a preview."""
+    snapshot = world.snapshot
+    new_project = snapshot.signals is not None and snapshot.signals.new_project
+    facts = read_test_facts(snapshot.root, world.contract.stacks, new_project=new_project)
+    fills = {**tests_template_fills(facts, HUB_SHA), **ci_template_fills(HUB_SHA)}
+    plain = template_reader(world.plugin_root)
+    return lambda spec: fills.get(spec.id, _as_written)(plain(spec))
+
+
+def _as_written(text: str) -> str:
+    return text
 
 
 def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outcome:
@@ -669,7 +709,9 @@ def _resolve_surface(name: str, world: World) -> str:
     specs = world.contract.surfaces
     if any(spec.id == name for spec in specs):
         return name
-    named = [spec.id for spec in specs if surface_path(spec, world.snapshot) == name]
+    # A surface another installer or a remote service holds has no path to be named by.
+    placed = [spec for spec in specs if not isinstance(spec.policy, (External, Remote))]
+    named = [spec.id for spec in placed if surface_path(spec, world.snapshot) == name]
     if len(named) == 1:
         return named[0]
     if not named:

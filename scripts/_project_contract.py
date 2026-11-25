@@ -3,10 +3,14 @@ names it and the digest that proves the version honest.
 
 `load_contract(plugin_root)` gathers the rows from the `_contract_*` modules and the template
 bytes they name, once, and returns a `Contract`. Everything on a `Contract` is pure: `select`
-picks the rows one project's answers call for, `digest` is a value computed at load.
+picks the rows one project's answers and stacks call for, `digest` is a value computed at load.
+A row named in `stack_conditions` belongs to some stacks only and is selected for a project with
+one of them. The caller reads the project's stacks once and binds them with `for_stacks`, so every
+reader of that one value (the classifier, the planner, the writers) selects alike.
 
 The digest covers what a project would receive differently: each row's policy (paths, element
-sets, template names), the bytes of every template, and the key set of the stamp skeleton.
+sets, template names) and the stacks it is kept for, the bytes of every template, and the key set
+of the stamp skeleton.
 `since` and `changed_in` are left out on purpose: they name contract versions, so counting them
 would make every bump change the digest and the bump test could never fail. The contract's
 version advances exactly when the digest does (`tests/test_contract_version_bump.py`).
@@ -20,16 +24,19 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+import _contract_quality
+import _contract_tests
 from _contract_arch import ARCH_TEMPLATES, arch_surfaces, commit_gate_blocks
 from _contract_blocks import block_surfaces
+from _contract_ci import ci_surfaces
 from _contract_core import core_surfaces
 from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
-from _contract_quality import quality_surfaces
+from _contract_quality import Stack, quality_surfaces
 from _contract_tests import tests_surfaces
 from _contract_version import CONTRACT_VERSION
 from _project_answers import Answers
@@ -53,13 +60,19 @@ DEFINED_PROFILES: frozenset[Profile] = frozenset({Profile.MANAGED})
 @dataclass(frozen=True)
 class Contract:
     """The contract at `version`: its current rows, its retired rows and its `digest`.
-    `gate_blocks` holds the commit gate's block body of each capability that has one."""
+    `gate_blocks` holds the commit gate's block body of each capability that has one,
+    `stack_conditions` the stacks each stack row is kept for, and `stacks` those of the project
+    this value is bound to (none until `for_stacks`)."""
 
     version: str
     surfaces: tuple[SurfaceSpec, ...]
     retired: tuple[SurfaceSpec, ...]
     digest: str
     gate_blocks: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    stack_conditions: Mapping[str, frozenset[Stack]] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    stacks: frozenset[Stack] = frozenset()
 
     def __post_init__(self) -> None:
         duplicates = sorted(
@@ -76,6 +89,9 @@ class Contract:
         )
         if newer:
             raise ValueError(f"rows changed after contract version {self.version}: {newer}")
+        unknown = sorted(self.stack_conditions.keys() - {spec.id for spec in self.surfaces})
+        if unknown:
+            raise ValueError(f"stack conditions name no current row: {unknown}")
 
     @property
     def every_row(self) -> tuple[SurfaceSpec, ...]:
@@ -83,10 +99,21 @@ class Contract:
         return (*self.surfaces, *self.retired)
 
     def select(self, answers: Answers, profile: Profile) -> tuple[SurfaceSpec, ...]:
-        """The current rows a project with `answers` under `profile` is brought to."""
+        """The current rows a project with `answers` under `profile`, and with the stacks this
+        value is bound to, is brought to."""
         if profile not in DEFINED_PROFILES:
             raise ValueError(f"profile {profile.value!r} has no rows defined yet")
-        return tuple(spec for spec in self.surfaces if _applies(spec, answers))
+        return tuple(
+            spec for spec in self.surfaces if _applies(spec, answers) and self._suits(spec)
+        )
+
+    def for_stacks(self, stacks: Iterable[Stack]) -> Contract:
+        """This contract, selecting for a project with `stacks`."""
+        return replace(self, stacks=frozenset(stacks))
+
+    def _suits(self, spec: SurfaceSpec) -> bool:
+        needed = self.stack_conditions.get(spec.id)
+        return needed is None or not needed.isdisjoint(self.stacks)
 
 
 def load_contract(plugin_root: Path) -> Contract:
@@ -96,13 +123,17 @@ def load_contract(plugin_root: Path) -> Contract:
         *machinery_surfaces(),
         *block_surfaces(plugin_root),
         *arch_surfaces(),
-        *quality_surfaces(),
+        *quality_surfaces(Stack),
         *tests_surfaces(),
+        *ci_surfaces(),
     )
+    conditions = {**_contract_quality.stack_conditions(), **_contract_tests.stack_conditions()}
     template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}
-    digest = _digest(surfaces, RETIRED, template_bytes, _stamp_skeleton_keys())
+    digest = _digest(surfaces, RETIRED, template_bytes, _stamp_skeleton_keys(), conditions)
     gate_blocks = commit_gate_blocks(template_bytes[ARCH_TEMPLATES].decode("utf-8"))
-    return Contract(CONTRACT_VERSION, surfaces, RETIRED, digest, gate_blocks)
+    return Contract(
+        CONTRACT_VERSION, surfaces, RETIRED, digest, gate_blocks, MappingProxyType(conditions)
+    )
 
 
 def _applies(spec: SurfaceSpec, answers: Answers) -> bool:
@@ -130,9 +161,14 @@ def _digest(
     retired: Iterable[SurfaceSpec],
     template_bytes: Mapping[str, bytes],
     stamp_keys: Iterable[str],
+    stack_conditions: Mapping[str, frozenset[Stack]],
 ) -> str:
     description = {
         "surfaces": _describe_all(surfaces),
+        "stack-conditions": {
+            surface_id: sorted(stack.value for stack in stacks)
+            for surface_id, stacks in stack_conditions.items()
+        },
         "retired": _describe_all(retired),
         "templates": {
             path: hashlib.sha256(data).hexdigest() for path, data in template_bytes.items()

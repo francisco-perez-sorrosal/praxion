@@ -7,18 +7,21 @@ classifier, with a contract built from these rows alone.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
 import _contract_tests as tests_rows
 import _project_surface as surface
 import pytest
+from _contract_quality import Stack
 from _project_answers import Answers
 from _project_classify import Render, classify
 from _project_contract import Contract
 from _project_renders import build_renders
 from _project_snapshot import bytes_digest, gather
 from _project_stamp import Profile
+from _template_doc import installed_text
 
 PLUGIN_ROOT = next(
     parent for parent in Path(__file__).resolve().parents if (parent / tests_rows.BASELINE).is_dir()
@@ -41,6 +44,10 @@ EVERY_FILE = {
     "tests-e2e-readme": "tests/e2e/README.md",
     "tests-declared-deps": "tests/declared-deps.toml",
 }
+WORKFLOWS = {
+    "tests-workflow": ".github/workflows/test.yml",
+    "tests-scheduled-workflow": ".github/workflows/test-scheduled.yml",
+}
 
 
 @pytest.fixture(scope="module")
@@ -50,14 +57,23 @@ def rows() -> dict[str, surface.SurfaceSpec]:
 
 @pytest.fixture(scope="module")
 def contract() -> Contract:
-    return Contract(tests_rows.RELEASE, tests_rows.tests_surfaces(), (), "unpinned")
+    return Contract(
+        tests_rows.RELEASE,
+        tests_rows.tests_surfaces(),
+        (),
+        "unpinned",
+        stack_conditions=tests_rows.stack_conditions(),
+    )
 
 
 # --- the rows ------------------------------------------------------------------------------
 
 
 def test_every_file_the_capability_writes_is_a_row(rows):
-    assert {spec_id: spec.policy.path for spec_id, spec in rows.items()} == EVERY_FILE
+    assert {spec_id: spec.policy.path for spec_id, spec in rows.items()} == {
+        **EVERY_FILE,
+        **WORKFLOWS,
+    }
 
 
 def test_each_row_is_a_committed_asset_seeded_from_a_baseline_that_exists(rows):
@@ -146,3 +162,136 @@ def test_an_untouched_copy_of_an_earlier_releases_readme_reads_stale(project, co
 
     assert isinstance(states["tests-e2e-readme"], surface.Stale)
     assert isinstance(states["tests-acceptance-readme"], surface.Ok)
+
+
+# --- the workflows are kept for the stacks of their blocks -----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("stacks", "expected"),
+    [
+        ({Stack.PYTHON}, set(WORKFLOWS)),
+        ({Stack.JS_TS_FRAMEWORK}, set(WORKFLOWS)),
+        ({Stack.RUST}, {"tests-workflow"}),
+        ({Stack.GO}, set()),
+    ],
+)
+def test_a_workflow_is_selected_only_for_a_stack_it_holds_a_block_of(contract, stacks, expected):
+    selected = {spec.id for spec in contract.for_stacks(stacks).select(WITH_TESTS, Profile.MANAGED)}
+
+    assert selected - set(EVERY_FILE) == expected
+
+
+def test_a_sidecar_project_gets_no_workflow(contract):
+    bound = contract.for_stacks({Stack.PYTHON})
+
+    assert {spec.id for spec in bound.select(SIDECAR_WITH_TESTS, Profile.MANAGED)} == set(
+        EVERY_FILE
+    )
+
+
+def facts(*stacks: Stack, floor: int = 80) -> tests_rows.SuiteFacts:
+    return tests_rows.SuiteFacts(frozenset(stacks), tests_rows.Layout.MIRRORED, "trunk", floor)
+
+
+def workflow_template(name: str) -> str:
+    return installed_text((PLUGIN_ROOT / tests_rows.BASELINE / name).read_text(encoding="utf-8"))
+
+
+def test_a_python_projects_workflow_keeps_the_python_block_with_its_runner_and_floor():
+    text = tests_rows.render_workflow(
+        workflow_template("test.yml.tmpl"), facts(Stack.PYTHON, floor=73)
+    )
+
+    assert "test-python:" in text
+    assert "uv run pytest" in text
+    assert "--cov-fail-under=73" in text
+    assert "test-js:" not in text
+    assert "test-rust:" not in text
+
+
+def test_a_two_stack_workflow_runs_each_stacks_own_suite():
+    text = tests_rows.render_workflow(
+        workflow_template("test.yml.tmpl"), facts(Stack.JS_TS, Stack.RUST)
+    )
+
+    assert "npx vitest run" in text
+    assert "cargo test --workspace" in text
+    assert "test-python:" not in text
+
+
+def test_the_scheduled_workflow_fetches_the_audit_from_the_pinned_hub():
+    text = tests_rows.render_workflow(
+        workflow_template("test-scheduled.yml.tmpl"), facts(Stack.PYTHON)
+    )
+
+    assert f'ref: "{tests_rows.HUB_SHA}"' in text
+    assert not re.search(r"(?<!\$)\{\{", text)
+
+
+def test_a_workflow_with_no_block_of_the_projects_stacks_is_refused():
+    with pytest.raises(ValueError, match="no block"):
+        tests_rows.render_workflow(workflow_template("test-scheduled.yml.tmpl"), facts(Stack.RUST))
+
+
+def test_the_testing_block_is_filled_from_the_projects_facts():
+    block = (PLUGIN_ROOT / "claude" / "canonical-blocks" / "testing.md").read_text(encoding="utf-8")
+
+    text = tests_rows.render_testing_block(block, facts(Stack.PYTHON, Stack.GO))
+
+    assert "`mirrored`: `src/core.py` is tested by `tests/test_core.py`" in text
+    assert "--changed-from trunk" in text
+    assert "`uv run pytest; go test ./...`" in text
+    assert not re.search(r"<(layout|source file|test file|base branch|full run)>", text)
+
+
+# --- what the fills read from a project ----------------------------------------------------
+
+
+def tracked(root: Path, *paths: str) -> Path:
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("x\n")
+    subprocess.run(["git", "-C", str(root), "add", "."], check=True, capture_output=True)
+    return root
+
+
+def read(root: Path, *, new_project: bool = False) -> tests_rows.SuiteFacts:
+    return tests_rows.read_test_facts(root, frozenset({Stack.PYTHON}), new_project=new_project)
+
+
+def test_a_new_project_starts_at_the_ratchet_floor(project):
+    assert read(project, new_project=True).coverage_floor == 80
+
+
+def test_an_existing_projects_floor_is_its_measured_line_rate_rounded_down(project):
+    (project / "coverage.xml").write_text('<coverage line-rate="0.8739"></coverage>\n')
+
+    assert read(project).coverage_floor == 87
+
+
+def test_an_existing_project_with_no_coverage_report_has_no_floor(project):
+    assert read(project).coverage_floor == 0
+
+
+@pytest.mark.parametrize("report", ["<coverage", "<coverage></coverage>"])
+def test_an_existing_project_whose_report_measured_nothing_readable_has_no_floor(project, report):
+    (project / "coverage.xml").write_text(report)
+
+    assert read(project).coverage_floor == 0
+
+
+@pytest.mark.parametrize(
+    ("paths", "layout"),
+    [
+        ((), tests_rows.Layout.MIRRORED),
+        (("src/core.py", "tests/test_core.py"), tests_rows.Layout.MIRRORED),
+        (("app/core.py", "app/test_core.py"), tests_rows.Layout.CO_LOCATED),
+    ],
+)
+def test_the_layout_is_read_from_where_the_tests_live(project, paths, layout):
+    assert read(tracked(project, *paths)).layout is layout
+
+
+def test_a_repository_whose_remote_names_no_default_branch_uses_main(project):
+    assert read(project).base_branch == "main"

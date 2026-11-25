@@ -7,6 +7,8 @@ classifier and planner, with a contract built from these rows alone.
 
 from __future__ import annotations
 
+import io
+import json
 import subprocess
 from pathlib import Path
 
@@ -17,7 +19,8 @@ from _contract_quality import Stack
 from _project_answers import Answers
 from _project_apply import apply_committed, template_reader
 from _project_classify import classify
-from _project_contract import Contract
+from _project_cli import main
+from _project_contract import Contract, load_contract
 from _project_plan import ActionVerb, Command, build
 from _project_renders import build_renders
 from _project_snapshot import gather
@@ -39,6 +42,8 @@ WITHOUT_QUALITY = Answers(
 )
 UNIVERSAL = {"quality-editorconfig": ".editorconfig"}
 FILES_BY_STACK = {
+    Stack.PYTHON: {},
+    Stack.GO: {},
     Stack.RUST: {
         "quality-rustfmt": "rustfmt.toml",
         "quality-rust-toolchain": "rust-toolchain.toml",
@@ -173,3 +178,68 @@ def test_a_project_config_in_the_place_reads_foreign_and_is_left_untouched(proje
     assert own.read_bytes() == before
     assert (project / ".editorconfig").is_file()
     assert (project / "tsconfig.json").is_file()
+
+
+# --- the project's stacks select the stack rows ------------------------------------------------
+
+# A manifest that shows each stack.
+MANIFESTS = {
+    Stack.PYTHON: {"pyproject.toml": "[project]\nname = 'app'\n"},
+    Stack.JS_TS: {"package.json": json.dumps({"dependencies": {"lodash": "4"}})},
+    Stack.JS_TS_FRAMEWORK: {"package.json": json.dumps({"devDependencies": {"react": "19"}})},
+    Stack.RUST: {"Cargo.toml": "[package]\nname = 'app'\n"},
+    Stack.GO: {"go.mod": "module app\n"},
+}
+EVERY_STACK_FILE = {path for files in FILES_BY_STACK.values() for path in files.values()}
+
+
+def holding(root: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        (root / name).write_text(text)
+    return root
+
+
+@pytest.mark.parametrize("stack", list(Stack))
+def test_the_manifest_of_a_stack_shows_that_stack_alone(project, stack):
+    assert quality_rows.detect_stacks(holding(project, MANIFESTS[stack])) == {stack}
+
+
+def test_a_package_json_no_reader_accepts_shows_plain_js_ts(project):
+    assert quality_rows.detect_stacks(holding(project, {"package.json": "{"})) == {Stack.JS_TS}
+
+
+def test_a_project_with_no_manifest_shows_no_stack(project):
+    assert quality_rows.detect_stacks(project) == frozenset()
+
+
+@pytest.mark.parametrize("stack", list(Stack))
+def test_the_loaded_contract_selects_only_the_stack_rows_of_the_projects_own_stack(stack):
+    bound = load_contract(PLUGIN_ROOT).for_stacks({stack})
+    selected = {spec.id for spec in bound.select(WITH_QUALITY, Profile.MANAGED)}
+
+    assert {surface_id for surface_id in selected if surface_id.startswith("quality-")} == (
+        set(UNIVERSAL) | set(FILES_BY_STACK[stack])
+    )
+
+
+def run_apply_with_quality(root: Path) -> int:
+    return main(
+        ["apply", "--with", "quality"],
+        tool_path=PLUGIN_ROOT / "scripts" / "praxion-project",
+        cwd=root,
+        environ={"HOME": str(root)},
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
+    )
+
+
+@pytest.mark.parametrize("stack", list(Stack))
+def test_apply_with_quality_writes_the_files_of_the_projects_own_stack_alone(project, stack):
+    holding(project, MANIFESTS[stack])
+
+    run_apply_with_quality(project)
+
+    assert {path for path in EVERY_STACK_FILE if (project / path).is_file()} == set(
+        FILES_BY_STACK[stack].values()
+    )
+    assert (project / ".editorconfig").is_file()

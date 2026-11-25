@@ -9,9 +9,9 @@ Read top-down:
   - the `.gitattributes` row is gone (the sidecar carries its own), the rows on
     `.claude/settings.json` land in the shadowed `.claude/settings.local.json`, and when the
     project's `CLAUDE.md` is the team's own file its blocks land in `CLAUDE.local.md`;
-  - a capability's `.gitignore` block goes to `.git/info/exclude`, and so does `program.md`,
-    which the sidecar has no shadow slot for;
-  - `aac` gets the `architecture/` and `fitness/` shadows, so its files land in the sidecar;
+  - a capability's `.gitignore` block goes to `.git/info/exclude`;
+  - `aac` gets the `architecture/` and `fitness/` shadows and `ml` the `program.md` one, so their
+    files land in the sidecar;
   - any other tracked file is written only when its path is named with `--share` (or the stamp
     records it, shared by an earlier run); the rest are withheld and listed as not installed.
     `docs/architecture.md` is the sidecar's own default share, which `--shadow` opts out of.
@@ -25,9 +25,9 @@ Checklist: the sidecar writes the links and its ignore entries, so a plan that c
 carried out before any committed file is written, which then lands through the links.
 
 Declared limit: the shadows and the linked shares are chosen at the first setup, since `link`
-takes none and the sidecar cannot add one to a manifest. A `--shadow`, or a `--share` of a path
-the sidecar links, given to a project already set up is refused; `aac` added to such a project
-reports its two links missing.
+takes none and the sidecar cannot add one to a manifest. A later run may repeat what the sidecar
+already holds, but a `--shadow` of a path that is no link into the mount, or a `--share` of one
+that is, is refused; `aac` or `ml` added to such a project reports its links missing.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -35,9 +35,10 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -93,10 +94,12 @@ LOCAL_SETTINGS_PATH = ".claude/settings.local.json"
 INSTRUCTIONS_PATH = "CLAUDE.md"
 LOCAL_INSTRUCTIONS_PATH = "CLAUDE.local.md"
 
-# `aac`'s directories, shadowed into the sidecar, spelled as the sidecar's own allowlist has them.
-AAC_SHADOWS = ("architecture/", "fitness/")
-# `ml`'s file the sidecar has no shadow slot for, kept out of the index instead.
-KEPT_LOCAL_PATH = "program.md"
+# Each capability's top-level paths shadowed into the sidecar, spelled as the sidecar's own
+# allowlist has them; a path named with `--share` is written in the project instead.
+CAPABILITY_SHADOWS = {
+    Capability.AAC: ("architecture/", "fitness/"),
+    Capability.ML: ("program.md",),
+}
 # Where a sidecar project's writes land without reaching the project's index: the sidecar's
 # shadows, the instruction file `praxion-sidecar init` claims, and the clone's git directory.
 OUT_OF_THE_INDEX = (
@@ -105,7 +108,6 @@ OUT_OF_THE_INDEX = (
     INSTRUCTIONS_PATH,
     LOCAL_INSTRUCTIONS_PATH,
     LOCAL_SETTINGS_PATH,
-    KEPT_LOCAL_PATH,
 )
 
 # A state placement that `praxion-sidecar` made: the project's record is not in the repository.
@@ -143,7 +145,7 @@ def placed_contract(contract: Contract, start: Path, choices: SidecarChoices) ->
         _refuse_in_repository(choices)
         return contract
     if set_up:
-        _refuse_after_setup(choices)
+        _refuse_after_setup(choices, root)
     view = sidecar_view(
         contract,
         team_instructions=_is_team_file(root / INSTRUCTIONS_PATH),
@@ -168,13 +170,13 @@ def sidecar_view(
         for spec in contract.surfaces
         if spec.id != ATTRIBUTES_ROW_ID
     )
-    landing = (*OUT_OF_THE_INDEX, *_aac_shadows(shares), *shares)
+    landing = (*OUT_OF_THE_INDEX, *_shadows(CAPABILITY_SHADOWS, shares), *shares)
     withheld_ids = {
         spec.id for spec in placed if spec.id not in recorded and not _lands_in(spec, landing)
     }
     kept = tuple(spec for spec in placed if spec.id not in withheld_ids)
     withheld = tuple(spec for spec in placed if spec.id in withheld_ids)
-    rows = (*kept, _exclude_row(), *_kept_local_rows(shares), *_aac_link_rows(shares))
+    rows = (*kept, _exclude_row(), *_shadow_link_rows(shares))
     return replace(contract, surfaces=rows, withheld=withheld)
 
 
@@ -237,8 +239,11 @@ def _path_of(spec: SurfaceSpec) -> str:
     return path if isinstance(path, str) else ""
 
 
-def _aac_shadows(shares: frozenset[str]) -> tuple[str, ...]:
-    return tuple(path for path in AAC_SHADOWS if path not in shares)
+def _shadows(
+    by_capability: Mapping[Capability, tuple[str, ...]], shares: frozenset[str]
+) -> tuple[str, ...]:
+    """The shadow paths of `by_capability`, less those named with `--share`."""
+    return tuple(path for paths in by_capability.values() for path in paths if path not in shares)
 
 
 def _exclude_row() -> SurfaceSpec:
@@ -247,31 +252,14 @@ def _exclude_row() -> SurfaceSpec:
     return _local_row(EXCLUDE_ROW_ID, EnsureLines(EXCLUDE_PATH, EXCLUDE_BLOCK_ID, lines, ()))
 
 
-def _kept_local_rows(shares: frozenset[str]) -> tuple[SurfaceSpec, ...]:
-    """The ignore entries the sidecar does not write, one block per capability: `ml`'s
-    `program.md`, and the links of `aac`'s shadows, which the sidecar's own `/<directory>/`
-    entries miss (git matches a pattern ending in `/` against directories only, and a link to
-    one is not a directory)."""
-    links = tuple(f"/{path.rstrip('/')}" for path in _aac_shadows(shares))
-    kept = ((Capability.ML, (f"/{KEPT_LOCAL_PATH}",)), (Capability.AAC, links))
+def _shadow_link_rows(shares: frozenset[str]) -> tuple[SurfaceSpec, ...]:
+    """The links `praxion-sidecar init` makes for each capability's shadows: a top-level path
+    points straight into the mount, and the sidecar's own exclude block keeps the link out of
+    the index."""
     return tuple(
-        _local_row(
-            f"sidecar-exclude-{capability.value}",
-            EnsureLines(EXCLUDE_PATH, f"praxion:{capability.value}-local", lines, ()),
-            capability,
-        )
-        for capability, lines in kept
-        if lines
-    )
-
-
-def _aac_link_rows(shares: frozenset[str]) -> tuple[SurfaceSpec, ...]:
-    """The links `praxion-sidecar init` makes for `aac`'s shadows: a top-level directory points
-    straight into the mount."""
-    names = (path.rstrip("/") for path in _aac_shadows(shares))
-    return tuple(
-        _local_row(f"sidecar-link-{name}", Link(name, f"{MOUNT_DIRECTORY}/{name}"), Capability.AAC)
-        for name in names
+        _local_row(f"sidecar-link-{name}", Link(name, f"{MOUNT_DIRECTORY}/{name}"), capability)
+        for capability, paths in CAPABILITY_SHADOWS.items()
+        for name in (path.rstrip("/") for path in paths if path not in shares)
     )
 
 
@@ -320,12 +308,16 @@ def _refuse_in_repository(choices: SidecarChoices) -> None:
         )
 
 
-def _refuse_after_setup(choices: SidecarChoices) -> None:
-    """Refuse what only a first setup can honour: `praxion-sidecar link` takes no shadow and no
-    share, so on a project already set up these would change nothing."""
+def _refuse_after_setup(choices: SidecarChoices, root: Path) -> None:
+    """Refuse a change only a first setup can make: `praxion-sidecar link` takes no shadow and
+    no share, so a later run may repeat what the sidecar already holds but not change it."""
     given = [
-        *(f"--shadow {path}" for path in choices.shadows),
-        *(f"--share {path}" for path in choices.shares if path in SHADOWABLE_PATHS),
+        *(f"--shadow {path}" for path in choices.shadows if not _linked_into_mount(root, path)),
+        *(
+            f"--share {path}"
+            for path in choices.shares
+            if path in SHADOWABLE_PATHS and _linked_into_mount(root, path)
+        ),
     ]
     if given:
         raise UsageProblem(
@@ -336,6 +328,12 @@ def _refuse_after_setup(choices: SidecarChoices) -> None:
             why="A sidecar project is linked again on a later run, and linking takes no new "
             "shadows or shares.",
         )
+
+
+def _linked_into_mount(root: Path, relpath: str) -> bool:
+    """Whether `relpath` in the checkout is a link the sidecar made into its mount."""
+    path = root / relpath.rstrip("/")
+    return path.is_symlink() and MOUNT_DIRECTORY in Path(os.readlink(path)).parts
 
 
 def _refuse_unknown_shares(shares: Sequence[str], view: Contract) -> None:
@@ -372,10 +370,15 @@ def sidecar_id_for(root: Path, placement: Placement) -> str | None:
 
 
 def sidecar_options(answers: Answers, choices: SidecarChoices) -> tuple[str, ...]:
-    """The options of `praxion-sidecar init` for this setup: the shadows given and `aac`'s when
-    it is chosen, and the shares among the paths the sidecar itself links."""
+    """The options of `praxion-sidecar init` for this setup: the shadows given and those of each
+    chosen capability, and the shares among the paths the sidecar itself links."""
     shares = frozenset(choices.shares)
-    chosen = _aac_shadows(shares) if Capability.AAC in answers.capabilities else ()
+    by_chosen = {
+        capability: paths
+        for capability, paths in CAPABILITY_SHADOWS.items()
+        if capability in answers.capabilities
+    }
+    chosen = _shadows(by_chosen, shares)
     shadowed = dict.fromkeys((*choices.shadows, *chosen))
     linked = [path for path in choices.shares if path in SHADOWABLE_PATHS]
     return (

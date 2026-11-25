@@ -209,6 +209,7 @@ exit=2
 | `CLAUDE.md` — repo has none | shadow | `--share CLAUDE.md` |
 | `docs/architecture.md` | share (a plain doc; cites ADRs by **id text**, never by `.ai-state/` path — verify on your own project with `grep -c '\.ai-state/' docs/architecture.md`, which should report `0`) | `--shadow docs/architecture.md` |
 | `architecture/`, `fitness/` (AaC tier) | shadow, when the tier is selected | `--share architecture` |
+| `program.md` (ML tier) | shadow, when the tier is selected | `--share program.md` |
 
 Before any write, the confirmation block names the exact split:
 

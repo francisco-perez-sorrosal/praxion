@@ -411,7 +411,8 @@ def test_a_capabilitys_ignore_block_goes_to_this_clones_exclude_file(contract):
 
     checkpoints = rows["ml-checkpoint-gitignore"]
     assert (checkpoints.scope, checkpoints.policy.path) == (Scope.LOCAL, ".git/info/exclude")
-    assert rows["sidecar-exclude-ml"].policy.lines == ("/program.md",)
+    assert rows["sidecar-link-program.md"].policy.path == "program.md"
+    assert "sidecar-exclude-ml" not in rows
 
 
 def test_aac_is_shadowed_into_the_sidecar_and_its_links_kept_out_of_the_index(contract):
@@ -421,7 +422,7 @@ def test_aac_is_shadowed_into_the_sidecar_and_its_links_kept_out_of_the_index(co
 
     links = {rows[f"sidecar-link-{name}"].policy.path for name in ("architecture", "fitness")}
     assert links == {"architecture", "fitness"}
-    assert rows["sidecar-exclude-aac"].policy.lines == ("/architecture", "/fitness")
+    assert "sidecar-exclude-aac" not in rows, "the sidecar's own exclude block keeps the links out"
     assert "fitness/README.md" not in paths_of(view.withheld)
 
 
@@ -440,6 +441,14 @@ def test_the_sidecar_is_set_up_with_the_shadows_aac_needs_and_the_shares_it_link
         "--share",
         "fitness/",
     )
+
+
+def test_ml_is_set_up_with_its_program_file_shadowed_into_the_sidecar():
+    options = sidecar.sidecar_options(
+        answers_with(Capability.ML), sidecar.SidecarChoices("sidecar")
+    )
+
+    assert options == ("--shadow", "program.md")
 
 
 def test_ci_under_sidecar_placement_is_refused_naming_the_local_hook_chain():
@@ -505,8 +514,8 @@ def test_shadowing_the_architecture_guide_keeps_it_in_the_sidecar(tmp_path, scra
 
 @pytest.mark.parametrize(
     "asked",
-    [("--shadow", "docs/architecture.md"), ("--share", "fitness/")],
-    ids=["a shadow", "a share the sidecar links"],
+    [("--shadow", "docs/architecture.md"), ("--share", "CLAUDE.local.md")],
+    ids=["a shadow of a shared path", "a share of a linked path"],
 )
 def test_a_choice_only_a_first_setup_honours_is_refused_once_the_sidecar_is_set_up(
     tmp_path, scratch_home, asked
@@ -518,3 +527,14 @@ def test_a_choice_only_a_first_setup_honours_is_refused_once_the_sidecar_is_set_
 
     assert status == 2, said
     assert f"{asked[0]} {asked[1]} is chosen when a sidecar is first set up" in said
+
+
+def test_repeating_the_first_setup_with_the_same_shadow_is_up_to_date(tmp_path, scratch_home):
+    root = team_repository(tmp_path / "plain", {"README.md": b"# plain\n"})
+    first = ("apply", "--placement", "sidecar", "--shadow", "docs/architecture.md")
+    run(root, scratch_home, *first)
+
+    status, said = run(root, scratch_home, *first)
+
+    assert status == 0, said
+    assert "Up to date" in said, said

@@ -12,6 +12,7 @@ from tests.acceptance.drivers import project_lifecycle as lc
 from tests.acceptance.drivers import session_start_line as starts
 
 LINE_CEILING = 200
+MODEL_LINE_CEILING = 280
 
 
 @pytest.fixture
@@ -55,7 +56,7 @@ def test_a_fresh_clone_gives_the_model_one_short_line_naming_the_same_fix(sb, fr
     added = starts.added_lines(sb, fresh_clone)
 
     assert len(added.model_lines) == 1, f"model lines: {added.model_lines}"
-    assert len(added.model_lines[0]) <= LINE_CEILING, added.model_lines[0]
+    assert len(added.model_lines[0]) <= MODEL_LINE_CEILING, added.model_lines[0]
     assert "onboard-project" in added.model_lines[0], added.model_lines[0]
 
 

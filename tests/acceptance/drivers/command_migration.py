@@ -45,8 +45,17 @@ def workflow(name: str) -> dict:
     return next(w for w in workflows() if w["name"] == name)
 
 
+# Skills the project lifecycle work retires or rewrites: their frozen before-state no longer holds.
+CHANGED_SINCE_FROZEN = ("refresh-claude-blocks", "upgrade-project", "praxion-complete-uninstall")
+
+
 def names(invocation: str | None = None) -> list[str]:
-    return [w["name"] for w in workflows() if invocation in (None, w["invocation"])]
+    """The frozen workflows still pinned to their before-state, optionally of one invocation."""
+    return [
+        w["name"]
+        for w in workflows()
+        if invocation in (None, w["invocation"]) and w["name"] not in CHANGED_SINCE_FROZEN
+    ]
 
 
 def skill_path(name: str) -> Path:

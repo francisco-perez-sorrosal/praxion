@@ -172,6 +172,20 @@ def test_removal_refuses_to_delete_an_unfinished_pipeline_without_a_purge(sb, ma
     assert not (repo / ".ai-work").exists()
 
 
+def test_removal_deletes_a_pipeline_whose_progress_list_is_all_checked(sb, managed):
+    repo, _ = managed
+    lc.write(
+        repo,
+        ".ai-work/feature/WIP.md",
+        "# WIP\n\n## Progress\n\n- [x] Step 1\n- [x] Step 2\n",  # id-citation-discipline:ignore
+    )
+
+    result = lc.remove(sb, repo)
+
+    assert result.exit_code == lc.EXIT_OK, str(result)
+    assert not (repo / ".ai-work").exists()
+
+
 def test_removal_drops_the_project_from_the_registry(sb, managed):
     repo, _ = managed
     assert str(repo.resolve()) in lc.registered_roots(sb), "the setup did not register the project"

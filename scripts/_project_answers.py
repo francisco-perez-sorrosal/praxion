@@ -18,7 +18,7 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import ClassVar, Optional, TypeVar, Union
+from typing import ClassVar, TypeVar
 
 from _exit_contract import EXIT_REFUSED, EXIT_USAGE, ContractError
 from _project_surface import Capability, Mode, Placement
@@ -38,8 +38,8 @@ class AnswerFlags:
     """The answer options exactly as given: `None` or empty when absent. Each `--with` and
     `--without` value may hold several comma-separated ids."""
 
-    mode: Optional[str] = None  # noqa: UP045 -- runtime value, 3.9 floor
-    placement: Optional[str] = None  # noqa: UP045
+    mode: str | None = None
+    placement: str | None = None
     with_capabilities: tuple[str, ...] = ()
     without_capabilities: tuple[str, ...] = ()
 
@@ -73,20 +73,19 @@ class Answers:
             raise ValueError(f"capabilities must be Capability values, got {self.capabilities!r}")
         if Capability.CORE not in self.capabilities:
             raise ValueError("capabilities must include core, which is always on")
-        if (self.mode, self.placement) in ILLEGAL_PAIRS:
-            raise InvalidAnswers(
-                "illegal-combination",
-                f"--mode {self.mode.value} cannot be used with --placement {self.placement.value}.",
-            )
+        _refuse_illegal_pair(self.mode, self.placement)
 
     @classmethod
-    def parse(cls, flags: AnswerFlags, recorded: Union[Answers, NotSetUp]) -> Answers:  # noqa: UP007
+    def parse(cls, flags: AnswerFlags, recorded: Answers | NotSetUp) -> Answers:
         """The answers to act on: `flags` over `recorded`, or over the defaults when the
         project is not set up."""
         asked_mode = _parse_choice("--mode", flags.mode, Mode)
         asked_placement = _parse_choice("--placement", flags.placement, Placement)
         added = _parse_capabilities(flags.with_capabilities)
         removed = _parse_capabilities(flags.without_capabilities)
+        if asked_mode is not None and asked_placement is not None:
+            # A usage error outranks a refusal: the options are wrong before the record is read.
+            _refuse_illegal_pair(asked_mode, asked_placement)
         if isinstance(recorded, NotSetUp):
             mode = asked_mode or DEFAULT_MODE
             placement = asked_placement or DEFAULT_PLACEMENT
@@ -143,6 +142,17 @@ class AnswersRefused(AnswersError):  # noqa: N818 - a refusal to act, as `Refuse
     status: ClassVar[int] = EXIT_REFUSED
 
 
+# --- Legality -----------------------------------------------------------------------------
+
+
+def _refuse_illegal_pair(mode: Mode, placement: Placement) -> None:
+    if (mode, placement) in ILLEGAL_PAIRS:
+        raise InvalidAnswers(
+            "illegal-combination",
+            f"--mode {mode.value} cannot be used with --placement {placement.value}.",
+        )
+
+
 # --- Recorded answers ----------------------------------------------------------------------
 
 # Moving the record between the repository and a sidecar is its own operation, owned by the
@@ -153,20 +163,21 @@ _PLACEMENT_MOVE: Mapping[Placement, str] = {
 }
 
 
-def _keep_or_promote(recorded: Mode, asked: Optional[Mode]) -> Mode:  # noqa: UP045
+def _keep_or_promote(recorded: Mode, asked: Mode | None) -> Mode:
     if asked is None or asked is recorded:
         return recorded
     if recorded is Mode.HACKATHON:
         return asked  # the promotion
     raise AnswersRefused(
         "mode-change",
-        f"this project is set up in {recorded.value} mode; "
-        f"--mode {asked.value} would take its machinery away.",
-        f"praxion-project remove, then praxion-project apply --mode {asked.value}",
+        f"this project is in {recorded.value} mode; "
+        f"--mode {asked.value} would turn it back into a {asked.value} project.",
+        f"keep {recorded.value} mode (omit --mode), or remove Praxion and onboard again in "
+        f"{asked.value} mode: praxion-project remove",
     )
 
 
-def _keep_placement(recorded: Placement, asked: Optional[Placement]) -> Placement:  # noqa: UP045
+def _keep_placement(recorded: Placement, asked: Placement | None) -> Placement:
     if asked is None or asked is recorded:
         return recorded
     raise AnswersRefused(
@@ -183,11 +194,7 @@ def _keep_placement(recorded: Placement, asked: Optional[Placement]) -> Placemen
 _Choice = TypeVar("_Choice", bound=enum.Enum)
 
 
-def _parse_choice(
-    option: str,
-    value: str | None,
-    kind: type[_Choice],  # noqa: UP045
-) -> Optional[_Choice]:  # noqa: UP045
+def _parse_choice(option: str, value: str | None, kind: type[_Choice]) -> _Choice | None:
     if value is None:
         return None
     try:

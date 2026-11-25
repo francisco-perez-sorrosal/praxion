@@ -224,7 +224,33 @@ def test_hackathon_mode_on_a_recorded_full_project_is_refused(placement: Placeme
 
     assert refused.value.code == "mode-change"
     assert refused.value.status == EXIT_REFUSED
-    assert refused.value.fixes
+    assert refused.value.cause == (
+        "this project is in full mode; --mode hackathon would turn it back into a hackathon project."
+    )
+    assert refused.value.fixes == (
+        "keep full mode (omit --mode), or remove Praxion and onboard again in hackathon mode: "
+        "praxion-project remove",
+    )
+
+
+@pytest.mark.parametrize(
+    ("recorded_mode", "recorded_placement"),
+    [
+        (Mode.FULL, Placement.IN_REPO),
+        (Mode.FULL, Placement.SIDECAR),
+        (Mode.HACKATHON, Placement.IN_REPO),
+    ],
+)
+def test_an_illegal_pair_of_flags_is_a_usage_error_on_a_recorded_project_too(
+    recorded_mode: Mode, recorded_placement: Placement
+) -> None:
+    flags = answers.AnswerFlags(mode="hackathon", placement="sidecar")
+
+    with pytest.raises(answers.InvalidAnswers) as refused:
+        answers.Answers.parse(flags, _recorded(recorded_mode, recorded_placement))
+
+    assert refused.value.code == "illegal-combination"
+    assert refused.value.status == EXIT_USAGE
 
 
 @pytest.mark.parametrize(

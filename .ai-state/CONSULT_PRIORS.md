@@ -149,6 +149,13 @@ the first.
 | 2026-10-17T05:10:40Z | lean-spawn-continuation | statistician | architecture | CH-04 | novel |  | 60debb088e26c7433d73ce5fc3be7ecd78c2007c | 4 |
 | 2026-10-17T05:10:40Z | lean-spawn-continuation | statistician | architecture | CH-05 | matched | P-02 | 60debb088e26c7433d73ce5fc3be7ecd78c2007c | 4 |
 | 2026-10-17T05:10:40Z | lean-spawn-continuation | statistician | architecture | CH-06 | novel |  | 60debb088e26c7433d73ce5fc3be7ecd78c2007c | 4 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-01 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-02 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-03 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-04 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-05 | matched | P-11 | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-06 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-07 | matched | P-01 | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
 
 ## Column Definitions
 

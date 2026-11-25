@@ -75,6 +75,11 @@ MIGRATION_REFERENCES: dict[str, str] = {
         "pre-rename plugin-cache key too, for the same reason as the Block D "
         "template above (td-145)"
     ),
+    "scripts/test_praxion_precommit_hook.py": (
+        "fixture input proving the shipped commit gate still finds a plugin "
+        "registered under the pre-rename key, for the same reason as the "
+        "commit-gate template above (td-145)"
+    ),
     "scripts/test_upgrade_project_pins.py": (
         "fixture input driving the two reconciliation behaviors above: a "
         "workflow file still naming the retired agent prefix, and a merge "

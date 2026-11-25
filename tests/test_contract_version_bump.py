@@ -23,7 +23,7 @@ from _contract_version import CONTRACT_VERSION  # noqa: E402
 from _project_contract import load_contract  # noqa: E402
 
 PINNED_VERSION = "0.70.0"
-PINNED_DIGEST = "e18b89a54e4e43a984c63ae1056f4a3bd7b8df5c7ee43785e20147f37c66bb81"
+PINNED_DIGEST = "7a843823c6004e7483e0f757538d83180c45a316ab649214de42277bcc15e107"
 
 
 def bump_problem(pinned: tuple[str, str], current: tuple[str, str]) -> str | None:

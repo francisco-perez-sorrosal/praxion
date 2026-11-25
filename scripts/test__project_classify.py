@@ -381,10 +381,6 @@ def test_a_hook_slot_is_judged_by_its_markers(slot, expected):
     assert state_of(SHIM, slot=slot, render=Render(CURRENT, past=frozenset({OLDER}))) == expected
 
 
-def test_a_hook_slot_filled_in_per_project_is_judged_by_presence():
-    assert state_of(SHIM, slot=hook(EDITED), render=PresenceOnly()) == Ok()
-
-
 @pytest.mark.parametrize(
     ("slot", "expected"),
     [
@@ -405,9 +401,8 @@ def test_a_capability_block_is_judged_by_its_marker_in_the_composed_hook(slot, e
         (None, Render("current"), Absent()),
         ("current", Render("current"), Ok()),
         ("python3 /cache/praxion/0.68.0/scripts/driver.py", Render("current"), Stale()),
-        ("anything", PresenceOnly(), Ok()),
     ],
-    ids=["unset", "current", "an-old-pinned-path", "presence-only"],
+    ids=["unset", "current", "an-old-pinned-path"],
 )
 def test_a_git_setting_is_judged_by_its_value_in_this_clone(value, render, expected):
     assert state_of(DRIVER, reading=ConfigValue(value), render=render) == expected
@@ -476,6 +471,16 @@ def test_a_row_judged_against_a_render_needs_one(spec):
 
     with pytest.raises(ValueError, match=f"no render was given for surface {spec.id}"):
         classify(snapshot_of(surfaces, slots), CORE_IN_REPO, contract_of(spec), {})
+
+
+@pytest.mark.parametrize(
+    ("spec", "reading", "slot"),
+    [(SHIM, None, hook()), (DRIVER, ConfigValue("anything"), None)],
+    ids=["hook-slot", "git-setting"],
+)
+def test_a_hook_or_git_setting_row_is_never_judged_by_presence(spec, reading, slot):
+    with pytest.raises(ValueError, match=f"surface {spec.id} is judged against a render"):
+        state_of(spec, reading=reading, slot=slot, render=PresenceOnly())
 
 
 class _UnknownPolicy:

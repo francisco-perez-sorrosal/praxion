@@ -9,8 +9,9 @@ each one by its policy, from nothing but its arguments:
   user never touched Praxion's old version; `L != B` with `B == R` is modified and kept, since
   Praxion has nothing new to offer over the user's text; `L != B != R` is modified and pending.
   The decision is derived here every time, never stored. With no baseline a match to a past
-  render is stale, and any other text is the user's when a Praxion record claims the project and
-  foreign when none does;
+  render is stale. Any other text is the user's, modified and pending, when a legacy or newer
+  stamp says Praxion set the project up without recording baselines; it is foreign under a
+  current stamp, which records a baseline for everything Praxion writes, and under no stamp;
 - a seeded record file is judged by its presence only: once it exists it is the project's;
 - lines and JSON entries are judged by set inclusion: every required element present and no
   retired one left; an element Praxion never shipped is ignored, so these never read as edited;
@@ -159,11 +160,11 @@ def _classify_row(
             spec, snapshot.surfaces[spec.id], evidence, _render(renders, spec)
         )
     if isinstance(policy, HookSlot):
-        return _hook_slot(snapshot.hooks.slots[policy.name], _render(renders, spec))
+        return _hook_slot(snapshot.hooks.slots[policy.name], _full_render(renders, spec))
     if isinstance(policy, HookBlock):
         return _hook_block(snapshot.hooks.slots[policy.slot], policy.capability_block)
     if isinstance(policy, GitConfig):
-        return _git_setting(snapshot.surfaces[spec.id], _render(renders, spec))
+        return _git_setting(snapshot.surfaces[spec.id], _full_render(renders, spec))
     if isinstance(policy, Link):
         return _link(snapshot.surfaces[spec.id], policy.target)
     if isinstance(policy, (External, Remote)):
@@ -176,6 +177,14 @@ def _render(renders: Mapping[str, Expected], spec: SurfaceSpec) -> Expected:
         return renders[spec.id]
     except KeyError:
         raise ValueError(f"no render was given for surface {spec.id}") from None
+
+
+def _full_render(renders: Mapping[str, Expected], spec: SurfaceSpec) -> Render:
+    # A hook or a git setting holds no per-project value, so it is always judged against bytes.
+    expected = _render(renders, spec)
+    if isinstance(expected, PresenceOnly):
+        raise ValueError(f"surface {spec.id} is judged against a render, not by presence")
+    return expected
 
 
 # --- The baseline rule: files, blocks and declared regions -------------------------------------
@@ -228,12 +237,12 @@ def _by_inclusion(
 # --- Markers in this clone: hooks, git settings and links --------------------------------------
 
 
-def _hook_slot(slot: HookSlotReading, expected: Expected) -> SurfaceState:
+def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
     if slot.kind is SlotKind.ABSENT:
         return Absent()
     if slot.kind is SlotKind.OTHER:
         return Foreign(UNUSABLE_SLOT)
-    if isinstance(expected, PresenceOnly) or slot.digest == expected.current:
+    if slot.digest == expected.current:
         return Ok()
     return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK)
 
@@ -254,12 +263,12 @@ def _hook_block(slot: HookSlotReading, block: str) -> SurfaceState:
     return Ok() if block in slot.blocks else Absent()
 
 
-def _git_setting(reading: Reading, expected: Expected) -> SurfaceState:
+def _git_setting(reading: Reading, expected: Render) -> SurfaceState:
     if not isinstance(reading, ConfigValue):
         return _without_content(reading)
     if reading.value is None:
         return Absent()
-    if isinstance(expected, PresenceOnly) or reading.value == expected.current:
+    if reading.value == expected.current:
         return Ok()
     # The keys Praxion sets name a driver only Praxion defines, so another value is one an
     # earlier release wrote: until the shim, each pinned a versioned plugin path.

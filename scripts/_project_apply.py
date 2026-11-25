@@ -345,15 +345,21 @@ def _without_block(current: str, heading: str) -> str:
 
 
 def _without_lines(current: str, policy: EnsureLines) -> str:
-    owned = {line.strip() for line in policy.lines}
-    kept = [line for line in current.splitlines(keepends=True) if line.strip() not in owned]
+    # Only the `# block_id` block is Praxion's: `_ensure_lines` counts a line the user already had
+    # elsewhere as present and never writes it, so that copy stays.
+    lines = current.splitlines(keepends=True)
     heading = f"# {policy.block_id}"
-    at = next((index for index, line in enumerate(kept) if line.strip() == heading), None)
-    if at is None or (at + 1 < len(kept) and kept[at + 1].strip()):
-        return "".join(kept)
+    end = _comment_block_end(lines, heading)
+    if end is None:
+        return current
+    at = next(index for index, line in enumerate(lines) if line.strip() == heading)
+    owned = {line.strip() for line in policy.lines}
+    block = [line for line in lines[at + 1 : end] if line.strip() not in owned]
+    if block:
+        return "".join([*lines[: at + 1], *block, *lines[end:]])
     # The heading heads nothing now: it goes, with the blank line that set its block off.
-    start = at - 1 if at > 0 and not kept[at - 1].strip() else at
-    return "".join([*kept[:start], *kept[at + 1 :]])
+    start = at - 1 if at > 0 and not lines[at - 1].strip() else at
+    return "".join([*lines[:start], *lines[end:]])
 
 
 def _without_entries(current: str, policy: JsonEntries, raw: bytes) -> bytes:

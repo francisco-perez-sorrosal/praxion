@@ -9,8 +9,15 @@ plan removes each one still holding what Praxion wrote.
 The rows are the mode's switch (`PRAXION_HACKATHON_MODE` set to `"1"` in the settings), the rules
 preset that turns off the conventions a hackathon does without, and the launcher with the two
 files it hands `claude` (the system-prompt directive and the session settings). The launcher and
-its two files are copied from the templates the mode has always shipped, under
-`claude/aac-templates/`, so a project set up earlier holds the same bytes.
+its two files are copied from the templates the mode has shipped since it began, under
+`claude/aac-templates/`.
+
+Those templates changed since the mode's first release (the rules preset, the session settings,
+the launcher's fenced maintainer header), and the contract history records no past bytes for these
+rows, so a copy an earlier release wrote reads as the project's edit, not as stale: upgrade keeps
+it and a promotion leaves it behind. Recording them needs `build_contract_history.py` to read
+`CreateIfAbsent` rows and `_project_renders.py` to hand their past to the render (TODO, owned by
+the contract history).
 
 Surfaces of the mode that this module declares no row for:
 

@@ -11,9 +11,9 @@ A row the recorded answers select and the new ones do not is withdrawn: the mach
 mode a promotion leaves, of a capability dropped with `--without`, and an opt-out whose
 capability is chosen again. Judged under the recorded answers, a withdrawn row still holding what
 Praxion wrote (`ok` or `stale`) is removed and one the user changed is kept; the stamp forgets
-the baseline of each. Only committed machinery in a file Praxion can take its part
-out of is withdrawn: a record is the project's, and this clone's machinery is composed from the
-new answers alone.
+the baseline of each. Only committed machinery in a file Praxion can take its part out of is
+withdrawn: a record is the project's, and this clone's machinery is composed from the new
+answers alone.
 
 A `Plan` is sorted by (order, surface id), the order coming from one sequence, `APPLY_ORDER`:
 the record skeleton first, then the ignore lines, the attributes, the settings, the instruction

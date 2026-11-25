@@ -4,9 +4,9 @@
 the options a person gave and what the project already recorded. A recorded answer wins over
 silence, a given one overrides it within two limits: placement is chosen once, at the first
 setup, and mode moves only from hackathon to full (the promotion), never back. A promotion adds
-to the recorded capabilities those a first full setup would preselect from the project's signals. A project never
-set up has no recorded answers; its capabilities come from `default_capabilities`, the one
-derivation the onboarding skill preselects from as well.
+to the recorded capabilities those a first full setup would preselect from the project's
+signals. A project never set up has no recorded answers; its capabilities come from
+`default_capabilities`, the one derivation the onboarding skill preselects from as well.
 
 `--profile` names the capability set `--with` and `--without` then adjust (`CapabilityPreset`):
 `minimal` is core alone, `all` is every capability the mode offers, and `standard` is what the

@@ -577,6 +577,14 @@ def test_removed_lines_take_their_heading_once_it_heads_nothing(tmp_path):
     assert read(tmp_path, ".gitignore") == "build/\n"
 
 
+def test_removed_lines_leave_the_users_own_copy_outside_their_block(tmp_path):
+    put(tmp_path, ".gitignore", ".env\n\n# AI assistants\n.ai-work/\n.env\nmine/\n")
+
+    apply(tmp_path, [IGNORE], [act(IGNORE, ActionVerb.REMOVE)])
+
+    assert read(tmp_path, ".gitignore") == ".env\n\n# AI assistants\nmine/\n"
+
+
 def test_removed_entries_leave_the_users_keys_and_take_an_emptied_array(tmp_path):
     put(tmp_path, ".claude/settings.json", '{"permissions": {"allow": ["Edit(x)"]}, "a": 1}\n')
 

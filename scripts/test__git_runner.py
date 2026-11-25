@@ -60,7 +60,12 @@ ELAPSED_CEILING = 10.0
 
 
 def _load_module() -> Any:
-    """Load `_git_runner.py` without requiring it on sys.path."""
+    """Load `_git_runner.py` without requiring it on sys.path, reusing the copy already
+    imported: a second copy would hand modules imported before it a different
+    `GitUnavailableError` class, so their `except` clauses would miss the new one."""
+    loaded = sys.modules.get("_git_runner")
+    if loaded is not None:
+        return loaded
     spec = importlib.util.spec_from_file_location("_git_runner", _MODULE_PATH)
     assert spec is not None
     assert spec.loader is not None

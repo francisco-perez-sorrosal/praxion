@@ -39,6 +39,8 @@ EARLIER_FINALIZE_HOOKS = ("post-merge", "post-commit", "post-checkout")
 LIVE_VERSION = "0.9.0"
 EARLIER_VERSION = "0.8.0"
 BACKUP_SUFFIX = ".pre-praxion"
+# The run-time shim the hooks call lives beside them but is no hook slot: git never runs it.
+RUNTIME_SHIM = "praxion-run"
 
 
 def _env(sandbox: Path) -> dict[str, str]:
@@ -126,11 +128,11 @@ def slot_shape(hooks_dir: Path, name: str) -> tuple:
 
 
 def installed_hook_names(hooks_dir: Path) -> set[str]:
-    """The hook slots a directory fills (samples and backups excluded)."""
+    """The hook slots a directory fills (samples, backups and the run-time shim excluded)."""
     return {
         entry.name
         for entry in hooks_dir.iterdir()
-        if not entry.name.endswith((".sample", BACKUP_SUFFIX))
+        if not entry.name.endswith((".sample", BACKUP_SUFFIX)) and entry.name != RUNTIME_SHIM
     }
 
 

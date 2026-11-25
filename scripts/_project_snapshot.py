@@ -39,6 +39,8 @@ from typing import NoReturn, Union
 
 from _exit_contract import EnvironmentProblem
 from _git_runner import GitUnavailableError, run_git
+from _hook_composition import COMPOSED_SLOT, chain_call_marker, is_chaining_wrapper
+from _hook_files import GATE_FILENAME
 from _project_answers import DetectedSignals
 from _project_contract import Contract
 from _project_stamp import (
@@ -178,16 +180,26 @@ class SlotKind(enum.Enum):
     OTHER = "other"  # a directory, or a link that leads nowhere
 
 
+class WrapperChain(enum.Enum):
+    """Whether a Praxion chaining wrapper still runs Praxion's own step, in the form the writer
+    composes now. The delegate it also runs is the user's, and never the reason it is behind."""
+
+    INTACT = "intact"
+    BEHIND = "behind"  # an earlier release's chain call, or one that is gone or leads nowhere
+
+
 @dataclass(frozen=True)
 class HookSlotReading:
-    """What one hook slot holds. `digest`, `blocks` and `symlink_target` describe a file; a
-    slot Praxion installed before the shim was a link to the finalize dispatcher."""
+    """What one hook slot holds. `digest`, `blocks`, `symlink_target` and `wrapper` describe a
+    file; a slot Praxion installed before the shim was a link to the finalize dispatcher, and
+    `wrapper` is set only for a file that carries the chaining wrapper's marker."""
 
     kind: SlotKind
     digest: str | None = None
     blocks: frozenset[str] = frozenset()
     symlink_target: str | None = None
     pre_praxion_sibling: bool = False
+    wrapper: WrapperChain | None = None
 
     def __post_init__(self) -> None:
         is_file = self.kind is SlotKind.FILE
@@ -195,6 +207,8 @@ class HookSlotReading:
             raise ValueError("a hook slot has a digest exactly when it holds a file")
         if self.blocks and not is_file:
             raise ValueError("only a file can carry marked blocks")
+        if self.wrapper is not None and not is_file:
+            raise ValueError("only a file can be a chaining wrapper")
 
 
 @dataclass(frozen=True)
@@ -475,6 +489,19 @@ def marked_blocks(text: str) -> frozenset[str]:
     return frozenset(match.group("name") for match in _HOOK_BLOCK.finditer(text))
 
 
+def read_wrapper(text: str, hook_name: str, *, gate_file_present: bool) -> WrapperChain | None:
+    """`None` for a hook that is not Praxion's chaining wrapper. For one that is, whether its
+    chain call still runs Praxion's step: the commit gate runs the gate file written beside the
+    wrapper, so that file must be there; a finalize hook sources the plugin's dispatcher."""
+    if not is_chaining_wrapper(text):
+        return None
+    if hook_name == COMPOSED_SLOT:
+        intact = GATE_FILENAME in text and gate_file_present
+    else:
+        intact = chain_call_marker(hook_name) in text
+    return WrapperChain.INTACT if intact else WrapperChain.BEHIND
+
+
 def parse_porcelain_z(output: str) -> frozenset[str]:
     """The paths in `git status --porcelain=v1 -z` output: for a rename or a copy both the new
     path and the one it came from, which follows as its own record."""
@@ -528,12 +555,14 @@ def _read_hook_slot(directory: Path, name: str) -> HookSlotReading:
         return HookSlotReading(SlotKind.ABSENT, pre_praxion_sibling=sibling)
     if not isinstance(data, bytes):
         return HookSlotReading(SlotKind.OTHER, pre_praxion_sibling=sibling)
+    text = data.decode("utf-8", errors="replace")
     return HookSlotReading(
         SlotKind.FILE,
         digest=bytes_digest(data),
-        blocks=marked_blocks(data.decode("utf-8", errors="replace")),
+        blocks=marked_blocks(text),
         symlink_target=os.readlink(slot) if slot.is_symlink() else None,
         pre_praxion_sibling=sibling,
+        wrapper=read_wrapper(text, name, gate_file_present=(directory / GATE_FILENAME).is_file()),
     )
 
 

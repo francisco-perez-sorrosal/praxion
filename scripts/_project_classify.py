@@ -48,6 +48,7 @@ from _project_snapshot import (
     RegionAbsent,
     SlotKind,
     Unreadable,
+    WrapperChain,
 )
 from _project_stamp import Ahead, LegacyStamp, Profile, Stamp, StampReading
 from _project_surface import (
@@ -244,6 +245,10 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
         return Foreign(UNUSABLE_SLOT)
     if slot.digest == expected.current:
         return Ok()
+    if slot.wrapper is not None:
+        # The chaining wrapper is Praxion's file whatever hook it chains to, so the user's hook
+        # beside it never makes the slot foreign; the writer refreshes a wrapper that is behind.
+        return Ok() if slot.wrapper is WrapperChain.INTACT else Stale()
     return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK)
 
 

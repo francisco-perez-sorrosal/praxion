@@ -168,3 +168,33 @@ def test_a_blank_base_is_refused() -> None:
 def test_only_the_pre_commit_slot_is_composed(slot: str) -> None:
     with pytest.raises(ValueError, match="^only the pre-commit slot is composed"):
         composition.compose(slot, BASE, {"arch": ARCH_BLOCK})
+
+
+@pytest.mark.parametrize("hook_name", ["pre-commit", *FINALIZE_HOOKS])
+def test_a_composed_wrapper_is_recognised_as_one(hook_name: str) -> None:
+    template = f"#!/usr/bin/env bash\n{composition.WRAPPER_MARKER}\n{TEMPLATE}"
+
+    assert composition.is_chaining_wrapper(_compose_from(template, hook_name))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "#!/bin/sh\nnpx lint-staged\n",
+        "#!/bin/sh\n" + "\n" * composition.MARKER_SCAN_LINES + f"{composition.WRAPPER_MARKER}\n",
+    ],
+    ids=["empty", "a-users-hook", "marker-past-the-head"],
+)
+def test_text_without_the_marker_in_its_head_is_not_a_wrapper(text: str) -> None:
+    assert not composition.is_chaining_wrapper(text)
+
+
+def _compose_from(template: str, hook_name: str) -> str:
+    return composition.compose_wrapper(
+        template,
+        hook_name=hook_name,
+        delegate_raw=".husky/_",
+        delegate_mode="dir",
+        plugin_root=PLUGIN_ROOT,
+    )

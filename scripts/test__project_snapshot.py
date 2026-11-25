@@ -143,6 +143,60 @@ def test_a_clean_tree_has_no_changed_paths():
     assert snapshot.parse_porcelain_z("") == frozenset()
 
 
+GATE = "praxion-pre-commit-gate"
+MARKED = "#!/usr/bin/env bash\n# praxion-hook-wrapper v1\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "name", "gate_present", "expected"),
+    [
+        ("#!/bin/sh\nnpx lint-staged\n", "pre-commit", True, None),
+        (
+            MARKED + f'bash "$(dirname "$0")/{GATE}"\n',
+            "pre-commit",
+            True,
+            snapshot.WrapperChain.INTACT,
+        ),
+        (
+            MARKED + f'bash "$(dirname "$0")/{GATE}"\n',
+            "pre-commit",
+            False,
+            snapshot.WrapperChain.BEHIND,
+        ),
+        (
+            MARKED + 'bash "/p/scripts/assets/praxion-precommit-hook.sh.tmpl"\n',
+            "pre-commit",
+            True,
+            snapshot.WrapperChain.BEHIND,
+        ),
+        (MARKED + "echo nothing\n", "pre-commit", True, snapshot.WrapperChain.BEHIND),
+        (
+            MARKED + '( . "/p/scripts/git-finalize-hook.sh" "$@" )\n',
+            "post-merge",
+            False,
+            snapshot.WrapperChain.INTACT,
+        ),
+        (MARKED + "echo nothing\n", "post-merge", False, snapshot.WrapperChain.BEHIND),
+    ],
+    ids=[
+        "a-users-hook",
+        "commit-gate-beside-its-gate-file",
+        "commit-gate-with-its-gate-file-gone",
+        "commit-gate-before-the-composed-gate",
+        "commit-gate-without-a-chain-call",
+        "finalize-hook-sourcing-the-dispatcher",
+        "finalize-hook-without-a-chain-call",
+    ],
+)
+def test_a_wrapper_is_read_by_the_chain_call_it_still_makes(text, name, gate_present, expected):
+    assert snapshot.read_wrapper(text, name, gate_file_present=gate_present) == expected
+
+
+def test_only_a_file_can_be_a_wrapper():
+    with pytest.raises(ValueError, match="^only a file can be a chaining wrapper$"):
+        snapshot.HookSlotReading(snapshot.SlotKind.OTHER, wrapper=snapshot.WrapperChain.INTACT)
+
+
 def test_a_hook_slot_has_a_digest_exactly_when_it_holds_a_file():
     message = "^a hook slot has a digest exactly when it holds a file$"
     with pytest.raises(ValueError, match=message):

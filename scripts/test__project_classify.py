@@ -34,6 +34,7 @@ from _project_snapshot import (
     RegionAbsent,
     SlotKind,
     Unreadable,
+    WrapperChain,
     declared_region,
     present_lines,
     text_digest,
@@ -365,6 +366,9 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
         (hook(blocks=frozenset({"core"})), Stale()),
         (hook(symlink_target="/usr/local/bin/lefthook"), Foreign(FOREIGN_HOOK)),
         (hook(pre_praxion_sibling=True), Foreign(FOREIGN_HOOK)),
+        (hook(wrapper=WrapperChain.INTACT), Ok()),
+        (hook(wrapper=WrapperChain.BEHIND), Stale()),
+        (hook(wrapper=WrapperChain.INTACT, pre_praxion_sibling=True), Ok()),
     ],
     ids=[
         "absent",
@@ -375,6 +379,9 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
         "a-composed-hook-with-other-blocks",
         "a-hook-manager-link",
         "a-users-hook",
+        "a-wrapper-whose-chain-call-runs-praxions-step",
+        "a-wrapper-behind-the-writer",
+        "a-wrapper-over-the-preserved-hook",
     ],
 )
 def test_a_hook_slot_is_judged_by_its_markers(slot, expected):

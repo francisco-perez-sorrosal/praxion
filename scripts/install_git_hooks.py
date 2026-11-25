@@ -70,6 +70,8 @@ from _git_runner import git_output, run_git  # noqa: E402
 from _hook_composition import (  # noqa: E402
     COMPOSED_SLOT,
     FINALIZE_DISPATCHER,
+    MARKER_SCAN_LINES,
+    WRAPPER_MARKER,
     chain_call_marker,
 )
 from _hook_files import (  # noqa: E402
@@ -85,11 +87,6 @@ from _hook_files import (  # noqa: E402
 )
 from _repo_root import resolve_repo_root  # noqa: E402
 
-WRAPPER_MARKER = "# praxion-hook-wrapper v1"
-# The marker is scanned within the first few lines rather than required as
-# the literal first byte: line 1 must stay `#!/usr/bin/env bash` so the file
-# is directly executable by git without an interpreter wrapper.
-MARKER_SCAN_LINES = 5
 WRAPPER_DIRNAME = "praxion-hooks"
 DELEGATE_RECORD_FILENAME = ".praxion-delegate"
 # The finalize hook names, declared once. The dispatcher's case arms

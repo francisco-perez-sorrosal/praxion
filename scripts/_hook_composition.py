@@ -22,6 +22,11 @@ FINALIZE_DISPATCHER = "git-finalize-hook.sh"
 PRECOMMIT_HOOK_NAME = "pre-commit"
 PRECOMMIT_STEP_TEMPLATE = "praxion-precommit-hook.sh.tmpl"
 
+WRAPPER_MARKER = "# praxion-hook-wrapper v1"
+# The marker is scanned within the first few lines rather than required as the literal first
+# byte: line 1 must stay `#!/usr/bin/env bash` so git can execute the file directly.
+MARKER_SCAN_LINES = 5
+
 # The two exit-code policies are two distinct, statically-chosen bash
 # snippets substituted at render time -- never a runtime `if $HOOK_CLASS`
 # branch. A future edit to one class's handling cannot silently touch the
@@ -129,3 +134,8 @@ def chain_call_marker(hook_name: str) -> str:
     reports on.
     """
     return PRECOMMIT_STEP_TEMPLATE if hook_name == PRECOMMIT_HOOK_NAME else FINALIZE_DISPATCHER
+
+
+def is_chaining_wrapper(text: str) -> bool:
+    """True iff `text` is a wrapper this module composed: it carries `WRAPPER_MARKER` in its head."""
+    return any(WRAPPER_MARKER in line for line in text.splitlines()[:MARKER_SCAN_LINES])

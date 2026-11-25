@@ -1,0 +1,258 @@
+"""The plan half of what `praxion-project` prints: the `plan` view, which `--dry-run` prints byte
+for byte, and its single JSON object.
+
+Like `_project_render`, it reads nothing: a `PlanReport` carries every value a view needs, and
+the view derives its exit status from the rows alone.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from _exit_contract import EXIT_ACTIONABLE, EXIT_OK
+from _project_answers import Answers
+from _project_plan import ActionVerb
+from _project_render import (
+    BOLD,
+    DEFAULT_TOOL,
+    GAP,
+    INDENT,
+    SEPARATOR,
+    ProjectInfo,
+    Style,
+    SurfaceRow,
+    ToolInfo,
+    absolute,
+    envelope,
+    fit_detail,
+    join_blocks,
+    paint,
+    path_column,
+    plural,
+    project_block,
+)
+from _project_surface import Capability, Scope
+
+
+@dataclass(frozen=True)
+class PlanRow:
+    surface: SurfaceRow
+    verb: ActionVerb
+
+
+@dataclass(frozen=True)
+class PlanReport:
+    """What a run would do. `verb` is the command the person typed (`plan`, or `apply` with
+    `--dry-run`), `run_next` the command that would carry the plan out. `recorded` is the
+    stamp's contract, `None` without one; `new_setup` marks a project Praxion never touched.
+    `ok_count` counts the surfaces already current. `digest` is `Plan.digest`."""
+
+    project: ProjectInfo
+    answers: Answers
+    recorded: str | None
+    current: str
+    rows: tuple[PlanRow, ...]
+    ok_count: int
+    digest: str
+    verb: str = "plan"
+    run_next: str = "apply"
+    new_setup: bool = False
+    added: tuple[Capability, ...] = ()
+    removed: tuple[Capability, ...] = ()
+    dry_run: bool = True
+    tool: str = DEFAULT_TOOL
+
+    def rows_of(self, verb: ActionVerb) -> tuple[PlanRow, ...]:
+        return tuple(row for row in self.rows if row.verb is verb)
+
+    @property
+    def acting(self) -> tuple[PlanRow, ...]:
+        return tuple(row for row in self.rows if row.verb not in _NOT_A_CHANGE)
+
+    @property
+    def decisions(self) -> tuple[PlanRow, ...]:
+        return self.rows_of(ActionVerb.KEEP)
+
+    @property
+    def exit_status(self) -> int:
+        return EXIT_ACTIONABLE if self.acting else EXIT_OK
+
+
+# Rows a plan lists without writing for them: the user's choices and what is left alone.
+_NOT_A_CHANGE = frozenset({ActionVerb.KEEP, ActionVerb.UNTOUCHED, ActionVerb.EXTERNAL})
+
+# A group longer than this prints one line per capability, unless `--verbose` expands it.
+COLLAPSE_ABOVE = 12
+
+# The fixed group order and each group's label and count phrase (None: not counted as a change).
+_PLAN_GROUPS: tuple[tuple[ActionVerb, str, str | None], ...] = (
+    (ActionVerb.ADD, "Add", "to add"),
+    (ActionVerb.UPDATE, "Update", "to update"),
+    (ActionVerb.CHAIN, "Chain with yours", "to chain"),
+    (ActionVerb.TAKE, "Replace yours (--take)", "to replace"),
+    (ActionVerb.UNARCHIVE, "Bring back from git history", "to bring back"),
+    (ActionVerb.REMOVE, "Remove", "to remove"),
+    (ActionVerb.RESTORE, "Restore yours", "to restore"),
+    (ActionVerb.ARCHIVE, "Archive to git history", "to archive"),
+    (ActionVerb.PURGE, "Delete for good", "to delete"),
+    (ActionVerb.KEEP, "You changed it — kept", None),
+    (ActionVerb.UNTOUCHED, "Not Praxion's — untouched", None),
+    (ActionVerb.EXTERNAL, "Yours to do — outside this repo", None),
+)
+
+
+def render_plan(report: PlanReport, style: Style = Style()) -> str:  # noqa: B008 -- frozen
+    """The `plan` view, which `--dry-run` prints byte for byte."""
+    blocks: list[list[str]] = [[_plan_header(report)], _plan_groups(report, style)]
+    blocks.append(_plan_trailer(report))
+    return join_blocks(blocks)
+
+
+def _plan_header(report: PlanReport) -> str:
+    answers = report.answers
+    lead = f"{answers.mode.value}{SEPARATOR}{answers.placement.value}"
+    if report.new_setup:
+        lead = f"new setup: {lead}"
+    if report.recorded is None:
+        contract = f"contract {'' if report.new_setup else 'not recorded → '}{report.current}"
+    elif report.recorded == report.current:
+        contract = f"contract {report.current}"
+    else:
+        contract = f"contract {report.recorded} → {report.current}"
+    header = f"{report.project.name} — {lead}{SEPARATOR}{contract}"
+    changes = [f"+{c.value}" for c in report.added] + [f"-{c.value}" for c in report.removed]
+    return f"{header}{SEPARATOR}capabilities {' '.join(changes)}" if changes else header
+
+
+def _plan_groups(report: PlanReport, style: Style) -> list[str]:
+    width = path_column(row.surface.shown for row in report.rows)
+    lines: list[str] = []
+    for verb, label, _ in _PLAN_GROUPS:
+        group = report.rows_of(verb)
+        if not group:
+            continue
+        lines.append(paint(f"{label} ({len(group)})", BOLD, style))
+        if len(group) > COLLAPSE_ABOVE and not style.verbose:
+            lines.extend(_collapsed(group))
+            continue
+        for row in group:
+            shown = row.surface.shown
+            lead = len(INDENT) + max(len(shown), width) + len(GAP)
+            detail = fit_detail(lead, _plan_detail(row, report), style)
+            lines.append(f"{INDENT}{shown:<{width}}{GAP}{detail}".rstrip())
+    if report.ok_count:
+        lines.append(f"Up to date: {plural(report.ok_count, 'surface')}.")
+    return lines
+
+
+def _collapsed(group: Sequence[PlanRow]) -> list[str]:
+    """One line per capability, in the capability order, in place of a group too long to read."""
+    by_capability = {
+        capability: [row for row in group if row.surface.capability is capability]
+        for capability in Capability
+    }
+    named = {capability: rows for capability, rows in by_capability.items() if rows}
+    width = max(len(capability.value) for capability in named)
+    return [
+        f"{INDENT}{capability.value:<{width}}{GAP}{_summary(rows)}"
+        for capability, rows in named.items()
+    ]
+
+
+def _summary(rows: Sequence[PlanRow]) -> str:
+    """What a capability's rows come to: files counted by their top directory, a shared file's
+    several parts counted together, a lone row by its own name, and this clone's pieces last."""
+    local = [row for row in rows if row.surface.scope is Scope.LOCAL]
+    by_place: dict[str, list[PlanRow]] = {}
+    for row in rows:
+        if row.surface.scope is not Scope.LOCAL:
+            by_place.setdefault(row.surface.path.split("/")[0], []).append(row)
+    parts = [_place_summary(place, group) for place, group in by_place.items()]
+    if local:
+        parts.append(plural(len(local), "local piece"))
+    return ", ".join(parts)
+
+
+def _place_summary(place: str, group: Sequence[PlanRow]) -> str:
+    if len(group) == 1:
+        return group[0].surface.shown
+    if all("/" in row.surface.path for row in group):
+        return f"{len(group)} files under {place}/"
+    return f"{len(group)} parts of {place}"
+
+
+_PLAN_DETAILS: Mapping[ActionVerb, str] = {
+    ActionVerb.ADD: "not there yet",
+    ActionVerb.UPDATE: "replaced with the {current} text",
+    ActionVerb.CHAIN: "your hook keeps running first; restored by remove",
+    ActionVerb.TAKE: "yours is replaced with the {current} text",
+    ActionVerb.KEEP: "Praxion's changed too — see: {tool} plan --diff {path}",
+    ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
+}
+
+
+def _plan_detail(row: PlanRow, report: PlanReport) -> str:
+    template = _PLAN_DETAILS.get(row.verb, "")
+    detail = template.format(current=report.current, tool=report.tool, path=row.surface.path)
+    if row.surface.scope is Scope.LOCAL:
+        return f"{detail}{SEPARATOR}local" if detail else "local"
+    return detail
+
+
+def _plan_trailer(report: PlanReport) -> list[str]:
+    run = f"{report.tool} {report.run_next}"
+    if report.acting:
+        counts = SEPARATOR.join(
+            f"{len(report.rows_of(verb))} {phrase}"
+            for verb, _, phrase in _PLAN_GROUPS
+            if phrase and report.rows_of(verb)
+        )
+        return [f"{counts}{SEPARATOR}nothing is committed or staged.", f"Run: {run}"]
+    if report.decisions:
+        count = plural(len(report.decisions), "decision")
+        first = report.decisions[0].surface.path
+        return [
+            f"Nothing to change; {count} pending: "
+            f"{report.tool} plan --diff {first}, then --take or --keep"
+        ]
+    return [f"Up to date: nothing to change (contract {report.current})."]
+
+
+def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
+    """The single JSON object of `plan --json` (and of a `--dry-run`)."""
+    run = f"{report.tool} {report.run_next}"
+    document = envelope(tool, report.verb, report.exit_status, [run] if report.acting else [])
+    document.update(
+        project_block(report.project, report.answers, report.recorded, report.current, tool)
+    )
+    document["dry_run"] = report.dry_run
+    if report.added or report.removed:
+        document["answers_change"] = {
+            "capabilities_added": [c.value for c in report.added],
+            "capabilities_removed": [c.value for c in report.removed],
+        }
+    document["digest"] = report.digest
+    document["actions"] = [_action_json(row, report) for row in report.rows]
+    counts = {verb.value: len(report.rows_of(verb)) for verb, _, _ in _PLAN_GROUPS}
+    counts = {word: count for word, count in counts.items() if count}
+    if report.ok_count:
+        counts["ok"] = report.ok_count
+    document["counts"] = counts
+    return document
+
+
+def _action_json(row: PlanRow, report: PlanReport) -> dict[str, Any]:
+    surface = row.surface
+    return {
+        "action": row.verb.value,
+        "surface": surface.id,
+        "path": absolute(report.project.root, surface.path),
+        "label": surface.label,
+        "scope": surface.scope.value,
+        "class": surface.klass.value,
+        "detail": _plan_detail(row, report),
+    }

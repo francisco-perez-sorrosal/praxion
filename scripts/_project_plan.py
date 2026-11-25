@@ -367,7 +367,7 @@ def _action(
         order=APPLY_ORDER.index(stage_of(spec)),
         surface_id=spec.id,
         verb=verb,
-        path=_path(spec, snapshot),
+        path=surface_path(spec, snapshot),
         before_sha=before,
         after_sha=after,
         scope=spec.scope,
@@ -428,7 +428,7 @@ def _is_hook_file(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
 _FILE_POLICIES = (CreateIfAbsent, ManagedBlock, Seed, ManagedHeader, EnsureLines, JsonEntries, Link)
 
 
-def _path(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> str:
+def surface_path(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> str:
     policy = spec.policy
     if isinstance(policy, (HookSlot, HookBlock)):
         name = policy.name if isinstance(policy, HookSlot) else policy.slot

@@ -11,9 +11,11 @@ so no caller can print `Current.` over a surface that is missing, behind or unch
 word is only reachable from a report whose rows allow it. A plan with nothing to write says
 `Up to date` only when no decision is waiting on the user either.
 
-Not here yet, each for the step that gathers or acts on what it needs: color, the 12-row
-collapse, `$COLUMNS` cutting, the `Done:` trailers and the JSON's `detected`, `plugin`, `local`
-and `record` blocks.
+How a view is dressed (color, `$COLUMNS` cut, `--verbose`) is a `Style` the caller reads from
+the terminal and hands in; the plan view is in `_project_render_plan`.
+
+Not here yet, for the step that acts on what it needs: the `Done:` trailers of a real run, the
+`remove` row notes and the JSON's `new_capabilities`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -35,7 +37,7 @@ from _exit_contract import (
     EXIT_USAGE,
 )
 from _project_answers import Answers
-from _project_plan import PLUGIN_UPDATE, ActionVerb, PlanRefused
+from _project_plan import PLUGIN_UPDATE
 from _project_surface import (
     Absent,
     Capability,
@@ -44,6 +46,7 @@ from _project_surface import (
     Klass,
     Modified,
     Ok,
+    Placement,
     Scope,
     Stale,
     SurfaceState,
@@ -58,8 +61,12 @@ INDENT = "  "
 SEPARATOR = " · "
 FACT_GUTTER = 15
 MAX_PATH_COLUMN = 48
-MAX_PATHS_SHOWN = 10
-NOTHING_CHANGED = "Nothing was changed."
+GAP = "  "
+BOLD = "\x1b[1m"
+GREEN = "\x1b[32m"
+YELLOW = "\x1b[33m"
+RESET = "\x1b[0m"
+ELLIPSIS = "…"
 
 OUTCOMES: Mapping[int, str] = {
     EXIT_OK: "ok",
@@ -84,6 +91,102 @@ class ProjectKind(enum.Enum):
     UNMANAGED = "unmanaged"
 
 
+class Location(enum.Enum):
+    """Where the command was started, relative to the project's main checkout."""
+
+    ROOT = "root"
+    SUBDIRECTORY = "subdirectory"
+    LINKED_WORKTREE = "linked-worktree"
+
+
+class Committed(enum.Enum):
+    """How much of Praxion's committed setup the repository holds."""
+
+    NONE = "none"
+    PARTIAL = "partial"
+    FULL = "full"
+    HACKATHON = "hackathon"
+    PLUGIN_SOURCE = "plugin-source"
+
+
+class LocalState(enum.Enum):
+    """How much of Praxion's machinery this clone holds."""
+
+    ABSENT = "absent"
+    PARTIAL = "partial"
+    CURRENT = "current"
+    NOT_CHECKED = "not-checked"
+
+
+class RecordState(enum.Enum):
+    """`.ai-state/`: in the tree, gone from it with git history still holding one, or never there."""
+
+    PRESENT = "present"
+    ABSENT = "absent"
+    ARCHIVED = "archived"
+
+
+class HooksTarget(enum.Enum):
+    """Where this clone's finalize hooks run Praxion from."""
+
+    PLUGIN = "plugin"
+    DEVELOPMENT_CHECKOUT = "development-checkout"
+    MISSING = "missing"
+
+
+class AnswersSource(enum.Enum):
+    STAMP = "stamp"
+    STAMP_INFERRED = "stamp-inferred"
+    DEFAULTS = "defaults"
+    NONE = "none"
+
+
+@dataclass(frozen=True)
+class Detected:
+    """What the repository shows about itself, independent of the answers."""
+
+    location: Location = Location.ROOT
+    committed: Committed = Committed.NONE
+    local: LocalState = LocalState.NOT_CHECKED
+    placement: Placement | None = None
+    foreign: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class RecordInfo:
+    state: RecordState = RecordState.ABSENT
+    restore_from: str | None = None
+
+
+@dataclass(frozen=True)
+class HooksInfo:
+    """`target` is where a finalize hook that is a link leads, `None` when there is none to name."""
+
+    target: str | None = None
+    kind: HooksTarget = HooksTarget.MISSING
+
+
+@dataclass(frozen=True)
+class Style:
+    """How a view is dressed: color on the group labels and the verdict word, detail text cut at
+    `columns`, and `verbose` to list what a view otherwise counts."""
+
+    color: bool = False
+    columns: int | None = None
+    verbose: bool = False
+
+
+def use_color(is_terminal: bool, environ: Mapping[str, str]) -> bool:
+    """Color only on a terminal that wants it: `NO_COLOR` set or `TERM=dumb` turn it off."""
+    return is_terminal and "NO_COLOR" not in environ and environ.get("TERM") != "dumb"
+
+
+def terminal_columns(environ: Mapping[str, str]) -> int | None:
+    """The `COLUMNS` width, `None` when unset or not a positive whole number."""
+    value = environ.get("COLUMNS", "")
+    return int(value) if value.isdigit() and int(value) > 0 else None
+
+
 @dataclass(frozen=True)
 class ToolInfo:
     """The running tool: `source` is `plugin` (the installed plugin) or `checkout`."""
@@ -102,7 +205,14 @@ class ProjectInfo:
     kind: ProjectKind
     origin: str | None = None
     registered: bool = False
-    linked_worktree: bool = False
+    detected: Detected = Detected()
+    record: RecordInfo = RecordInfo()
+    hooks: HooksInfo = HooksInfo()
+    answers_source: AnswersSource = AnswersSource.NONE
+
+    @property
+    def linked_worktree(self) -> bool:
+        return self.detected.location is Location.LINKED_WORKTREE
 
 
 @dataclass(frozen=True)
@@ -215,7 +325,7 @@ class StatusReport:
 # What makes each verdict hold. They are independent facts, listed together as `problems`; the
 # verdict is the first of them in `Verdict` order.
 _HOLDS: Mapping[Verdict, Any] = {
-    Verdict.NOT_SET_UP: lambda r: r.answers is None,
+    Verdict.NOT_SET_UP: lambda r: r.answers is None and r.recorded is None,
     Verdict.AHEAD: lambda r: r.recorded_is_newer,
     Verdict.BEHIND: lambda r: (
         r.answers is not None
@@ -234,21 +344,22 @@ _HOLDS: Mapping[Verdict, Any] = {
 # --- Status text ----------------------------------------------------------------------------
 
 
-def render_status(report: StatusReport, tool: ToolInfo) -> str:
+def render_status(report: StatusReport, tool: ToolInfo, style: Style = Style()) -> str:  # noqa: B008 -- frozen
     """The `status` view: header, facts, one group per kind of work, the verdict and its fix."""
-    verdict = report.verdict
     blocks: list[list[str]] = [[_status_header(report)]]
-    if verdict is not Verdict.NOT_SET_UP:
+    if report.answers is not None:
         blocks.append(_facts(report, tool))
-        blocks.append(_state_groups(report))
-    blocks.append([_verdict_line(report), *_fix_lines(report)])
-    return _join_blocks(blocks)
+        blocks.append(_state_groups(report, style))
+    blocks.append([_verdict_line(report, style), *_fix_lines(report)])
+    return join_blocks(blocks)
 
 
 def _status_header(report: StatusReport) -> str:
     name = report.project.name
     if report.answers is None:
-        return f"{name} — not set up"
+        return (
+            f"{name} — {'not set up' if report.recorded is None else 'set up by a newer Praxion'}"
+        )
     return f"{name} — {report.answers.mode.value} · {report.answers.placement.value}"
 
 
@@ -260,7 +371,7 @@ def _facts(report: StatusReport, tool: ToolInfo) -> list[str]:
     facts = (
         ("Project", f"{_tilde(project.root, report.home)}{origin}"),
         ("Checkout", f"{_tilde(project.checkout, report.home)}  ({checkout_kind})"),
-        ("Capabilities", ", ".join(_capability_values(report.answers.capabilities))),
+        ("Capabilities", ", ".join(capability_values(report.answers.capabilities))),
         ("Contract", _contract_fact(report, tool)),
         ("This clone", _clone_fact(report.clone)),
     )
@@ -274,8 +385,7 @@ def _contract_fact(report: StatusReport, tool: ToolInfo) -> str:
         contract = report.current
     else:
         contract = f"{report.recorded} here{SEPARATOR}{report.current} current"
-    source = "marketplace" if tool.source == "plugin" else tool.source
-    return f"{contract}  (plugin {tool.version}, {source})"
+    return f"{contract}  (plugin {tool.version}, {plugin_source(tool)})"
 
 
 def _clone_fact(clone: tuple[ClonePiece, ...] | None) -> str:
@@ -293,20 +403,33 @@ _STATE_GROUPS: tuple[tuple[type, str], ...] = (
 )
 
 
-def _state_groups(report: StatusReport) -> list[str]:
-    width = _path_column(row.surface.shown for row in report.rows if not isinstance(row.state, Ok))
+def _state_groups(report: StatusReport, style: Style) -> list[str]:
+    listed = (row for row in report.rows if style.verbose or not isinstance(row.state, Ok))
+    width = path_column(row.surface.shown for row in listed)
     lines: list[str] = []
     for kind, label in _STATE_GROUPS:
-        group = report.with_state(kind)
-        for position, row in enumerate(group):
-            gutter = label if position == 0 else ""
-            lines.append(
-                f"{INDENT}{gutter:<{FACT_GUTTER}}{row.surface.shown:<{width}}  "
-                f"{_state_detail(row)}".rstrip()
-            )
-    current = len(report.with_state(Ok))
-    if current:
-        lines.append(f"{INDENT}{'Current':<{FACT_GUTTER}}{_plural(current, 'surface')}")
+        lines.extend(_group_lines(label, report.with_state(kind), width, style))
+    current = report.with_state(Ok)
+    if style.verbose:
+        lines.extend(_group_lines("Current", current, width, style))
+    elif current:
+        lines.append(
+            f"{INDENT}{label_cell('Current', FACT_GUTTER, style)}{plural(len(current), 'surface')}"
+        )
+    return lines
+
+
+def _group_lines(label: str, rows: Sequence[StatusRow], width: int, style: Style) -> list[str]:
+    lines: list[str] = []
+    for position, row in enumerate(rows):
+        shown = row.surface.shown
+        lead = len(INDENT) + FACT_GUTTER + max(len(shown), width) + len(GAP)
+        detail = fit_detail(lead, _state_detail(row), style)
+        gutter = label_cell(label if position == 0 else "", FACT_GUTTER, style)
+        lines.append(f"{INDENT}{gutter}{shown:<{width}}{GAP}{detail}".rstrip())
+        if style.verbose and isinstance(row.state, Foreign):
+            blank = " " * (FACT_GUTTER + width)
+            lines.append(f"{INDENT}{blank}{GAP}Evidence: {row.state.evidence}")
     return lines
 
 
@@ -341,7 +464,28 @@ def _state_note(row: StatusRow) -> str:
 # --- Verdict and fix lines ------------------------------------------------------------------
 
 
-def _verdict_line(report: StatusReport) -> str:
+_VERDICT_WORDS: Mapping[Verdict, str] = {
+    Verdict.NOT_SET_UP: "Not set up",
+    Verdict.AHEAD: "Ahead",
+    Verdict.BEHIND: "Behind",
+    Verdict.INCOMPLETE: "Incomplete",
+    Verdict.LOCAL_MISSING: "This clone is missing",
+    Verdict.DECISION_PENDING: "Decision pending",
+    Verdict.UNCHECKED: "Not checked",
+    Verdict.CURRENT: "Current",
+}
+
+
+def _verdict_line(report: StatusReport, style: Style) -> str:
+    """The verdict sentence, its leading word colored: green when current, yellow otherwise."""
+    word = _VERDICT_WORDS[report.verdict]
+    text = _verdict_text(report)
+    assert text.startswith(word), f"{text!r} does not open with {word!r}"
+    code = GREEN if report.verdict is Verdict.CURRENT else YELLOW
+    return paint(word, code, style) + text[len(word) :]
+
+
+def _verdict_text(report: StatusReport) -> str:
     verdict = report.verdict
     if verdict is Verdict.NOT_SET_UP:
         return "Not set up: Praxion has not been applied here."
@@ -357,18 +501,18 @@ def _verdict_line(report: StatusReport) -> str:
     if verdict is Verdict.LOCAL_MISSING:
         return f"This clone is missing Praxion's {_missing_pieces(report)}."
     if verdict is Verdict.DECISION_PENDING:
-        count = _plural(len(report.pending), "surface")
+        count = plural(len(report.pending), "surface")
         return f"Decision pending: you changed {count} that Praxion has also changed."
     if verdict is Verdict.UNCHECKED:
         unchecked = report.with_state(Unchecked)
         reason = unchecked[0].state.reason  # type: ignore[union-attr]
-        count = _plural(len(unchecked), "surface")
+        count = plural(len(unchecked), "surface")
         return f"Not checked: {count} could not be inspected ({reason})."
     kept = len(report.kept)
     if not kept:
         return "Current."
     verb = "is" if kept == 1 else "are"
-    return f"Current. ({_plural(kept, 'surface')} you changed {verb} kept.)"
+    return f"Current. ({plural(kept, 'surface')} you changed {verb} kept.)"
 
 
 def _counts(report: StatusReport) -> str:
@@ -438,8 +582,10 @@ def _fix_lines(report: StatusReport) -> list[str]:
 def status_json(report: StatusReport, tool: ToolInfo) -> dict[str, Any]:
     """The single JSON object of `status --json`."""
     command = _fix_command(report)
-    document = _envelope(tool, "status", report.exit_status, [command] if command else [])
-    document.update(_project_block(report.project, report.answers, report.recorded, report.current))
+    document = envelope(tool, "status", report.exit_status, [command] if command else [])
+    document.update(
+        project_block(report.project, report.answers, report.recorded, report.current, tool)
+    )
     document["verdict"] = report.verdict.value
     document["problems"] = [problem.value for problem in report.problems]
     document["counts"] = _state_counts(report.rows)
@@ -451,7 +597,7 @@ def _surface_json(row: StatusRow, root: str) -> dict[str, Any]:
     surface = row.surface
     return {
         "id": surface.id,
-        "path": _absolute(root, surface.path),
+        "path": absolute(root, surface.path),
         "label": surface.label,
         "capability": surface.capability.value,
         "scope": surface.scope.value,
@@ -463,258 +609,6 @@ def _surface_json(row: StatusRow, root: str) -> dict[str, Any]:
 
 def _state_counts(rows: Iterable[StatusRow]) -> dict[str, int]:
     return dict(Counter(state_to_wire(row.state)["state"] for row in rows))
-
-
-# --- Plan -----------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class PlanRow:
-    surface: SurfaceRow
-    verb: ActionVerb
-
-
-@dataclass(frozen=True)
-class PlanReport:
-    """What a run would do. `verb` is the command the person typed (`plan`, or `apply` with
-    `--dry-run`), `run_next` the command that would carry the plan out. `recorded` is the
-    stamp's contract, `None` without one; `new_setup` marks a project Praxion never touched.
-    `ok_count` counts the surfaces already current. `digest` is `Plan.digest`."""
-
-    project: ProjectInfo
-    answers: Answers
-    recorded: str | None
-    current: str
-    rows: tuple[PlanRow, ...]
-    ok_count: int
-    digest: str
-    verb: str = "plan"
-    run_next: str = "apply"
-    new_setup: bool = False
-    added: tuple[Capability, ...] = ()
-    removed: tuple[Capability, ...] = ()
-    dry_run: bool = True
-    tool: str = DEFAULT_TOOL
-
-    def rows_of(self, verb: ActionVerb) -> tuple[PlanRow, ...]:
-        return tuple(row for row in self.rows if row.verb is verb)
-
-    @property
-    def acting(self) -> tuple[PlanRow, ...]:
-        return tuple(row for row in self.rows if row.verb not in _NOT_A_CHANGE)
-
-    @property
-    def decisions(self) -> tuple[PlanRow, ...]:
-        return self.rows_of(ActionVerb.KEEP)
-
-    @property
-    def exit_status(self) -> int:
-        return EXIT_ACTIONABLE if self.acting else EXIT_OK
-
-
-# Rows a plan lists without writing for them: the user's choices and what is left alone.
-_NOT_A_CHANGE = frozenset({ActionVerb.KEEP, ActionVerb.UNTOUCHED, ActionVerb.EXTERNAL})
-
-# The fixed group order and each group's label and count phrase (None: not counted as a change).
-_PLAN_GROUPS: tuple[tuple[ActionVerb, str, str | None], ...] = (
-    (ActionVerb.ADD, "Add", "to add"),
-    (ActionVerb.UPDATE, "Update", "to update"),
-    (ActionVerb.CHAIN, "Chain with yours", "to chain"),
-    (ActionVerb.TAKE, "Replace yours (--take)", "to replace"),
-    (ActionVerb.UNARCHIVE, "Bring back from git history", "to bring back"),
-    (ActionVerb.REMOVE, "Remove", "to remove"),
-    (ActionVerb.RESTORE, "Restore yours", "to restore"),
-    (ActionVerb.ARCHIVE, "Archive to git history", "to archive"),
-    (ActionVerb.PURGE, "Delete for good", "to delete"),
-    (ActionVerb.KEEP, "You changed it — kept", None),
-    (ActionVerb.UNTOUCHED, "Not Praxion's — untouched", None),
-    (ActionVerb.EXTERNAL, "Yours to do — outside this repo", None),
-)
-
-
-def render_plan(report: PlanReport) -> str:
-    """The `plan` view, which `--dry-run` prints byte for byte."""
-    blocks: list[list[str]] = [[_plan_header(report)], _plan_groups(report)]
-    blocks.append(_plan_trailer(report))
-    return _join_blocks(blocks)
-
-
-def _plan_header(report: PlanReport) -> str:
-    answers = report.answers
-    lead = f"{answers.mode.value}{SEPARATOR}{answers.placement.value}"
-    if report.new_setup:
-        lead = f"new setup: {lead}"
-    if report.recorded is None:
-        contract = f"contract {'' if report.new_setup else 'not recorded → '}{report.current}"
-    elif report.recorded == report.current:
-        contract = f"contract {report.current}"
-    else:
-        contract = f"contract {report.recorded} → {report.current}"
-    header = f"{report.project.name} — {lead}{SEPARATOR}{contract}"
-    changes = [f"+{c.value}" for c in report.added] + [f"-{c.value}" for c in report.removed]
-    return f"{header}{SEPARATOR}capabilities {' '.join(changes)}" if changes else header
-
-
-def _plan_groups(report: PlanReport) -> list[str]:
-    width = _path_column(row.surface.shown for row in report.rows)
-    lines: list[str] = []
-    for verb, label, _ in _PLAN_GROUPS:
-        group = report.rows_of(verb)
-        if not group:
-            continue
-        lines.append(f"{label} ({len(group)})")
-        lines.extend(
-            f"{INDENT}{row.surface.shown:<{width}}  {_plan_detail(row, report)}".rstrip()
-            for row in group
-        )
-    if report.ok_count:
-        lines.append(f"Up to date: {_plural(report.ok_count, 'surface')}.")
-    return lines
-
-
-_PLAN_DETAILS: Mapping[ActionVerb, str] = {
-    ActionVerb.ADD: "not there yet",
-    ActionVerb.UPDATE: "replaced with the {current} text",
-    ActionVerb.CHAIN: "your hook keeps running first; restored by remove",
-    ActionVerb.TAKE: "yours is replaced with the {current} text",
-    ActionVerb.KEEP: "Praxion's changed too — see: {tool} plan --diff {path}",
-    ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
-}
-
-
-def _plan_detail(row: PlanRow, report: PlanReport) -> str:
-    template = _PLAN_DETAILS.get(row.verb, "")
-    detail = template.format(current=report.current, tool=report.tool, path=row.surface.path)
-    if row.surface.scope is Scope.LOCAL:
-        return f"{detail}{SEPARATOR}local" if detail else "local"
-    return detail
-
-
-def _plan_trailer(report: PlanReport) -> list[str]:
-    run = f"{report.tool} {report.run_next}"
-    if report.acting:
-        counts = SEPARATOR.join(
-            f"{len(report.rows_of(verb))} {phrase}"
-            for verb, _, phrase in _PLAN_GROUPS
-            if phrase and report.rows_of(verb)
-        )
-        return [f"{counts}{SEPARATOR}nothing is committed or staged.", f"Run: {run}"]
-    if report.decisions:
-        count = _plural(len(report.decisions), "decision")
-        first = report.decisions[0].surface.path
-        return [
-            f"Nothing to change; {count} pending: "
-            f"{report.tool} plan --diff {first}, then --take or --keep"
-        ]
-    return [f"Up to date: nothing to change (contract {report.current})."]
-
-
-def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
-    """The single JSON object of `plan --json` (and of a `--dry-run`)."""
-    run = f"{report.tool} {report.run_next}"
-    document = _envelope(tool, report.verb, report.exit_status, [run] if report.acting else [])
-    document.update(_project_block(report.project, report.answers, report.recorded, report.current))
-    document["dry_run"] = report.dry_run
-    if report.added or report.removed:
-        document["answers_change"] = {
-            "capabilities_added": [c.value for c in report.added],
-            "capabilities_removed": [c.value for c in report.removed],
-        }
-    document["digest"] = report.digest
-    document["actions"] = [_action_json(row, report) for row in report.rows]
-    counts = {verb.value: len(report.rows_of(verb)) for verb, _, _ in _PLAN_GROUPS}
-    counts = {word: count for word, count in counts.items() if count}
-    if report.ok_count:
-        counts["ok"] = report.ok_count
-    document["counts"] = counts
-    return document
-
-
-def _action_json(row: PlanRow, report: PlanReport) -> dict[str, Any]:
-    surface = row.surface
-    return {
-        "action": row.verb.value,
-        "surface": surface.id,
-        "path": _absolute(report.project.root, surface.path),
-        "label": surface.label,
-        "scope": surface.scope.value,
-        "class": surface.klass.value,
-        "detail": _plan_detail(row, report),
-    }
-
-
-# --- Refusals and errors --------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Problem:
-    """A run that stopped: `status` is its exit code (2 usage, 3 refused, 4 environment), `cause`
-    the reason without the verb, `why` its consequence. The first of `fixes` is the fix, each
-    later one an alternative. `changes_made` is set only by a write that failed part-way."""
-
-    code: str
-    status: int
-    cause: str
-    why: str = ""
-    paths: tuple[str, ...] = ()
-    fixes: tuple[str, ...] = ()
-    changes_made: int | None = None
-
-    def __post_init__(self) -> None:
-        if self.status not in (EXIT_USAGE, EXIT_REFUSED, EXIT_ENVIRONMENT):
-            raise ValueError(f"a problem exits 2, 3 or 4, got {self.status}")
-
-    @classmethod
-    def of(cls, refused: PlanRefused) -> Problem:
-        return cls(
-            refused.code, refused.status, refused.cause, refused.why, refused.paths, refused.fixes
-        )
-
-
-_HEADLINES: Mapping[int, str] = {
-    EXIT_USAGE: "Usage error: {cause}",
-    EXIT_REFUSED: "Refusing to {verb}: {cause}",
-    EXIT_ENVIRONMENT: "Cannot {verb}: {cause}",
-}
-
-
-def _headline(problem: Problem, verb: str) -> str:
-    return _HEADLINES[problem.status].format(verb=verb, cause=problem.cause)
-
-
-def render_refusal(problem: Problem, verb: str) -> str:
-    """The three-part message of a stopped run: what, why, and the command to run. `verb` is
-    spliced as given, so the caller words `status here` where the grammar needs it."""
-    lines = [_headline(problem, verb)]
-    if problem.why:
-        lines.append(problem.why)
-    shown = problem.paths[:MAX_PATHS_SHOWN]
-    lines.extend(f"{INDENT}{path}" for path in shown)
-    if len(problem.paths) > len(shown):
-        lines.append(f"{INDENT}…and {len(problem.paths) - len(shown)} more")
-    if problem.fixes:
-        lines.append(f"Fix: {problem.fixes[0]}")
-        lines.extend(f"Or:  {alternative}" for alternative in problem.fixes[1:])
-    if problem.status != EXIT_ENVIRONMENT:
-        lines.append(NOTHING_CHANGED)
-    return "\n".join(lines) + "\n"
-
-
-def error_json(problem: Problem, verb: str, tool: ToolInfo, root: str) -> dict[str, Any]:
-    """The single JSON object of a run that stopped; every path in it is absolute."""
-    document = _envelope(tool, verb, problem.status, [])
-    error: dict[str, Any] = {
-        "code": problem.code,
-        "message": _headline(problem, verb),
-        "why": problem.why,
-        "paths": [_absolute(root, path) for path in problem.paths],
-        "fix": list(problem.fixes[:1]),
-        "alternatives": list(problem.fixes[1:]),
-    }
-    if problem.changes_made is not None:
-        error["changes_made"] = problem.changes_made
-    document["error"] = error
-    return document
 
 
 # --- The first-steps card -------------------------------------------------------------------
@@ -735,7 +629,7 @@ def first_steps(directory: str, tool: str = DEFAULT_TOOL) -> str:
 # --- Shared pieces --------------------------------------------------------------------------
 
 
-def _envelope(
+def envelope(
     tool: ToolInfo, verb: str, exit_status: int, next_commands: list[str]
 ) -> dict[str, Any]:
     return {
@@ -747,9 +641,14 @@ def _envelope(
     }
 
 
-def _project_block(
-    project: ProjectInfo, answers: Answers | None, recorded: str | None, current: str
+def project_block(
+    project: ProjectInfo,
+    answers: Answers | None,
+    recorded: str | None,
+    current: str,
+    tool: ToolInfo,
 ) -> dict[str, Any]:
+    detected = project.detected
     block: dict[str, Any] = {
         "project": {
             "root": project.root,
@@ -759,35 +658,83 @@ def _project_block(
             "origin": project.origin,
             "registered": project.registered,
         },
+        "detected": {
+            "location": detected.location.value,
+            "committed": detected.committed.value,
+            "local": detected.local.value,
+            "placement": detected.placement.value if detected.placement else "none",
+            "foreign": list(detected.foreign),
+        },
+        "answers_source": project.answers_source.value,
         "contract": {"recorded": recorded, "current": current},
+        "plugin": {
+            "version": tool.version,
+            "root": posixpath.dirname(posixpath.dirname(tool.path)),
+            "source": plugin_source(tool),
+        },
+        "local": {
+            "hooks_target": project.hooks.target,
+            "hooks_target_kind": project.hooks.kind.value,
+        },
+        "record": {
+            "state": project.record.state.value,
+            "restore_from": project.record.restore_from,
+        },
     }
     if answers is not None:
         block["answers"] = {
             "mode": answers.mode.value,
-            "capabilities": _capability_values(answers.capabilities),
+            "capabilities": capability_values(answers.capabilities),
             "placement": answers.placement.value,
         }
     return block
 
 
-def _join_blocks(blocks: Sequence[Sequence[str]]) -> str:
+def plugin_source(tool: ToolInfo) -> str:
+    """Where the running plugin came from: the marketplace, or a checkout of its source."""
+    return "marketplace" if tool.source == "plugin" else "checkout"
+
+
+# --- Dressing ---------------------------------------------------------------------------------
+
+
+def paint(text: str, code: str, style: Style) -> str:
+    return f"{code}{text}{RESET}" if style.color and text else text
+
+
+def label_cell(label: str, width: int, style: Style) -> str:
+    """A group label padded to `width`; the padding stays uncolored, so removing the escapes
+    gives back the plain view."""
+    return paint(label, BOLD, style) + " " * max(width - len(label), 0)
+
+
+def fit_detail(lead: int, detail: str, style: Style) -> str:
+    """`detail` cut to fit `style.columns` after `lead` printed characters. A path is never cut,
+    so a row too wide for the terminal keeps its path and a one-character detail."""
+    if style.columns is None:
+        return detail
+    room = max(style.columns - lead, 1)
+    return detail if len(detail) <= room else detail[: room - 1] + ELLIPSIS
+
+
+def join_blocks(blocks: Sequence[Sequence[str]]) -> str:
     return "\n\n".join("\n".join(block) for block in blocks if block) + "\n"
 
 
-def _path_column(shown: Iterable[str]) -> int:
+def path_column(shown: Iterable[str]) -> int:
     return min(MAX_PATH_COLUMN, max((len(text) for text in shown), default=0))
 
 
-def _capability_values(capabilities: Iterable[Capability]) -> list[str]:
+def capability_values(capabilities: Iterable[Capability]) -> list[str]:
     chosen = set(capabilities)
     return [c.value for c in Capability if c in chosen]
 
 
-def _plural(count: int, noun: str) -> str:
+def plural(count: int, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
-def _absolute(root: str, path: str) -> str:
+def absolute(root: str, path: str) -> str:
     return path if posixpath.isabs(path) else posixpath.join(root, path)
 
 

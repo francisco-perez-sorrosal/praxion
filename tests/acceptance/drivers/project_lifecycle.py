@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -346,6 +347,34 @@ def normalized(state: RepoState, repo: Path, sb: Sandbox | None = None) -> RepoS
 
     hooks = {k: norm(v) for k, v in state.hooks.items()}
     return RepoState(state.files, hooks, tuple(norm(c) for c in state.config), "", state.staged)
+
+
+# The section an onboarding model writes into CLAUDE.md; it is content, not a surface.
+MODEL_WRITTEN_HEADING = "## Working in this project"
+
+
+def position_free(state: RepoState, repo: Path) -> RepoState:
+    """`state` with each shared file of `repo` reduced to what it holds, not where: ignore lines
+    as a sorted list, settings as canonical JSON, and the instruction file as its sorted `## `
+    sections, the model-written one set aside. Where Praxion's lines and blocks sit among the
+    user's is the user's file, which the tools never reorder."""
+    canonical = {
+        ".gitignore": lambda text: "\n".join(sorted(text.splitlines())),
+        ".claude/settings.json": lambda text: json.dumps(json.loads(text), sort_keys=True),
+        "CLAUDE.md": _sections_by_heading,
+    }
+    files = dict(state.files)
+    for name, reduce in canonical.items():
+        if name in files and not files[name].startswith("-> "):
+            text = reduce((repo / name).read_text())
+            files[name] = hashlib.sha256(text.encode()).hexdigest()
+    return RepoState(files, state.hooks, state.config, state.head, state.staged)
+
+
+def _sections_by_heading(text: str) -> str:
+    preamble, *sections = re.split(r"(?m)^(?=## )", text)
+    kept = sorted(s.rstrip("\n") for s in sections if not s.startswith(MODEL_WRITTEN_HEADING))
+    return "\n\n".join([preamble.rstrip("\n"), *kept])
 
 
 def differences(before: RepoState, after: RepoState) -> dict[str, list[str]]:

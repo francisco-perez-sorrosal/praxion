@@ -40,7 +40,10 @@ def test_an_upgraded_project_leaves_the_tree_hooks_and_config_of_a_fresh_setup(s
     skip = (lc.STAMP,)
     upgraded = lc.normalized(lc.repo_state(sb, past.root, skip=skip), past.root, sb)
     expected = lc.normalized(lc.repo_state(sb, fresh, skip=skip), fresh, sb)
-    assert lc.differences(expected, upgraded) == {}
+    assert (
+        lc.differences(lc.position_free(expected, fresh), lc.position_free(upgraded, past.root))
+        == {}
+    )
 
 
 def _committed_files_before_praxion(sb: lc.Sandbox, past: lc.PastProject) -> dict[str, str]:

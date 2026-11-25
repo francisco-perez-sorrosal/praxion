@@ -427,6 +427,17 @@ def test_exclude_lines_includes_the_default_shadow_set(tmp_path: Path) -> None:
     assert "/.claude/settings.local.json" in lines
 
 
+def test_exclude_lines_names_a_directory_shadow_without_a_trailing_slash(tmp_path: Path) -> None:
+    named_with_slash = _DEFAULT_MANIFEST_YAML.replace(
+        "paths:\n", "paths:\n  fitness/:\n    intent: shadow\n    kind: dir\n", 1
+    )
+
+    lines = _sidecar_link.exclude_lines(_manifest(tmp_path, named_with_slash))
+
+    assert "/fitness" in lines
+    assert "/fitness/" not in lines
+
+
 def test_exclude_lines_includes_claude_md_only_when_its_intent_is_shadow(tmp_path: Path) -> None:
     shadow_lines = _sidecar_link.exclude_lines(
         _manifest(tmp_path / "shadow", _DEFAULT_MANIFEST_YAML)

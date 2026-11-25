@@ -9,8 +9,8 @@ one of them. The caller reads the project's stacks once and binds them with `for
 reader of that one value (the classifier, the planner, the writers) selects alike.
 
 The digest covers what a project would receive differently: each row's policy (paths, element
-sets, template names) and the stacks it is kept for, the bytes of every template, and the key set
-of the stamp skeleton.
+sets, template names) and the stacks it is kept for, the bytes of every template, the body of each
+commit-gate block, and the key set of the stamp skeleton.
 `since` and `changed_in` are left out on purpose: they name contract versions, so counting them
 would make every bump change the digest and the bump test could never fail. The contract's
 version advances exactly when the digest does (`tests/test_contract_version_bump.py`).
@@ -31,6 +31,8 @@ from typing import Any
 
 import _contract_quality
 import _contract_tests
+from _contract_aac import aac_surfaces
+from _contract_aac import commit_gate_blocks as aac_gate_blocks
 from _contract_arch import ARCH_TEMPLATES, arch_surfaces, commit_gate_blocks
 from _contract_blocks import block_surfaces
 from _contract_ci import ci_surfaces
@@ -126,11 +128,17 @@ def load_contract(plugin_root: Path) -> Contract:
         *quality_surfaces(Stack),
         *tests_surfaces(),
         *ci_surfaces(),
+        *aac_surfaces(),
     )
     conditions = {**_contract_quality.stack_conditions(), **_contract_tests.stack_conditions()}
     template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}
-    digest = _digest(surfaces, RETIRED, template_bytes, _stamp_skeleton_keys(), conditions)
-    gate_blocks = commit_gate_blocks(template_bytes[ARCH_TEMPLATES].decode("utf-8"))
+    gate_blocks = {
+        **commit_gate_blocks(template_bytes[ARCH_TEMPLATES].decode("utf-8")),
+        **aac_gate_blocks(),
+    }
+    digest = _digest(
+        surfaces, RETIRED, template_bytes, _stamp_skeleton_keys(), conditions, gate_blocks
+    )
     return Contract(
         CONTRACT_VERSION, surfaces, RETIRED, digest, gate_blocks, MappingProxyType(conditions)
     )
@@ -162,6 +170,7 @@ def _digest(
     template_bytes: Mapping[str, bytes],
     stamp_keys: Iterable[str],
     stack_conditions: Mapping[str, frozenset[Stack]],
+    gate_blocks: Mapping[str, str],
 ) -> str:
     description = {
         "surfaces": _describe_all(surfaces),
@@ -174,6 +183,8 @@ def _digest(
             path: hashlib.sha256(data).hexdigest() for path, data in template_bytes.items()
         },
         "stamp-keys": sorted(stamp_keys),
+        # A block body kept in code, not in a template file, still changes what a project receives.
+        "gate-blocks": dict(gate_blocks),
     }
     canonical = json.dumps(description, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

@@ -170,8 +170,11 @@ def digest_of(
     templates: dict[str, bytes] = BASE_TEMPLATES,
     stamp_keys: tuple[str, ...] = BASE_KEYS,
     stack_conditions: dict[str, frozenset[Stack]] | None = None,
+    gate_blocks: dict[str, str] | None = None,
 ) -> str:
-    return contract_module._digest(surfaces, retired, templates, stamp_keys, stack_conditions or {})
+    return contract_module._digest(
+        surfaces, retired, templates, stamp_keys, stack_conditions or {}, gate_blocks or {}
+    )
 
 
 def test_the_digest_is_deterministic_for_one_checkout(contract: contract_module.Contract) -> None:
@@ -189,6 +192,8 @@ def test_the_digest_changes_with_a_template_byte_a_stamp_key_a_row_or_a_retireme
     assert digest_of(surfaces=(ledger,)) != base
     assert digest_of(retired=(a_seed("gone"),)) != base
     assert digest_of(stack_conditions={"one": frozenset({Stack.RUST})}) != base
+    assert digest_of(gate_blocks={"one": "echo hi\n"}) != base
+    assert digest_of(gate_blocks={"one": "echo hi\n"}) != digest_of(gate_blocks={"one": "echo\n"})
 
 
 def test_the_digest_changes_with_a_policys_element_set() -> None:

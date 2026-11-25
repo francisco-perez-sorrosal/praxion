@@ -1,0 +1,601 @@
+"""One read of a repository into an immutable `ProjectSnapshot`: the gather step of the project
+lifecycle. Everything that classifies, plans or renders afterwards is pure over this value.
+
+`gather(start, contract)` takes the repository root from the project's root, a subdirectory or a
+linked worktree (all three agree: the main checkout), then reads each thing the contract names
+exactly once:
+
+- the stamp, parsed (`StampReading`, or `None` for a project Praxion never touched);
+- one `Reading` per contract row that lives in a file, a git setting or a link: the hash of the
+  bytes or of the declared region, or which of the row's own elements are present;
+- the hook slots with their markers (`core.hooksPath`, what the slot holds, its hash, the
+  capability blocks marked in it, the `.pre-praxion` sibling);
+- the tracked paths with uncommitted changes;
+- and, only when no answers are recorded, `DetectedSignals`: with recorded answers nothing is
+  detected, so a later plan cannot change because the machine did.
+
+The readings state what was found and never judge it: `Content` carries a digest, and whether
+that digest is the current render, a past one or the user's own is the classifier's call. The
+digest helpers (`bytes_digest`, `block_digest`, `declared_region`, `text_digest`) are public so
+the classifier hashes a template the way a live file was hashed here.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+import enum
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+from typing import NoReturn, Union
+
+from _exit_contract import EnvironmentProblem
+from _git_runner import GitUnavailableError, run_git
+from _project_answers import DetectedSignals
+from _project_contract import Contract
+from _project_stamp import (
+    NOT_RECORDED,
+    STAMP_PATH,
+    LegacyStamp,
+    StampReading,
+    StampUnreadable,
+    parse_stamp,
+)
+from _project_surface import (
+    CreateIfAbsent,
+    EnsureLines,
+    External,
+    GitConfig,
+    HookBlock,
+    HookSlot,
+    JsonEntries,
+    Link,
+    ManagedBlock,
+    ManagedHeader,
+    Policy,
+    Remote,
+    Seed,
+    SurfaceSpec,
+)
+from _state_repo import Placement as StatePlacement
+from _state_repo import resolve_placement
+from canonical_block_identity import extract_live_body, hash_block_body
+
+PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
+PLUGIN_NAME = "praxion"
+STATE_DIRECTORY = ".ai-state"
+PRE_PRAXION_SUFFIX = ".pre-praxion"
+OBSIDIAN_PLUGIN = "obsidian@obsidian-skills"
+OBSIDIAN_CLI = "claude"
+
+STACK_MARKERS = (
+    "pyproject.toml",
+    "setup.py",
+    "setup.cfg",
+    "requirements.txt",
+    "package.json",
+    "Cargo.toml",
+    "go.mod",
+)
+ARCHITECTURE_DOCUMENTS = (f"{STATE_DIRECTORY}/DESIGN.md", "docs/architecture.md")
+ML_ENTRY_POINTS = ("train.py", "prepare.py")
+ML_DEPENDENCY_FILES = ("pyproject.toml", "requirements.txt", "setup.py", "Pipfile")
+ML_PROGRAM_FILE = "program.md"
+_ML_FRAMEWORKS = re.compile(r"torch|jax|tensorflow")
+# A bare `program.md` is not an ML signal: the name is generic, so its text must say so.
+_ML_VOCABULARY = re.compile(r"train|checkpoint|epoch|gpu|loss|dataset|ml-training", re.IGNORECASE)
+
+# `# >>> praxion:<capability> >>>` ... `# <<< praxion:<capability> <<<`, as the composed hook
+# writes them; a block whose closing marker is gone is not Praxion's any more.
+_HOOK_BLOCK = re.compile(
+    r"^# >>> praxion:(?P<name>[\w-]+) >>>$.*?^# <<< praxion:(?P=name) <<<$",
+    re.MULTILINE | re.DOTALL,
+)
+_RENAME_OR_COPY = ("R", "C")
+
+
+class Kind(enum.Enum):
+    MANAGED = "managed"
+    PLUGIN_SOURCE = "plugin-source"
+    UNMANAGED = "unmanaged"
+
+
+# --- Readings: what a surface's place in the repository holds ------------------------------
+
+
+@dataclass(frozen=True)
+class Missing:
+    """Nothing at the path (or no setting)."""
+
+
+@dataclass(frozen=True)
+class RegionAbsent:
+    """The file is there but the fence or region the row declares is not in it."""
+
+
+@dataclass(frozen=True)
+class Content:
+    """The sha256 of the file's bytes, or of the row's declared region of it."""
+
+    digest: str
+
+
+@dataclass(frozen=True)
+class Elements:
+    """Which of the row's own elements (required and retired) are present; elements Praxion
+    never shipped are not read."""
+
+    present: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Occupied:
+    """The path holds something that is not a file of the kind the row expects."""
+
+    evidence: str
+
+
+@dataclass(frozen=True)
+class Unreadable:
+    """The reading itself failed; the only source of an `unchecked` state."""
+
+    reason: str
+
+
+@dataclass(frozen=True)
+class LinkTarget:
+    """A symbolic link, and where it points as written."""
+
+    target: str
+
+
+@dataclass(frozen=True)
+class ConfigValue:
+    """This clone's value of a git config key, `None` when unset."""
+
+    value: str | None
+
+
+Reading = Union[  # noqa: UP007 -- runtime value, 3.9 floor
+    Missing, RegionAbsent, Content, Elements, Occupied, Unreadable, LinkTarget, ConfigValue
+]
+
+
+# --- Hooks ----------------------------------------------------------------------------------
+
+
+class SlotKind(enum.Enum):
+    ABSENT = "absent"
+    FILE = "file"  # a regular file, or a link to one
+    OTHER = "other"  # a directory, or a link that leads nowhere
+
+
+@dataclass(frozen=True)
+class HookSlotReading:
+    """What one hook slot holds. `digest`, `blocks` and `symlink_target` describe a file; a
+    slot Praxion installed before the shim was a link to the finalize dispatcher."""
+
+    kind: SlotKind
+    digest: str | None = None
+    blocks: frozenset[str] = frozenset()
+    symlink_target: str | None = None
+    pre_praxion_sibling: bool = False
+
+    def __post_init__(self) -> None:
+        is_file = self.kind is SlotKind.FILE
+        if is_file != (self.digest is not None):
+            raise ValueError("a hook slot has a digest exactly when it holds a file")
+        if self.blocks and not is_file:
+            raise ValueError("only a file can carry marked blocks")
+
+
+@dataclass(frozen=True)
+class HookDirectory:
+    """Where the hooks live for this clone. `configured_path` is `core.hooksPath` as set, `None`
+    when git's own directory is in use."""
+
+    directory: Path
+    configured_path: str | None
+    slots: Mapping[str, HookSlotReading]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "slots", MappingProxyType(dict(self.slots)))
+
+
+# --- The snapshot ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ProjectSnapshot:
+    """The repository as read once. `surfaces` holds a reading for each contract row that lives
+    in a file, a setting or a link, keyed by row id; hook rows are read into `hooks`, and an
+    `External` or `Remote` row is read by its owner. `signals` is `None` whenever answers are
+    recorded."""
+
+    root: Path
+    is_praxion_checkout: bool
+    placement: StatePlacement
+    stamp: StampReading | None
+    surfaces: Mapping[str, Reading]
+    hooks: HookDirectory
+    dirty_tracked_paths: frozenset[str]
+    signals: DetectedSignals | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "surfaces", MappingProxyType(dict(self.surfaces)))
+
+    @property
+    def kind(self) -> Kind:
+        if self.is_praxion_checkout:
+            return Kind.PLUGIN_SOURCE
+        return Kind.UNMANAGED if self.stamp is None else Kind.MANAGED
+
+
+class NotARepository(EnvironmentProblem):
+    """The path is not inside a git repository."""
+
+    code = "not-a-repo"
+    fixes = ("git init",)
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} is not inside a git repository.")
+        self.cause = str(self)
+
+
+class GitFailed(EnvironmentProblem):
+    """Git ran and could not answer a question the snapshot needs."""
+
+    code = "git-failed"
+    fixes = ("git status",)
+
+    def __init__(self, cause: str) -> None:
+        super().__init__(cause)
+        self.cause = cause
+
+
+def gather(
+    start: Path,
+    contract: Contract,
+    *,
+    plugin_registry: Path | None = None,
+    search_path: str | None = None,
+) -> ProjectSnapshot:
+    """Read the project containing `start` against `contract`. `plugin_registry` (default
+    `~/.claude/plugins/installed_plugins.json`) and `search_path` (default `PATH`) are where the
+    Obsidian signals are looked for, and are read only for a project with no recorded answers."""
+    root = main_repository_root(start)
+    stamp = _read_stamp(root, contract)
+    rows = contract.every_row
+    return ProjectSnapshot(
+        root=root,
+        is_praxion_checkout=_names_praxion(root / PLUGIN_MANIFEST),
+        placement=resolve_placement(root),
+        stamp=stamp,
+        surfaces=_read_surfaces(root, rows),
+        hooks=_read_hooks(root, _hook_names(rows)),
+        dirty_tracked_paths=_dirty_tracked_paths(root),
+        signals=_detect_signals(root, plugin_registry, search_path)
+        if _has_no_recorded_answers(stamp)
+        else None,
+    )
+
+
+def main_repository_root(start: Path) -> Path:
+    """The main checkout's root, whether `start` is the root, a subdirectory or a linked worktree
+    of it; a repository whose common directory is not a `.git` is taken at its own top level."""
+    try:
+        result = run_git(start, "rev-parse", "--show-toplevel", "--git-common-dir")
+    except GitUnavailableError as error:
+        raise NotARepository(start) from error
+    if result.returncode != 0:
+        raise NotARepository(start)
+    toplevel, relative_common_dir = result.stdout.splitlines()
+    common_dir = (start / relative_common_dir).resolve()
+    return common_dir.parent if common_dir.name == ".git" else Path(toplevel).resolve()
+
+
+# --- The stamp ------------------------------------------------------------------------------
+
+
+def _read_stamp(root: Path, contract: Contract) -> StampReading | None:
+    """A record directory with no stamp is a v0 project: it is read as such here, because
+    `parse_stamp` only reads a file that exists."""
+    try:
+        text = (root / STAMP_PATH).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return LegacyStamp(NOT_RECORDED) if (root / STATE_DIRECTORY).is_dir() else None
+    except (OSError, UnicodeDecodeError) as error:
+        raise StampUnreadable(str(error)) from error
+    return parse_stamp(text, contract.every_row, contract.version)
+
+
+def _has_no_recorded_answers(stamp: StampReading | None) -> bool:
+    return stamp is None or isinstance(stamp, LegacyStamp)
+
+
+def _names_praxion(manifest: Path) -> bool:
+    try:
+        return json.loads(manifest.read_text(encoding="utf-8")).get("name") == PLUGIN_NAME
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+# --- The surfaces ---------------------------------------------------------------------------
+
+
+def _read_surfaces(root: Path, rows: Iterable[SurfaceSpec]) -> dict[str, Reading]:
+    readings = ((spec.id, _read_surface(root, spec.policy)) for spec in rows)
+    return {surface_id: reading for surface_id, reading in readings if reading is not None}
+
+
+def _read_surface(root: Path, policy: Policy) -> Reading | None:
+    if isinstance(policy, (CreateIfAbsent, Seed)):
+        return _from_bytes(root / policy.path, lambda data: Content(bytes_digest(data)))
+    if isinstance(policy, ManagedBlock):
+        return _from_bytes(
+            root / policy.path,
+            lambda data: _region(block_digest(data.decode("utf-8"), policy.fence_id)),
+        )
+    if isinstance(policy, ManagedHeader):
+        return _from_bytes(root / policy.path, lambda data: _header_reading(data, policy.region))
+    if isinstance(policy, EnsureLines):
+        wanted = (*policy.lines, *policy.retired)
+        return _from_bytes(
+            root / policy.path, lambda data: Elements(present_lines(data.decode("utf-8"), wanted))
+        )
+    if isinstance(policy, JsonEntries):
+        return _from_bytes(root / policy.path, lambda data: _entries_reading(data, policy))
+    if isinstance(policy, GitConfig):
+        return _read_config(root, policy.key)
+    if isinstance(policy, Link):
+        return _read_link(root / policy.path)
+    if isinstance(policy, (HookSlot, HookBlock, External, Remote)):
+        return None
+    _unreachable(policy)
+
+
+def _from_bytes(path: Path, read: Callable[[bytes], Reading]) -> Reading:
+    data = _read_bytes(path)
+    if not isinstance(data, bytes):
+        return data
+    try:
+        return read(data)
+    except ValueError as error:  # a decoding failure is one; so is a document that is not JSON
+        return Unreadable(f"{path.name} cannot be read: {error}")
+
+
+def _read_bytes(path: Path) -> bytes | Missing | Occupied | Unreadable:
+    try:
+        if path.is_symlink() and not path.exists():
+            return Unreadable(f"{path.name} is a link that leads nowhere")
+        if not path.exists():
+            return Missing()
+        if path.is_dir():
+            return Occupied("a directory")
+        return path.read_bytes()
+    except OSError as error:
+        return Unreadable(f"{path.name} cannot be read: {error.strerror or error}")
+
+
+def _region(digest: str | None) -> Reading:
+    return RegionAbsent() if digest is None else Content(digest)
+
+
+def _header_reading(data: bytes, region: str) -> Reading:
+    found = declared_region(data.decode("utf-8"), region)
+    return RegionAbsent() if found is None else Content(text_digest(found))
+
+
+def _entries_reading(data: bytes, policy: JsonEntries) -> Reading:
+    entries = json_array_at(data.decode("utf-8"), policy.pointer)
+    wanted = {*policy.entries, *policy.retired}
+    return Elements(frozenset(entry for entry in entries if entry in wanted))
+
+
+def _read_link(path: Path) -> Reading:
+    try:
+        if path.is_symlink():
+            return LinkTarget(os.readlink(path))
+        return Missing() if not path.exists() else Occupied("not a link")
+    except OSError as error:
+        return Unreadable(f"{path.name} cannot be read: {error.strerror or error}")
+
+
+def _read_config(root: Path, key: str) -> Reading:
+    result = _git(root, "config", "--local", "--get", key)
+    if result.returncode == 0:
+        return ConfigValue(result.stdout.rstrip("\n"))
+    if result.returncode == 1:  # git's answer for a key that is not set
+        return ConfigValue(None)
+    return Unreadable(f"git config {key} failed: {result.stderr.strip()}")
+
+
+# --- Pure readings of text ------------------------------------------------------------------
+
+
+def bytes_digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def text_digest(text: str) -> str:
+    return bytes_digest(text.encode("utf-8"))
+
+
+def block_digest(text: str, heading: str) -> str | None:
+    """The identity hash of the block under `heading` (its body up to the next `## `
+    heading, whitespace-normalized), `None` when the heading is not in `text`."""
+    body = extract_live_body(text, heading)
+    return None if body is None else hash_block_body(body)
+
+
+def declared_region(text: str, region: str) -> str | None:
+    """The part of `text` a `ManagedHeader` row watches. A region that opens with `|` is a
+    table header: the file's first table line. Any other region is a label, which is its own
+    live text, present when a line begins with it. `None` when the file lacks it."""
+    lines = text.splitlines()
+    if region.startswith("|"):
+        return next((line.rstrip() for line in lines if line.startswith("|")), None)
+    return region if any(line.startswith(region) for line in lines) else None
+
+
+def present_lines(text: str, wanted: Iterable[str]) -> frozenset[str]:
+    """The `wanted` lines found in `text`, compared without surrounding whitespace. A line
+    counts anywhere in the file: git reads an ignore or attributes file as one list."""
+    found = {line.strip() for line in text.splitlines()}
+    return frozenset(line for line in wanted if line.strip() in found)
+
+
+def json_array_at(text: str, pointer: str) -> list[str]:
+    """The string elements of the array at the RFC 6901 `pointer`; empty when the document has
+    no such key. A document that is not JSON, or a pointer that leads to a non-array, raises
+    `ValueError`."""
+    node = json.loads(text)
+    for token in pointer.split("/")[1:]:
+        key = token.replace("~1", "/").replace("~0", "~")
+        if not isinstance(node, dict):
+            raise ValueError(f"{pointer} passes through a value that is not an object")
+        if key not in node:
+            return []
+        node = node[key]
+    if not isinstance(node, list):
+        raise ValueError(f"{pointer} is not an array")
+    return [element for element in node if isinstance(element, str)]
+
+
+def marked_blocks(text: str) -> frozenset[str]:
+    """The capability blocks marked, opened and closed, in a composed hook."""
+    return frozenset(match.group("name") for match in _HOOK_BLOCK.finditer(text))
+
+
+def parse_porcelain_z(output: str) -> frozenset[str]:
+    """The paths in `git status --porcelain=v1 -z` output: for a rename or a copy both the new
+    path and the one it came from, which follows as its own record."""
+    paths: set[str] = set()
+    records = iter(record for record in output.split("\0") if record)
+    for record in records:
+        paths.add(record[3:])
+        if record[0] in _RENAME_OR_COPY or record[1] in _RENAME_OR_COPY:
+            paths.add(next(records, ""))
+    paths.discard("")
+    return frozenset(paths)
+
+
+# --- Hooks and the working tree -------------------------------------------------------------
+
+
+def _hook_names(rows: Iterable[SurfaceSpec]) -> frozenset[str]:
+    names: set[str] = set()
+    for spec in rows:
+        if isinstance(spec.policy, HookSlot):
+            names.add(spec.policy.name)
+        elif isinstance(spec.policy, HookBlock):
+            names.add(spec.policy.slot)
+    return frozenset(names)
+
+
+def _read_hooks(root: Path, names: Iterable[str]) -> HookDirectory:
+    configured = _git(root, "config", "--get", "core.hooksPath").stdout.strip() or None
+    directory = _hooks_directory(root, configured)
+    return HookDirectory(
+        directory=directory,
+        configured_path=configured,
+        slots={name: _read_hook_slot(directory, name) for name in sorted(names)},
+    )
+
+
+def _hooks_directory(root: Path, configured: str | None) -> Path:
+    if configured is not None:
+        return (root / configured).resolve()  # an absolute value replaces `root` in the join
+    result = _git(root, "rev-parse", "--git-common-dir")
+    if result.returncode != 0:
+        raise GitFailed(f"git could not name the common directory of {root}")
+    return (root / result.stdout.strip() / "hooks").resolve()
+
+
+def _read_hook_slot(directory: Path, name: str) -> HookSlotReading:
+    slot = directory / name
+    sibling = (directory / f"{name}{PRE_PRAXION_SUFFIX}").exists()
+    data = _read_bytes(slot)
+    if isinstance(data, Missing):
+        return HookSlotReading(SlotKind.ABSENT, pre_praxion_sibling=sibling)
+    if not isinstance(data, bytes):
+        return HookSlotReading(SlotKind.OTHER, pre_praxion_sibling=sibling)
+    return HookSlotReading(
+        SlotKind.FILE,
+        digest=bytes_digest(data),
+        blocks=marked_blocks(data.decode("utf-8", errors="replace")),
+        symlink_target=os.readlink(slot) if slot.is_symlink() else None,
+        pre_praxion_sibling=sibling,
+    )
+
+
+def _dirty_tracked_paths(root: Path) -> frozenset[str]:
+    result = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=no")
+    if result.returncode != 0:
+        raise GitFailed(f"git status failed in {root}: {result.stderr.strip()}")
+    return parse_porcelain_z(result.stdout)
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    try:
+        return run_git(root, *args)
+    except GitUnavailableError as error:
+        raise GitFailed(str(error)) from error
+
+
+# --- Signals: what a project never set up shows about itself -------------------------------
+
+
+def _detect_signals(
+    root: Path, plugin_registry: Path | None, search_path: str | None
+) -> DetectedSignals:
+    return DetectedSignals(
+        new_project=all(child.name == ".git" for child in root.iterdir()),
+        stack_detected=any((root / marker).is_file() for marker in STACK_MARKERS),
+        architecture_documented=any((root / path).is_file() for path in ARCHITECTURE_DOCUMENTS),
+        ml_signals=_has_ml_signals(root),
+        obsidian_available=_obsidian_available(plugin_registry, search_path),
+    )
+
+
+def _has_ml_signals(root: Path) -> bool:
+    if any((root / entry).is_file() for entry in ML_ENTRY_POINTS):
+        return True
+    if any(_text_matches(root / name, _ML_FRAMEWORKS) for name in ML_DEPENDENCY_FILES):
+        return True
+    return _text_matches(root / ML_PROGRAM_FILE, _ML_VOCABULARY)
+
+
+def _text_matches(path: Path, pattern: re.Pattern[str]) -> bool:
+    try:
+        return pattern.search(path.read_text(encoding="utf-8", errors="replace")) is not None
+    except OSError:
+        return False
+
+
+def _obsidian_available(plugin_registry: Path | None, search_path: str | None) -> bool:
+    registry = plugin_registry or Path.home() / ".claude" / "plugins" / "installed_plugins.json"
+    return shutil.which(OBSIDIAN_CLI, path=search_path) is not None and _plugin_installed(
+        registry, OBSIDIAN_PLUGIN
+    )
+
+
+def _plugin_installed(registry: Path, plugin_id: str) -> bool:
+    try:
+        plugins = json.loads(registry.read_text(encoding="utf-8")).get("plugins")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(plugins, dict) and bool(plugins.get(plugin_id))
+
+
+def _unreachable(value: NoReturn) -> NoReturn:
+    """Closes an exhaustive `isinstance` chain; `typing.assert_never` is 3.11+."""
+    raise AssertionError(f"unhandled case: {value!r}")

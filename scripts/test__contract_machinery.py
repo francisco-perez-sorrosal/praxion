@@ -21,7 +21,6 @@ import _sidecar_init
 import _sidecar_link
 import install_git_hooks
 import pytest
-from _contract_version import CONTRACT_VERSION
 
 PLUGIN_ROOT = next(
     parent
@@ -106,8 +105,8 @@ def test_the_sidecar_links_are_the_default_shadows_and_only_apply_under_sidecar(
 def test_the_shim_is_new_in_its_release_and_the_hooks_changed_form_in_it(
     rows: dict[str, Any],
 ) -> None:
-    assert (rows["hook-shim"].since, rows["hook-shim"].changed_in) == (CONTRACT_VERSION,) * 2
-    assert rows["hook-post-merge"].changed_in == CONTRACT_VERSION
+    assert (rows["hook-shim"].since, rows["hook-shim"].changed_in) == ("0.70.0", "0.70.0")
+    assert rows["hook-post-merge"].changed_in == "0.70.0"
 
 
 def test_no_local_surface_pins_a_versioned_plugin_path(rows: dict[str, Any]) -> None:

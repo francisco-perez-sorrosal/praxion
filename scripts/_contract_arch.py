@@ -20,7 +20,6 @@ import json
 from collections.abc import Mapping
 
 from _contract_machinery import PRE_COMMIT_HOOK_NAME
-from _contract_version import CONTRACT_VERSION
 from _project_surface import Capability, HookBlock, Klass, Scope, SurfaceSpec
 
 ARCH_TEMPLATES = "claude/project-contract/templates/arch/templates.json"
@@ -34,8 +33,8 @@ def arch_surfaces() -> tuple[SurfaceSpec, ...]:
             scope=Scope.LOCAL,
             klass=Klass.MACHINERY,
             policy=HookBlock(PRE_COMMIT_HOOK_NAME, Capability.ARCH.value),
-            since=CONTRACT_VERSION,
-            changed_in=CONTRACT_VERSION,
+            since="0.70.0",
+            changed_in="0.70.0",
             capability=Capability.ARCH,
         ),
     )

@@ -23,7 +23,6 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 from __future__ import annotations
 
 import enum
-import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -43,6 +42,7 @@ from _project_snapshot import (
     ProjectSnapshot,
     Reading,
     SlotKind,
+    bytes_digest,
     text_digest,
 )
 from _project_stamp import (
@@ -319,12 +319,9 @@ def _refuse_not_set_up(command: Command, snapshot: ProjectSnapshot, options: Pla
 def _refuse_dirty(
     command: Command, plan: Plan, snapshot: ProjectSnapshot, allow_dirty: bool
 ) -> None:
-    # A keep changes only the stamp, which is an action of its own.
-    changed = {
-        action.path
-        for action in plan.changes
-        if action.scope is Scope.COMMITTED and action.verb is not ActionVerb.KEEP
-    }
+    # A keep changes only the stamp, which is an action of its own. Local machinery is held to
+    # the same rule: hooks in a tracked directory (core.hooksPath) are files git reports dirty.
+    changed = {action.path for action in plan.changes if action.verb is not ActionVerb.KEEP}
     dirty = tuple(sorted(changed & snapshot.dirty_tracked_paths))
     if dirty and not allow_dirty:
         verb = f"praxion-project {command.value}"
@@ -502,7 +499,7 @@ def _elements_sha(elements: frozenset[str] | tuple[str, ...]) -> str:
 
 def _json_digest(document: Any) -> str:
     canonical = json.dumps(document, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return text_digest(canonical)
 
 
 def _action_to_wire(action: Action) -> dict[str, Any]:
@@ -576,7 +573,7 @@ def _stamp_sha(stamp: Stamp) -> str:
     # The first onboarding's time is left out: for a first stamp it is a clock reading, and the
     # digest must not move between the minute a plan is approved and the one it runs in.
     clock_free = replace(stamp, first=replace(stamp.first, at=None))
-    return hashlib.sha256(render_stamp(clock_free)).hexdigest()
+    return bytes_digest(render_stamp(clock_free))
 
 
 def _baseline(stamp: StampReading | None, surface_id: str) -> str | None:

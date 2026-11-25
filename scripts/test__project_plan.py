@@ -728,11 +728,19 @@ def test_dirty_files_the_plan_leaves_alone_are_no_reason_to_refuse():
     kept = pending_snapshot(dirty={"CLAUDE.md"})
     plan = plan_of(kept, options=PlanOptions(keep=frozenset({BLOCK.id})))
     assert verbs(plan)[BLOCK.id] is ActionVerb.KEEP
-    local = snapshot_of(
-        slots={"praxion-run": HookSlotReading(SlotKind.ABSENT)},
-        dirty={".git/hooks/praxion-run"},
+
+
+def test_a_dirty_hook_in_a_tracked_hooks_directory_is_a_file_the_plan_would_change():
+    snapshot = snapshot_of(
+        slots={"praxion-run": HookSlotReading(SlotKind.FILE, digest=EDITED)},
+        hooks_directory=Path("/project/.githooks"),
+        configured_hooks=".githooks",
+        dirty={".githooks/praxion-run"},
     )
-    assert verbs(plan_of(local))[SHIM.id] is ActionVerb.ADD
+    with pytest.raises(PlanRefused) as refused:
+        plan_of(snapshot)
+    assert refused.value.code == "dirty-files"
+    assert refused.value.paths == (".githooks/praxion-run",)
 
 
 def test_allow_dirty_plans_over_uncommitted_changes():

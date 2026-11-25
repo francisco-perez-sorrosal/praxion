@@ -1269,7 +1269,11 @@
       "0.69.0": {
         "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
       }
-    }
+    },
+    "ml-experiments-readme": {},
+    "ml-gpu-budget": {},
+    "ml-program": {},
+    "ml-checkpoint-gitignore": {}
   },
   "hooks": {
     "pre-commit": {

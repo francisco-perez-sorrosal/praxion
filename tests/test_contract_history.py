@@ -113,6 +113,17 @@ def test_a_row_the_release_shipped_no_template_for_is_reported_and_not_recorded(
     assert history["surfaces"]["consult-ledger"] == {}
 
 
+def test_a_capabilitys_own_ignore_block_does_not_inherit_the_core_block_past(
+    tmp_path: Path,
+) -> None:
+    release = _release_with_prose(tmp_path, PHASES_PROSE)
+
+    history, gaps = generator.read_history([release], COVERED_ROWS)
+
+    assert history["surfaces"]["ml-checkpoint-gitignore"] == {}
+    assert "ml-checkpoint-gitignore" in {gap.surface for gap in gaps}
+
+
 def test_a_release_whose_prose_lacks_a_phase_is_reported_for_every_row_that_reads_it(
     tmp_path: Path,
 ) -> None:
@@ -229,24 +240,24 @@ def _frozen_reading(
     spec: SurfaceSpec, directory: Path, manifest: dict[str, Any]
 ) -> dict[str, Any] | None:
     """What the fixture's file for `spec` holds, in the shape the history records; `None` when the
-    fixture has no such file."""
+    fixture has no such file or its shared file holds no such block."""
     frozen_path = directory / "project" / spec.policy.path
     key = f"project/{spec.policy.path}"
     if key not in manifest["files"]:
         return None
     policy = spec.policy
     if isinstance(policy, EnsureLines):
-        return {
-            "block_id": policy.block_id,
-            "lines": _block_lines(frozen_path.read_text(encoding="utf-8"), policy.block_id),
-        }
+        lines = _block_lines(frozen_path.read_text(encoding="utf-8"), policy.block_id)
+        return None if lines is None else {"block_id": policy.block_id, "lines": lines}
     if isinstance(policy, JsonEntries):
         return {"entries": _entries_at(json.loads(frozen_path.read_text()), policy.pointer)}
     return {"sha256": manifest["files"][key]}
 
 
-def _block_lines(text: str, block_id: str) -> list[str]:
+def _block_lines(text: str, block_id: str) -> list[str] | None:
     lines = text.splitlines()
+    if f"# {block_id}" not in lines:
+        return None
     return [line for line in lines[lines.index(f"# {block_id}") + 1 :] if line.strip()]
 
 

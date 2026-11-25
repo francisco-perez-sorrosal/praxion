@@ -38,6 +38,7 @@ from _contract_blocks import block_surfaces
 from _contract_ci import ci_surfaces
 from _contract_core import core_surfaces
 from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
+from _contract_ml import ml_surfaces
 from _contract_quality import Stack, quality_surfaces
 from _contract_tests import tests_surfaces
 from _contract_version import CONTRACT_VERSION
@@ -129,6 +130,7 @@ def load_contract(plugin_root: Path) -> Contract:
         *tests_surfaces(),
         *ci_surfaces(),
         *aac_surfaces(),
+        *ml_surfaces(plugin_root),
     )
     conditions = {**_contract_quality.stack_conditions(), **_contract_tests.stack_conditions()}
     template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}

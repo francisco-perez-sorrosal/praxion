@@ -78,10 +78,12 @@ FIXTURE_ORIGIN_TAGS = ("v0.8.0", "v0.9.0")
 FIRST_RANGE_TAG = "v0.60.0"
 LAST_RANGE_TAG = "v0.69.0"
 
-# Where a release's prose put the lines of each shared file: (phase heading, fence language).
+# Where a release's prose put the lines of each `EnsureLines` row: (phase heading, fence language).
+# Keyed by row, not by path: a capability's own ignore block shares the core block's file and has
+# no fence in any past prose, so it has no past.
 PROSE_FENCES = {
-    ".gitignore": ("Phase 1", "gitignore"),
-    ".gitattributes": ("Phase 3", "gitattributes"),
+    "gitignore": ("Phase 1", "gitignore"),
+    "gitattributes": ("Phase 3", "gitattributes"),
 }
 SETTINGS_PHASE = "Phase 5"
 # The permission the prose of a release names without putting it in the settings fence.
@@ -141,7 +143,7 @@ def read_history(
     for release in releases:
         for spec in rows:
             try:
-                surfaces[spec.id][release.version] = read_row(release, spec.policy)
+                surfaces[spec.id][release.version] = read_row(release, spec)
             except ExtractionError as missing:
                 gaps.append(Gap(release.version, spec.id, str(missing)))
     history = {
@@ -189,12 +191,13 @@ def render_history(history: dict[str, Any]) -> str:
     return json.dumps(history, indent=2, ensure_ascii=False) + "\n"
 
 
-def read_row(release: Release, policy: Any) -> dict[str, Any]:
+def read_row(release: Release, spec: SurfaceSpec) -> dict[str, Any]:
+    policy = spec.policy
     match policy:
         case Seed() | ManagedHeader():
             return {"sha256": hashlib.sha256(template_bytes(release, policy)).hexdigest()}
         case EnsureLines():
-            block_id, lines = commented_block(prose_block(release, policy.path))
+            block_id, lines = commented_block(prose_block(release, spec.id))
             return {"block_id": block_id, "lines": list(lines)}
         case JsonEntries():
             return {"entries": settings_entries(release)}
@@ -216,9 +219,11 @@ def template_bytes(release: Release, policy: Seed | ManagedHeader) -> bytes:
     return shipped.read_bytes()
 
 
-def prose_block(release: Release, path: str) -> str:
-    phase, language = PROSE_FENCES[path]
-    return first_fence(section(release.phases, phase), language, path)
+def prose_block(release: Release, surface_id: str) -> str:
+    if surface_id not in PROSE_FENCES:
+        raise ExtractionError(f"{release.tag} prose holds no block for {surface_id}")
+    phase, language = PROSE_FENCES[surface_id]
+    return first_fence(section(release.phases, phase), language, surface_id)
 
 
 def settings_entries(release: Release) -> list[str]:

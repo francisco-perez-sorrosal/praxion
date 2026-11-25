@@ -1,0 +1,82 @@
+"""The use stage for this clone's machinery: carry out the local actions of a `Plan` through the
+hook writer.
+
+`apply_local(plan, rows, root, plugin_root, block_bodies)` installs the hooks, the commit gate
+composed from the project's chosen capabilities and the merge driver by handing them to
+`install_git_hooks.install_or_heal`, the one writer of those surfaces. It never writes a committed
+file or the stamp: `apply_committed` owns those, and what a clone has locally is read from markers
+in the snapshot, never from the stamp.
+
+The hook writer is idempotent and renders the whole set each time, so one call stands for every
+hook, hook-block and git-config action of the plan; a plan with none of them makes no call at all.
+Links (the sidecar's shadows) are not the hook writer's surface and are left to the sidecar
+placement step.
+
+Checklist: the capability set handed to the writer is the project's full set. A call that omits a
+chosen capability makes the writer rewrite the commit gate without its block.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+
+from _hook_composition import COMPOSED_SLOT
+from _project_plan import Action, Plan, PlanRefused
+from _project_surface import GitConfig, HookBlock, HookSlot, Scope, SurfaceSpec
+from install_git_hooks import install_or_heal
+
+# Surfaces the hook writer installs; a `Link` is the sidecar's.
+_HOOK_WRITER_POLICIES = (HookSlot, HookBlock, GitConfig)
+
+
+def apply_local(
+    plan: Plan,
+    rows: Iterable[SurfaceSpec],
+    root: Path,
+    plugin_root: Path,
+    block_bodies: Mapping[str, str],
+) -> tuple[str, ...]:
+    """Install this clone's machinery when `plan` calls for any; the writer's own report, empty
+    when nothing was called for. `rows` are the rows the project's answers select and
+    `block_bodies` holds one commit-gate block body per capability the contract can name."""
+    selected = tuple(rows)
+    specs = {spec.id: spec for spec in selected}
+    if not any(_needs_hook_writer(action, specs) for action in plan.actions):
+        return ()
+    result = install_or_heal(root, "install", plugin_root, chosen_blocks(selected, block_bodies))
+    if result.refused:
+        raise PlanRefused(
+            "hooks-refused",
+            f"the git hooks cannot be installed here ({result.reason}).",
+            "Praxion's checks would never run on a commit.",
+            "fix core.hooksPath, then: praxion-project apply --local-only",
+        )
+    return tuple(result.messages)
+
+
+def chosen_blocks(rows: Iterable[SurfaceSpec], block_bodies: Mapping[str, str]) -> dict[str, str]:
+    """The commit gate's block body of each capability a selected row names."""
+    blocks: dict[str, str] = {}
+    for spec in rows:
+        policy = spec.policy
+        if not isinstance(policy, HookBlock):
+            continue
+        if policy.slot != COMPOSED_SLOT:
+            raise ValueError(f"surface {spec.id} names {policy.slot}, which takes no blocks")
+        if policy.capability_block not in block_bodies:
+            raise ValueError(f"no block body for capability {policy.capability_block!r}")
+        blocks[policy.capability_block] = block_bodies[policy.capability_block]
+    return blocks
+
+
+def _needs_hook_writer(action: Action, specs: Mapping[str, SurfaceSpec]) -> bool:
+    spec = specs.get(action.surface_id)
+    return (
+        spec is not None
+        and action.scope is Scope.LOCAL
+        and action.writes
+        and isinstance(spec.policy, _HOOK_WRITER_POLICIES)
+    )

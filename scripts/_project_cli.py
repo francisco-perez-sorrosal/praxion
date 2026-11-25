@@ -508,8 +508,7 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
     )
     # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
     rows = world.contract.select(planned.answers, Profile.MANAGED)
-    # No capability row carries a commit-gate block yet; each arrives with its row.
-    apply_local(planned.plan, rows, root, world.plugin_root, block_bodies={})
+    apply_local(planned.plan, rows, root, world.plugin_root, world.contract.gate_blocks)
 
 
 def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outcome:

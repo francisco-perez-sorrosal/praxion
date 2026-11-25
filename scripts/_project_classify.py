@@ -243,7 +243,9 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
         return Absent()
     if slot.kind is SlotKind.OTHER:
         return Foreign(UNUSABLE_SLOT)
-    if slot.digest == expected.current:
+    # A composed hook is Praxion's current text when its base is: each capability block is judged by
+    # its own row, so the chosen capabilities never make the slot read as behind.
+    if expected.current in (slot.digest, slot.base_digest):
         return Ok()
     if slot.wrapper is not None:
         # The chaining wrapper is Praxion's file whatever hook it chains to, so the user's hook

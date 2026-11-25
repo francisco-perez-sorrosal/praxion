@@ -190,9 +190,14 @@ class WrapperChain(enum.Enum):
 
 @dataclass(frozen=True)
 class HookSlotReading:
-    """What one hook slot holds. `digest`, `blocks`, `symlink_target` and `wrapper` describe a
-    file; a slot Praxion installed before the shim was a link to the finalize dispatcher, and
-    `wrapper` is set only for a file that carries the chaining wrapper's marker."""
+    """What one hook slot holds. `digest`, `blocks`, `base_digest`, `symlink_target` and
+    `wrapper` describe a file; a slot Praxion installed before the shim was a link to the finalize
+    dispatcher, and `wrapper` is set only for a file that carries the chaining wrapper's marker.
+
+    `blocks` are the capability blocks the commit gate carries: marked in the slot's own file, or,
+    behind a chaining wrapper, in the gate file beside it. `base_digest` is the digest of the
+    slot's file up to its first marked block, set only when the file holds one: the part of a
+    composed hook that does not depend on the capabilities a project chose."""
 
     kind: SlotKind
     digest: str | None = None
@@ -200,6 +205,7 @@ class HookSlotReading:
     symlink_target: str | None = None
     pre_praxion_sibling: bool = False
     wrapper: WrapperChain | None = None
+    base_digest: str | None = None
 
     def __post_init__(self) -> None:
         is_file = self.kind is SlotKind.FILE
@@ -207,6 +213,8 @@ class HookSlotReading:
             raise ValueError("a hook slot has a digest exactly when it holds a file")
         if self.blocks and not is_file:
             raise ValueError("only a file can carry marked blocks")
+        if self.base_digest is not None and not is_file:
+            raise ValueError("only a file has a base before its marked blocks")
         if self.wrapper is not None and not is_file:
             raise ValueError("only a file can be a chaining wrapper")
 
@@ -556,14 +564,38 @@ def _read_hook_slot(directory: Path, name: str) -> HookSlotReading:
     if not isinstance(data, bytes):
         return HookSlotReading(SlotKind.OTHER, pre_praxion_sibling=sibling)
     text = data.decode("utf-8", errors="replace")
+    gate_text = _read_gate_file(directory)
+    wrapper = read_wrapper(text, name, gate_file_present=gate_text is not None)
+    # Behind a chaining wrapper the composed commit gate is the file beside it, never the slot.
+    composed = gate_text if wrapper is not None and gate_text is not None else text
     return HookSlotReading(
         SlotKind.FILE,
         digest=bytes_digest(data),
-        blocks=marked_blocks(text),
+        blocks=marked_blocks(composed),
         symlink_target=os.readlink(slot) if slot.is_symlink() else None,
         pre_praxion_sibling=sibling,
-        wrapper=read_wrapper(text, name, gate_file_present=(directory / GATE_FILENAME).is_file()),
+        wrapper=wrapper,
+        base_digest=_base_digest(text),
     )
+
+
+def _read_gate_file(directory: Path) -> str | None:
+    """The commit gate file a chaining wrapper runs, `None` when it is not a readable file."""
+    try:
+        return (directory / GATE_FILENAME).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _base_digest(text: str) -> str | None:
+    """The digest of `text` up to its first marked block; `None` when it has none. The composer
+    writes one blank line before each block, and that line belongs to the block.
+
+    Checklist: `_hook_composition._marked_block` owns that separator; change both together."""
+    first = _HOOK_BLOCK.search(text)
+    if first is None:
+        return None
+    return text_digest(text[: first.start()].removesuffix("\n"))
 
 
 def _dirty_tracked_paths(root: Path) -> frozenset[str]:

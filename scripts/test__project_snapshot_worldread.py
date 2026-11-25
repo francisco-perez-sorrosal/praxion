@@ -440,8 +440,9 @@ def test_an_absent_slot_reads_absent(repo: Path):
     assert _gather(repo).hooks.slots["pre-commit"] == snap.HookSlotReading(snap.SlotKind.ABSENT)
 
 
-def test_a_slot_file_reads_its_digest_and_its_marked_blocks(repo: Path):
-    hook = "#!/bin/sh\n# >>> praxion:quality >>>\nruff\n# <<< praxion:quality <<<\n"
+def test_a_slot_file_reads_its_digest_its_marked_blocks_and_the_base_before_them(repo: Path):
+    base = "#!/bin/sh\necho base\n"
+    hook = f"{base}\n# >>> praxion:quality >>>\nruff\n# <<< praxion:quality <<<\n"
     _write(repo / ".git" / "hooks" / "pre-commit", hook)
 
     reading = _gather(repo).hooks.slots["pre-commit"]
@@ -450,6 +451,7 @@ def test_a_slot_file_reads_its_digest_and_its_marked_blocks(repo: Path):
         snap.SlotKind.FILE,
         digest=snap.bytes_digest(hook.encode()),
         blocks=frozenset({"quality"}),
+        base_digest=snap.text_digest(base),
     )
 
 

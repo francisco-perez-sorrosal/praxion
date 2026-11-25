@@ -369,6 +369,9 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
         (hook(wrapper=WrapperChain.INTACT), Ok()),
         (hook(wrapper=WrapperChain.BEHIND), Stale()),
         (hook(wrapper=WrapperChain.INTACT, pre_praxion_sibling=True), Ok()),
+        (hook(base_digest=CURRENT, blocks=frozenset({"arch"})), Ok()),
+        (hook(base_digest=OLDER, blocks=frozenset({"arch"})), Stale()),
+        (hook(base_digest=EDITED, blocks=frozenset({"arch"})), Stale()),
     ],
     ids=[
         "absent",
@@ -382,6 +385,9 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
         "a-wrapper-whose-chain-call-runs-praxions-step",
         "a-wrapper-behind-the-writer",
         "a-wrapper-over-the-preserved-hook",
+        "a-composed-hook-whose-base-is-current",
+        "a-composed-hook-whose-base-is-an-earlier-release",
+        "a-composed-hook-whose-base-is-neither",
     ],
 )
 def test_a_hook_slot_is_judged_by_its_markers(slot, expected):

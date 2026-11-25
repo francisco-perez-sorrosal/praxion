@@ -20,10 +20,12 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
+from _contract_arch import ARCH_TEMPLATES, arch_surfaces, commit_gate_blocks
 from _contract_blocks import block_surfaces
 from _contract_core import core_surfaces
 from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
@@ -38,18 +40,24 @@ from _project_surface import Capability, Mode, Placement, SurfaceSpec, _version_
 # arrives with the contract history, which is where a row's past bytes are known.
 RETIRED: tuple[SurfaceSpec, ...] = ()
 
+# Templates no row's policy names: the hook files are copied by name and a capability's commit-gate
+# blocks are composed into the hook, yet a byte of any of them changes what a project receives.
+UNNAMED_TEMPLATES = (*MACHINERY_TEMPLATES, ARCH_TEMPLATES)
+
 # The profiles whose rows are defined; `plugin-source` joins when Praxion manages its own checkout.
 DEFINED_PROFILES: frozenset[Profile] = frozenset({Profile.MANAGED})
 
 
 @dataclass(frozen=True)
 class Contract:
-    """The contract at `version`: its current rows, its retired rows and its `digest`."""
+    """The contract at `version`: its current rows, its retired rows and its `digest`.
+    `gate_blocks` holds the commit gate's block body of each capability that has one."""
 
     version: str
     surfaces: tuple[SurfaceSpec, ...]
     retired: tuple[SurfaceSpec, ...]
     digest: str
+    gate_blocks: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self) -> None:
         duplicates = sorted(
@@ -81,10 +89,16 @@ class Contract:
 
 def load_contract(plugin_root: Path) -> Contract:
     """The contract of the plugin at `plugin_root`; the one place the templates are read."""
-    surfaces = (*core_surfaces(plugin_root), *machinery_surfaces(), *block_surfaces(plugin_root))
+    surfaces = (
+        *core_surfaces(plugin_root),
+        *machinery_surfaces(),
+        *block_surfaces(plugin_root),
+        *arch_surfaces(),
+    )
     template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}
     digest = _digest(surfaces, RETIRED, template_bytes, _stamp_skeleton_keys())
-    return Contract(CONTRACT_VERSION, surfaces, RETIRED, digest)
+    gate_blocks = commit_gate_blocks(template_bytes[ARCH_TEMPLATES].decode("utf-8"))
+    return Contract(CONTRACT_VERSION, surfaces, RETIRED, digest, gate_blocks)
 
 
 def _applies(spec: SurfaceSpec, answers: Answers) -> bool:
@@ -104,7 +118,7 @@ def _template_paths(surfaces: Iterable[SurfaceSpec]) -> list[str]:
         for spec in surfaces
         if (template := getattr(spec.policy, "template", None)) is not None
     }
-    return sorted(named | set(MACHINERY_TEMPLATES))
+    return sorted(named | set(UNNAMED_TEMPLATES))
 
 
 def _digest(

@@ -1,0 +1,343 @@
+"""The use stage for committed surfaces: carry out the file actions of a `Plan`, in the plan's order.
+
+`apply_committed(plan, contract, root, template_text)` writes what each `add`, `update` and `take`
+action of a committed surface calls for, and the stamp last. The edit of every shared file is a
+pure function of its current text, so what Praxion adds is the whole difference:
+
+- a block under a heading is replaced in place, or appended when its heading is not there; the
+  user's sections, and the blank lines around the block, stay as they were;
+- lines are added at the end of Praxion's own comment block (or in a new one at the end of the
+  file) and retired lines are dropped; every other line stays, in order;
+- JSON entries are added to the array at the pointer, retired ones dropped, and every entry Praxion
+  never shipped stays, in order. A document that needs no change is not rewritten at all; one that
+  does is written back with its own indentation, so only its formatting can differ;
+- a ledger's declared region is repaired and the rows under it are never read;
+- the stamp keeps the keys it does not know (`render_stamp`).
+
+Each file lands by a temporary file renamed into place, so a reader sees the old file or the new
+one and a failure leaves no half-written file. A write whose bytes equal the file's is skipped, so
+a re-run of a current project changes nothing. Nothing here stages or commits: the user's own
+diff review is the next step.
+
+The plan is judged before anything is written: an `--expect` digest that is not the plan's own
+refuses the run (`plan-changed`). A write that fails stops the run and says how many files it had
+changed; running `apply` again finishes the job.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+
+from _exit_contract import EnvironmentProblem
+from _project_contract import Contract
+from _project_plan import STAMP_SURFACE_ID, Action, ActionVerb, Plan, PlanRefused
+from _project_snapshot import declared_region
+from _project_stamp import render_stamp
+from _project_surface import (
+    CreateIfAbsent,
+    EnsureLines,
+    JsonEntries,
+    ManagedBlock,
+    ManagedHeader,
+    Policy,
+    Scope,
+    Seed,
+    SurfaceSpec,
+)
+from canonical_block_identity import find_heading_span
+
+DIGEST_PREFIX = "sha256:"
+DEFAULT_JSON_INDENT = "  "
+
+# The verbs that leave Praxion's text in a file; a keep only moves a baseline the stamp records.
+_WRITING_VERBS = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb.TAKE})
+_LEADING_WHITESPACE = re.compile(r"^([ \t]+)\S", re.MULTILINE)
+_SECTION_HEADING = "## "
+
+TemplateText = Callable[[SurfaceSpec], str]
+
+
+class WriteFailed(EnvironmentProblem):
+    """A file could not be written or edited. `written` counts the files already changed, which
+    the message states because apply is not undone, only finished by running it again."""
+
+    code = "write-failed"
+
+    def __init__(self, path: str, reason: str, written: int) -> None:
+        super().__init__(f"writing {path} failed ({reason}).")
+        self.path = path
+        self.reason = reason
+        self.written = written
+
+
+def template_reader(plugin_root: Path) -> TemplateText:
+    """The plain reader of a row's template, byte for byte. A caller whose templates carry a
+    per-project value (an instant, a layout) fills it in and hands in its own `TemplateText`."""
+
+    def read(spec: SurfaceSpec) -> str:
+        template = getattr(spec.policy, "template", None)
+        if template is None:
+            raise ValueError(f"surface {spec.id} has no template")
+        return (plugin_root / template).read_bytes().decode("utf-8")
+
+    return read
+
+
+def apply_committed(
+    plan: Plan,
+    contract: Contract,
+    root: Path,
+    template_text: TemplateText,
+    *,
+    expect: str | None = None,
+) -> tuple[str, ...]:
+    """Write the committed-file actions of `plan` under `root`, in the plan's order; the paths
+    written, in that order. Local machinery is not touched."""
+    _refuse_unapproved(plan, expect)
+    specs = {spec.id: spec for spec in contract.surfaces}
+    written: list[str] = []
+    for action in plan.actions:
+        if not _is_file_write(action):
+            continue
+        try:
+            changed = _carry_out(action, specs, plan, root, template_text)
+        except (OSError, ValueError) as error:
+            reason = getattr(error, "strerror", None) or str(error)
+            raise WriteFailed(action.path, reason, len(written)) from error
+        if changed:
+            written.append(action.path)
+    return tuple(written)
+
+
+def _refuse_unapproved(plan: Plan, expect: str | None) -> None:
+    if expect is not None and expect.removeprefix(DIGEST_PREFIX) != plan.digest:
+        raise PlanRefused(
+            "plan-changed",
+            "the plan is no longer the one that was approved.",
+            "Something changed since it was computed.",
+            "praxion-project plan, review, and approve again.",
+        )
+
+
+def _is_file_write(action: Action) -> bool:
+    return action.scope is Scope.COMMITTED and action.verb in _WRITING_VERBS and action.writes
+
+
+def _carry_out(
+    action: Action,
+    specs: dict[str, SurfaceSpec],
+    plan: Plan,
+    root: Path,
+    template_text: TemplateText,
+) -> bool:
+    """Gather the file's current bytes, compute the new ones, write them when they differ."""
+    path = root / action.path
+    current = _read_current(path)
+    if action.surface_id == STAMP_SURFACE_ID:
+        if plan.stamp is None:
+            raise ValueError("the plan holds a stamp action and no stamp")
+        edited = render_stamp(plan.stamp)
+    else:
+        spec = specs[action.surface_id]
+        edited = _edited(spec, current, template_text)
+    if edited == current:
+        return False
+    _write_atomically(path, edited)
+    return True
+
+
+def _read_current(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _edited(spec: SurfaceSpec, current: bytes | None, template_text: TemplateText) -> bytes:
+    policy: Policy = spec.policy
+    before = None if current is None else current.decode("utf-8")
+    if isinstance(policy, (CreateIfAbsent, Seed)):
+        return template_text(spec).encode("utf-8")
+    if isinstance(policy, ManagedBlock):
+        return _managed_block(before, template_text(spec), policy.fence_id).encode("utf-8")
+    if isinstance(policy, ManagedHeader):
+        return _managed_header(before, template_text(spec), policy.region).encode("utf-8")
+    if isinstance(policy, EnsureLines):
+        return _ensure_lines(before, policy).encode("utf-8")
+    if isinstance(policy, JsonEntries):
+        return _json_entries(before, policy, current)
+    raise ValueError(f"surface {spec.id} is not a committed file Praxion writes")
+
+
+# --- Edits: each a pure function of the file's current text ----------------------------------
+
+
+def _managed_block(current: str | None, template: str, heading: str) -> str:
+    block = template.rstrip("\n") + "\n"
+    if current is None:
+        return block
+    lines = current.splitlines(keepends=True)
+    span = find_heading_span(lines, heading)
+    if span is None:
+        return _appended(current, block)
+    start, end = span
+    block = block.replace("\n", _line_ending(lines))
+    return "".join([*lines[:start], block, *_trailing_blank_lines(lines, start, end), *lines[end:]])
+
+
+def _managed_header(current: str | None, template: str, region: str) -> str:
+    if current is None:
+        return template
+    lines = current.splitlines(keepends=True)
+    ending = _line_ending(lines)
+    if region.startswith("|"):
+        return _repaired_table_header(lines, template, region, ending)
+    if any(line.startswith(region) for line in lines):
+        return current
+    label = next(line for line in template.splitlines() if line.startswith(region))
+    return _with_inserted(lines, [label + ending, ending], ending)
+
+
+def _repaired_table_header(lines: list[str], template: str, region: str, ending: str) -> str:
+    wanted = declared_region(template, region)
+    template_lines = template.splitlines()
+    if wanted is None:
+        raise ValueError(f"the template lacks its region {region!r}")
+    separator = template_lines[template_lines.index(wanted) + 1]
+    at = next((index for index, line in enumerate(lines) if line.startswith("|")), None)
+    if at is None:
+        return _appended("".join(lines), f"{wanted}{ending}{separator}{ending}")
+    own_ending = lines[at][len(lines[at].rstrip("\r\n")) :]
+    return "".join([*lines[:at], wanted + own_ending, *lines[at + 1 :]])
+
+
+def _ensure_lines(current: str | None, policy: EnsureLines) -> str:
+    lines = (current or "").splitlines(keepends=True)
+    retired = {line.strip() for line in policy.retired}
+    kept = [line for line in lines if line.strip() not in retired]
+    present = {line.strip() for line in kept}
+    missing = [line for line in policy.lines if line.strip() not in present]
+    if not missing:
+        return "".join(kept)
+    ending = _line_ending(kept)
+    heading = f"# {policy.block_id}"
+    end = _comment_block_end(kept, heading)
+    if end is None:
+        return _appended("".join(kept), ending.join([heading, *missing]) + ending)
+    return _with_inserted(kept, [line + ending for line in missing], ending, at=end)
+
+
+def _json_entries(current: str | None, policy: JsonEntries, raw: bytes | None) -> bytes:
+    document = json.loads(current) if current is not None and current.strip() else {}
+    array = _array_at(document, policy.pointer)
+    retired = set(policy.retired)
+    kept = [entry for entry in array if not (isinstance(entry, str) and entry in retired)]
+    kept.extend(entry for entry in policy.entries if entry not in kept)
+    if kept == array and raw is not None:
+        return raw
+    array[:] = kept
+    indent = _indent_of(current) if current else DEFAULT_JSON_INDENT
+    text = json.dumps(document, indent=indent, ensure_ascii=False)
+    return (text + ("\n" if current is None or current.endswith("\n") else "")).encode("utf-8")
+
+
+# --- Text helpers ----------------------------------------------------------------------------
+
+
+def _array_at(document: object, pointer: str) -> list[object]:
+    """The array at the RFC 6901 `pointer`, created (with the objects leading to it) when absent."""
+    tokens = [token.replace("~1", "/").replace("~0", "~") for token in pointer.split("/")[1:]]
+    node = document
+    for token in tokens[:-1]:
+        if not isinstance(node, dict):
+            raise ValueError(f"{pointer} passes through a value that is not an object")
+        node = node.setdefault(token, {})
+    if not isinstance(node, dict):
+        raise ValueError(f"{pointer} passes through a value that is not an object")
+    array = node.setdefault(tokens[-1], [])
+    if not isinstance(array, list):
+        raise ValueError(f"{pointer} is not an array")
+    return array
+
+
+def _indent_of(text: str) -> str:
+    found = _LEADING_WHITESPACE.search(text)
+    return found.group(1) if found else DEFAULT_JSON_INDENT
+
+
+def _line_ending(lines: list[str]) -> str:
+    return "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
+
+
+def _appended(current: str, addition: str) -> str:
+    """`addition` after `current`, one blank line between them, `current` otherwise untouched."""
+    if not current:
+        return addition
+    ending = _line_ending(current.splitlines(keepends=True))
+    separator = "" if current.endswith(("\n\n", "\r\n\r\n")) else ending
+    unterminated = "" if current.endswith("\n") else ending
+    return current + unterminated + separator + addition
+
+
+def _trailing_blank_lines(lines: list[str], start: int, end: int) -> list[str]:
+    cut = end
+    while cut - 1 > start and not lines[cut - 1].strip():
+        cut -= 1
+    return lines[cut:end]
+
+
+def _comment_block_end(lines: list[str], heading: str) -> int | None:
+    """Where the contiguous run of lines under the `# heading` line ends, `None` without one."""
+    start = next((index for index, line in enumerate(lines) if line.strip() == heading), None)
+    if start is None:
+        return None
+    end = start + 1
+    while end < len(lines) and lines[end].strip():
+        end += 1
+    return end
+
+
+def _with_inserted(
+    lines: list[str], addition: list[str], ending: str, at: int | None = None
+) -> str:
+    """`addition` inserted before line `at` (default: before the first `## ` heading, else the
+    end); the line before it gets a terminator if it lacked one."""
+    if at is None:
+        at = next(
+            (index for index, line in enumerate(lines) if line.startswith(_SECTION_HEADING)),
+            len(lines),
+        )
+    head = list(lines[:at])
+    if head and not head[-1].endswith("\n"):
+        head[-1] += ending
+    return "".join([*head, *addition, *lines[at:]])
+
+
+# --- The one write ---------------------------------------------------------------------------
+
+
+def _write_atomically(path: Path, data: bytes) -> None:
+    """Write `data` to a file beside `path`, then rename it over `path`: a reader sees the old
+    file or the new one. A link is followed, so a file reached through a shadow link is written
+    where it lives; an existing file keeps its permissions."""
+    target = path.resolve() if path.is_symlink() else path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.praxion-tmp")
+    try:
+        with open(temporary, "xb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if target.exists():
+            os.chmod(temporary, target.stat().st_mode & 0o7777)
+        os.replace(temporary, target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise

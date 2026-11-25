@@ -29,6 +29,7 @@ from _contract_arch import ARCH_TEMPLATES, arch_surfaces, commit_gate_blocks
 from _contract_blocks import block_surfaces
 from _contract_core import core_surfaces
 from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
+from _contract_tests import tests_surfaces
 from _contract_version import CONTRACT_VERSION
 from _project_answers import Answers
 from _project_stamp import NOT_RECORDED, Profile, Stamp, SurfaceRecord, render_stamp
@@ -94,6 +95,7 @@ def load_contract(plugin_root: Path) -> Contract:
         *machinery_surfaces(),
         *block_surfaces(plugin_root),
         *arch_surfaces(),
+        *tests_surfaces(),
     )
     template_bytes = {path: (plugin_root / path).read_bytes() for path in _template_paths(surfaces)}
     digest = _digest(surfaces, RETIRED, template_bytes, _stamp_skeleton_keys())

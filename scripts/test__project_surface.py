@@ -59,9 +59,104 @@ def test_a_path_not_relative_or_outside_the_repository_is_rejected(
         make(bad_path)
 
 
-def test_a_template_must_be_a_relative_path_inside_the_plugin() -> None:
-    with pytest.raises(ValueError, match="template"):
-        surface.CreateIfAbsent("docs/a.md", "/abs/template.md")
+@pytest.mark.parametrize(
+    ("make", "error", "message"),
+    [
+        pytest.param(
+            lambda: surface.CreateIfAbsent("a.md", "/abs/t.md"),
+            ValueError,
+            "template",
+            id="create-template",
+        ),
+        pytest.param(
+            lambda: surface.ManagedBlock("a.md", "f", "../t.md"),
+            ValueError,
+            "template",
+            id="block-template",
+        ),
+        pytest.param(lambda: surface.Seed("a.md", ""), ValueError, "template", id="seed-template"),
+        pytest.param(
+            lambda: surface.ManagedHeader("a.md", "r", "/t.md"),
+            ValueError,
+            "template",
+            id="header-template",
+        ),
+        pytest.param(
+            lambda: surface.ManagedBlock("a.md", " ", "t.md"),
+            ValueError,
+            "fence_id",
+            id="blank-fence",
+        ),
+        pytest.param(
+            lambda: surface.ManagedHeader("a.md", "", "t.md"),
+            ValueError,
+            "region",
+            id="blank-region",
+        ),
+        pytest.param(
+            lambda: surface.EnsureLines("a", " ", ("x",), ()),
+            ValueError,
+            "block_id",
+            id="blank-block",
+        ),
+        pytest.param(
+            lambda: surface.JsonEntries("s.json", "/p", (), ()),
+            ValueError,
+            "at least one",
+            id="no-entries",
+        ),
+        pytest.param(
+            lambda: surface.JsonEntries("s.json", "/p", ["A"], ()),
+            TypeError,
+            "tuple",
+            id="entries-list",
+        ),
+        pytest.param(
+            lambda: surface.JsonEntries("s.json", "/p", ("A",), ["B"]),
+            TypeError,
+            "tuple",
+            id="retired-list",
+        ),
+        pytest.param(lambda: surface.HookSlot(""), ValueError, "hook name", id="empty-hook"),
+        pytest.param(lambda: surface.HookSlot("  "), ValueError, "hook name", id="blank-hook"),
+        pytest.param(lambda: surface.HookSlot("."), ValueError, "hook name", id="dot-hook"),
+        pytest.param(lambda: surface.HookSlot(".."), ValueError, "hook name", id="parent-hook"),
+        pytest.param(
+            lambda: surface.HookBlock("hooks/pre-commit", "arch"),
+            ValueError,
+            "hook name",
+            id="slot-path",
+        ),
+        pytest.param(
+            lambda: surface.HookBlock("pre-commit", ""),
+            ValueError,
+            "capability_block",
+            id="blank-capability",
+        ),
+        pytest.param(
+            lambda: surface.GitConfig("merge", "v"), ValueError, "section.name", id="key-no-dot"
+        ),
+        pytest.param(
+            lambda: surface.GitConfig(".merge.", "v"), ValueError, "section.name", id="key-dots"
+        ),
+        pytest.param(
+            lambda: surface.GitConfig("merge.obs.driver", " "),
+            ValueError,
+            "value_template",
+            id="blank-value",
+        ),
+        pytest.param(
+            lambda: surface.Link(".ai-state", ""), ValueError, "target", id="blank-target"
+        ),
+        pytest.param(lambda: surface.External(" "), ValueError, "installer", id="blank-installer"),
+        pytest.param(lambda: surface.Remote(""), ValueError, "kind", id="blank-kind"),
+    ],
+)
+def test_a_policy_rejects_each_illegal_argument(
+    make: Callable[[], Any], error: type[Exception], message: str
+) -> None:
+    with pytest.raises(error, match=message):
+        make()
 
 
 def test_an_element_both_required_and_retired_is_rejected() -> None:
@@ -179,6 +274,18 @@ def test_a_remote_surface_lies_outside_the_repository() -> None:
         _spec(surface.Remote("github-labels"), surface.Scope.COMMITTED)
 
 
+@pytest.mark.parametrize(
+    "make",
+    [make for name, make in FILE_POLICIES.items() if name != "link"],
+    ids=[name for name in FILE_POLICIES if name != "link"],
+)
+def test_a_repository_file_surface_never_lies_outside_the_repository(
+    make: Callable[[str], Any],
+) -> None:
+    with pytest.raises(ValueError, match="inside the repository"):
+        _spec(make("a.md"), surface.Scope.OUTSIDE)
+
+
 def test_a_spec_rejects_an_unknown_policy_variant() -> None:
     with pytest.raises(AssertionError, match="unhandled"):
         _spec(object())
@@ -192,7 +299,11 @@ def test_a_spec_rejects_an_unknown_policy_variant() -> None:
         ({"modes": frozenset()}, "modes"),
         ({"placements": frozenset()}, "placements"),
         ({"modes": frozenset({"full"})}, "modes"),
+        ({"modes": {surface.Mode.FULL}}, "modes"),
+        ({"placements": [surface.Placement.IN_REPO]}, "placements"),
+        ({"placements": frozenset({surface.Mode.FULL})}, "placements"),
         ({"since": "v0.9"}, "version"),
+        ({"changed_in": "0.68.x"}, "version"),
         ({"since": "0.68.0", "changed_in": "0.9.0"}, "changed_in"),
     ],
 )
@@ -201,8 +312,13 @@ def test_a_spec_rejects_each_illegal_field(overrides: dict[str, Any], message: s
         _spec(FILE_POLICIES["seed"]("L.md"), **overrides)
 
 
-def test_a_spec_compares_versions_as_dotted_integers() -> None:
-    assert _spec(FILE_POLICIES["seed"]("L.md"), since="0.9.0", changed_in="0.10.0")
+def test_a_spec_compares_versions_as_dotted_integers_not_as_text() -> None:
+    # As text "0.10.0" sorts before "0.9.0"; as dotted integers it comes after.
+    later = _spec(FILE_POLICIES["seed"]("L.md"), since="0.9.0", changed_in="0.10.0")
+
+    assert later.changed_in == "0.10.0"
+    with pytest.raises(ValueError, match="precedes"):
+        _spec(FILE_POLICIES["seed"]("L.md"), since="0.10.0", changed_in="0.9.0")
 
 
 def test_a_spec_defaults_to_core_in_every_mode_and_placement() -> None:

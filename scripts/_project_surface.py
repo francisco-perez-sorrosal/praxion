@@ -269,6 +269,15 @@ Policy = Union[  # noqa: UP007 -- runtime value, 3.9 floor
 # Hooks, git settings and links are read from markers in this clone only, so a committed claim
 # about them would be wrong in every other clone.
 _LOCAL_ONLY_POLICIES = (HookSlot, HookBlock, GitConfig, Link)
+# A path relative to the repository names a file in it, so such a surface cannot lie outside.
+_REPOSITORY_PATH_POLICIES = (
+    CreateIfAbsent,
+    ManagedBlock,
+    Seed,
+    ManagedHeader,
+    EnsureLines,
+    JsonEntries,
+)
 
 
 # --- States: what a surface is found to be -------------------------------------------------
@@ -372,6 +381,10 @@ def _require_scope_fits(policy: Policy, scope: Scope) -> None:
         raise ValueError(f"{type(policy).__name__} is local machinery, got scope {scope.value}")
     if isinstance(policy, Remote) and scope is not Scope.OUTSIDE:
         raise ValueError(f"Remote lies outside the repository, got scope {scope.value}")
+    if isinstance(policy, _REPOSITORY_PATH_POLICIES) and scope is Scope.OUTSIDE:
+        raise ValueError(
+            f"{type(policy).__name__} names a file inside the repository, got scope outside"
+        )
 
 
 def _require_repository_path(path: str) -> None:
@@ -395,7 +408,7 @@ def _require_text(name: str, value: str) -> None:
 
 
 def _require_hook_name(name: str) -> None:
-    if not name or "/" in name:
+    if not name.strip() or name in (".", "..") or "/" in name:
         raise ValueError(f"hook name must be a bare file name, got {name!r}")
 
 

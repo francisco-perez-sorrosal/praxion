@@ -7,10 +7,10 @@ computed live. A project is keyed by the realpath of its main checkout, which th
 
     {"schema": 1, "projects": [{"root": "/abs/main/checkout", "added": "2026-11-24T10:00:00Z"}]}
 
-The file is changed only through `add` and `drop`. Each takes an advisory lock on a sibling file,
-reads the registry under it, applies a pure change and writes the result to a temporary file that
-is renamed over the registry, so a reader never sees half a file and two runs never lose each
-other's entry. A file that cannot be read is never overwritten: the change stops with
+The file is read through `read_registry` and changed only through `add` and `drop`. Each change
+takes an advisory lock on a sibling file, reads the registry under it, applies a pure change and
+writes the result to a temporary file that is renamed over the registry, so a reader never sees
+half a file and two runs never lose each other's entry. A file that cannot be read is never overwritten: the change stops with
 `RegistryUnreadable`, and what the caller does with it (an error for `list`, a warning for a
 setup) is the caller's.
 
@@ -104,6 +104,15 @@ def registry_file(home: Path) -> Path:
     return home / REGISTRY_RELATIVE_PATH
 
 
+def read_registry(path: Path) -> Registry:
+    """The registry at `path`, empty when there is none. It is read without the lock, since a
+    change replaces the file whole."""
+    try:
+        return _read(path)
+    except OSError as error:
+        raise RegistryUnreadable(path, str(error)) from error
+
+
 def add(path: Path, root: Path, at: str) -> None:
     """Register `root`, the main checkout of a project, as added at `at`."""
     key = os.path.realpath(root)
@@ -138,11 +147,9 @@ def _locked(path: Path) -> Iterator[None]:
 
 def _read(path: Path) -> Registry:
     try:
-        text = path.read_text(encoding="utf-8")
+        return parse_registry(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return Registry()
-    try:
-        return parse_registry(text)
     except ValueError as error:
         raise RegistryUnreadable(path, str(error)) from error
 

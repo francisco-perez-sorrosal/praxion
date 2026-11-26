@@ -11,8 +11,11 @@ recorded. `init` is `apply` on a repository it has just made in a directory with
 writes ends by registering the project in the machine's registry (`_project_registry`). Every
 stop leaves through one `except` that maps the error's exit status, so no verb invents its own code.
 
-Not available yet, and said so rather than ignored: the verbs `remove` and `list`, `init --dry-run`,
-and the options `--all`, `--diff`, `--restore-record` and `--brief`.
+`list` reads no project of its own: it needs no repository, and each registered project is read the
+way `status` reads it (`_project_list`).
+
+Not available yet, and said so rather than ignored: the verb `remove`, `init --dry-run`, and the
+options `--all`, `--diff`, `--restore-record` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -63,6 +66,18 @@ from _project_detect import (
     hooks_warnings,
 )
 from _project_init import ask_answers, create_repository, first_steps, refuse_unless_new
+from _project_list import (
+    DEFAULT_SCAN_DEPTH,
+    Listed,
+    PruneReason,
+    exit_status,
+    list_projects,
+    listed_from,
+    listing_json,
+    render_listing,
+    scan_folder,
+    warnings_of,
+)
 from _project_messages import HELP, Problem, error_json, render_refusal, version_line
 from _project_plan import (
     Action,
@@ -80,6 +95,7 @@ from _project_render import (
     StatusReport,
     Style,
     ToolInfo,
+    Verdict,
     outcome_of,
     render_status,
     status_json,
@@ -112,6 +128,7 @@ from _project_sidecar import (
     sidecar_options,
 )
 from _project_snapshot import (
+    NotARepository,
     ProjectSnapshot,
     gather,
 )
@@ -132,7 +149,8 @@ from _project_surface import (
     SurfaceState,
 )
 
-INIT_VERB = "init"  # the one verb that starts before there is a repository to gather
+INIT_VERB = "init"  # starts before there is a repository to gather
+LIST_VERB = "list"  # reads every registered project, so it starts from no repository
 DEFAULT_VERB = "status"  # the verb named in the JSON of a run that never got as far as one
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 UNKNOWN_VERSION = "unknown"
@@ -319,25 +337,42 @@ def _plugin_version(plugin_root: Path) -> str:
 
 
 def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Terminal) -> Outcome:
-    if args.verb != INIT_VERB and args.verb not in _VERBS:
+    if args.verb not in (INIT_VERB, LIST_VERB) and args.verb not in _VERBS:
         raise NotYetAvailable(f"praxion-project {args.verb}")
     start = _start_of(args, terminal)
     plugin_root = tool_path.resolve().parent.parent
     contract = load_contract(plugin_root)
     if args.verb == INIT_VERB:
         return _init(args, tool, plugin_root, contract, start, terminal)
-    contract = placed_contract(contract, start, SidecarChoices.of(args))
+    if args.verb == LIST_VERB:
+        return _list(args, tool, plugin_root, contract, terminal)
+    world = _world_of(
+        tool, plugin_root, contract, start, terminal, SidecarChoices.of(args), _prefix(args)
+    )
+    return _VERBS[args.verb](args, world)
+
+
+def _world_of(
+    tool: ToolInfo,
+    plugin_root: Path,
+    contract: Contract,
+    start: Path,
+    terminal: Terminal,
+    choices: SidecarChoices,
+    command: str,
+) -> World:
+    """The project containing `start`, read once against `contract`."""
+    contract = placed_contract(contract, start, choices)
     snapshot = gather(start, contract)
-    world = World(
+    return World(
         tool,
         plugin_root,
         _for_project(contract, snapshot),
         snapshot,
         start,
         terminal,
-        _prefix(args),
+        command,
     )
-    return _VERBS[args.verb](args, world)
 
 
 def _for_project(contract: Contract, snapshot: ProjectSnapshot) -> Contract:
@@ -378,14 +413,26 @@ class World:
 
 
 def _status(args: argparse.Namespace, world: World) -> Outcome:
+    report = _status_report(world, committed_only=args.committed_only)
+    style = world.terminal.style(verbose=args.verbose)
+    return Outcome(
+        render_status(report, world.tool, style),
+        status_json(report, world.tool),
+        report.exit_status,
+        # A Praxion checkout is a development checkout: its hooks running one is the design.
+        ()
+        if world.snapshot.profile is Profile.PLUGIN_SOURCE
+        else hooks_warnings(report.project.hooks),
+    )
+
+
+def _status_report(world: World, *, committed_only: bool) -> StatusReport:
     snapshot = world.snapshot
     answers, source = _recorded_answers(snapshot)
     renders = build_renders(world.contract, world.plugin_root, snapshot.hooks.directory)
     states: Mapping[str, SurfaceState] = {}
     if answers is not None:
-        states = status(
-            snapshot, answers, world.contract, renders, committed_only=args.committed_only
-        )
+        states = status(snapshot, answers, world.contract, renders, committed_only=committed_only)
     project = describe_project(
         snapshot,
         world.start,
@@ -393,26 +440,18 @@ def _status(args: argparse.Namespace, world: World) -> Outcome:
         answers,
         source,
         states,
-        committed_only=args.committed_only,
+        committed_only=committed_only,
     )
-    report = StatusReport(
+    return StatusReport(
         project,
         answers,
         _recorded_contract(snapshot),
         world.contract.version,
         status_rows(world.contract, snapshot, states),
-        None if args.committed_only else clone_pieces(states),
+        None if committed_only else clone_pieces(states),
         world.terminal.environ.get("HOME", ""),
         world.command,
         () if answers is None else external_rows(world.contract, answers, snapshot),
-    )
-    style = world.terminal.style(verbose=args.verbose)
-    return Outcome(
-        render_status(report, world.tool, style),
-        status_json(report, world.tool),
-        report.exit_status,
-        # A Praxion checkout is a development checkout: its hooks running one is the design.
-        () if snapshot.profile is Profile.PLUGIN_SOURCE else hooks_warnings(project.hooks),
     )
 
 
@@ -443,13 +482,68 @@ def _register(world: World) -> tuple[str, ...]:
     registry that cannot be used must not fail a setup that has already been carried out."""
     if world.snapshot.profile is Profile.PLUGIN_SOURCE:
         return ()
-    environ = world.terminal.environ
-    registry = registry_file(Path(environ.get("HOME") or Path.home()))
     try:
-        add(registry, world.snapshot.root, world.terminal.started_at)
+        add(_registry_of(world.terminal), world.snapshot.root, world.terminal.started_at)
     except RegistryUnreadable as error:
         return (f"warning: {error.cause} This project was not added to it.",)
     return ()
+
+
+def _registry_of(terminal: Terminal) -> Path:
+    """This machine's registry: under the `HOME` the run was given, so a sandbox has its own."""
+    return registry_file(Path(terminal.environ.get("HOME") or Path.home()))
+
+
+# --- `list`: every registered project, read the way `status` reads one ----------------------------
+
+
+def _list(
+    args: argparse.Namespace,
+    tool: ToolInfo,
+    plugin_root: Path,
+    contract: Contract,
+    terminal: Terminal,
+) -> Outcome:
+    folder = scan_folder(args.scan, terminal.start)
+    depth = int(args.depth) if args.depth is not None else DEFAULT_SCAN_DEPTH
+
+    def read_project(root: Path) -> Listed | PruneReason:
+        return _read_listed(root, tool, plugin_root, contract, terminal)
+
+    listing = list_projects(
+        _registry_of(terminal),
+        folder=folder,
+        depth=depth,
+        at=terminal.started_at,
+        read_project=read_project,
+    )
+    status = exit_status(listing, behind_only=args.behind)
+    return Outcome(
+        render_listing(listing, tool.contract, behind_only=args.behind),
+        listing_json(listing, tool, behind_only=args.behind, status=status),
+        status,
+        warnings_of(listing),
+    )
+
+
+def _read_listed(
+    root: Path, tool: ToolInfo, plugin_root: Path, contract: Contract, terminal: Terminal
+) -> Listed | PruneReason:
+    """One project as the list shows it, or why it is not a managed project: its directory is
+    gone, or Praxion is not set up in it (a Praxion checkout is the plugin's source, not a
+    project it manages)."""
+    if not root.is_dir():
+        return PruneReason.MISSING
+    try:
+        world = _world_of(
+            tool, plugin_root, contract, root, terminal, SidecarChoices(), _prefix_for(root)
+        )
+    except NotARepository:
+        return PruneReason.NOT_SET_UP
+    if world.snapshot.profile is Profile.PLUGIN_SOURCE:
+        return PruneReason.NOT_SET_UP
+    report = _status_report(world, committed_only=False)
+    return PruneReason.NOT_SET_UP if report.verdict is Verdict.NOT_SET_UP else listed_from(report)
 
 
 def _preview(args: argparse.Namespace, world: World, command: Command) -> Outcome:

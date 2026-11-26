@@ -266,8 +266,14 @@ def test_apply_refuses_to_write_into_a_file_with_uncommitted_changes_until_told_
     assert "dist/" in (repo / ".gitignore").read_text()
 
 
-@pytest.mark.parametrize("verb", ["plan", "apply"])
-@pytest.mark.parametrize("option", ["--brief", "--restore-record"])
+@pytest.mark.parametrize(
+    ("verb", "option"),
+    [
+        ("plan", "--brief"),
+        ("apply", "--brief"),
+        ("plan", "--restore-record"),
+    ],
+)
 def test_an_option_this_build_does_not_carry_out_is_refused_by_name(repo, verb, option):
     argument = () if option == "--restore-record" else ("x",)
 

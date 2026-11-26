@@ -5,7 +5,9 @@ The plan is a pure function of values read once (`plan_removal`): every committe
 the recorded answers select, judged under the baseline rule, becomes an action.
 
 - a block, lines, entries, setting or whole file still holding what Praxion wrote (`ok`, or `stale`
-  because the user never touched an older version) is removed, and nothing else in its file;
+  because the user never touched an older version) is removed, and nothing else in its file; a
+  block holding text filled in per project (the test layout, the sidecar's name) is judged against
+  the block as Praxion fills it for the project now, and one that differs is the user's;
 - one the user edited is kept where it is and listed, so the edit is never lost;
 - an asset (a project document or baseline Praxion created) is kept; with `--purge` each one
   still exactly as Praxion created it is deleted and a changed one stays;
@@ -33,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
 
+from _contract_fills import filled_templates, read_template_facts
 from _exit_contract import EXIT_OK
 from _git_runner import GitUnavailableError, run_git
 from _project_answers import Answers
@@ -40,7 +43,7 @@ from _project_apply import TemplateText, WriteFailed, apply_committed, template_
 from _project_args import UsageProblem
 from _project_contract import Contract
 from _project_plan import (
-    APPLY_ORDER,
+    REMOVE_ORDER,
     WITHDRAWABLE_POLICIES,
     Action,
     ActionVerb,
@@ -56,12 +59,15 @@ from _project_plan import (
 )
 from _project_render import ProjectInfo, SurfaceRow, envelope, join_blocks, outcome_of
 from _project_render_plan import PlanReport, PlanRow, plan_json, plan_listing, render_plan
+from _project_renders import PRESENCE_ONLY_ROWS
 from _project_report import surface_row
+from _project_sidecar import sidecar_id_for
 from _project_snapshot import (
     STATE_DIRECTORY,
     Content,
     GitFailed,
     ProjectSnapshot,
+    block_digest,
     parse_porcelain_z,
     text_digest,
 )
@@ -70,8 +76,10 @@ from _project_surface import (
     CreateIfAbsent,
     JsonSetting,
     Klass,
+    ManagedBlock,
     Modified,
     Ok,
+    Placement,
     Scope,
     Seed,
     Stale,
@@ -139,14 +147,21 @@ def plan_removal(
     *,
     purge: bool,
     seeds_as_created: frozenset[str],
+    filled_blocks_intact: frozenset[str],
 ) -> Plan:
     """What `remove` would do. `seeds_as_created` are the asset rows whose file is, byte for byte,
-    what the plugin writes: a seed has no baseline, so only that proves a purge may delete it."""
+    what the plugin writes: a seed has no baseline, so only that proves a purge may delete it.
+    `filled_blocks_intact` are the blocks holding per-project text that read, byte for byte, as
+    Praxion fills them now: such a block has no baseline either."""
     actions = [
         action
         for spec in contract.surfaces
         if spec.id in states
-        and (action := _row_action(spec, states[spec.id], snapshot, purge, seeds_as_created))
+        and (
+            action := _row_action(
+                spec, states[spec.id], snapshot, purge, seeds_as_created, filled_blocks_intact
+            )
+        )
     ]
     if isinstance(record, CommittedRecord):
         actions.append(_record_action())
@@ -159,15 +174,16 @@ def _row_action(
     snapshot: ProjectSnapshot,
     purge: bool,
     seeds_as_created: frozenset[str],
+    filled_blocks_intact: frozenset[str],
 ) -> Action | None:
     if spec.scope is not Scope.COMMITTED:
         return None
-    verb = _verb_of(spec, state, purge, seeds_as_created)
+    verb = _verb_of(spec, state, purge, seeds_as_created, filled_blocks_intact)
     if verb is None:
         return None
     before = live_sha(spec, snapshot)
     return Action(
-        order=APPLY_ORDER.index(stage_of(spec)),
+        order=REMOVE_ORDER.index(stage_of(spec)),
         surface_id=spec.id,
         verb=verb,
         path=surface_path(spec, snapshot),
@@ -179,9 +195,16 @@ def _row_action(
 
 
 def _verb_of(
-    spec: SurfaceSpec, state: SurfaceState, purge: bool, seeds_as_created: frozenset[str]
+    spec: SurfaceSpec,
+    state: SurfaceState,
+    purge: bool,
+    seeds_as_created: frozenset[str],
+    filled_blocks_intact: frozenset[str],
 ) -> ActionVerb | None:
     if spec.klass is Klass.MACHINERY and isinstance(spec.policy, WITHDRAWABLE_POLICIES):
+        if spec.id in PRESENCE_ONLY_ROWS and isinstance(state, Ok):
+            # Present is all the classifier can say of it; whether it is still Praxion's is ours.
+            return ActionVerb.REMOVE if spec.id in filled_blocks_intact else ActionVerb.KEEP
         return _machinery_verb(state)
     if spec.klass is Klass.ASSET and purge:
         return _asset_verb(spec, state, seeds_as_created)
@@ -218,10 +241,10 @@ def _asset_verb(
 
 
 def _record_action() -> Action:
-    # Stage of the record skeleton: the last stage a removal reaches, so the stamp outlives the
-    # surfaces it vouches for until the end.
+    # The record skeleton is the last stage a removal reaches, so the stamp outlives the surfaces
+    # it vouches for until the end.
     return Action(
-        APPLY_ORDER.index(Stage.RECORD_SKELETON),
+        REMOVE_ORDER.index(Stage.RECORD_SKELETON),
         RECORD_SURFACE_ID,
         ActionVerb.ARCHIVE,
         STATE_DIRECTORY,
@@ -291,6 +314,7 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
         record,
         purge=args.purge,
         seeds_as_created=_seeds_as_created(world, states) if args.purge else frozenset(),
+        filled_blocks_intact=_filled_blocks_intact(world, status.answers.placement, states),
     )
     refuse_dirty(Command.REMOVE, plan, snapshot, args.dry_run)
     report = _report(args, world, status.project, status.answers, status.recorded, plan)
@@ -331,7 +355,7 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
     terminal.stdout.write(listing + "\n")
     deleted = len(report.rows_of(ActionVerb.PURGE))
     prompt = (
-        f"This deletes {deleted} item(s) git history does not hold. Type '{CONFIRMATION}' to purge: "
+        f"This deletes {deleted} file(s) Praxion created. Type '{CONFIRMATION}' to purge: "
         if deleted
         else f"Type '{CONFIRMATION}' to remove Praxion from {report.project.name}: "
     )
@@ -360,6 +384,42 @@ def _seeds_as_created(world: World, states: Mapping[str, SurfaceState]) -> froze
 def _is_text_of(read: TemplateText, spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
     reading = snapshot.surfaces.get(spec.id)
     return isinstance(reading, Content) and reading.digest == text_digest(read(spec))
+
+
+def _filled_blocks_intact(
+    world: World, placement: Placement, states: Mapping[str, SurfaceState]
+) -> frozenset[str]:
+    """The blocks with per-project text that are present and read, as a digest, exactly as Praxion
+    fills them for this project now (the fills are deterministic from its signals and answers)."""
+    present = [
+        spec
+        for spec in world.contract.surfaces
+        if spec.id in PRESENCE_ONLY_ROWS and isinstance(states.get(spec.id), Ok)
+    ]
+    if not present:
+        return frozenset()
+    read = _filled_template_text(world, placement)
+    return frozenset(spec.id for spec in present if _is_block_as_filled(read, spec, world.snapshot))
+
+
+def _filled_template_text(world: World, placement: Placement) -> TemplateText:
+    snapshot = world.snapshot
+    facts = read_template_facts(
+        snapshot.root,
+        world.contract.stacks,
+        new_project=snapshot.signals is not None and snapshot.signals.new_project,
+        sidecar_id=sidecar_id_for(snapshot.root, placement),
+    )
+    return filled_templates(world.plugin_root, facts)
+
+
+def _is_block_as_filled(read: TemplateText, spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
+    reading = snapshot.surfaces.get(spec.id)
+    return (
+        isinstance(reading, Content)
+        and isinstance(spec.policy, ManagedBlock)
+        and reading.digest == block_digest(read(spec), spec.policy.fence_id)
+    )
 
 
 # --- Say: the report and its two views ----------------------------------------------------------

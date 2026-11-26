@@ -73,7 +73,8 @@ def git(repo: Path, *args: str) -> str:
 
 def commit_everything(repo: Path) -> None:
     git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "x")
+    # A sidecar project holds Praxion's files outside this repository: there may be nothing to add.
+    git(repo, "commit", "-q", "--allow-empty", "-m", "x")
 
 
 def tree_of(repo: Path) -> dict[str, bytes]:
@@ -148,6 +149,79 @@ def test_removal_keeps_a_block_the_user_edited_and_names_it(home):
     assert "CLAUDE.md" in out
 
 
+def edit_inside_block(path: Path, heading: str) -> None:
+    """The user adds a line of their own right under a Praxion block's heading."""
+    lines = path.read_text().splitlines(keepends=True)
+    at = next(i for i, line in enumerate(lines) if line.rstrip() == heading)
+    lines.insert(at + 1, "Ours now.\n")
+    path.write_text("".join(lines))
+
+
+# Blocks holding text filled in per project (the test layout, the sidecar's name) are judged
+# against the block as Praxion fills it for the project now, not by their presence.
+
+
+def test_removal_takes_out_a_testing_block_still_as_praxion_filled_it(home):
+    repo = set_up(home, "--with", "tests")
+    assert "## Testing" in (repo / "CLAUDE.md").read_text()
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    assert (repo / "CLAUDE.md").read_text() == USERS_FILES["CLAUDE.md"]
+
+
+def test_removal_keeps_a_testing_block_the_user_edited_and_names_it(home):
+    repo = set_up(home, "--with", "tests")
+    edit_inside_block(repo / "CLAUDE.md", "## Testing")
+    commit_everything(repo)
+
+    status, out, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    kept = (repo / "CLAUDE.md").read_text()
+    assert "## Testing" in kept
+    assert "Ours now." in kept.splitlines()
+    assert "Testing" in out.split("kept (")[1]
+    assert PRAXION_PROCESS_BLOCK not in kept
+
+
+SIDECAR_BLOCK = "## Praxion Sidecar Placement"
+
+
+def test_removal_takes_out_a_sidecar_placement_block_still_as_praxion_filled_it(home):
+    repo = set_up(home, "--placement", "sidecar")
+    assert SIDECAR_BLOCK in (repo / "CLAUDE.local.md").read_text()
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    assert SIDECAR_BLOCK not in (repo / "CLAUDE.local.md").read_text()
+
+
+def test_removal_keeps_a_sidecar_placement_block_the_user_edited_and_names_it(home):
+    repo = set_up(home, "--placement", "sidecar")
+    edit_inside_block(repo / "CLAUDE.local.md", SIDECAR_BLOCK)
+
+    status, out, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    kept = (repo / "CLAUDE.local.md").read_text()
+    assert SIDECAR_BLOCK in kept
+    assert "Ours now." in kept.splitlines()
+    assert "Sidecar Placement" in out.split("kept (")[1]
+    assert PRAXION_PROCESS_BLOCK not in kept
+
+
+def test_a_removal_plan_ends_with_the_record_so_the_stamp_outlives_what_it_vouches_for(home):
+    repo = set_up(home)
+
+    _, out, _ = run(home, repo, "remove", "--dry-run", "--json")
+
+    surfaces = [action["surface"] for action in json.loads(out)["actions"]]
+    assert surfaces[-1] == "record"
+
+
 def test_removal_is_a_change_to_review_that_stages_and_commits_nothing(home):
     repo = set_up(home)
     head = git(repo, "rev-parse", "HEAD")
@@ -213,13 +287,29 @@ def test_a_purge_deletes_a_baseline_still_exactly_as_praxion_created_it(home):
     assert "Delete for good (1)" in out
 
 
-def test_removal_passes_over_the_rows_another_installer_owns(home):
+def test_removal_plans_nothing_for_the_rows_another_installer_owns(home):
     repo = set_up(home, "--with", "aac")
-
-    status, _, err = run(home, repo, "remove", "--yes", "--purge")
-
+    status, out, err = run(home, repo, "status", "--json")
     assert status == EXIT_OK, err
-    assert (repo / "CLAUDE.md").read_text() == USERS_FILES["CLAUDE.md"]
+    owned_elsewhere = {row["id"] for row in json.loads(out)["external"]}
+    assert {"aac-diagram-kit", "aac-architecture-workflow"} <= owned_elsewhere, (
+        "the project must hold rows another installer owns for this test to prove anything"
+    )
+
+    _, planned, _ = run(home, repo, "remove", "--dry-run", "--purge", "--json")
+
+    named = {action["surface"] for action in json.loads(planned)["actions"]}
+    assert named.isdisjoint(owned_elsewhere)
+
+
+def test_the_purge_question_counts_the_files_it_deletes_and_says_nothing_about_git(home):
+    repo = set_up(home, "--with", "quality")
+
+    status, out, _ = run(home, repo, "remove", "--purge", typed="no")
+
+    assert status == EXIT_REFUSED
+    assert "This deletes 1 file(s) Praxion created. Type 'yes' to purge: " in out
+    assert "git" not in out.split("This deletes")[1].split("purge")[0]
 
 
 def test_a_purge_keeps_a_baseline_the_user_changed(home):

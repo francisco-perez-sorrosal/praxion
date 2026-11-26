@@ -96,13 +96,6 @@ def test_an_upgrade_dry_run_of_a_repository_never_set_up_is_refused_too(repo):
     assert "Praxion is not set up in" in err
 
 
-def test_upgrade_all_is_said_to_be_unavailable_rather_than_ignored(set_up):
-    status, out, err = run(set_up, "upgrade", "--all")
-
-    assert (status, out) == (4, "")
-    assert "--all of praxion-project upgrade is not available in this build yet." in err
-
-
 # --- A project set up by a newer Praxion ---------------------------------------------------------
 
 

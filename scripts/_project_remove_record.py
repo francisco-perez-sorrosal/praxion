@@ -1,13 +1,15 @@
 """What `praxion-project remove` finds in the two directories it deletes, and when it refuses.
 
-- `.ai-state/`, the record. Git history is its archive, so its working copy may go only when git
-  holds every file of it, unchanged (`CommittedRecord`, which carries the commit that restores
-  it). A file git does not hold (modified, untracked, or ignored such as the observation log) is
-  lost with the directory: the removal refuses naming it, and `--purge` deletes it anyway.
+- `.ai-state/`, the record. Git history is its archive, so its working copy may go only when every
+  file of it is held, unchanged, by git or reads byte for byte as Praxion wrote it
+  (`CommittedRecord`, which carries the commit that restores it). Any other file is lost with the
+  directory: the removal refuses naming it, and `--purge` deletes it anyway. A file git ignores
+  (the observation log and its archives) is named apart as a local log: no commit can hold it, so
+  committing is no way out for it.
 - `.ai-work/`, the pipelines' scratch space. It goes with the removal unless a pipeline directory
-  in it is unfinished: its `WIP.md` progress list still has an unchecked step, or a
-  `REWORK_MANIFEST.md` is there (the manifest is deleted once its rework is done, so one that
-  exists is open). Any other pipeline directory is finished.
+  in it is unfinished: its `WIP.md` progress list still has a step not ticked (not started, in
+  progress or blocked), or a `REWORK_MANIFEST.md` is there (the manifest is deleted once its rework
+  is done, so one that exists is open). Any other pipeline directory is finished.
 
 The gathering reads the repository once; everything after it is a pure function of those values.
 
@@ -17,6 +19,7 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
@@ -29,6 +32,7 @@ WORKING_DIRECTORY = ".ai-work"
 PROGRESS_HEADING = "progress"
 WIP_FILE = "WIP.md"
 REWORK_MANIFEST_FILE = "REWORK_MANIFEST.md"
+LOGS_SHOWN = 3  # local logs a refusal names inline; the rest are counted
 
 # --- The record ----------------------------------------------------------------------------------
 
@@ -40,24 +44,37 @@ class NoRecord:
 
 @dataclass(frozen=True)
 class CommittedRecord:
-    """Every file in the record directory is held, unchanged, by git history. `commit` is where
-    that history can be read from: `None` only when the repository has no commit yet."""
+    """Every file in the record directory is held, unchanged, by git history or reads as Praxion
+    wrote it. `commit` is where history can restore the files it holds from: `None` when no commit
+    holds any."""
 
     commit: str | None
 
 
 @dataclass(frozen=True)
 class UncommittedRecord:
-    """Files in the record directory that git history does not hold, or holds differently:
-    modified, untracked or ignored."""
+    """Files in the record directory that git history does not hold, or holds differently, and
+    that are not as Praxion wrote them. `paths` can still be committed (modified or untracked);
+    `local_logs` are ignored by git, so no commit can hold them."""
 
     paths: tuple[str, ...]
+    local_logs: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not (self.paths or self.local_logs):
+            raise ValueError("a record with nothing uncommitted is a CommittedRecord")
+
+    @property
+    def named(self) -> tuple[str, ...]:
+        return self.paths + self.local_logs
 
 
 RecordFacts = Union[NoRecord, CommittedRecord, UncommittedRecord]  # noqa: UP007 -- 3.9 floor
 
 
-def gather_record(root: Path) -> RecordFacts:
+def gather_record(root: Path, as_created: Mapping[str, bytes]) -> RecordFacts:
+    """`as_created` is, per record path, the bytes Praxion writes there now: a file of that
+    content is Praxion's own and needs no commit."""
     record = root / STATE_DIRECTORY
     if record.is_symlink() or not record.is_dir():
         return NoRecord()
@@ -70,10 +87,34 @@ def gather_record(root: Path) -> RecordFacts:
         raise GitFailed(str(error)) from error
     if done.returncode != 0:
         raise GitFailed(f"git status failed in {root}: {done.stderr.strip()}")
-    paths = parse_porcelain_z(done.stdout)
-    if paths:
-        return UncommittedRecord(tuple(sorted(paths)))
-    return CommittedRecord(git_output(root, "rev-parse", "--verify", "HEAD"))
+    ignored = frozenset(entry[3:] for entry in done.stdout.split("\0") if entry.startswith("!!"))
+    left = sorted(
+        path
+        for path in parse_porcelain_z(done.stdout)
+        if not _reads_as_created(root / path, as_created.get(path))
+    )
+    if left:
+        return UncommittedRecord(
+            tuple(path for path in left if path not in ignored),
+            tuple(path for path in left if path in ignored),
+        )
+    return CommittedRecord(_commit_holding_record(root))
+
+
+def _reads_as_created(path: Path, created: bytes | None) -> bool:
+    if created is None:
+        return False
+    try:
+        return path.read_bytes() == created
+    except OSError:
+        return False
+
+
+def _commit_holding_record(root: Path) -> str | None:
+    """`HEAD`, when it holds a file of the record to restore; a record Praxion only just wrote
+    is in no commit yet."""
+    held = git_output(root, "ls-tree", "-r", "--name-only", "HEAD", "--", STATE_DIRECTORY)
+    return git_output(root, "rev-parse", "--verify", "HEAD") if held else None
 
 
 def restore_command(record: CommittedRecord) -> str | None:
@@ -86,15 +127,30 @@ def restore_command(record: CommittedRecord) -> str | None:
 def refuse_uncommitted_record(record: RecordFacts, purge: bool, command: str) -> None:
     if not isinstance(record, UncommittedRecord) or purge:
         return
+    why = "Its working copy is deleted on removal and git history is the only copy kept."
+    purging = f"{command} remove --purge   (deletes them for good)"
+    fixes: tuple[str, ...] = (purging,)
+    if record.paths:
+        fixes = (
+            f'git add {STATE_DIRECTORY} && git commit -m "chore: record Praxion state", '
+            f"then: {command} remove",
+            purging,
+        )
+    if record.local_logs:
+        why += f" {_named_logs(record.local_logs)}."
     raise PlanRefused(
         "record-uncommitted",
         f"{STATE_DIRECTORY}/ has changes that are not committed.",
-        "Its working copy is deleted on removal and git history is the only copy kept.",
-        f'git add {STATE_DIRECTORY} && git commit -m "chore: record Praxion state", '
-        f"then: {command} remove",
-        f"{command} remove --purge   (deletes them for good)",
-        paths=record.paths,
+        why,
+        *fixes,
+        paths=record.named,
     )
+
+
+def _named_logs(logs: tuple[str, ...]) -> str:
+    shown = ", ".join(logs[:LOGS_SHOWN])
+    more = f" and {len(logs) - LOGS_SHOWN} more" if len(logs) > LOGS_SHOWN else ""
+    return f"This clone's local logs, which git ignores and no commit can keep: {shown}{more}"
 
 
 # --- The working directory -----------------------------------------------------------------------
@@ -115,12 +171,14 @@ class WorkingDirectory:
 WorkingFacts = Union[NoWorkingDirectory, WorkingDirectory]  # noqa: UP007 -- 3.9 floor
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
-_UNCHECKED_STEP = re.compile(r"^\s*[-*+]\s+\[ \]")
+# A step ticked is `[x]`; `[ ]` (not started), `[~]` (in progress) and `[!]` (blocked) are not.
+_UNFINISHED_STEP = re.compile(r"^\s*[-*+]\s+\[[ ~!]\]")
 
 
 def has_unchecked_progress_step(wip: str) -> bool:
-    """Whether the progress list of a `WIP.md` still has a step not ticked: an unchecked item
-    under the heading `Progress`, up to the next heading of the same or a higher level."""
+    """Whether the progress list of a `WIP.md` still has a step not ticked: an item under the
+    heading `Progress` that is not started, in progress or blocked, up to the next heading of the
+    same or a higher level."""
     section_level: int | None = None
     for line in wip.splitlines():
         heading = _HEADING.match(line)
@@ -130,14 +188,14 @@ def has_unchecked_progress_step(wip: str) -> bool:
                 section_level = None
             if section_level is None and heading.group(2).lower().startswith(PROGRESS_HEADING):
                 section_level = level
-        elif section_level is not None and _UNCHECKED_STEP.match(line):
+        elif section_level is not None and _UNFINISHED_STEP.match(line):
             return True
     return False
 
 
 def is_unfinished(wip: str | None, has_open_rework: bool) -> bool:
     """A pipeline directory is unfinished when its rework list is open or its progress list has
-    an unchecked step. `wip` is `None` for a `WIP.md` that is absent."""
+    a step not ticked. `wip` is `None` for a `WIP.md` that is absent."""
     return has_open_rework or (wip is not None and has_unchecked_progress_step(wip))
 
 
@@ -169,7 +227,7 @@ def refuse_unfinished_pipelines(working: WorkingFacts, purge: bool, command: str
         "pipeline-unfinished",
         f"{WORKING_DIRECTORY}/ holds an unfinished pipeline.",
         f"Removal deletes {WORKING_DIRECTORY}/, and these are not finished "
-        f"(an unchecked step in {WIP_FILE}, or an open {REWORK_MANIFEST_FILE}):",
+        f"(a step not ticked in {WIP_FILE}, or an open {REWORK_MANIFEST_FILE}):",
         f"finish or close them, then: {command} remove",
         f"{command} remove --purge   (deletes them)",
         paths=working.unfinished,

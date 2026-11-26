@@ -93,6 +93,7 @@ from _project_snapshot import (
     block_digest,
     text_digest,
 )
+from _project_stamp import STAMP_PATH, Stamp, render_stamp
 from _project_surface import (
     Capability,
     CreateIfAbsent,
@@ -101,6 +102,7 @@ from _project_surface import (
     Klass,
     Link,
     ManagedBlock,
+    ManagedHeader,
     Modified,
     Ok,
     Placement,
@@ -321,7 +323,10 @@ def _delete(action: Action, path: Path, written: int) -> int:
     """1 for the deletion made, 0 for a path that is gone already (a second run finishing the
     job); a failure says how many changes came before it."""
     try:
-        shutil.rmtree(path) if path.is_dir() else path.unlink()
+        if action.surface_id in DIRECTORY_ROWS:
+            shutil.rmtree(path)
+        else:
+            path.unlink()
     except FileNotFoundError:
         return 0
     except OSError as error:
@@ -345,7 +350,7 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
     if status.answers is None:
         return _nothing_to_remove(world, f"Praxion recorded no setup in {snapshot.root.name}.")
     states = {row.surface.id: row.state for row in status.rows}
-    record, working = _gather_directories(args, snapshot.root)
+    record, working = _gather_directories(args, world)
     refuse_uncommitted_record(record, args.purge, world.command)
     refuse_unfinished_pipelines(working, args.purge, world.command)
     plan = plan_removal(
@@ -377,11 +382,27 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
     return replace(_performed(args, world, report, record, shown), warnings=warnings)
 
 
-def _gather_directories(args: argparse.Namespace, root: Path) -> tuple[RecordFacts, WorkingFacts]:
+def _gather_directories(args: argparse.Namespace, world: World) -> tuple[RecordFacts, WorkingFacts]:
     """What is in the two directories a removal deletes; `--local-only` touches neither."""
     if args.local_only:
         return NoRecord(), NoWorkingDirectory()
-    return gather_record(root), gather_working_directory(root)
+    root = world.snapshot.root
+    return gather_record(root, _record_as_created(world)), gather_working_directory(root)
+
+
+def _record_as_created(world: World) -> dict[str, bytes]:
+    """The bytes Praxion writes into each record file now: a seed's or a managed header's
+    installed template, and the stamp as it renders. The record row of a file that reads so is
+    Praxion's own, so it needs no commit to survive the removal."""
+    read = template_reader(world.plugin_root)
+    created = {
+        spec.policy.path: read(spec).encode("utf-8")
+        for spec in world.contract.surfaces
+        if isinstance(spec.policy, (Seed, ManagedHeader)) and _is_in_record(spec.policy.path)
+    }
+    if isinstance(world.snapshot.stamp, Stamp):
+        created[STAMP_PATH] = render_stamp(world.snapshot.stamp)
+    return created
 
 
 def _leave_registry(world: World) -> tuple[str, ...]:
@@ -417,9 +438,9 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
             why="In non-interactive mode, pass --yes.",
         )
     terminal.stdout.write(listing + "\n")
-    deleted = len(report.rows_of(ActionVerb.PURGE)) if args.purge else 0
+    deleted = _what_a_purge_deletes(report) if args.purge else ""
     prompt = (
-        f"This deletes {deleted} file(s) Praxion created. Type '{CONFIRMATION}' to purge: "
+        f"This deletes {deleted}. Type '{CONFIRMATION}' to purge: "
         if deleted
         else f"Type '{CONFIRMATION}' to remove {_what_goes(args)} from {report.project.name}: "
     )
@@ -431,6 +452,18 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
             f"{world.command} remove   (when you are ready)",
         )
     return True
+
+
+def _what_a_purge_deletes(report: PlanReport) -> str:
+    """The files Praxion created that a purge deletes, and the directories it deletes whole: what
+    is in those is the person's, and goes whatever it is."""
+    purged = report.rows_of(ActionVerb.PURGE)
+    directories = [row.surface.path for row in purged if row.surface.id in DIRECTORY_ROWS]
+    files = len(purged) - len(directories)
+    parts = [f"{files} file(s) Praxion created"] if files else []
+    if directories:
+        parts.append(f"everything in {', '.join(directories)}")
+    return " and ".join(parts)
 
 
 def _what_goes(args: argparse.Namespace) -> str:
@@ -570,8 +603,8 @@ def _about_record(record: RecordFacts) -> list[str]:
         return [] if command is None else [f"Bring the record back with: {command}"]
     if isinstance(record, UncommittedRecord):
         return [
-            f"Deleted for good, git history did not hold {len(record.paths)} file(s):",
-            *(f"  {path}" for path in record.paths),
+            f"Deleted for good, git history did not hold {len(record.named)} file(s):",
+            *(f"  {path}" for path in record.named),
         ]
     return []
 

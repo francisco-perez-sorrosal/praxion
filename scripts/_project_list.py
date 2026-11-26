@@ -1,4 +1,5 @@
-"""`praxion-project list`: the projects this machine manages, each with the state `status` gives it.
+"""`praxion-project list` and `upgrade --all`: the projects this machine manages, each with the
+state `status` gives it, and the one command that upgrades those the plugin would change.
 
 The registry (`_project_registry`) says which projects Praxion has set up here; each one's state is
 read live, never cached. A listing is gather -> compute -> use: the registry, the optional folder
@@ -11,6 +12,10 @@ managed (a directory that is gone, or one with no Praxion setup left in it). The
 exactly the stamped projects `read_project` accepts, so a scan and a list never disagree on what a
 managed project is. Nothing scans unless a folder is named.
 
+`upgrade --all` takes `Listing.behind()` as its selection and runs one upgrade per project, one
+after another. This module holds what each project's run leaves (`Upgraded` or `Stopped`) and the
+views over them; running an upgrade is the command line's, since it reads and writes the project.
+
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
 
@@ -21,10 +26,11 @@ import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Union
 
-from _exit_contract import EXIT_ACTIONABLE, EXIT_OK
+from _exit_contract import EXIT_ACTIONABLE, EXIT_OK, EXIT_REFUSED
 from _project_args import UsageProblem
+from _project_messages import Problem
 from _project_registry import add, drop, read_registry
 from _project_render import StatusReport, ToolInfo, Verdict, envelope
 from _project_snapshot import NotARepository, project_root
@@ -38,6 +44,12 @@ SCAN_HINT = "praxion-project list --scan <folder>"
 SKIPPED_DIRECTORIES = frozenset({"node_modules"})
 SEPARATOR = " · "
 INDENT = "  "
+NO_PROJECTS_TEXT = (
+    "No projects are registered on this machine. Projects join when you set them up or "
+    f"upgrade them; to find existing ones: {SCAN_HINT}"
+)
+# The plan's action words in the past tense, for the line an upgraded project gets.
+PERFORMED_WORDS = {"add": "added", "update": "updated", "remove": "removed", "keep": "kept"}
 
 # --- Values -------------------------------------------------------------------------------------
 
@@ -273,12 +285,9 @@ def _table_lines(
     shown: Sequence[Listed], current: str, *, behind_only: bool, none: bool
 ) -> list[str]:
     if none:
-        return [
-            "No projects are registered on this machine. Projects join when you set them up or "
-            f"upgrade them; to find existing ones: {SCAN_HINT}"
-        ]
+        return [NO_PROJECTS_TEXT]
     if not shown:
-        return [f"No registered project is behind contract {current}."]
+        return [none_behind_text(current)]
     noun = "project" if len(shown) == 1 else "projects"
     title = "Behind contract" if behind_only else "Registered projects — contract"
     lines = [f"{title} {current}{SEPARATOR}{len(shown)} {noun}", ""]
@@ -292,6 +301,10 @@ def _table_lines(
         )
     lines.extend(_attention_lines(shown))
     return lines
+
+
+def none_behind_text(current: str) -> str:
+    return f"No registered project is behind contract {current}."
 
 
 def _attention_lines(shown: Sequence[Listed]) -> list[str]:
@@ -368,3 +381,118 @@ def _scan_json(scan: Scan) -> dict[str, Any]:
         "already_registered": list(scan.already_registered),
         "unreadable": [str(path) for path in walked.unreadable],
     }
+
+
+# --- `upgrade --all`: what each project's upgrade left, and the views over them -----------------
+
+
+@dataclass(frozen=True)
+class Upgraded:
+    """A project whose upgrade ran. `counts` is the plan's tally by action word; `decision_pending`
+    says a file the person changed is still waiting for their say (a preview has none)."""
+
+    root: str
+    recorded: str | None
+    counts: Mapping[str, int]
+    decision_pending: bool
+
+
+@dataclass(frozen=True)
+class Stopped:
+    """A project whose upgrade did not finish: Praxion refused it (`skipped`, nothing changed) or
+    could not carry it out (`failed`, and `problem.changes_made` says how far it got)."""
+
+    root: str
+    recorded: str | None
+    problem: Problem
+
+    @property
+    def word(self) -> str:
+        return "skipped" if self.problem.status == EXIT_REFUSED else "failed"
+
+
+ProjectUpgrade = Union[Upgraded, Stopped]  # noqa: UP007 -- runtime value, 3.9 floor
+
+
+def upgrade_all_status(results: Sequence[ProjectUpgrade]) -> int:
+    """A project that stopped outranks one with a decision left, which outranks a clean run."""
+    if any(isinstance(result, Stopped) for result in results):
+        return EXIT_REFUSED
+    pending = any(isinstance(result, Upgraded) and result.decision_pending for result in results)
+    return EXIT_ACTIONABLE if pending else EXIT_OK
+
+
+def render_upgrades(
+    results: Sequence[ProjectUpgrade], *, registered: int, current: str, dry_run: bool
+) -> str:
+    if not registered:
+        return NO_PROJECTS_TEXT + "\n"
+    if not results:
+        return none_behind_text(current) + "\n"
+    noun = "project" if registered == 1 else "projects"
+    lead = "Would upgrade" if dry_run else "Upgrading"
+    lines = [f"{lead} {len(results)} of {registered} registered {noun} to contract {current}", ""]
+    width = max(len(result.root) for result in results)
+    for result in results:
+        lines.append(f"{INDENT}{result.root:<{width}}   {_upgrade_text(result, current, dry_run)}")
+        if isinstance(result, Stopped) and result.problem.fixes:
+            lines.append(f"{INDENT}{' ' * width}   Fix: {result.problem.fixes[0]}")
+    lines.extend(["", _upgrade_summary(results, dry_run=dry_run)])
+    return "\n".join(lines) + "\n"
+
+
+def _upgrade_text(result: ProjectUpgrade, current: str, dry_run: bool) -> str:
+    journey = f"{result.recorded or NOT_RECORDED_TEXT} → {current}"
+    if isinstance(result, Stopped):
+        return f"{journey}   {result.word}: {result.problem.cause}"
+    done = SEPARATOR.join(
+        f"{count} {PERFORMED_WORDS.get(word, word)}"
+        for word, count in result.counts.items()
+        if word != "ok"
+    )
+    if result.decision_pending:
+        done += f"{SEPARATOR}a decision is pending"
+    verdict = "would be upgraded" if dry_run else "upgraded"
+    return f"{journey}   {verdict}: {done}" if done else f"{journey}   {verdict}"
+
+
+def _upgrade_summary(results: Sequence[ProjectUpgrade], *, dry_run: bool) -> str:
+    tally = {"upgraded": 0, "skipped": 0, "failed": 0}
+    for result in results:
+        tally["upgraded" if isinstance(result, Upgraded) else result.word] += 1
+    shown = SEPARATOR.join(f"{count} {word}" for word, count in tally.items() if count)
+    return f"{shown}{SEPARATOR}nothing {'is changed' if dry_run else 'was committed or staged'}."
+
+
+def upgrades_json(
+    results: Sequence[ProjectUpgrade],
+    tool: ToolInfo,
+    *,
+    registered: int,
+    dry_run: bool,
+    status: int,
+) -> dict[str, Any]:
+    document = envelope(tool, "upgrade", status, [])
+    document["scope"] = "all"
+    document["dry_run"] = dry_run
+    document["registered"] = registered
+    document["results"] = [_upgrade_json(result, tool.contract) for result in results]
+    return document
+
+
+def _upgrade_json(result: ProjectUpgrade, current: str) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "root": result.root,
+        "name": Path(result.root).name,
+        "from": result.recorded,
+        "to": current,
+    }
+    if isinstance(result, Stopped):
+        problem = result.problem
+        row["outcome"] = result.word
+        row["reason"] = {"code": problem.code, "message": problem.cause, "fix": list(problem.fixes)}
+        return row
+    row["outcome"] = "upgraded"
+    row["counts"] = dict(result.counts)
+    row["decision_pending"] = result.decision_pending
+    return row

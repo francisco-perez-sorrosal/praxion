@@ -7,7 +7,8 @@ and plans from those values alone (`_project_classify`, `_project_plan`); the vi
 result into text or one JSON object (`_project_report`, `_project_render`,
 `_project_render_plan`). `apply` is `plan` followed by the one use stage: the committed files, then
 this clone's machinery. `upgrade` is `apply` for a project already set up, under the answers it
-recorded. `init` is `apply` on a repository it has just made in a directory with no files. Every
+recorded. `init` is `apply` on a repository it has just made in a directory with no files. A run that
+writes ends by registering the project in the machine's registry (`_project_registry`). Every
 stop leaves through one `except` that maps the error's exit status, so no verb invents its own code.
 
 Not available yet, and said so rather than ignored: the verbs `remove` and `list`, `init --dry-run`,
@@ -73,6 +74,7 @@ from _project_plan import (
     status,
     surface_path,
 )
+from _project_registry import RegistryUnreadable, add, registry_file
 from _project_render import (
     AnswersSource,
     StatusReport,
@@ -432,7 +434,22 @@ def _converge(args: argparse.Namespace, world: World, command: Command) -> Outco
     first_onboarding = _first_onboarding(world.tool.version, world.terminal.started_at)
     planned = _planned(args, world, command, first_onboarding, allow_dirty=args.allow_dirty)
     _carry_out_plan(args, world, planned)
-    return _performed(args, world, planned)
+    return replace(_performed(args, world, planned), warnings=_register(world))
+
+
+def _register(world: World) -> tuple[str, ...]:
+    """Add the project to this machine's registry; the warning to print when that cannot be done.
+    A Praxion checkout is the plugin's source, not a project it manages, so it never joins. A
+    registry that cannot be used must not fail a setup that has already been carried out."""
+    if world.snapshot.profile is Profile.PLUGIN_SOURCE:
+        return ()
+    environ = world.terminal.environ
+    registry = registry_file(Path(environ.get("HOME") or Path.home()))
+    try:
+        add(registry, world.snapshot.root, world.terminal.started_at)
+    except RegistryUnreadable as error:
+        return (f"warning: {error.cause} This project was not added to it.",)
+    return ()
 
 
 def _preview(args: argparse.Namespace, world: World, command: Command) -> Outcome:

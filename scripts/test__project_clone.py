@@ -20,7 +20,10 @@ GIT_IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
 
 def run(cwd: Path, *argv: str) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
-    status = main(argv, tool_path=TOOL, cwd=cwd, environ={"HOME": str(cwd)}, stdout=out, stderr=err)
+    home = cwd.parent / "home"  # beside the repository, so the machine's registry never lands in it
+    status = main(
+        argv, tool_path=TOOL, cwd=cwd, environ={"HOME": str(home)}, stdout=out, stderr=err
+    )
     return status, out.getvalue(), err.getvalue()
 
 

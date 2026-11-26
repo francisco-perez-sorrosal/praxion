@@ -227,7 +227,7 @@ def test_applying_adds_the_missing_key_to_a_configured_vault_and_keeps_the_users
     run(project, "apply", "--with", "obsidian")
 
     assert (project / ".obsidian/app.json").read_text() == (
-        '{\n  "theme": "obsidian",\n  "useMarkdownLinks": false,\n  "alwaysUpdateLinks": false\n}\n'
+        '{"theme": "obsidian", "useMarkdownLinks": false, "alwaysUpdateLinks": false}\n'
     )
     assert obsidian_states(project)[MARKDOWN_LINKS_ROW] == "Foreign"
 

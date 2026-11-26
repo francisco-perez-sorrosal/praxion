@@ -33,10 +33,27 @@ if [ -n "$CONFIG_DIR_REGISTRY" ]; then
   registry_label="$CONFIG_DIR_REGISTRY or $registry_label"
 fi
 
+# A Praxion checkout's linked worktrees share its hooks, so they run its main working tree's
+# scripts, not their own: a worktree branched before the dispatcher read PRAXION_HOOK_NAME would
+# dispatch on its invocation name, which is then the dispatcher's own, and never finalize. The
+# running worktree is the fallback when the main tree is no checkout (a bare repository or a
+# submodule keeps its git directory where no working tree is).
 checkout_root() {
   [ -n "$project_root" ] || return 1
-  [ -f "$project_root/.claude-plugin/plugin.json" ] && [ -f "$project_root/scripts/$script_name" ] || return 1
-  printf '%s\n' "$project_root"
+  for candidate in "$(main_working_tree)" "$project_root"; do
+    if [ -n "$candidate" ] && [ -f "$candidate/.claude-plugin/plugin.json" ] \
+      && [ -f "$candidate/scripts/$script_name" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# The parent of the common git directory, which is the main working tree's `.git`.
+main_working_tree() {
+  common_dir="$(cd "$project_root" && git rev-parse --git-common-dir 2>/dev/null)" || return 0
+  (cd "$project_root" && cd "$common_dir" && cd .. && pwd -P) 2>/dev/null || :
 }
 
 # Registries are read in turn (CLAUDE_CONFIG_DIR's, then ~/.claude's) and the first install that

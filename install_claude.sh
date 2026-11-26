@@ -347,106 +347,42 @@ relink_all() {
 }
 
 # =============================================================================
-# Git merge drivers and hooks for .ai-state/ reconciliation
+# This checkout's git hooks and merge driver
 # =============================================================================
 
-# Install one finalize git hook as a symlink to the multiplexed dispatcher.
-# Idempotent: a correctly-pointing symlink is a no-op. Legacy Praxion copies
-# (pre-refactor cp-installed hooks containing finalize_adrs / reconcile_ai_state)
-# are replaced silently. Non-Praxion hooks are backed up to <name>.pre-praxion.
-#
-# Args: <repo-root> <dispatcher-target> <hook-name>
-install_finalize_hook() {
-    local repo_root="$1"
-    local target="$2"
-    local hook_name="$3"
-    local dst="${repo_root}/.git/hooks/${hook_name}"
-
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$target" ]; then
-        info "${hook_name} hook: already linked"
-        return 0
-    fi
-
-    if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-        if grep -qE "finalize_adrs|reconcile_ai_state|finalize_chain" "$dst" 2>/dev/null; then
-            : # Legacy Praxion-managed hook — safe to replace.
-        else
-            warn "Existing ${hook_name} hook is non-Praxion — backing up to ${hook_name}.pre-praxion"
-            mv "$dst" "${dst}.pre-praxion"
-        fi
-    fi
-
-    ln -sf "$target" "$dst"
-    info "${hook_name} hook → scripts/git-finalize-hook.sh"
-}
-
-install_git_merge_infra() {
-    # Custom merge drivers for structured .ai-state/ files.
-    # These are invoked by git during merge when .gitattributes routes files
-    # to them, preventing line-based merge from corrupting JSON/JSONL data.
-    # Drivers are per-repo config (not global) — safe for multi-repo setups.
-
+# Praxion's own checkout is set up by the contract it ships, under its plugin-source profile:
+# `praxion-project apply --local-only` writes the praxion-run shim, the four finalize hooks and
+# the observations merge driver exactly as it does for any project, so `praxion-project status`
+# then reads them current. That profile leaves the pre-commit slot to the pre-commit framework,
+# which keeps this checkout's commit gate (.pre-commit-config.yaml).
+set_up_own_checkout() {
     header "Step 2 — Git merge infrastructure"
 
     local repo_root
-    repo_root="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)"
+    repo_root="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)" || repo_root=""
     if [ -z "$repo_root" ]; then
-        warn "Not a git repository — skipping merge drivers"
-        return
+        warn "Not a git repository — skipping git hooks and merge driver"
+        return 0
     fi
 
-    # Register merge drivers (references scripts/ in the repo)
-    git -C "$repo_root" config merge.observations-jsonl.name "Observations JSONL merge"
-    git -C "$repo_root" config merge.observations-jsonl.driver "python3 scripts/merge_driver_observations.py %O %A %B"
-
-    info "Merge driver: observations-jsonl"
-
-    # Install the four finalize git hooks (post-merge, post-commit,
-    # post-checkout, post-rewrite) as symlinks pointing at the multiplexed
-    # dispatcher scripts/git-finalize-hook.sh. The names mirror
-    # scripts/install_git_hooks.py FINALIZE_HOOK_NAMES
-    # (scripts/test_finalize_hook_names.py keeps them equal).
-    # State-driven finalization: any path landing drafts on main (ff merge,
-    # direct commit, rebase, fresh clone, branch reset) eventually triggers
-    # one of these and finalizes; post-merge, post-commit and post-rewrite
-    # also merge in the worktree logs a merge, a merge finished by a commit,
-    # or a rebase brought in. The dispatcher reads basename($0) to determine
-    # which trigger fired; gate logic lives in finalize_chain.sh.
-    local finalize_hook_target="${SCRIPT_DIR}/scripts/git-finalize-hook.sh"
-
-    if [ -f "$finalize_hook_target" ]; then
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-merge
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-commit
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-checkout
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-rewrite
+    # Run from the checkout: started in another directory, the command sets up that one.
+    if ( cd "$repo_root" && python3 scripts/praxion-project apply --local-only ); then
+        info "Git hooks and merge driver: set up by praxion-project apply --local-only"
+    else
+        warn "praxion-project apply --local-only failed — run it from ${repo_root} to retry"
     fi
-
-    # Activate Praxion's commit gate via the pre-commit framework. The five
-    # author gates (shipped-artifact isolation, canonical-block sync, diagram
-    # regen, AaC golden-rule, rules-manifest drift) plus ruff + gitleaks live in
-    # .pre-commit-config.yaml (repo:local + standard hooks); `pre-commit install`
-    # writes the framework dispatcher into .git/hooks/pre-commit. This is
-    # Praxion's own author repo — user projects get a tailored inline hook from
-    # /onboard-project Phase 4 instead. Rationale: rules/swe/coding-style.md
-    # (Baseline Configuration) + rules/swe/shipped-artifact-isolation.md.
-    install_praxion_pre_commit "$repo_root"
+    activate_pre_commit_framework "$repo_root"
 }
 
-install_praxion_pre_commit() {
+# `pre-commit install` writes the framework's dispatcher into .git/hooks/pre-commit. The gate's
+# rationale: rules/swe/coding-style.md (Baseline Configuration) and
+# rules/swe/shipped-artifact-isolation.md.
+activate_pre_commit_framework() {
     local repo_root="$1"
     local config="${repo_root}/.pre-commit-config.yaml"
     local precommit_dst="${repo_root}/.git/hooks/pre-commit"
 
     [ -f "$config" ] || return 0
-
-    if $CHECK || $DRY_RUN; then
-        if [ -f "$precommit_dst" ] && grep -q "pre-commit" "$precommit_dst" 2>/dev/null; then
-            info "Pre-commit hook: pre-commit framework dispatcher present"
-        else
-            info "Pre-commit hook: would run 'pre-commit install' to activate the commit gate"
-        fi
-        return 0
-    fi
 
     # Resolve the pre-commit CLI — direct, else via the repo's uv dev env.
     local pc=""
@@ -1415,7 +1351,7 @@ install_claude_code() {
     clean_stale_symlinks
     relink_all
 
-    install_git_merge_infra
+    set_up_own_checkout
 
     prompt_plugin_install
 

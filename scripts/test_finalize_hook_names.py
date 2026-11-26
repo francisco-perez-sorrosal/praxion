@@ -1,10 +1,11 @@
 """The finalize hook names agree across every surface that installs or records them.
 
-`install_git_hooks.FINALIZE_HOOK_NAMES` is the one declaration. Five surfaces
+`install_git_hooks.FINALIZE_HOOK_NAMES` is the one declaration. Four surfaces
 repeat the names as text, because a shell script or a Markdown example cannot
 import a Python tuple: the dispatcher's case arms, the pin upgrade's
-`FINALIZE_HOOKS` array and manifest `hooks` list, Praxion's own installer, and
-the onboarding manifest example. Each mirror is parsed with an anchored
+`FINALIZE_HOOKS` array and manifest `hooks` list, and the onboarding manifest
+example. Praxion's own installer names none: it sets its checkout up through the
+contract, whose hook writer reads the declaration itself. Each mirror is parsed with an anchored
 pattern, and a mirror whose structure the pattern cannot find fails here,
 never passes: a reformatted mirror costs a pattern edit, not a silent gap.
 
@@ -54,9 +55,6 @@ def _all_matches(pattern: re.Pattern[str], text: str, mirror: str) -> list[re.Ma
 DISPATCH_CASE = re.compile(r'^case "\$HOOK_NAME" in$(.*?)^esac$', re.MULTILINE | re.DOTALL)
 DISPATCH_ARM = re.compile(r'^\s*(post-[a-z]+)\)\s+(finalize_chain_[a-z_]+) "\$@" ;;$', re.MULTILINE)
 SHELL_ARRAY = re.compile(r"^FINALIZE_HOOKS=\(([^)\n]*)\)$", re.MULTILINE)
-INSTALL_LINE = re.compile(
-    r'^\s+install_finalize_hook "\$repo_root" "\$finalize_hook_target" ([a-z-]+)$', re.MULTILINE
-)
 EXPECTED_ARTIFACTS = re.compile(r"^\s+expected_artifacts='(\{.*\})'$", re.MULTILINE)
 MANIFEST_EXAMPLE_HOOKS = re.compile(r'^\s*"hooks": (\[[^\]\n]*\]),$', re.MULTILINE)
 
@@ -75,12 +73,6 @@ def dispatcher_hooks(text: str) -> tuple[str, ...]:
 def upgrade_finalize_array(text: str) -> tuple[str, ...]:
     body = _only_match(SHELL_ARRAY, text, "FINALIZE_HOOKS array").group(1)
     return tuple(re.findall(r'"([^"]+)"', body))
-
-
-def installer_lines(text: str) -> tuple[str, ...]:
-    return tuple(
-        m.group(1) for m in _all_matches(INSTALL_LINE, text, "install_finalize_hook lines")
-    )
 
 
 def _hooks_list(document: str, mirror: str) -> tuple[str, ...]:
@@ -121,7 +113,6 @@ MIRRORS = {
     "pin upgrade FINALIZE_HOOKS": Mirror(
         "scripts/upgrade_project_pins.sh", upgrade_finalize_array, FINALIZE, False
     ),
-    "Praxion install lines": Mirror("install_claude.sh", installer_lines, FINALIZE, False),
     "pin upgrade manifest hooks": Mirror(
         "scripts/upgrade_project_pins.sh", upgrade_manifest_hooks, ALL, True
     ),
@@ -171,7 +162,6 @@ ARMS_AS_IF_CHAIN = (
     'if [ "$HOOK_NAME" = post-merge ]; then finalize_chain_post_merge "$@"; fi\n'
     'if [ "$HOOK_NAME" = post-rewrite ]; then finalize_chain_post_rewrite "$@"; fi\n'
 )
-INSTALL_PREFIX = '        install_finalize_hook "$repo_root" "$finalize_hook_target" '
 
 PARSER_CASES = {
     "dispatcher case arms": (
@@ -183,14 +173,6 @@ PARSER_CASES = {
         upgrade_finalize_array,
         'FINALIZE_HOOKS=("post-merge" "post-commit" "post-checkout")\n',
         'FINALIZE_HOOKS=(\n    "post-merge"\n    "post-commit"\n    "post-checkout"\n    "post-rewrite"\n)\n',
-    ),
-    "Praxion install lines": (
-        installer_lines,
-        "".join(
-            f"{INSTALL_PREFIX}{hook}\n" for hook in ("post-merge", "post-commit", "post-checkout")
-        ),
-        "for hook in post-merge post-commit post-checkout post-rewrite; do\n"
-        '    install_finalize_hook "$repo_root" "$finalize_hook_target" "$hook"\ndone\n',
     ),
     "pin upgrade manifest hooks": (
         upgrade_manifest_hooks,

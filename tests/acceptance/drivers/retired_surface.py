@@ -16,10 +16,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# A path into the directory, written out or joined from parts; a quoted `commands` followed by a
+# colon is a mapping key, not a path part.
 LIVE_REFERENCE = re.compile(
     r"(?:(?<![\w.~$}/-])|(?<=\.\./)|(?<=\./)|(?<=\}/)|(?<=ROOT/)|(?<=Praxion/blob/main/)"
     r"|(?<=Praxion/tree/main/))commands/"
-    r"|[/,(]\s*[\"']commands[\"']"
+    r"|[/,(]\s*[\"']commands[\"'](?!\s*:)"
 )
 
 # Frozen history: records of the past, never rewritten.

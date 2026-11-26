@@ -130,7 +130,8 @@ HOOK_ENUMERATIONS = {
     "scripts/CLAUDE.md": lambda: _read("scripts/CLAUDE.md"),
     "docs/architecture.md": lambda: _read("docs/architecture.md"),
     "scripts/git-finalize-hook.sh": lambda: _read("scripts/git-finalize-hook.sh"),
-    "install_claude.sh": lambda: _read("install_claude.sh"),
+    # install_claude.sh no longer names the hooks: it hands Praxion's own checkout to
+    # `praxion-project apply --local-only`, whose hook writer is listed here.
     "scripts/install_git_hooks.py": lambda: _read("scripts/install_git_hooks.py"),
     "scripts/upgrade_project_pins.sh": lambda: _read("scripts/upgrade_project_pins.sh"),
 }

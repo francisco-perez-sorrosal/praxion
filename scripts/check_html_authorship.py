@@ -32,8 +32,13 @@ from typing import Any
 
 import yaml
 
-# Standalone tool UIs with no MD source -- confirmed via `git ls-files "*.html"`.
-EXEMPT_PATH_PREFIXES: tuple[str, ...] = ("scripts/praxion_parallel_ui_assets/",)
+# Standalone tool UIs with no MD source -- confirmed via `git ls-files "*.html"` -- and the
+# metrics stub the project contract seeds into every managed project's record, Praxion's own
+# included (a generated page pointing at the dashboard, with nothing to share out).
+EXEMPT_PATH_PREFIXES: tuple[str, ...] = (
+    "scripts/praxion_parallel_ui_assets/",
+    ".ai-state/metrics_reports/index.html",
+)
 
 _FRONTMATTER_RE = re.compile(r"^---\n(.+?)\n---\n", re.DOTALL)
 

@@ -147,6 +147,18 @@ def test_allowlisted_path_with_no_sibling_passes(tmp_path: Path) -> None:
     assert rc == 0, "allowlisted path with no MD sibling must exit 0"
 
 
+def test_the_metrics_stub_is_exempt_and_its_neighbours_are_not(tmp_path: Path) -> None:
+    """The seeded metrics stub passes; another page beside it still needs its MD source."""
+    for name in ("index.html", "report.html"):
+        _write(tmp_path, f".ai-state/metrics_reports/{name}", "<html><body>x</body></html>\n")
+    reports = tmp_path / ".ai-state" / "metrics_reports"
+
+    stub = main(["--repo-root", str(tmp_path), "--files", str(reports / "index.html")])
+    neighbour = main(["--repo-root", str(tmp_path), "--files", str(reports / "report.html")])
+
+    assert (stub, neighbour) == (0, 1), "only the seeded stub is exempt"
+
+
 def test_main_exits_zero_when_no_html_files_given(tmp_path: Path) -> None:
     """end-to-end: main() returns 0 when the file list has no matching .html files."""
     rc = main(["--repo-root", str(tmp_path), "--files"])

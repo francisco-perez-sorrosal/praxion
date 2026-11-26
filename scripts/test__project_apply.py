@@ -255,9 +255,7 @@ def test_a_taken_setting_is_overwritten_where_it_stands(tmp_path):
 
     apply(tmp_path, [LINK_KEY], [act(LINK_KEY, ActionVerb.TAKE)])
 
-    assert read(tmp_path, ".obsidian/app.json") == (
-        '{\n  "useMarkdownLinks": true,\n  "theme": "dark"\n}'
-    )
+    assert read(tmp_path, ".obsidian/app.json") == '{"useMarkdownLinks": true, "theme": "dark"}'
 
 
 def test_a_document_already_holding_the_setting_is_not_rewritten_and_one_is_not_true(tmp_path):
@@ -603,7 +601,7 @@ def test_a_removed_setting_takes_each_object_it_leaves_empty_and_a_changed_one_s
         [act(OPT_OUT, ActionVerb.REMOVE), act(LINK_KEY, ActionVerb.REMOVE)],
     )
 
-    assert json.loads(read(tmp_path, ".claude/settings.json")) == {}
+    assert not (tmp_path / ".claude/settings.json").exists()
     assert read(tmp_path, ".obsidian/app.json") == '{"useMarkdownLinks": 1}\n'
 
 

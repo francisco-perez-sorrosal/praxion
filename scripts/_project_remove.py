@@ -29,9 +29,11 @@ finishes the job.
 
 This clone's own machinery goes with them: the hooks (a hook Praxion replaced is put back from its
 `.pre-praxion` copy, byte for byte, and one chained under another manager is unchained), the commit
-gate, the shim and the merge driver, and under sidecar placement the entries Praxion added to
-`.git/info/exclude`. `--local-only` takes only those, so it never touches a committed file or the
-stamp: it is what the machine uninstall runs for each project.
+gate, the shim and the merge driver, and under sidecar placement the shadow links, the state
+mount and the entries Praxion added to `.git/info/exclude`: what the person changed in the mount
+is committed to the sidecar repository first, and a commit that fails stops the run.
+`--local-only` takes only those, so it never
+touches a committed file or the stamp: it is what the machine uninstall runs for each project.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -98,7 +100,14 @@ from _project_render import (
 from _project_render_plan import PlanReport, PlanRow, plan_json, plan_listing, render_plan
 from _project_renders import PRESENCE_ONLY_ROWS
 from _project_report import surface_row
-from _project_sidecar import sidecar_id_for, take_out_ignores
+from _project_sidecar import (
+    MOUNT_DIRECTORY,
+    keep_mount_changes,
+    sidecar_id_for,
+    take_out_ignores,
+    take_out_links,
+    takes_checkout_from_sidecar,
+)
 from _project_snapshot import (
     STATE_DIRECTORY,
     Content,
@@ -129,6 +138,13 @@ from _project_surface import (
 from _project_verbs import Outcome, World, registry_of, status_report
 from _sidecar_cli import sidecar_root
 
+# The advisory locks `finalize_tech_debt_ledger.py` and `finalize_adrs.py` create, empty and
+# git-ignored, on the first commit of a project whose hooks run them. If either script moves its
+# lock, move its path here with it.
+FINALIZE_LOCK_PATHS = (
+    f"{STATE_DIRECTORY}/.tech_debt_ledger_finalize.lock",
+    f"{STATE_DIRECTORY}/decisions/drafts/.finalize.lock",
+)
 RECORD_SURFACE_ID = "record"
 RECORD_ROW = SurfaceRow(
     RECORD_SURFACE_ID, STATE_DIRECTORY, "", Capability.CORE, Scope.COMMITTED, Klass.RECORD
@@ -367,7 +383,13 @@ _DELETIONS = frozenset({ActionVerb.PURGE, ActionVerb.ARCHIVE})
 
 
 def carry_out(
-    plan: Plan, contract: Contract, root: Path, plugin_root: Path, expect: str | None
+    plan: Plan,
+    contract: Contract,
+    root: Path,
+    plugin_root: Path,
+    expect: str | None,
+    environ: Mapping[str, str] | None = None,
+    praxions_own_in_mount: Mapping[str, bytes | None] | None = None,
 ) -> None:
     """Edit and delete what `plan` says: the committed edits, this clone's machinery, then the
     whole deletions. `apply_committed` judges `expect` first and takes Praxion's part out of each
@@ -376,17 +398,26 @@ def carry_out(
     written = len(
         apply_committed(plan, contract, root, template_reader(plugin_root), expect=expect)
     )
-    written += _take_out_local(plan, contract, root, plugin_root, written)
+    written += _take_out_local(
+        plan, contract, root, plugin_root, written, environ, praxions_own_in_mount or {}
+    )
     for action in plan.actions:
         if action.verb in _DELETIONS:
             written += _delete(action, root / action.path, written)
 
 
 def _take_out_local(
-    plan: Plan, contract: Contract, root: Path, plugin_root: Path, written: int
+    plan: Plan,
+    contract: Contract,
+    root: Path,
+    plugin_root: Path,
+    written: int,
+    environ: Mapping[str, str] | None,
+    praxions_own_in_mount: Mapping[str, bytes | None],
 ) -> int:
     """How many of this clone's pieces the plan took away; a failure says how many changes came
-    before it."""
+    before it. The state mount goes last, and only once the sidecar repository holds what it
+    held: Praxion's part is out of its files by now, so what is left to commit is the person's."""
     local = [action for action in plan.changes if action.scope is Scope.LOCAL]
     if not local:
         return 0
@@ -394,10 +425,23 @@ def _take_out_local(
     rows = [spec for spec in contract.surfaces if spec.id in acted]
     try:
         remove_local(plan, rows, root, plugin_root)
+        _keep_mount_changes(plan, root, plugin_root, environ, praxions_own_in_mount)
+        take_out_links(plan, root)
         take_out_ignores(plan, rows, contract, root)
     except OSError as error:
         raise WriteFailed(local[0].path, error.strerror or str(error), written) from error
     return len(local)
+
+
+def _keep_mount_changes(
+    plan: Plan,
+    root: Path,
+    plugin_root: Path,
+    environ: Mapping[str, str] | None,
+    praxions_own: Mapping[str, bytes | None],
+) -> None:
+    if takes_checkout_from_sidecar(plan) and (root / MOUNT_DIRECTORY / ".git").exists():
+        keep_mount_changes(root, plugin_root, environ, praxions_own)
 
 
 def _delete(action: Action, path: Path, written: int) -> int:
@@ -459,7 +503,15 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
         return _nothing_to_remove(world, f"nothing of Praxion's is left in {snapshot.root.name}.")
     shown = _confirm(args, world, report, render_plan(report, style))
     leftovers = _leftovers(world, status.answers, local_only=args.local_only)
-    carry_out(plan, contract, snapshot.root, world.plugin_root, args.expect)
+    carry_out(
+        plan,
+        contract,
+        snapshot.root,
+        world.plugin_root,
+        args.expect,
+        world.terminal.environ,
+        _praxions_own_in_mount(world),
+    )
     warnings = () if args.local_only else _leave_registry(world)
     performed = _performed(args, world, report, record, shown, leftovers)
     return replace(performed, warnings=warnings)
@@ -517,10 +569,22 @@ def _gather_directories(args: argparse.Namespace, world: World) -> tuple[RecordF
     return gather_record(root, _record_as_created(world)), gather_working_directory(root)
 
 
+def _praxions_own_in_mount(world: World) -> dict[str, bytes | None]:
+    """What Praxion itself leaves uncommitted in the sidecar's state mount: its record files as
+    created, and each baseline file it keeps (a shadowed file holds one under its bare name)."""
+    own: dict[str, bytes | None] = dict(_record_as_created(world))
+    for spec in world.contract.surfaces:
+        path = getattr(spec.policy, "path", None)
+        if spec.klass is Klass.ASSET and path is not None:
+            own[Path(path).name] = None
+    return own
+
+
 def _record_as_created(world: World) -> dict[str, bytes]:
     """The bytes Praxion writes into each record file now: a seed's or a managed header's
-    installed template, and the stamp as it renders. The record row of a file that reads so is
-    Praxion's own, so it needs no commit to survive the removal."""
+    installed template, the stamp as it renders, and the empty lock a finalize script leaves. The
+    record row of a file that reads so is Praxion's own, so it needs no commit to survive the
+    removal."""
     read = template_reader(world.plugin_root)
     created = {
         spec.policy.path: read(spec).encode("utf-8")
@@ -529,6 +593,7 @@ def _record_as_created(world: World) -> dict[str, bytes]:
     }
     if isinstance(world.snapshot.stamp, Stamp):
         created[STAMP_PATH] = render_stamp(world.snapshot.stamp)
+    created.update(dict.fromkeys(FINALIZE_LOCK_PATHS, b""))
     return created
 
 

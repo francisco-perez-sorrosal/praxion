@@ -21,8 +21,11 @@ Read top-down:
   sidecar does not own; `set_up_sidecar` answers the sidecar's exit statuses with the
   `_exit_contract` types. A plan that is not the approved one sets up nothing.
 
-- `take_out_ignores(...)` is the removal's reverse of the ignore entries: the sidecar's fence and
-  this clone's other `.git/info/exclude` blocks. The sidecar repository and the links into it stay.
+- `keep_mount_changes(...)`, `take_out_links(...)` and `take_out_ignores(...)` are the removal's
+  reverse: the mount's last changes committed to the sidecar, the shadow links and the state
+  mount `praxion-sidecar` made in the checkout taken away, then the sidecar's ignore fence and
+  this clone's other `.git/info/exclude` blocks. The sidecar repository itself is not touched; a
+  later `apply` links the checkout to it again.
 
 Checklist: the sidecar writes the links and its ignore entries, so a plan that calls for them is
 carried out before any committed file is written, which then lands through the links.
@@ -40,6 +43,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -56,13 +60,14 @@ from _exit_contract import (
     Refused,
     UsageError,
 )
+from _git_runner import run_git
 from _project_answers import Answers
 from _project_apply import DIGEST_PREFIX, apply_committed
 from _project_args import UsageProblem
 from _project_contract import Contract
 from _project_plan import Plan
 from _project_render_plan import NotInstalledRow
-from _project_snapshot import project_root
+from _project_snapshot import parse_porcelain_z, project_root
 from _project_stamp import STAMP_PATH, Profile, Stamp, parse_stamp
 from _project_surface import (
     Capability,
@@ -76,12 +81,20 @@ from _project_surface import (
     Scope,
     SurfaceSpec,
 )
-from _sidecar_link import project_common_git_dir, remove_exclude_block
+from _sidecar_link import (
+    BLOCK_END,
+    BLOCK_START,
+    LinkToThisSidecar,
+    classify_shadow_slot,
+    project_common_git_dir,
+    remove_exclude_block,
+    shadow_target,
+)
 from _sidecar_manifest import SHADOWABLE_PATHS
 from _state_repo import Dangling, NotYetLinked, SidecarOwned, resolve_placement
 
 SIDECAR_TOOL = "praxion-sidecar"
-FIRST_SETUP, REPAIR = "init", "link"
+FIRST_SETUP, REPAIR, COMMIT = "init", "link", "commit"
 SIDECAR_ONLY = frozenset({Placement.SIDECAR})
 
 MOUNT_DIRECTORY = ".praxion-state"
@@ -434,6 +447,44 @@ def place_in_sidecar(
         apply_committed(local_plan, contract, root, _no_template)
 
 
+def takes_checkout_from_sidecar(plan: Plan) -> bool:
+    """Whether `plan` takes out the sidecar's ignore fence, which is what takes the checkout away
+    from its sidecar."""
+    return any(action.surface_id == EXCLUDE_ROW_ID and action.writes for action in plan.actions)
+
+
+def take_out_links(plan: Plan, root: Path) -> None:
+    """Take the checkout away from its sidecar when `plan` takes out the sidecar's ignore fence:
+    each shadow link the fence names, then the state mount. What the mount holds is committed in
+    the sidecar's repository, which is left as it is; the caller has already run
+    `keep_mount_changes`. Run it before `take_out_ignores`, which removes the fence this reads."""
+    if not takes_checkout_from_sidecar(plan):
+        return
+    for relpath in _fenced_paths(project_common_git_dir(root) / "info" / "exclude"):
+        if isinstance(
+            classify_shadow_slot(root, relpath, shadow_target(relpath)), LinkToThisSidecar
+        ):
+            (root / relpath).unlink()
+    mount = root / MOUNT_DIRECTORY
+    if mount.is_dir() and not mount.is_symlink():
+        shutil.rmtree(mount)
+
+
+def _fenced_paths(exclude_path: Path) -> tuple[str, ...]:
+    """The anchored paths of the sidecar's fence in the exclude file: its shadows, and whatever
+    else the manifest excludes, which no link answers to."""
+    try:
+        text = exclude_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ()
+    fenced = text.partition(BLOCK_START)[2].partition(BLOCK_END)[0]
+    return tuple(
+        line[1:].rstrip("/")
+        for line in fenced.splitlines()
+        if line.startswith("/") and line.strip("/") != MOUNT_DIRECTORY
+    )
+
+
 def take_out_ignores(
     plan: Plan, rows: Sequence[SurfaceSpec], contract: Contract, root: Path
 ) -> None:
@@ -481,6 +532,52 @@ def set_up_sidecar(
     run's `environ` laid over it, so a run with its own `HOME` keeps its sidecar there. Its
     refusals and failures stop the run with the status it answered with."""
     command = [FIRST_SETUP, *options] if first_setup else [REPAIR]
+    _run_sidecar(root, plugin_root, command, environ)
+
+
+def keep_mount_changes(
+    root: Path,
+    plugin_root: Path,
+    environ: Mapping[str, str] | None,
+    praxions_own: Mapping[str, bytes | None],
+) -> None:
+    """Commit what the state mount holds that the sidecar repository does not, so taking the mount
+    away loses nothing. `praxions_own` names, per mount path, what Praxion itself left there: the
+    bytes it wrote, or `None` for a file it keeps whatever it holds. A mount whose only changes
+    are those is left alone, so a sidecar nobody edited is not touched. A commit that fails stops
+    the run with the status `praxion-sidecar` answered with, and the mount stays."""
+    if _holds_changes_of_the_person(root / MOUNT_DIRECTORY, praxions_own):
+        _run_sidecar(root, plugin_root, [COMMIT], environ)
+
+
+def _holds_changes_of_the_person(mount: Path, praxions_own: Mapping[str, bytes | None]) -> bool:
+    # `--no-optional-locks`: the probe must not refresh the mount's index, which is the sidecar's.
+    done = run_git(
+        mount, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"
+    )
+    if done.returncode != 0:
+        return True  # the commit says why it cannot be made
+    return any(
+        not _is_praxions_own(mount / path, praxions_own, path)
+        for path in parse_porcelain_z(done.stdout)
+    )
+
+
+def _is_praxions_own(file: Path, praxions_own: Mapping[str, bytes | None], path: str) -> bool:
+    if path not in praxions_own:
+        return False
+    written = praxions_own[path]
+    if written is None:
+        return True
+    try:
+        return file.read_bytes() == written
+    except OSError:
+        return False
+
+
+def _run_sidecar(
+    root: Path, plugin_root: Path, command: Sequence[str], environ: Mapping[str, str] | None
+) -> None:
     tool = plugin_root / "scripts" / SIDECAR_TOOL
     try:
         done = subprocess.run(

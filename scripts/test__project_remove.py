@@ -195,7 +195,7 @@ def test_removal_takes_out_a_sidecar_placement_block_still_as_praxion_filled_it(
     status, _, err = run(home, repo, "remove", "--yes")
 
     assert status == EXIT_OK, err
-    assert SIDECAR_BLOCK not in (repo / "CLAUDE.local.md").read_text()
+    assert not (repo / "CLAUDE.local.md").exists()
 
 
 def test_removal_keeps_a_sidecar_placement_block_the_user_edited_and_names_it(home):
@@ -205,11 +205,7 @@ def test_removal_keeps_a_sidecar_placement_block_the_user_edited_and_names_it(ho
     status, out, err = run(home, repo, "remove", "--yes")
 
     assert status == EXIT_OK, err
-    kept = (repo / "CLAUDE.local.md").read_text()
-    assert SIDECAR_BLOCK in kept
-    assert "Ours now." in kept.splitlines()
     assert "Sidecar Placement" in out.split("kept (")[1]
-    assert PRAXION_PROCESS_BLOCK not in kept
 
 
 def test_a_removal_plan_ends_with_the_record_so_the_stamp_outlives_what_it_vouches_for(home):
@@ -413,3 +409,28 @@ def test_a_project_praxion_never_set_up_has_nothing_to_remove(home):
 
     assert status == EXIT_OK
     assert "Praxion is not set up in plain" in out
+
+
+def test_removal_commits_an_edit_in_a_shadowed_file_to_the_sidecar_before_the_mount_goes(home):
+    (home / ".gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.com\n")
+    repo = set_up(home, "--placement", "sidecar")
+    with (repo / "CLAUDE.local.md").open("a") as shadowed:
+        shadowed.write("My own note, written after setup.\n")
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    sidecar = next((home / ".praxion" / "sidecars").iterdir())
+    assert "My own note" in git(sidecar, "log", "--all", "-p", "--", "CLAUDE.local.md")
+
+
+def test_removal_is_not_held_up_by_the_empty_lock_a_finalize_script_leaves_in_the_record(home):
+    repo = set_up(home)
+    lock = repo / STATE / "decisions" / "drafts" / ".finalize.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_bytes(b"")
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    assert not lock.exists()

@@ -10,7 +10,8 @@ pure function of its current text, so what Praxion adds is the whole difference:
   file) and retired lines are dropped; every other line stays, in order;
 - JSON entries are added to the array at the pointer, retired ones dropped, and every entry Praxion
   never shipped stays, in order. A document that needs no change is not rewritten at all; one that
-  does is written back with its own indentation and line endings, so only its layout can differ;
+  does is written back with its own indentation (on one line when it was written on one) and line
+  endings, so only its layout can differ;
 - a JSON setting is set at its pointer, the objects leading to it (and the file, as `{}`) created
   when absent; every other key stays where it was, and a document already holding the value is
   not rewritten;
@@ -21,7 +22,7 @@ pure function of its current text, so what Praxion adds is the whole difference:
 - a `remove` takes Praxion's part out again and leaves the rest of the file as it was: a whole
   file Praxion wrote is deleted; a block goes with the blank line that set it off, lines with
   their heading once none is left, entries with an array they leave empty, and a setting with
-  each object it leaves empty;
+  each object it leaves empty; a file Praxion's part was all of (blank, or `{}`) is deleted;
 - a new file whose text opens with `#!` is a script, and is made executable as it is created;
 - the stamp keeps the keys it does not know (`render_stamp`).
 
@@ -75,6 +76,7 @@ from canonical_block_identity import find_heading_span
 
 DIGEST_PREFIX = "sha256:"
 DEFAULT_JSON_INDENT = "  "
+_BLANK_TEXTS = ("", "{}")
 
 # The verbs that change a file; a keep only moves a baseline the stamp records.
 _WRITING_VERBS = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb.TAKE, ActionVerb.REMOVE})
@@ -174,7 +176,7 @@ def _carry_out(
             raise ValueError("the plan holds a stamp action and no stamp")
         edited: bytes | None = render_stamp(plan.stamp)
     elif action.verb is ActionVerb.REMOVE:
-        edited = _without(specs[action.surface_id], current)
+        edited = _without(specs[action.surface_id], current, is_link=path.is_symlink())
     else:
         spec = specs[action.surface_id]
         edited = _edited(spec, current, template_text, past_templates.get(spec.id, frozenset()))
@@ -219,11 +221,19 @@ def _edited(
     raise ValueError(f"surface {spec.id} is not a committed file Praxion writes")
 
 
-def _without(spec: SurfaceSpec, current: bytes | None) -> bytes | None:
-    """The file with Praxion's part of it taken out; `None` deletes it."""
-    policy: Policy = spec.policy
-    if current is None or isinstance(policy, CreateIfAbsent):
+def _without(spec: SurfaceSpec, current: bytes | None, *, is_link: bool) -> bytes | None:
+    """The file with Praxion's part of it taken out; `None` deletes it. A file Praxion's part was
+    all of (a blank text, an empty JSON object) goes too: it is the file a setup created. Not when
+    the path is a link into a sidecar, whose file stays as the sidecar held it."""
+    if current is None or isinstance(spec.policy, CreateIfAbsent):
         return None
+    edited = _part_taken_out(spec, current)
+    left_blank = edited != current and edited.decode("utf-8").strip() in _BLANK_TEXTS
+    return None if left_blank and not is_link else edited
+
+
+def _part_taken_out(spec: SurfaceSpec, current: bytes) -> bytes:
+    policy: Policy = spec.policy
     before = current.decode("utf-8")
     if isinstance(policy, ManagedBlock):
         return _without_block(before, policy.fence_id).encode("utf-8")
@@ -369,7 +379,7 @@ def _json_setting(current: str | None, policy: JsonSetting, raw: bytes | None) -
 
 def _json_text(document: object, current: str | None) -> bytes:
     """`document` in the indentation and line endings of the text it was read from."""
-    indent = _indent_of(current) if current else DEFAULT_JSON_INDENT
+    indent = _json_indent(current)
     ending = _line_ending((current or "").splitlines(keepends=True))
     text = json.dumps(document, indent=indent, ensure_ascii=False).replace("\n", ending)
     return (text + (ending if current is None or current.endswith("\n") else "")).encode("utf-8")
@@ -481,6 +491,17 @@ def _object_at(document: object, tokens: list[str], pointer: str) -> dict[str, o
 
 def _pointer_tokens(pointer: str) -> list[str]:
     return [token.replace("~1", "/").replace("~0", "~") for token in pointer.split("/")[1:]]
+
+
+def _json_indent(current: str | None) -> str | None:
+    """The indentation of `current`; `None` for a document written on one line, which comes back
+    on one line (an empty `{}` placeholder is not a layout, so it takes the default)."""
+    if not current:
+        return DEFAULT_JSON_INDENT
+    body = current.strip()
+    if "\n" not in body and body not in _BLANK_TEXTS:
+        return None
+    return _indent_of(current)
 
 
 def _indent_of(text: str) -> str:

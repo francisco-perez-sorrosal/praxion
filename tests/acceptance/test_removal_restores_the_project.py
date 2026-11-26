@@ -218,11 +218,12 @@ def test_a_plain_round_trip_returns_everything_but_the_project_documents(
     sb, tmp_path, hook_manager
 ):
     repo, before = _managed(sb, tmp_path / "proj-rt", hook_manager=hook_manager)
+    kept = (*lc.ASSET_PREFIXES, *lc.asset_surface_paths(lc.status(sb, repo).report, repo))
 
     lc.remove(sb, repo)
 
     diff = lc.differences(before, lc.repo_state(sb, repo))
-    assert [path for path in diff.get("files", []) if not lc.is_asset(path)] == []
+    assert [path for path in diff.get("files", []) if not path.startswith(kept)] == []
     assert diff.keys() <= {"head", "files"}, diff
 
 

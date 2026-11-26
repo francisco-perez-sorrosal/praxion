@@ -396,6 +396,20 @@ def is_asset(relative: str) -> bool:
     return relative.startswith(ASSET_PREFIXES)
 
 
+def asset_surface_paths(report: dict, repo: Path) -> tuple[str, ...]:
+    """The repository-relative paths of the surfaces `report` classes as assets: the project
+    documents and baselines a plain removal keeps."""
+    paths = []
+    for surface in surfaces(report):
+        if surface.get("class") != "asset":
+            continue
+        path = Path(surface.get("path", ""))
+        paths.append(
+            path.relative_to(repo.resolve()).as_posix() if path.is_absolute() else str(path)
+        )
+    return tuple(paths)
+
+
 def registered_roots(sb: Sandbox) -> list[str]:
     path = sb.home / REGISTRY
     if not path.exists():

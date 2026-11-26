@@ -28,7 +28,7 @@ GIT = ("git", "-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "comm
 
 
 class Tree(NamedTuple):
-    """A directory a session may start in, and the git top-level it belongs to (None: no repository)."""
+    """A directory a session may start in, and its git top-level (`None`: no repository)."""
 
     cwd: Path
     top: Path | None
@@ -70,7 +70,16 @@ def plugin(tmp_path: Path) -> Path:
     return gate
 
 
-def run_gate(gate: Path, tree_cwd: Path, *, env: dict | None = None, event_cwd: bool = True):
+def run_gate(
+    gate: Path,
+    tree_cwd: Path,
+    *,
+    env: dict | None = None,
+    event_cwd: bool = True,
+    process_cwd: Path | None = None,
+):
+    """Run the gate with the event naming `tree_cwd`; the process starts in `process_cwd`, by
+    default the same directory."""
     environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != OPT_OUT}
     environment.update(env or {})
     event = {"hook_event_name": "SessionStart", "source": "startup"}
@@ -79,7 +88,7 @@ def run_gate(gate: Path, tree_cwd: Path, *, env: dict | None = None, event_cwd: 
     return subprocess.run(
         [str(gate)],
         input=json.dumps(event),
-        cwd=tree_cwd,
+        cwd=process_cwd or tree_cwd,
         env=environment,
         capture_output=True,
         text=True,
@@ -235,6 +244,27 @@ def test_gate_falls_back_to_its_own_directory_when_the_event_names_none(plugin, 
     result = run_gate(plugin, tree.cwd, event_cwd=False)
 
     assert starts_the_check(result)
+
+
+def test_gate_reads_the_directory_the_event_names_not_its_own(plugin, tmp_path) -> None:
+    managed = _root(tmp_path)
+    elsewhere = _not_a_repository(tmp_path)
+
+    result = run_gate(plugin, managed.cwd, process_cwd=elsewhere.cwd)
+
+    assert starts_the_check(result), result
+    assert Path(result.stdout.split()[1]).resolve() == managed.top.resolve()
+
+
+def test_gate_stays_silent_when_the_event_names_a_directory_that_is_not_managed(
+    plugin, tmp_path
+) -> None:
+    managed = _root(tmp_path)
+    elsewhere = _not_a_repository(tmp_path)
+
+    result = run_gate(plugin, elsewhere.cwd, process_cwd=managed.cwd)
+
+    assert _is_silent(result), result
 
 
 @pytest.mark.parametrize("value", ["1", "true", "TRUE", "Yes"])

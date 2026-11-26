@@ -268,7 +268,7 @@ def test_a_purge_deletes_a_baseline_still_exactly_as_praxion_created_it(home):
 
     assert status == EXIT_OK, err
     assert not (repo / ".editorconfig").exists()
-    assert "Delete for good (1)" in out
+    assert "Delete for good (2)" in out
 
 
 def test_removal_plans_nothing_for_the_rows_another_installer_owns(home):
@@ -292,7 +292,7 @@ def test_the_purge_question_counts_the_files_it_deletes_and_says_nothing_about_g
     status, out, _ = run(home, repo, "remove", "--purge", typed="no")
 
     assert status == EXIT_REFUSED
-    assert "This deletes 1 file(s) Praxion created. Type 'yes' to purge: " in out
+    assert "This deletes 2 file(s) Praxion created. Type 'yes' to purge: " in out
     assert "git" not in out.split("This deletes")[1].split("purge")[0]
 
 

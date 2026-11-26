@@ -87,6 +87,7 @@ RETIRING: Mapping[str, str] = {
 _ASSERTS = "asserts the literal a writer wrote"
 _PRE_CONTRACT_WRITER = "a writer or reader that predates the contract's data"
 _HOOK_NAMES_HELD_EQUAL = "names the hooks it dispatches; test_finalize_hook_names holds it equal"
+_CHECK_HELD_EQUAL = "the session-start check imports no contract (it runs under `-S`); test_project_check holds it equal"
 KNOWN_COPIES: Mapping[str, str] = {
     "scripts/_sidecar_init.py": _PRE_CONTRACT_WRITER,
     "scripts/_sidecar_link.py": _PRE_CONTRACT_WRITER,
@@ -94,6 +95,7 @@ KNOWN_COPIES: Mapping[str, str] = {
     "scripts/merge_driver_observations.py": _PRE_CONTRACT_WRITER,
     "scripts/build_contract_history.py": _PRE_CONTRACT_WRITER,
     "scripts/assets/praxion-hook-wrapper.sh.tmpl": _PRE_CONTRACT_WRITER,
+    "hooks/project_check.py": _CHECK_HELD_EQUAL,
     "scripts/install_git_hooks.py": _HOOK_NAMES_HELD_EQUAL,
     "scripts/check_hook_installation.py": _HOOK_NAMES_HELD_EQUAL,
     "scripts/finalize_chain.sh": _HOOK_NAMES_HELD_EQUAL,

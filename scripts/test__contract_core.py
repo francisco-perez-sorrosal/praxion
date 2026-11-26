@@ -35,6 +35,7 @@ CORE_FILES = {
     ".ai-state/praxion_feedback/PENDING.md",
     ".ai-state/principles.yaml",
     ".ai-state/metrics_reports/index.html",
+    ".claude/praxion-rules.yaml.example",
 }
 
 

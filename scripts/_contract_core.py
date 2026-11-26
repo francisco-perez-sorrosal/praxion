@@ -202,6 +202,15 @@ def _seed_rows() -> tuple[SurfaceSpec, ...]:
                 "claude/aac-templates/metrics-viewer.html.tmpl",
             ),
         ),
+        # The rules blacklist's starting point: the plugin's own copy is the template, so the
+        # example has one source, and from the first write the project's file is its own.
+        _spec(
+            "rules-blacklist-example",
+            Klass.ASSET,
+            Seed(".claude/praxion-rules.yaml.example", "claude/config/praxion-rules.yaml.example"),
+            since="0.70.0",
+            changed_in="0.70.0",
+        ),
     )
 
 

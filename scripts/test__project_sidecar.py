@@ -507,7 +507,8 @@ def test_the_withheld_files_are_listed_once_each_under_the_capability_that_write
     rows = sidecar.not_installed_rows(view, answers_with(Capability.OBSIDIAN), Profile.MANAGED)
 
     assert [(row.capability, row.path) for row in rows] == [
-        (Capability.OBSIDIAN, ".obsidian/app.json")
+        (Capability.CORE, ".claude/praxion-rules.yaml.example"),
+        (Capability.OBSIDIAN, ".obsidian/app.json"),
     ]
 
 

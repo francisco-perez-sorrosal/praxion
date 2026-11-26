@@ -19,6 +19,10 @@
 # and those prompts break the "edit → reload → retry" flow. To keep the
 # prompts (e.g., when testing a hook's permission behavior), run with
 # PRAXION_DEV_SAFE=1 in the environment.
+#
+# Which checkout is loaded: the Praxion checkout the session starts in, so a
+# worktree loads its own code; else PRAXION_DEV_PLUGIN_DIR; else the checkout
+# this launcher lives in. The choice is named on stderr.
 
 set -euo pipefail
 
@@ -34,11 +38,33 @@ while [ -L "$self" ]; do
 done
 praxion_root="$(cd -P "$(dirname "$self")/.." && pwd)"
 
-if [ ! -f "$praxion_root/.claude-plugin/plugin.json" ]; then
-    printf "praxion-claude-dev: %s does not look like the Praxion repo root\n" "$praxion_root" >&2
-    printf "  (expected %s/.claude-plugin/plugin.json)\n" "$praxion_root" >&2
+is_praxion_checkout() {
+    local manifest="$1/.claude-plugin/plugin.json"
+    [ -f "$manifest" ] && grep -Eq '"name"[[:space:]]*:[[:space:]]*"praxion"' "$manifest"
+}
+
+resolve_plugin_dir() {
+    local toplevel
+    toplevel="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+    if [ -n "$toplevel" ] && is_praxion_checkout "$toplevel"; then
+        plugin_dir="$toplevel"
+        plugin_reason="the Praxion checkout this session starts in"
+    elif [ -n "${PRAXION_DEV_PLUGIN_DIR:-}" ]; then
+        plugin_dir="$PRAXION_DEV_PLUGIN_DIR"
+        plugin_reason="set by PRAXION_DEV_PLUGIN_DIR"
+    else
+        plugin_dir="$praxion_root"
+        plugin_reason="the checkout this launcher lives in"
+    fi
+}
+
+resolve_plugin_dir
+if [ ! -f "$plugin_dir/.claude-plugin/plugin.json" ]; then
+    printf "praxion-claude-dev: %s does not look like the Praxion repo root\n" "$plugin_dir" >&2
+    printf "  (expected %s/.claude-plugin/plugin.json)\n" "$plugin_dir" >&2
     exit 1
 fi
+printf "praxion-claude-dev: loading the plugin from %s (%s)\n" "$plugin_dir" "$plugin_reason" >&2
 
 # Build a session-scoped settings overlay that disables the marketplace
 # praxion@bit-agora install. Start from the user's current settings so all
@@ -63,8 +89,8 @@ PY
 
 # Safe mode: caller opted out of --dangerously-skip-permissions.
 if [ "${PRAXION_DEV_SAFE:-0}" = "1" ]; then
-    exec claude --plugin-dir "$praxion_root" --settings "$overlay_file" "$@"
+    exec claude --plugin-dir "$plugin_dir" --settings "$overlay_file" "$@"
 fi
 
 # Default: skip per-tool permission prompts during the dev loop.
-exec claude --plugin-dir "$praxion_root" --settings "$overlay_file" --dangerously-skip-permissions "$@"
+exec claude --plugin-dir "$plugin_dir" --settings "$overlay_file" --dangerously-skip-permissions "$@"

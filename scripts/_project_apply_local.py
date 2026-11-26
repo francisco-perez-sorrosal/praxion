@@ -12,6 +12,11 @@ hook, hook-block and git-config action of the plan; a plan with none of them mak
 Links (the sidecar's shadows) and the sidecar's ignore entries are not the hook writer's surface:
 `_project_sidecar.set_up_sidecar` brings them about, before any committed file is written.
 
+`remove_local(plan, rows, root, plugin_root)` is the writer's other direction: the same call
+stands for every hook, hook-block and git-config removal of a removal plan. The hooks directory
+ends as it was found: a hook Praxion replaced is put back from its `.pre-praxion` copy, and a
+hook chained under another manager is unchained.
+
 Checklist: the capability set handed to the writer is the project's full set. A call that omits a
 chosen capability makes the writer rewrite the commit gate without its block.
 
@@ -26,7 +31,7 @@ from pathlib import Path
 from _hook_composition import COMPOSED_SLOT
 from _project_plan import Action, Plan, PlanRefused
 from _project_surface import GitConfig, HookBlock, HookSlot, Scope, SurfaceSpec
-from install_git_hooks import install_or_heal
+from install_git_hooks import install_or_heal, uninstall
 
 # Surfaces the hook writer installs; a `Link` is the sidecar's.
 _HOOK_WRITER_POLICIES = (HookSlot, HookBlock, GitConfig)
@@ -61,6 +66,19 @@ def apply_local(
             "fix core.hooksPath, then: praxion-project apply --local-only",
         )
     return tuple(result.messages)
+
+
+def remove_local(
+    plan: Plan, rows: Iterable[SurfaceSpec], root: Path, plugin_root: Path
+) -> tuple[str, ...]:
+    """Take this clone's hooks, commit gate, shim and merge driver away when `plan` calls for any;
+    the writer's own report, empty when nothing was called for. Only the hook slots `rows` name
+    are looked at: a slot no row names is another manager's."""
+    selected = tuple(rows)
+    specs = {spec.id: spec for spec in selected}
+    if not any(_needs_hook_writer(action, specs) for action in plan.actions):
+        return ()
+    return tuple(uninstall(root, plugin_root, _chosen_hook_names(selected)).messages)
 
 
 def chosen_blocks(rows: Iterable[SurfaceSpec], block_bodies: Mapping[str, str]) -> dict[str, str]:

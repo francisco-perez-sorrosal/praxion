@@ -11,10 +11,10 @@ Three verbs start from something other than the project the run was started in:
 - `upgrade --all` runs the `upgrade` verb once for each registered project that is behind, one
   after another, and carries on past a project that refuses (`_project_list` holds the outcomes).
 
-`remove` takes back the committed surfaces Praxion added (`_project_remove`).
+`remove` takes back the surfaces Praxion added, this clone's hooks included (`_project_remove`).
 
-Not available yet, and said so rather than ignored: `init --dry-run`, `remove --local-only`, and the
-options `--diff`, `--restore-record` and `--brief`.
+Not available yet, and said so rather than ignored: `init --dry-run` and the options `--diff`,
+`--restore-record` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """

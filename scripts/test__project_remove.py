@@ -13,7 +13,6 @@ from pathlib import Path
 import pytest
 from _exit_contract import (
     EXIT_ACTIONABLE,
-    EXIT_ENVIRONMENT,
     EXIT_OK,
     EXIT_REFUSED,
     EXIT_USAGE,
@@ -425,12 +424,3 @@ def test_a_project_praxion_never_set_up_has_nothing_to_remove(home):
 
     assert status == EXIT_OK
     assert "Praxion is not set up in plain" in out
-
-
-def test_the_clone_only_removal_is_said_not_to_be_available_yet(home):
-    repo = set_up(home)
-
-    status, _, err = run(home, repo, "remove", "--yes", "--local-only")
-
-    assert status == EXIT_ENVIRONMENT
-    assert "--local-only" in err

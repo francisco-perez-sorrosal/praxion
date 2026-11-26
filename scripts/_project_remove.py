@@ -19,9 +19,14 @@ change that holds uncommitted edits refuses the run (`dirty-files`) before anyth
 The record goes last, so a run that stops half way still finds the stamp and a second `remove`
 finishes the job.
 
-Still to come, each in its own place: this clone's hooks, git settings and links (`--local-only`),
-the restore command and the guards for an uncommitted record and an unfinished pipeline, the
-registry, and the leftovers a removal lists.
+This clone's own machinery goes with them: the hooks (a hook Praxion replaced is put back from its
+`.pre-praxion` copy, byte for byte, and one chained under another manager is unchained), the commit
+gate, the shim and the merge driver, and under sidecar placement the entries Praxion added to
+`.git/info/exclude`. `--local-only` takes only those, so it never touches a committed file or the
+stamp: it is what the machine uninstall runs for each project.
+
+Still to come, each in its own place: the restore command and the guards for an uncommitted record
+and an unfinished pipeline, the registry, and the leftovers a removal lists.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -40,6 +45,7 @@ from _exit_contract import EXIT_OK
 from _git_runner import GitUnavailableError, run_git
 from _project_answers import Answers
 from _project_apply import TemplateText, WriteFailed, apply_committed, template_reader
+from _project_apply_local import remove_local
 from _project_args import UsageProblem
 from _project_contract import Contract
 from _project_plan import (
@@ -61,7 +67,7 @@ from _project_render import ProjectInfo, SurfaceRow, envelope, join_blocks, outc
 from _project_render_plan import PlanReport, PlanRow, plan_json, plan_listing, render_plan
 from _project_renders import PRESENCE_ONLY_ROWS
 from _project_report import surface_row
-from _project_sidecar import sidecar_id_for
+from _project_sidecar import sidecar_id_for, take_out_ignores
 from _project_snapshot import (
     STATE_DIRECTORY,
     Content,
@@ -74,8 +80,10 @@ from _project_snapshot import (
 from _project_surface import (
     Capability,
     CreateIfAbsent,
+    HookSlot,
     JsonSetting,
     Klass,
+    Link,
     ManagedBlock,
     Modified,
     Ok,
@@ -86,7 +94,7 @@ from _project_surface import (
     SurfaceSpec,
     SurfaceState,
 )
-from _project_verbs import NotYetAvailable, Outcome, World, status_report
+from _project_verbs import Outcome, World, status_report
 
 RECORD_SURFACE_ID = "record"
 RECORD_ROW = SurfaceRow(
@@ -146,10 +154,11 @@ def plan_removal(
     record: RecordFacts,
     *,
     purge: bool,
+    local_only: bool,
     seeds_as_created: frozenset[str],
     filled_blocks_intact: frozenset[str],
 ) -> Plan:
-    """What `remove` would do. `seeds_as_created` are the asset rows whose file is, byte for byte,
+    """What `remove` would do; with `local_only`, to this clone's machinery alone. `seeds_as_created` are the asset rows whose file is, byte for byte,
     what the plugin writes: a seed has no baseline, so only that proves a purge may delete it.
     `filled_blocks_intact` are the blocks holding per-project text that read, byte for byte, as
     Praxion fills them now: such a block has no baseline either."""
@@ -157,13 +166,14 @@ def plan_removal(
         action
         for spec in contract.surfaces
         if spec.id in states
+        and (not local_only or spec.scope is Scope.LOCAL)
         and (
             action := _row_action(
                 spec, states[spec.id], snapshot, purge, seeds_as_created, filled_blocks_intact
             )
         )
     ]
-    if isinstance(record, CommittedRecord):
+    if isinstance(record, CommittedRecord) and not local_only:
         actions.append(_record_action())
     return Plan(tuple(actions), None, contract.version, contract.digest)
 
@@ -176,9 +186,10 @@ def _row_action(
     seeds_as_created: frozenset[str],
     filled_blocks_intact: frozenset[str],
 ) -> Action | None:
-    if spec.scope is not Scope.COMMITTED:
-        return None
-    verb = _verb_of(spec, state, purge, seeds_as_created, filled_blocks_intact)
+    if spec.scope is Scope.LOCAL:
+        verb = _local_verb(spec, state, snapshot)
+    else:
+        verb = _verb_of(spec, state, purge, seeds_as_created, filled_blocks_intact)
     if verb is None:
         return None
     before = live_sha(spec, snapshot)
@@ -209,6 +220,21 @@ def _verb_of(
     if spec.klass is Klass.ASSET and purge:
         return _asset_verb(spec, state, seeds_as_created)
     return None  # a record goes whole, and a row another installer or a remote service owns is its owner's
+
+
+def _local_verb(
+    spec: SurfaceSpec, state: SurfaceState, snapshot: ProjectSnapshot
+) -> ActionVerb | None:
+    """This clone's machinery goes while it is still Praxion's; a hook it replaced comes back.
+    A hook that is the user's, a piece already gone and a link into a sidecar are not taken: the
+    links stay with the record they lead to."""
+    if not isinstance(state, (Ok, Stale)) or isinstance(spec.policy, Link):
+        return None
+    is_replaced_hook = (
+        isinstance(spec.policy, HookSlot)
+        and snapshot.hooks.slots[spec.policy.name].pre_praxion_sibling
+    )
+    return ActionVerb.RESTORE if is_replaced_hook else ActionVerb.REMOVE
 
 
 def _is_in_record(path: str) -> bool:
@@ -267,16 +293,36 @@ _DELETERS: Mapping[ActionVerb, Callable[[Path], object]] = {
 def carry_out(
     plan: Plan, contract: Contract, root: Path, plugin_root: Path, expect: str | None
 ) -> None:
-    """Edit and delete what `plan` says, files before the record. `apply_committed` judges
-    `expect` first and takes Praxion's part out of each file it edits; the whole-file deletions
-    follow, then the record."""
+    """Edit and delete what `plan` says: the committed edits, this clone's machinery, the whole
+    files, then the record. `apply_committed` judges `expect` first and takes Praxion's part out
+    of each file it edits; the record goes last, so a run that stops half way still finds the
+    stamp."""
     written = len(
         apply_committed(plan, contract, root, template_reader(plugin_root), expect=expect)
     )
+    written += _take_out_local(plan, contract, root, plugin_root, written)
     for verb, delete in _DELETERS.items():
         for action in plan.actions:
             if action.verb is verb:
                 written += _delete(action, root / action.path, delete, written)
+
+
+def _take_out_local(
+    plan: Plan, contract: Contract, root: Path, plugin_root: Path, written: int
+) -> int:
+    """How many of this clone's pieces the plan took away; a failure says how many changes came
+    before it."""
+    local = [action for action in plan.changes if action.scope is Scope.LOCAL]
+    if not local:
+        return 0
+    acted = {action.surface_id for action in local}
+    rows = [spec for spec in contract.surfaces if spec.id in acted]
+    try:
+        remove_local(plan, rows, root, plugin_root)
+        take_out_ignores(plan, rows, contract, root)
+    except OSError as error:
+        raise WriteFailed(local[0].path, error.strerror or str(error), written) from error
+    return len(local)
 
 
 def _delete(action: Action, path: Path, delete: Callable[[Path], object], written: int) -> int:
@@ -295,26 +341,32 @@ def _delete(action: Action, path: Path, delete: Callable[[Path], object], writte
 
 
 def remove(args: argparse.Namespace, world: World) -> Outcome:
-    if args.local_only:
-        raise NotYetAvailable("--local-only of praxion-project remove")
     snapshot, contract = world.snapshot, world.contract
-    _refuse_plugin_source(snapshot, world)
+    if not args.local_only:
+        # Under `--local-only` the clone's hooks are all that is touched, so a checkout of the
+        # plugin itself may take them out: the refusal points the person here.
+        _refuse_plugin_source(snapshot, world)
     if snapshot.stamp is None:
         return _nothing_to_remove(world, f"Praxion is not set up in {snapshot.root.name}.")
     refuse_ahead(Command.REMOVE, snapshot.stamp, contract.version)
-    status = status_report(world, committed_only=True)
+    status = status_report(world, committed_only=False)
     if status.answers is None:
         return _nothing_to_remove(world, f"Praxion recorded no setup in {snapshot.root.name}.")
     states = {row.surface.id: row.state for row in status.rows}
-    record = gather_record(snapshot.root)
+    record = NoRecord() if args.local_only else gather_record(snapshot.root)
     plan = plan_removal(
         contract,
         snapshot,
         states,
         record,
         purge=args.purge,
+        local_only=args.local_only,
         seeds_as_created=_seeds_as_created(world, states) if args.purge else frozenset(),
-        filled_blocks_intact=_filled_blocks_intact(world, status.answers.placement, states),
+        filled_blocks_intact=(
+            frozenset()
+            if args.local_only
+            else _filled_blocks_intact(world, status.answers.placement, states)
+        ),
     )
     refuse_dirty(Command.REMOVE, plan, snapshot, args.dry_run)
     report = _report(args, world, status.project, status.answers, status.recorded, plan)
@@ -357,7 +409,7 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
     prompt = (
         f"This deletes {deleted} file(s) Praxion created. Type '{CONFIRMATION}' to purge: "
         if deleted
-        else f"Type '{CONFIRMATION}' to remove Praxion from {report.project.name}: "
+        else f"Type '{CONFIRMATION}' to remove {_what_goes(args)} from {report.project.name}: "
     )
     if terminal.ask(prompt) != CONFIRMATION:
         raise PlanRefused(
@@ -367,6 +419,10 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
             f"{world.command} remove   (when you are ready)",
         )
     return True
+
+
+def _what_goes(args: argparse.Namespace) -> str:
+    return "Praxion's hooks" if args.local_only else "Praxion"
 
 
 def _seeds_as_created(world: World, states: Mapping[str, SurfaceState]) -> frozenset[str]:
@@ -453,12 +509,18 @@ def _report(
         0,
         f"sha256:{plan.digest}",
         "remove",
-        "remove --purge" if args.purge else "remove",
+        _verb_line(args),
         False,
         (),
         (),
         args.dry_run,
         world.command,
+    )
+
+
+def _verb_line(args: argparse.Namespace) -> str:
+    return (
+        "remove --purge" if args.purge else "remove --local-only" if args.local_only else "remove"
     )
 
 
@@ -472,7 +534,9 @@ def _performed(
 ) -> Outcome:
     name = report.project.name
     done = (
-        f"Done: Praxion is removed from {name}. Nothing was committed."
+        f"Done: Praxion's hooks are removed from {name}. Nothing was committed."
+        if args.local_only
+        else f"Done: Praxion is removed from {name}. Nothing was committed."
         if not isinstance(record, UncommittedRecord)
         else f"Done: Praxion's files are removed from {name}; its record stays. "
         "Nothing was committed."

@@ -20,6 +20,7 @@ Covers, in order:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -31,6 +32,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_git_hooks as hooks  # noqa: E402
 from _hook_composition import PRECOMMIT_STEP_TEMPLATE  # noqa: E402
+from _hook_slots import has_marker  # noqa: E402
+from _project_renders import HISTORY_TEMPLATE  # noqa: E402
 
 _CLI = Path(__file__).resolve().parent / "install_git_hooks.py"
 _SCRIPTS = Path(__file__).resolve().parent
@@ -368,7 +371,7 @@ class TestInstallOrHeal:
         result = hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
         assert result.changed
         assert (hooks_dir / "pre-commit.pre-praxion").read_text() == original
-        assert hooks._has_marker(hooks_dir / "pre-commit", hooks.WRAPPER_MARKER)
+        assert has_marker(hooks_dir / "pre-commit", hooks.WRAPPER_MARKER)
 
     def test_unset_foreign_occupied_never_overwrites_existing_backup(self, repo, plugin_root):
         hooks_dir = repo / ".git" / "hooks"
@@ -581,6 +584,35 @@ class TestCLI:
         result = hooks.uninstall(repo)
         assert result.changed
         assert not (repo / ".git" / "hooks" / "pre-commit").exists()
+
+    def test_uninstall_takes_out_a_gate_an_earlier_release_wrote_when_it_knows_the_history(
+        self, repo, plugin_root
+    ):
+        past_gate = "#!/usr/bin/env bash\n# an earlier release's commit gate\nexit 0\n"
+        history = plugin_root / HISTORY_TEMPLATE
+        history.parent.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(past_gate.encode()).hexdigest()
+        history.write_text(
+            json.dumps({"surfaces": {}, "hooks": {"pre-commit": {"0.68.0": digest}}})
+        )
+        slot = repo / ".git" / "hooks" / "pre-commit"
+        _write_and_chmod(slot, past_gate)
+
+        hooks.uninstall(repo)
+        assert slot.read_text() == past_gate, "without the history it is the team's, so it stays"
+
+        hooks.uninstall(repo, plugin_root)
+        assert not slot.exists()
+
+    def test_uninstall_touches_only_the_slots_it_is_given(self, repo, plugin_root):
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        hooks_dir = repo / ".git" / "hooks"
+
+        hooks.uninstall(repo, hook_names=("post-merge",))
+
+        assert not (hooks_dir / "post-merge").exists()
+        assert (hooks_dir / "pre-commit").is_file()
+        assert (hooks_dir / "post-commit").is_file()
 
 
 # ---- What the writer leaves in a hooks directory --------------------------------

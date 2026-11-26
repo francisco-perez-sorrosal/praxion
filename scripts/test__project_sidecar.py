@@ -32,6 +32,7 @@ from _project_surface import (
     Placement,
     Scope,
 )
+from _sidecar_link import BLOCK_END, BLOCK_START
 
 SCRIPTS = Path(__file__).resolve().parent
 PLUGIN_ROOT = SCRIPTS.parent
@@ -165,16 +166,87 @@ def test_the_sidecars_name_is_asked_of_a_sidecar_project_only(tmp_path):
     assert sidecar.sidecar_id_for(tmp_path, Placement.SIDECAR) == "github.com--acme--billing"
 
 
+# --- taking the ignore entries out -----------------------------------------------------------
+
+ML_BLOCK_ID = "ml-checkpoint-gitignore"
+ML_ANSWERS = Answers(Mode.FULL, Placement.SIDECAR, frozenset({Capability.CORE, Capability.ML}))
+ML_HEADING = "# ML training checkpoints (Praxion-managed)"
+EXCLUDE_WITH_BOTH = f"""\
+mine.log
+{BLOCK_START}
+/.praxion-state/
+/.ai-state
+{BLOCK_END}
+
+{ML_HEADING}
+runs/
+checkpoints/
+*.pt
+*.bin
+*.safetensors
+wandb/
+mlruns/
+
+theirs.tmp
+"""
+
+
+@pytest.fixture
+def exclude_file(tmp_path) -> Path:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    exclude = tmp_path / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text(EXCLUDE_WITH_BOTH)
+    return exclude
+
+
+def take_out(contract: Contract, exclude: Path, *surface_ids: str) -> None:
+    """Carry out a removal plan naming `surface_ids` over the project holding `exclude`."""
+    view = sidecar.sidecar_view(contract, team_instructions=False)
+    actions = tuple(
+        Action(order, surface_id, ActionVerb.REMOVE, sidecar.EXCLUDE_PATH, None, None, Scope.LOCAL)
+        for order, surface_id in enumerate(surface_ids)
+    )
+    plan = Plan(actions, None, "0.70.0", "digest")
+    rows = view.select(ML_ANSWERS, Profile.MANAGED)
+    sidecar.take_out_ignores(plan, rows, view, exclude.parents[2])
+
+
+def test_taking_out_the_ignores_removes_the_fence_and_the_entries_and_keeps_every_other_line(
+    exclude_file, contract
+):
+    take_out(contract, exclude_file, sidecar.EXCLUDE_ROW_ID, ML_BLOCK_ID)
+
+    assert exclude_file.read_text() == "mine.log\n\ntheirs.tmp\n"
+
+
+def test_taking_out_the_ignores_leaves_an_entry_block_the_plan_does_not_name(
+    exclude_file, contract
+):
+    take_out(contract, exclude_file, sidecar.EXCLUDE_ROW_ID)
+
+    kept = exclude_file.read_text()
+    assert BLOCK_START not in kept
+    assert f"{ML_HEADING}\nruns/\n" in kept
+
+
+def test_a_plan_with_no_ignore_to_take_out_writes_nothing(exclude_file, contract):
+    take_out(contract, exclude_file, "hook-pre-commit")
+
+    assert exclude_file.read_text() == EXCLUDE_WITH_BOTH
+
+
 # --- `praxion-sidecar`, as a subprocess ------------------------------------------------------
 
 
 def stand_in(plugin_root: Path, *, status: int, said: str = "") -> Path:
-    """A `praxion-sidecar` that writes its arguments and directory to `called` and exits."""
+    """A `praxion-sidecar` that writes its arguments and directory to `called`, the `HOME` it was
+    started with to `home_seen`, and exits."""
     tool = plugin_root / "scripts" / sidecar.SIDECAR_TOOL
     tool.parent.mkdir(parents=True)
     called = plugin_root / "called"
     tool.write_text(
-        f'#!/bin/sh\necho "$PWD $*" > "{called}"\ncat <<\'SAID\' >&2\n{said}\nSAID\nexit {status}\n'
+        f'#!/bin/sh\necho "$PWD $*" > "{called}"\necho "$HOME" > "{plugin_root}/home_seen"\ncat <<\'SAID\' >&2\n{said}\nSAID\nexit {status}\n'
     )
     tool.chmod(0o755)
     return called
@@ -195,6 +267,22 @@ def test_the_sidecar_is_started_in_the_project_with_the_verb_the_setup_needs(
     sidecar.set_up_sidecar(project, tmp_path / "plugin", first_setup=first_setup)
 
     assert called.read_text().split() == [str(project.resolve()), verb, "--quiet"]
+
+
+def test_the_sidecar_is_started_in_the_environment_of_the_run_not_the_process(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HOME", str(tmp_path / "process-home"))
+    stand_in(tmp_path / "plugin", status=0)
+
+    sidecar.set_up_sidecar(
+        tmp_path,
+        tmp_path / "plugin",
+        first_setup=True,
+        environ={"HOME": str(tmp_path / "run-home")},
+    )
+
+    assert (tmp_path / "plugin" / "home_seen").read_text().strip() == str(tmp_path / "run-home")
 
 
 def test_a_first_setup_hands_the_sidecar_its_shadows_and_shares(tmp_path):
@@ -334,6 +422,21 @@ def test_the_sidecar_block_names_the_sidecar_the_project_has(tmp_path, scratch_h
     (named,) = (scratch_home / ".praxion" / "sidecars").iterdir()
     assert f"~/.praxion/sidecars/{named.name}" in (root / "CLAUDE.md").read_text()
     assert "<sidecar-id>" not in (root / "CLAUDE.md").read_text()
+
+
+def test_a_sidecar_set_up_in_a_run_with_its_own_home_lands_under_that_home_only(
+    tmp_path, scratch_home, monkeypatch
+):
+    decoy = tmp_path / "process-home"
+    decoy.mkdir()
+    monkeypatch.setenv("HOME", str(decoy))
+    root = team_repository(tmp_path / "plain", {"README.md": b"# plain\n"})
+
+    status, said = run(root, scratch_home, "apply", "--placement", "sidecar")
+
+    assert status == 0, said
+    assert len(list((scratch_home / ".praxion" / "sidecars").iterdir())) == 1
+    assert not (decoy / ".praxion").exists()
 
 
 def test_running_apply_and_upgrade_again_leaves_the_sidecar_as_it_was(tmp_path, scratch_home):

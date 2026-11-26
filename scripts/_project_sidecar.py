@@ -21,6 +21,9 @@ Read top-down:
   sidecar does not own; `set_up_sidecar` answers the sidecar's exit statuses with the
   `_exit_contract` types. A plan that is not the approved one sets up nothing.
 
+- `take_out_ignores(...)` is the removal's reverse of the ignore entries: the sidecar's fence and
+  this clone's other `.git/info/exclude` blocks. The sidecar repository and the links into it stay.
+
 Checklist: the sidecar writes the links and its ignore entries, so a plan that calls for them is
 carried out before any committed file is written, which then lands through the links.
 
@@ -73,6 +76,7 @@ from _project_surface import (
     Scope,
     SurfaceSpec,
 )
+from _sidecar_link import project_common_git_dir, remove_exclude_block
 from _sidecar_manifest import SHADOWABLE_PATHS
 from _state_repo import Dangling, NotYetLinked, SidecarOwned, resolve_placement
 
@@ -402,6 +406,7 @@ def place_in_sidecar(
     expect: str | None,
     first_setup: bool,
     options: Sequence[str] = (),
+    environ: Mapping[str, str] | None = None,
 ) -> None:
     """Bring about what `plan` calls for of the sidecar, then write this clone's other ignore
     entries. Those go through the committed-file writer, the one line-set writer, in a plan
@@ -411,7 +416,7 @@ def place_in_sidecar(
     if expect is not None and expect.removeprefix(DIGEST_PREFIX) != plan.digest:
         return
     if calls_for_sidecar(plan, rows):
-        set_up_sidecar(root, plugin_root, first_setup=first_setup, options=options)
+        set_up_sidecar(root, plugin_root, first_setup=first_setup, options=options, environ=environ)
     own_entries = {
         spec.id
         for spec in rows
@@ -429,6 +434,33 @@ def place_in_sidecar(
         apply_committed(local_plan, contract, root, _no_template)
 
 
+def take_out_ignores(
+    plan: Plan, rows: Sequence[SurfaceSpec], contract: Contract, root: Path
+) -> None:
+    """The reverse of what `place_in_sidecar` writes into `.git/info/exclude`: the fence
+    `praxion-sidecar` keeps, which is its own to name, and this clone's other entries, each only
+    while a removal `plan` names it. The sidecar repository and the links into it stay as they
+    are."""
+    ignore_rows = {
+        spec.id
+        for spec in rows
+        if spec.scope is Scope.LOCAL and isinstance(spec.policy, EnsureLines)
+    }
+    acting = [
+        action for action in plan.actions if action.surface_id in ignore_rows and action.writes
+    ]
+    if any(action.surface_id == EXCLUDE_ROW_ID for action in acting):
+        remove_exclude_block(project_common_git_dir(root) / "info" / "exclude")
+    entries = tuple(
+        replace(action, scope=Scope.COMMITTED)
+        for action in acting
+        if action.surface_id != EXCLUDE_ROW_ID
+    )
+    if entries:
+        local_plan = Plan(entries, None, plan.contract_version, plan.contract_digest)
+        apply_committed(local_plan, contract, root, _no_template)
+
+
 def _no_template(spec: SurfaceSpec) -> str:
     raise ValueError(f"surface {spec.id} has no template")
 
@@ -437,16 +469,26 @@ def _no_template(spec: SurfaceSpec) -> str:
 
 
 def set_up_sidecar(
-    root: Path, plugin_root: Path, *, first_setup: bool, options: Sequence[str] = ()
+    root: Path,
+    plugin_root: Path,
+    *,
+    first_setup: bool,
+    options: Sequence[str] = (),
+    environ: Mapping[str, str] | None = None,
 ) -> None:
     """Create the sidecar with `options` (its shadows and shares) and link it into `root`, or,
-    for a project already set up, link it again. Its refusals and failures stop the run with
-    the status it answered with."""
+    for a project already set up, link it again. It starts in the process's environment with the
+    run's `environ` laid over it, so a run with its own `HOME` keeps its sidecar there. Its
+    refusals and failures stop the run with the status it answered with."""
     command = [FIRST_SETUP, *options] if first_setup else [REPAIR]
     tool = plugin_root / "scripts" / SIDECAR_TOOL
     try:
         done = subprocess.run(
-            [str(tool), *command, "--quiet"], cwd=str(root), capture_output=True, text=True
+            [str(tool), *command, "--quiet"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            env={**os.environ, **(environ or {})},
         )
     except OSError as error:
         raise SidecarUnavailable(f"{SIDECAR_TOOL} cannot be run: {error}") from error

@@ -102,6 +102,7 @@ KNOWN_COPIES: Mapping[str, str] = {
     "scripts/test__project_apply_local.py": _ASSERTS,
     "scripts/test__project_classify.py": _ASSERTS,
     "scripts/test__project_clone.py": _ASSERTS,
+    "scripts/test__project_sidecar.py": _ASSERTS,
     "scripts/test__project_snapshot.py": _ASSERTS,
     "scripts/test__project_snapshot_worldread.py": _ASSERTS,
     "scripts/test__project_surface.py": _ASSERTS,

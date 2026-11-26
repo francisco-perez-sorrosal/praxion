@@ -400,6 +400,7 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
         expect=args.expect,
         first_setup=world.snapshot.stamp is None,
         options=sidecar_options(planned.answers, SidecarChoices.of(args)),
+        environ=world.terminal.environ,
     )
     apply_committed(
         planned.plan,

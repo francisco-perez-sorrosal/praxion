@@ -13,8 +13,11 @@ Three verbs start from something other than the project the run was started in:
 
 `remove` takes back the surfaces Praxion added, this clone's hooks included (`_project_remove`).
 
-Not available yet, and said so rather than ignored: `init --dry-run` and the options `--diff`,
-`--restore-record` and `--brief`.
+`apply --restore-record` brings back the record `remove` archived to git history, before the plan
+is made, so the plan sees the project as it was.
+
+Not available yet, and said so rather than ignored: `init --dry-run`, the options `--diff` and
+`--brief`, and `--restore-record` on `plan` or with `--dry-run`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -46,7 +49,7 @@ from _project_answers import (
     DetectedSignals,
     NotSetUp,
 )
-from _project_apply import WriteFailed
+from _project_apply import WriteFailed, restore_record, restore_source
 from _project_args import (
     VERBS,
     parse_arguments,
@@ -54,6 +57,7 @@ from _project_args import (
 from _project_contract import Contract, load_contract
 from _project_detect import (
     PLUGIN_CACHE,
+    _record,
 )
 from _project_init import ask_answers, create_repository, first_steps, refuse_unless_new
 from _project_list import (
@@ -259,10 +263,34 @@ def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Te
         return _list(args, tool, plugin_root, contract, terminal)
     if args.verb == "upgrade" and args.all:
         return _upgrade_all(args, tool, plugin_root, contract, terminal)
-    world = _world_of(
-        tool, plugin_root, contract, start, terminal, SidecarChoices.of(args), _prefix(args)
-    )
+    args, world = _with_record_restored(args, tool, plugin_root, contract, start, terminal)
     return PROJECT_VERBS[args.verb](args, world)
+
+
+def _with_record_restored(
+    args: argparse.Namespace,
+    tool: ToolInfo,
+    plugin_root: Path,
+    contract: Contract,
+    start: Path,
+    terminal: Terminal,
+) -> tuple[argparse.Namespace, World]:
+    """The arguments and the world the verb runs on. A real `apply --restore-record` first writes
+    the archived record back and reads the project again, so the plan is made over the record the
+    project had; the option is spent then, and the verb is not asked to carry it out again."""
+
+    def gathered() -> World:
+        return _world_of(
+            tool, plugin_root, contract, start, terminal, SidecarChoices.of(args), _prefix(args)
+        )
+
+    world = gathered()
+    if args.verb != "apply" or args.restore_record is None or args.dry_run:
+        return args, world
+    root = world.snapshot.root
+    restore_record(root, restore_source(_record(root), args.restore_record))
+    args = argparse.Namespace(**{**vars(args), "restore_record": None})
+    return args, gathered()
 
 
 def _world_of(

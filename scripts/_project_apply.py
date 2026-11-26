@@ -30,6 +30,9 @@ one and a failure leaves no half-written file. A write whose bytes equal the fil
 a re-run of a current project changes nothing. Nothing here stages or commits: the user's own
 diff review is the next step.
 
+A record that `remove` archived to git history is brought back by `restore_record`, before the
+plan is made: it writes the record's files into the tree from a commit, and stages nothing.
+
 The plan is judged before anything is written: an `--expect` digest that is not the plan's own
 refuses the run (`plan-changed`). A write that fails stops the run and says how many files it had
 changed; running `apply` again finishes the job.
@@ -49,9 +52,11 @@ from pathlib import Path
 from types import MappingProxyType
 
 from _exit_contract import EnvironmentProblem
+from _git_runner import GitUnavailableError, run_git
 from _project_contract import Contract
 from _project_plan import STAMP_SURFACE_ID, Action, ActionVerb, Plan, PlanRefused
-from _project_snapshot import declared_region
+from _project_render import RecordInfo, RecordState
+from _project_snapshot import STATE_DIRECTORY, declared_region
 from _project_stamp import render_stamp
 from _project_surface import (
     CreateIfAbsent,
@@ -233,6 +238,48 @@ def _without(spec: SurfaceSpec, current: bytes | None) -> bytes | None:
 
 def _is_past_template(current: bytes | None, past_templates: frozenset[str]) -> bool:
     return current is not None and hashlib.sha256(current).hexdigest() in past_templates
+
+
+# --- The record, brought back from git history -----------------------------------------------
+
+
+def restore_source(record: RecordInfo, named: str) -> str:
+    """The commit to bring the record back from: `named` when the person named one (`""` when
+    they did not), else the last commit that held it. A record still in the tree is refused, since
+    restoring over it would overwrite files the person may have changed."""
+    if record.state is RecordState.PRESENT:
+        raise PlanRefused(
+            "record-present",
+            f"{STATE_DIRECTORY}/ is already in the project.",
+            "Restoring over it would overwrite files that may have changed.",
+            f"move {STATE_DIRECTORY}/ aside, then: praxion-project apply --restore-record",
+        )
+    if named:
+        return named
+    if record.restore_from is None:
+        raise PlanRefused(
+            "record-not-in-history",
+            f"git history holds no {STATE_DIRECTORY}/ to bring back.",
+            "No commit on this branch ever held one.",
+            "praxion-project apply   (sets up a new one)",
+        )
+    return record.restore_from
+
+
+def restore_record(root: Path, commit: str) -> None:
+    """Write the record as `commit` held it into the tree under `root`. The index is left alone:
+    the person reviews and commits what came back."""
+    try:
+        done = run_git(root, "restore", f"--source={commit}", "--worktree", "--", STATE_DIRECTORY)
+    except GitUnavailableError as error:
+        raise WriteFailed(STATE_DIRECTORY, str(error), 0) from error
+    if done.returncode != 0:
+        raise PlanRefused(
+            "record-not-in-history",
+            f"{commit} holds no {STATE_DIRECTORY}/ to bring back.",
+            done.stderr.strip() or "git could not read it.",
+            "git log --oneline -- .ai-state   (find a commit that held it)",
+        )
 
 
 # --- Edits: each a pure function of the file's current text ----------------------------------

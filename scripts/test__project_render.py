@@ -375,6 +375,18 @@ def test_plan_lists_each_group_with_its_count_and_ends_with_the_command_to_run()
     assert plan.exit_status == EXIT_ACTIONABLE
 
 
+def test_a_record_no_commit_holds_is_listed_as_deleted_under_its_own_heading_not_as_archived():
+    record = surface("record", ".ai-state")
+    plan = plan_report(PlanRow(record, ActionVerb.ARCHIVE, in_git=False), run_next="remove")
+
+    listing = render_plan(plan)
+
+    assert "Delete — not in git history (1)\n" in listing
+    assert "Archive to git history" not in listing
+    assert "no commit holds it, so nothing brings it back" in listing
+    assert "1 to delete" in listing
+
+
 def test_an_empty_plan_says_up_to_date_with_the_contract_and_exits_zero():
     plan = plan_report(ok_count=0, recorded="0.70.0")
 

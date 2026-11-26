@@ -278,6 +278,32 @@ def external_json(rows: Sequence[ExternalRow]) -> list[dict[str, Any]]:
     ]
 
 
+@dataclass(frozen=True)
+class Leftover:
+    """Something a removal leaves for the person to decide: what it is, and the commands that
+    delete it. Praxion prints them and never runs them."""
+
+    what: str
+    commands: tuple[str, ...]
+
+
+LEFTOVER_LABEL = "Left for you to decide"
+
+
+def leftover_lines(rows: Sequence[Leftover]) -> list[str]:
+    if not rows:
+        return []
+    lines = [f"{LEFTOVER_LABEL} ({len(rows)})"]
+    for row in rows:
+        lines.append(f"{INDENT}{row.what}")
+        lines.extend(f"{INDENT}{INDENT}{command}" for command in row.commands)
+    return lines
+
+
+def leftover_json(rows: Sequence[Leftover]) -> list[dict[str, Any]]:
+    return [{"what": row.what, "commands": list(row.commands)} for row in rows]
+
+
 class PieceStatus(enum.Enum):
     OK = "ok"
     MISSING = "missing"

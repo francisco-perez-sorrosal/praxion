@@ -50,6 +50,8 @@ class PlanRow:
     surface: SurfaceRow
     verb: ActionVerb
     settled: bool = False
+    # False for a record no commit holds: it is deleted, not archived, and is listed as such.
+    in_git: bool = True
 
 
 @dataclass(frozen=True)
@@ -152,6 +154,9 @@ _PLAN_GROUPS: tuple[tuple[ActionVerb, str, str | None], ...] = (
     (ActionVerb.UNTOUCHED, "Not Praxion's — untouched", None),
     (ActionVerb.EXTERNAL, EXTERNAL_LABEL, None),
 )
+# The archive's sibling: a record no commit holds is deleted and cannot be brought back.
+UNHELD_LABEL = "Delete — not in git history"
+UNHELD_PHRASE = "to delete"
 
 
 def render_plan(report: PlanReport, style: Style = Style()) -> str:  # noqa: B008 -- frozen
@@ -181,13 +186,24 @@ def _plan_header(report: PlanReport) -> str:
     return f"{header}{SEPARATOR}capabilities {' '.join(changes)}" if changes else header
 
 
+def _listed_groups(report: PlanReport) -> list[tuple[str, str | None, tuple[PlanRow, ...]]]:
+    """The non-empty groups in their fixed order, each as (label, count phrase, rows)."""
+    groups: list[tuple[str, str | None, tuple[PlanRow, ...]]] = []
+    for verb, label, phrase in _PLAN_GROUPS:
+        rows = report.rows_of(verb)
+        if verb is ActionVerb.ARCHIVE:
+            groups.append((label, phrase, tuple(row for row in rows if row.in_git)))
+            unheld = tuple(row for row in rows if not row.in_git)
+            groups.append((UNHELD_LABEL, UNHELD_PHRASE, unheld))
+        else:
+            groups.append((label, phrase, rows))
+    return [group for group in groups if group[2]]
+
+
 def _plan_groups(report: PlanReport, style: Style) -> list[str]:
     width = path_column(row.surface.shown for row in report.rows)
     lines: list[str] = []
-    for verb, label, _ in _PLAN_GROUPS:
-        group = report.rows_of(verb)
-        if not group:
-            continue
+    for label, _, group in _listed_groups(report):
         lines.append(paint(f"{label} ({len(group)})", BOLD, style))
         if len(group) > COLLAPSE_ABOVE and not style.verbose:
             lines.extend(_collapsed(group))
@@ -261,10 +277,17 @@ _PLAN_DETAILS: Mapping[ActionVerb, str] = {
     ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
 }
 _SETTLED_KEEP_DETAIL = "yours; Praxion's text has not changed since"
+_UNHELD_DETAIL = "no commit holds it, so nothing brings it back"
+
+
+def _detail_template(row: PlanRow) -> str:
+    if row.settled:
+        return _SETTLED_KEEP_DETAIL
+    return _UNHELD_DETAIL if not row.in_git else _PLAN_DETAILS.get(row.verb, "")
 
 
 def _plan_detail(row: PlanRow, report: PlanReport) -> str:
-    template = _SETTLED_KEEP_DETAIL if row.settled else _PLAN_DETAILS.get(row.verb, "")
+    template = _detail_template(row)
     detail = template.format(current=report.current, tool=report.tool, path=row.surface.path)
     if row.surface.scope is Scope.LOCAL:
         return f"{detail}{SEPARATOR}local" if detail else "local"
@@ -275,9 +298,7 @@ def _plan_trailer(report: PlanReport) -> list[str]:
     run = f"{report.tool} {report.run_next}"
     if report.acting:
         counts = SEPARATOR.join(
-            f"{len(report.rows_of(verb))} {phrase}"
-            for verb, _, phrase in _PLAN_GROUPS
-            if phrase and report.rows_of(verb)
+            f"{len(group)} {phrase}" for _, phrase, group in _listed_groups(report) if phrase
         )
         return [f"{counts}{SEPARATOR}nothing is committed or staged.", f"Run: {run}"]
     if report.decisions:

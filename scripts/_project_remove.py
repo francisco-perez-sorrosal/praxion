@@ -18,6 +18,10 @@ the recorded answers select, judged under the baseline rule, becomes an action.
   `--purge` overrides). The two directories' facts and refusals are in `_project_remove_record`;
 - the project leaves the machine's registry.
 
+What a removal leaves for the person (`plan_leftovers`) is listed after the run, each with the
+command that deletes it: the pipeline worktrees, the project's launcher recipes, the GitHub labels
+its baseline names, and under sidecar placement the sidecar repository. Praxion runs none of them.
+
 It is a reviewable change and never a commit: nothing is staged, and a file the removal would
 change that holds uncommitted edits refuses the run (`dirty-files`) before anything is written.
 The record goes last, so a run that stops half way still finds the stamp and a second `remove`
@@ -29,17 +33,17 @@ gate, the shim and the merge driver, and under sidecar placement the entries Pra
 `.git/info/exclude`. `--local-only` takes only those, so it never touches a committed file or the
 stamp: it is what the machine uninstall runs for each project.
 
-Still to come, in its own place: the leftovers a removal lists.
-
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
 
 from __future__ import annotations
 
 import argparse
+import re
+import shlex
 import shutil
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -81,7 +85,16 @@ from _project_remove_record import (
     refuse_unfinished_pipelines,
     restore_command,
 )
-from _project_render import ProjectInfo, SurfaceRow, envelope, join_blocks, outcome_of
+from _project_render import (
+    Leftover,
+    ProjectInfo,
+    SurfaceRow,
+    envelope,
+    join_blocks,
+    leftover_json,
+    leftover_lines,
+    outcome_of,
+)
 from _project_render_plan import PlanReport, PlanRow, plan_json, plan_listing, render_plan
 from _project_renders import PRESENCE_ONLY_ROWS
 from _project_report import surface_row
@@ -106,6 +119,7 @@ from _project_surface import (
     Modified,
     Ok,
     Placement,
+    Remote,
     Scope,
     Seed,
     Stale,
@@ -113,6 +127,7 @@ from _project_surface import (
     SurfaceState,
 )
 from _project_verbs import Outcome, World, registry_of, status_report
+from _sidecar_cli import sidecar_root
 
 RECORD_SURFACE_ID = "record"
 RECORD_ROW = SurfaceRow(
@@ -278,6 +293,72 @@ def _directory_action(surface_id: str, path: str, verb: ActionVerb, stage: Stage
     return Action(REMOVE_ORDER.index(stage), surface_id, verb, path, None, None, Scope.COMMITTED)
 
 
+# --- What a removal leaves for the person: gathered before the run, listed after it ------------
+
+WORKTREES_PATH = Path(".claude") / "worktrees"
+RECIPES_PATH = Path(".praxion") / "recipes.json"
+MANIFEST_PATH = Path(".github") / "labels.yml"
+# The `baseline:` block of the labels manifest, the names Praxion's template gave, one flow mapping
+# per line; the `additional:` block after it is the project's own and is not read.
+_BASELINE_KEY = "baseline:"
+_LABEL_ENTRY = re.compile(r'\{\s*name:\s*(?:"([^"]+)"|([^,}\s]+))')
+_NO_LABELS_LISTED = "GitHub labels on origin — the manifest names none"
+
+
+@dataclass(frozen=True)
+class LeftoverFacts:
+    """What a removal could leave, gathered once. `labels` is `None` for a project with no GitHub
+    labels to name, and otherwise the baseline names (empty when the manifest cannot be read)."""
+
+    worktrees: tuple[Path, ...]
+    recipes: Path | None
+    labels: tuple[str, ...] | None
+    sidecar: Path | None
+
+
+def plan_leftovers(facts: LeftoverFacts) -> tuple[Leftover, ...]:
+    """Each leftover with the command that deletes it, from `facts` alone."""
+    leftovers = [
+        Leftover(f"pipeline worktree {path}", (f"git worktree remove {shlex.quote(str(path))}",))
+        for path in facts.worktrees
+    ]
+    if facts.recipes is not None:
+        leftovers.append(_recipes_leftover(facts.recipes))
+    if facts.labels is not None:
+        leftovers.append(_labels_leftover(facts.labels))
+    if facts.sidecar is not None:
+        leftovers.append(_sidecar_leftover(facts.sidecar))
+    return tuple(leftovers)
+
+
+def _recipes_leftover(path: Path) -> Leftover:
+    return Leftover(f"launcher recipes {path}", (f"rm {shlex.quote(str(path))}",))
+
+
+def _labels_leftover(names: tuple[str, ...]) -> Leftover:
+    if not names:
+        return Leftover(_NO_LABELS_LISTED, ("gh label list",))
+    deletions = tuple(f"gh label delete {shlex.quote(name)} --yes" for name in names)
+    return Leftover("GitHub labels on origin", deletions)
+
+
+def _sidecar_leftover(path: Path) -> Leftover:
+    return Leftover(f"sidecar repository {path}", (f"rm -rf {shlex.quote(str(path))}",))
+
+
+def baseline_label_names(manifest: str) -> tuple[str, ...]:
+    """The names of the labels in a manifest's `baseline:` block, in file order."""
+    names: list[str] = []
+    in_baseline = False
+    for line in manifest.splitlines():
+        if line and not line[0].isspace() and not line.startswith("#"):
+            in_baseline = line.rstrip() == _BASELINE_KEY
+        entry = _LABEL_ENTRY.search(line) if in_baseline else None
+        if entry is not None:
+            names.append(entry.group(1) or entry.group(2))
+    return tuple(names)
+
+
 # --- Use: carry the plan out, the record last ---------------------------------------------------
 
 
@@ -369,7 +450,7 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
         ),
     )
     refuse_dirty(Command.REMOVE, plan, snapshot, args.dry_run)
-    report = _report(args, world, status.project, status.answers, status.recorded, plan)
+    report = _report(args, world, status.project, status.answers, status.recorded, plan, record)
     style = world.terminal.style(verbose=args.verbose)
     if args.dry_run:
         document = _with_record(plan_json(report, world.tool), args, record)
@@ -377,9 +458,55 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
     if not plan.changes:
         return _nothing_to_remove(world, f"nothing of Praxion's is left in {snapshot.root.name}.")
     shown = _confirm(args, world, report, render_plan(report, style))
+    leftovers = _leftovers(world, status.answers, local_only=args.local_only)
     carry_out(plan, contract, snapshot.root, world.plugin_root, args.expect)
     warnings = () if args.local_only else _leave_registry(world)
-    return replace(_performed(args, world, report, record, shown), warnings=warnings)
+    performed = _performed(args, world, report, record, shown, leftovers)
+    return replace(performed, warnings=warnings)
+
+
+def _leftovers(world: World, answers: Answers, *, local_only: bool) -> tuple[Leftover, ...]:
+    """What the removal leaves, read before it is carried out: the labels manifest is one of the
+    files it may delete. `--local-only` leaves the project's own files alone and lists nothing."""
+    if local_only:
+        return ()
+    root = world.snapshot.root
+    return plan_leftovers(
+        LeftoverFacts(
+            worktrees=_pipeline_worktrees(root),
+            recipes=_present_file(root / RECIPES_PATH),
+            labels=_label_names(world, answers),
+            sidecar=_sidecar_repository(root, answers.placement),
+        )
+    )
+
+
+def _pipeline_worktrees(root: Path) -> tuple[Path, ...]:
+    directory = root / WORKTREES_PATH
+    if not directory.is_dir():
+        return ()
+    return tuple(sorted(path for path in directory.iterdir() if path.is_dir()))
+
+
+def _present_file(path: Path) -> Path | None:
+    return path if path.is_file() else None
+
+
+def _label_names(world: World, answers: Answers) -> tuple[str, ...] | None:
+    """The baseline labels, when the project's contract puts GitHub labels in its scope."""
+    selected = world.contract.select(answers, world.snapshot.profile)
+    if not any(isinstance(spec.policy, Remote) for spec in selected):
+        return None
+    try:
+        manifest = (world.snapshot.root / MANIFEST_PATH).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ()  # no names: the leftover falls back to listing them on GitHub
+    return baseline_label_names(manifest)
+
+
+def _sidecar_repository(root: Path, placement: Placement) -> Path | None:
+    project_id = sidecar_id_for(root, placement)
+    return None if project_id is None else sidecar_root() / project_id
 
 
 def _gather_directories(args: argparse.Namespace, world: World) -> tuple[RecordFacts, WorkingFacts]:
@@ -533,6 +660,7 @@ def _report(
     answers: Answers,
     recorded: str | None,
     plan: Plan,
+    record: RecordFacts,
 ) -> PlanReport:
     specs = {spec.id: spec for spec in world.contract.surfaces}
     rows = tuple(
@@ -542,6 +670,7 @@ def _report(
             else surface_row(specs[action.surface_id], action.path),
             action.verb,
             settled=action.verb is ActionVerb.KEEP,
+            in_git=not _deleted_unheld(action, record),
         )
         for action in plan.actions
     )
@@ -569,12 +698,22 @@ def _verb_line(args: argparse.Namespace) -> str:
     )
 
 
+def _deleted_unheld(action: Action, record: RecordFacts) -> bool:
+    """A record that no commit holds is deleted, not archived: git cannot bring it back."""
+    return (
+        action.surface_id == RECORD_SURFACE_ID
+        and isinstance(record, CommittedRecord)
+        and record.commit is None
+    )
+
+
 def _performed(
     args: argparse.Namespace,
     world: World,
     report: PlanReport,
     record: RecordFacts,
     already_shown: bool,
+    leftovers: tuple[Leftover, ...],
 ) -> Outcome:
     name = report.project.name
     done = (
@@ -589,9 +728,12 @@ def _performed(
         if already_shown
         else [*plan_listing(report, style), [done, *about_record]]
     )
+    blocks.append(leftover_lines(leftovers))
     document = _with_record(plan_json(report, world.tool), args, record)
     document["outcome"] = outcome_of(EXIT_OK)
     document["next"] = []
+    if leftovers:
+        document["leftovers"] = leftover_json(leftovers)
     return Outcome(join_blocks(blocks), document, EXIT_OK)
 
 

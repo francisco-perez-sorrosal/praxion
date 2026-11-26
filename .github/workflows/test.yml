@@ -443,6 +443,25 @@ jobs:
       - name: Validate .ai-state/ ledgers
         run: python3 scripts/check_state_ledgers.py --check
 
+  committed-surfaces:
+    # Hard gate on every push: the surfaces Praxion commits to this repository
+    # must be current, and a missing or behind one fails the run by name.
+    # --committed-only skips this clone's local machinery (hooks, registry),
+    # which a CI runner never has.
+    name: Praxion committed surfaces
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # sized: measured=2026-11-25 commit=d367eee4af1e where=local step=0.28s scale=1.53 setup=10s fixed=0s margin=1.5 limit=10min
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Check the committed surfaces are current
+        run: python3 scripts/praxion-project status --committed-only
+
   release-staleness:
     # Advisory (never blocks): after a merge lands on main, report agents
     # and skills added since the last v* release tag -- they are

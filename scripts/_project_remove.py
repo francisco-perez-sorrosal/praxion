@@ -12,7 +12,11 @@ the recorded answers select, judged under the baseline rule, becomes an action.
 - an asset (a project document or baseline Praxion created) is kept; with `--purge` each one
   still exactly as Praxion created it is deleted and a changed one stays;
 - the record, `.ai-state/`, goes as a whole, stamp included, and only when git holds every byte of
-  it: a file git does not hold is never deleted here, so the record is kept and said so.
+  it: the run prints the command that brings it back from history. A file git does not hold
+  refuses the run (`record-uncommitted`); `--purge` deletes the record anyway and names each such
+  file. `.ai-work/` goes too, unless a pipeline in it is unfinished (`pipeline-unfinished`, which
+  `--purge` overrides). The two directories' facts and refusals are in `_project_remove_record`;
+- the project leaves the machine's registry.
 
 It is a reviewable change and never a commit: nothing is staged, and a file the removal would
 change that holds uncommitted edits refuses the run (`dirty-files`) before anything is written.
@@ -25,8 +29,7 @@ gate, the shim and the merge driver, and under sidecar placement the entries Pra
 `.git/info/exclude`. `--local-only` takes only those, so it never touches a committed file or the
 stamp: it is what the machine uninstall runs for each project.
 
-Still to come, each in its own place: the restore command and the guards for an uncommitted record
-and an unfinished pipeline, the registry, and the leftovers a removal lists.
+Still to come, in its own place: the leftovers a removal lists.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
@@ -35,14 +38,13 @@ from __future__ import annotations
 
 import argparse
 import shutil
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
-from typing import Union
+from typing import Any
 
 from _contract_fills import filled_templates, read_template_facts
 from _exit_contract import EXIT_OK
-from _git_runner import GitUnavailableError, run_git
 from _project_answers import Answers
 from _project_apply import TemplateText, WriteFailed, apply_committed, template_reader
 from _project_apply_local import remove_local
@@ -63,6 +65,22 @@ from _project_plan import (
     stage_of,
     surface_path,
 )
+from _project_registry import RegistryUnreadable, drop
+from _project_remove_record import (
+    WORKING_DIRECTORY,
+    CommittedRecord,
+    NoRecord,
+    NoWorkingDirectory,
+    RecordFacts,
+    UncommittedRecord,
+    WorkingDirectory,
+    WorkingFacts,
+    gather_record,
+    gather_working_directory,
+    refuse_uncommitted_record,
+    refuse_unfinished_pipelines,
+    restore_command,
+)
 from _project_render import ProjectInfo, SurfaceRow, envelope, join_blocks, outcome_of
 from _project_render_plan import PlanReport, PlanRow, plan_json, plan_listing, render_plan
 from _project_renders import PRESENCE_ONLY_ROWS
@@ -71,10 +89,8 @@ from _project_sidecar import sidecar_id_for, take_out_ignores
 from _project_snapshot import (
     STATE_DIRECTORY,
     Content,
-    GitFailed,
     ProjectSnapshot,
     block_digest,
-    parse_porcelain_z,
     text_digest,
 )
 from _project_surface import (
@@ -94,55 +110,19 @@ from _project_surface import (
     SurfaceSpec,
     SurfaceState,
 )
-from _project_verbs import Outcome, World, status_report
+from _project_verbs import Outcome, World, registry_of, status_report
 
 RECORD_SURFACE_ID = "record"
 RECORD_ROW = SurfaceRow(
     RECORD_SURFACE_ID, STATE_DIRECTORY, "", Capability.CORE, Scope.COMMITTED, Klass.RECORD
 )
+WORKING_SURFACE_ID = "ai-work"
+WORKING_ROW = SurfaceRow(
+    WORKING_SURFACE_ID, WORKING_DIRECTORY, "", Capability.CORE, Scope.COMMITTED, Klass.ASSET
+)
+# Rows of the plan that are no surface of the contract: a directory the removal deletes whole.
+DIRECTORY_ROWS = {RECORD_SURFACE_ID: RECORD_ROW, WORKING_SURFACE_ID: WORKING_ROW}
 CONFIRMATION = "yes"
-SHOWN_UNCOMMITTED = 3  # how many uncommitted record files the warning names
-
-# --- What git says of the record: the one fact removal gathers beyond the snapshot -------------
-
-
-@dataclass(frozen=True)
-class NoRecord:
-    """No record directory of the project's own here: absent, or a link into a sidecar."""
-
-
-@dataclass(frozen=True)
-class CommittedRecord:
-    """Every file in the record directory is held, unchanged, by git history."""
-
-
-@dataclass(frozen=True)
-class UncommittedRecord:
-    """Files in the record directory that git history does not hold, or holds differently:
-    modified, untracked or ignored."""
-
-    paths: tuple[str, ...]
-
-
-RecordFacts = Union[NoRecord, CommittedRecord, UncommittedRecord]  # noqa: UP007 -- 3.9 floor
-
-
-def gather_record(root: Path) -> RecordFacts:
-    record = root / STATE_DIRECTORY
-    if record.is_symlink() or not record.is_dir():
-        return NoRecord()
-    try:
-        done = run_git(
-            root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored",
-            "--", STATE_DIRECTORY,
-        )  # fmt: skip
-    except GitUnavailableError as error:
-        raise GitFailed(str(error)) from error
-    if done.returncode != 0:
-        raise GitFailed(f"git status failed in {root}: {done.stderr.strip()}")
-    paths = parse_porcelain_z(done.stdout)
-    return UncommittedRecord(tuple(sorted(paths))) if paths else CommittedRecord()
-
 
 # --- Compute: the plan, from values alone ---------------------------------------------------
 
@@ -152,6 +132,7 @@ def plan_removal(
     snapshot: ProjectSnapshot,
     states: Mapping[str, SurfaceState],
     record: RecordFacts,
+    working: WorkingFacts,
     *,
     purge: bool,
     local_only: bool,
@@ -162,7 +143,8 @@ def plan_removal(
     `seeds_as_created` are the asset rows whose file is, byte for byte, what the plugin writes:
     a seed has no baseline, so only that proves a purge may delete it.
     `filled_blocks_intact` are the blocks holding per-project text that read, byte for byte, as
-    Praxion fills them now: such a block has no baseline either."""
+    Praxion fills them now: such a block has no baseline either. The record is archived when git
+    holds all of it and deleted for good when `purge` says so; `.ai-work/` is deleted with it."""
     actions = [
         action
         for spec in contract.surfaces
@@ -174,8 +156,8 @@ def plan_removal(
             )
         )
     ]
-    if isinstance(record, CommittedRecord) and not local_only:
-        actions.append(_record_action())
+    if not local_only:
+        actions.extend(_directory_actions(record, working, purge))
     return Plan(tuple(actions), None, contract.version, contract.digest)
 
 
@@ -267,45 +249,54 @@ def _asset_verb(
     return None
 
 
-def _record_action() -> Action:
-    # The record skeleton is the last stage a removal reaches, so the stamp outlives the surfaces
-    # it vouches for until the end.
-    return Action(
-        REMOVE_ORDER.index(Stage.RECORD_SKELETON),
-        RECORD_SURFACE_ID,
-        ActionVerb.ARCHIVE,
-        STATE_DIRECTORY,
-        None,
-        None,
-        Scope.COMMITTED,
-    )
+def _directory_actions(record: RecordFacts, working: WorkingFacts, purge: bool) -> list[Action]:
+    """The two directories a removal deletes whole. The record is the last stage a removal
+    reaches, so the stamp outlives the surfaces it vouches for until the end."""
+    actions = []
+    if isinstance(working, WorkingDirectory):
+        actions.append(
+            _directory_action(WORKING_SURFACE_ID, WORKING_DIRECTORY, ActionVerb.PURGE, Stage.FILES)
+        )
+    if isinstance(record, CommittedRecord):
+        actions.append(
+            _directory_action(
+                RECORD_SURFACE_ID, STATE_DIRECTORY, ActionVerb.ARCHIVE, Stage.RECORD_SKELETON
+            )
+        )
+    elif isinstance(record, UncommittedRecord) and purge:
+        actions.append(
+            _directory_action(
+                RECORD_SURFACE_ID, STATE_DIRECTORY, ActionVerb.PURGE, Stage.RECORD_SKELETON
+            )
+        )
+    return actions
+
+
+def _directory_action(surface_id: str, path: str, verb: ActionVerb, stage: Stage) -> Action:
+    return Action(REMOVE_ORDER.index(stage), surface_id, verb, path, None, None, Scope.COMMITTED)
 
 
 # --- Use: carry the plan out, the record last ---------------------------------------------------
 
 
-# Whole-file deletions in the order they happen: files, then the record directory.
-_DELETERS: Mapping[ActionVerb, Callable[[Path], object]] = {
-    ActionVerb.PURGE: Path.unlink,
-    ActionVerb.ARCHIVE: shutil.rmtree,
-}
+# What a removal deletes whole. Run in the plan's order, which ends with the record.
+_DELETIONS = frozenset({ActionVerb.PURGE, ActionVerb.ARCHIVE})
 
 
 def carry_out(
     plan: Plan, contract: Contract, root: Path, plugin_root: Path, expect: str | None
 ) -> None:
-    """Edit and delete what `plan` says: the committed edits, this clone's machinery, the whole
-    files, then the record. `apply_committed` judges `expect` first and takes Praxion's part out
-    of each file it edits; the record goes last, so a run that stops half way still finds the
-    stamp."""
+    """Edit and delete what `plan` says: the committed edits, this clone's machinery, then the
+    whole deletions. `apply_committed` judges `expect` first and takes Praxion's part out of each
+    file it edits; the record is the plan's last action, so a run that stops half way still finds
+    the stamp."""
     written = len(
         apply_committed(plan, contract, root, template_reader(plugin_root), expect=expect)
     )
     written += _take_out_local(plan, contract, root, plugin_root, written)
-    for verb, delete in _DELETERS.items():
-        for action in plan.actions:
-            if action.verb is verb:
-                written += _delete(action, root / action.path, delete, written)
+    for action in plan.actions:
+        if action.verb in _DELETIONS:
+            written += _delete(action, root / action.path, written)
 
 
 def _take_out_local(
@@ -326,11 +317,11 @@ def _take_out_local(
     return len(local)
 
 
-def _delete(action: Action, path: Path, delete: Callable[[Path], object], written: int) -> int:
+def _delete(action: Action, path: Path, written: int) -> int:
     """1 for the deletion made, 0 for a path that is gone already (a second run finishing the
     job); a failure says how many changes came before it."""
     try:
-        delete(path)
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
     except FileNotFoundError:
         return 0
     except OSError as error:
@@ -354,12 +345,15 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
     if status.answers is None:
         return _nothing_to_remove(world, f"Praxion recorded no setup in {snapshot.root.name}.")
     states = {row.surface.id: row.state for row in status.rows}
-    record = NoRecord() if args.local_only else gather_record(snapshot.root)
+    record, working = _gather_directories(args, snapshot.root)
+    refuse_uncommitted_record(record, args.purge, world.command)
+    refuse_unfinished_pipelines(working, args.purge, world.command)
     plan = plan_removal(
         contract,
         snapshot,
         states,
         record,
+        working,
         purge=args.purge,
         local_only=args.local_only,
         seeds_as_created=_seeds_as_created(world, states) if args.purge else frozenset(),
@@ -373,14 +367,31 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
     report = _report(args, world, status.project, status.answers, status.recorded, plan)
     style = world.terminal.style(verbose=args.verbose)
     if args.dry_run:
-        return Outcome(
-            render_plan(report, style), plan_json(report, world.tool), report.exit_status
-        )
+        document = _with_record(plan_json(report, world.tool), args, record)
+        return Outcome(render_plan(report, style), document, report.exit_status)
     if not plan.changes:
         return _nothing_to_remove(world, f"nothing of Praxion's is left in {snapshot.root.name}.")
     shown = _confirm(args, world, report, render_plan(report, style))
     carry_out(plan, contract, snapshot.root, world.plugin_root, args.expect)
-    return _performed(args, world, report, record, plan, shown)
+    warnings = () if args.local_only else _leave_registry(world)
+    return replace(_performed(args, world, report, record, shown), warnings=warnings)
+
+
+def _gather_directories(args: argparse.Namespace, root: Path) -> tuple[RecordFacts, WorkingFacts]:
+    """What is in the two directories a removal deletes; `--local-only` touches neither."""
+    if args.local_only:
+        return NoRecord(), NoWorkingDirectory()
+    return gather_record(root), gather_working_directory(root)
+
+
+def _leave_registry(world: World) -> tuple[str, ...]:
+    """Take the project out of this machine's registry; the warning to print when that cannot be
+    done. A registry that cannot be used must not fail a removal already carried out."""
+    try:
+        drop(registry_of(world.terminal), world.snapshot.root)
+    except RegistryUnreadable as error:
+        return (f"warning: {error.cause} This project was not taken out of it.",)
+    return ()
 
 
 def _refuse_plugin_source(snapshot: ProjectSnapshot, world: World) -> None:
@@ -406,7 +417,7 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
             why="In non-interactive mode, pass --yes.",
         )
     terminal.stdout.write(listing + "\n")
-    deleted = len(report.rows_of(ActionVerb.PURGE))
+    deleted = len(report.rows_of(ActionVerb.PURGE)) if args.purge else 0
     prompt = (
         f"This deletes {deleted} file(s) Praxion created. Type '{CONFIRMATION}' to purge: "
         if deleted
@@ -493,8 +504,8 @@ def _report(
     specs = {spec.id: spec for spec in world.contract.surfaces}
     rows = tuple(
         PlanRow(
-            RECORD_ROW
-            if action.surface_id == RECORD_SURFACE_ID
+            DIRECTORY_ROWS[action.surface_id]
+            if action.surface_id in DIRECTORY_ROWS
             else surface_row(specs[action.surface_id], action.path),
             action.verb,
             settled=action.verb is ActionVerb.KEEP,
@@ -530,7 +541,6 @@ def _performed(
     world: World,
     report: PlanReport,
     record: RecordFacts,
-    plan: Plan,
     already_shown: bool,
 ) -> Outcome:
     name = report.project.name
@@ -538,25 +548,49 @@ def _performed(
         f"Done: Praxion's hooks are removed from {name}. Nothing was committed."
         if args.local_only
         else f"Done: Praxion is removed from {name}. Nothing was committed."
-        if not isinstance(record, UncommittedRecord)
-        else f"Done: Praxion's files are removed from {name}; its record stays. "
-        "Nothing was committed."
     )
     style = world.terminal.style(verbose=args.verbose)
-    blocks = [[done]] if already_shown else [*plan_listing(report, style), [done]]
-    document = plan_json(report, world.tool)
+    about_record = _about_record(record)
+    blocks = (
+        [[done, *about_record]]
+        if already_shown
+        else [*plan_listing(report, style), [done, *about_record]]
+    )
+    document = _with_record(plan_json(report, world.tool), args, record)
     document["outcome"] = outcome_of(EXIT_OK)
     document["next"] = []
-    return Outcome(join_blocks(blocks), document, EXIT_OK, _record_warnings(record))
+    return Outcome(join_blocks(blocks), document, EXIT_OK)
 
 
-def _record_warnings(record: RecordFacts) -> tuple[str, ...]:
-    if not isinstance(record, UncommittedRecord):
-        return ()
-    named = ", ".join(record.paths[:SHOWN_UNCOMMITTED])
-    more = len(record.paths) - SHOWN_UNCOMMITTED
-    tail = f" and {more} more" if more > 0 else ""
-    return (f"warning: {STATE_DIRECTORY}/ was kept: git does not hold all of it ({named}{tail}).",)
+def _about_record(record: RecordFacts) -> list[str]:
+    """What the person is told of the record once it is gone: where to bring it back from, or
+    which files git never held and are lost."""
+    if isinstance(record, CommittedRecord):
+        command = restore_command(record)
+        return [] if command is None else [f"Bring the record back with: {command}"]
+    if isinstance(record, UncommittedRecord):
+        return [
+            f"Deleted for good, git history did not hold {len(record.paths)} file(s):",
+            *(f"  {path}" for path in record.paths),
+        ]
+    return []
+
+
+def _with_record(
+    document: dict[str, Any], args: argparse.Namespace, record: RecordFacts
+) -> dict[str, Any]:
+    """The JSON's `record` object: what became of `.ai-state/` and how to bring it back."""
+    commit, restore = None, None
+    if args.local_only:
+        state = "kept-local-only"
+    elif isinstance(record, CommittedRecord):
+        state, commit, restore = "archived", record.commit, restore_command(record)
+    elif isinstance(record, UncommittedRecord):
+        state = "purged"
+    else:
+        state = "none"
+    document["record"] = {"state": state, "commit": commit, "restore": restore}
+    return document
 
 
 def _nothing_to_remove(world: World, reason: str) -> Outcome:

@@ -1,0 +1,371 @@
+"""What `praxion-project remove` does with the two directories it deletes: `.ai-state/` is
+archived to git history (its restore command is printed) or, with an uncommitted file in it,
+refused; `.ai-work/` goes unless a pipeline in it is unfinished; the project leaves the machine's
+registry. Each run is driven in-process over a throwaway repository with a home of its own under
+`tmp_path`: nothing here touches a real checkout, a real record or the real home.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from _exit_contract import EXIT_OK, EXIT_REFUSED
+from _project_plan import PlanRefused
+from _project_remove_record import (
+    CommittedRecord,
+    NoRecord,
+    NoWorkingDirectory,
+    UncommittedRecord,
+    WorkingDirectory,
+    gather_record,
+    gather_working_directory,
+    has_unchecked_progress_step,
+    is_unfinished,
+    refuse_uncommitted_record,
+    refuse_unfinished_pipelines,
+    restore_command,
+)
+
+# The helpers of the committed-surfaces tests, which build the same repositories.
+from test__project_remove import STATE, commit_everything, git, run, set_up, tree_of
+
+REGISTRY = Path(".praxion") / "projects.json"
+UNFINISHED = "# WIP\n\n## Progress\n\n- [x] Task one\n- [ ] Task two\n"
+FINISHED = "# WIP\n\n## Progress\n\n- [x] Task one\n- [x] Task two\n"
+COMMAND = "praxion-project"
+
+
+@pytest.fixture
+def home(tmp_path: Path) -> Path:
+    path = tmp_path / "home"
+    path.mkdir()
+    return path
+
+
+def registered(home: Path) -> list[str]:
+    document = json.loads((home / REGISTRY).read_text())
+    return [entry["root"] for entry in document["projects"]]
+
+
+def a_repository_with_a_record(tmp_path: Path) -> Path:
+    """A repository whose `.ai-state/` is committed, with no Praxion in it."""
+    repo = tmp_path / "plain"
+    (repo / STATE).mkdir(parents=True)
+    git(repo, "init", "-q", "-b", "main")
+    (repo / STATE / "ledger.md").write_text("| a |\n")
+    commit_everything(repo)
+    return repo
+
+
+def a_pipeline(repo: Path, slug: str, wip: str) -> None:
+    (repo / ".ai-work" / slug).mkdir(parents=True)
+    (repo / ".ai-work" / slug / "WIP.md").write_text(wip)
+
+
+# --- The progress list: when a pipeline directory is unfinished ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("wip", "unfinished"),
+    [
+        (UNFINISHED, True),
+        (FINISHED, False),
+        ("# WIP\n\n## Progress\n\n- [x] Task one\n\n## Next\n\n- [ ] ring someone\n", False),
+        ("# WIP\n\n## Progress\n\n### Phase one\n\n- [ ] Task one\n", True),
+        ("# WIP\n\nno progress list at all\n", False),
+        ("# WIP\n\n## Progress\n\n* [ ] Task one\n", True),
+    ],
+    ids=["unchecked", "all-checked", "unchecked-elsewhere", "nested", "no-list", "star-bullet"],
+)
+def test_a_progress_list_is_unfinished_only_while_a_step_under_it_is_unchecked(wip, unfinished):
+    assert has_unchecked_progress_step(wip) is unfinished
+
+
+@pytest.mark.parametrize(
+    ("wip", "open_rework", "unfinished"),
+    [(None, True, True), (FINISHED, True, True), (FINISHED, False, False), (None, False, False)],
+    ids=["rework-only", "rework-and-finished-list", "finished", "nothing-to-read"],
+)
+def test_a_pipeline_with_an_open_rework_list_is_unfinished_whatever_its_progress(
+    wip, open_rework, unfinished
+):
+    assert is_unfinished(wip, open_rework) is unfinished
+
+
+# --- Gathering: what the two directories hold ----------------------------------------------------
+
+
+def test_a_record_git_holds_whole_is_committed_and_names_where_to_restore_it_from(tmp_path):
+    repo = a_repository_with_a_record(tmp_path)
+
+    assert gather_record(repo) == CommittedRecord(git(repo, "rev-parse", "HEAD").strip())
+
+
+@pytest.mark.parametrize(
+    ("relative", "text"),
+    [("notes.md", "new\n"), ("ledger.md", "| changed |\n")],
+    ids=["untracked", "modified"],
+)
+def test_a_file_git_does_not_hold_makes_the_record_uncommitted_and_is_named(
+    tmp_path, relative, text
+):
+    repo = a_repository_with_a_record(tmp_path)
+    (repo / STATE / relative).write_text(text)
+
+    assert gather_record(repo) == UncommittedRecord((f"{STATE}/{relative}",))
+
+
+def test_an_ignored_file_in_the_record_is_not_held_by_git_either(tmp_path):
+    repo = a_repository_with_a_record(tmp_path)
+    (repo / ".gitignore").write_text("*.jsonl\n")
+    commit_everything(repo)
+    (repo / STATE / "observations.jsonl").write_text("{}\n")
+
+    assert gather_record(repo) == UncommittedRecord((f"{STATE}/observations.jsonl",))
+
+
+def test_a_record_that_is_a_link_or_absent_is_no_record_of_the_projects_own(tmp_path):
+    absent = tmp_path / "absent"
+    absent.mkdir()
+    linked = tmp_path / "linked"
+    linked.mkdir()
+    (tmp_path / "mount").mkdir()
+    (linked / STATE).symlink_to(tmp_path / "mount")
+
+    assert (gather_record(absent), gather_record(linked)) == (NoRecord(), NoRecord())
+
+
+def test_the_working_directory_names_each_pipeline_directory_not_finished(tmp_path):
+    a_pipeline(tmp_path, "done", FINISHED)
+    a_pipeline(tmp_path, "open", UNFINISHED)
+    (tmp_path / ".ai-work" / "rework").mkdir()
+    (tmp_path / ".ai-work" / "rework" / "REWORK_MANIFEST.md").write_text("| row |\n")
+    (tmp_path / ".ai-work" / "loose-file.md").write_text("- [ ] not a pipeline\n")
+
+    assert gather_working_directory(tmp_path) == WorkingDirectory(
+        (".ai-work/open", ".ai-work/rework")
+    )
+
+
+def test_a_project_without_a_working_directory_has_none_to_gather(tmp_path):
+    assert gather_working_directory(tmp_path) == NoWorkingDirectory()
+
+
+def test_the_restore_command_names_the_commit_and_the_record_and_is_absent_without_a_commit():
+    assert restore_command(CommittedRecord("abc123")) == "git checkout abc123 -- .ai-state"
+    assert restore_command(CommittedRecord(None)) is None
+
+
+# --- The refusals, as values ---------------------------------------------------------------------
+
+
+def test_an_uncommitted_record_refuses_naming_its_files_and_offering_a_commit_or_a_purge():
+    record = UncommittedRecord((".ai-state/a.md", ".ai-state/b.md"))
+
+    with pytest.raises(PlanRefused) as refused:
+        refuse_uncommitted_record(record, False, COMMAND)
+
+    assert refused.value.code == "record-uncommitted"
+    assert refused.value.paths == record.paths
+    assert refused.value.fixes[1] == f"{COMMAND} remove --purge   (deletes them for good)"
+
+
+@pytest.mark.parametrize(
+    ("record", "purge"),
+    [
+        (UncommittedRecord((".ai-state/a.md",)), True),
+        (CommittedRecord("abc"), False),
+        (NoRecord(), False),
+    ],
+    ids=["purged", "committed", "none"],
+)
+def test_a_record_that_is_purged_or_held_by_git_or_absent_refuses_nothing(record, purge):
+    refuse_uncommitted_record(record, purge, COMMAND)
+
+
+def test_an_unfinished_pipeline_refuses_naming_it_and_offering_a_purge():
+    working = WorkingDirectory((".ai-work/open",))
+
+    with pytest.raises(PlanRefused) as refused:
+        refuse_unfinished_pipelines(working, False, COMMAND)
+
+    assert refused.value.code == "pipeline-unfinished"
+    assert refused.value.paths == (".ai-work/open",)
+    assert refused.value.fixes[1] == f"{COMMAND} remove --purge   (deletes them)"
+
+
+@pytest.mark.parametrize(
+    ("working", "purge"),
+    [
+        (WorkingDirectory((".ai-work/open",)), True),
+        (WorkingDirectory(()), False),
+        (NoWorkingDirectory(), False),
+    ],
+    ids=["purged", "all-finished", "none"],
+)
+def test_a_working_directory_that_is_purged_or_finished_or_absent_refuses_nothing(working, purge):
+    refuse_unfinished_pipelines(working, purge, COMMAND)
+
+
+# --- The verb: the record ------------------------------------------------------------------------
+
+
+def test_removal_prints_the_command_that_restores_the_record_and_it_works(home):
+    repo = set_up(home)
+    head = git(repo, "rev-parse", "HEAD").strip()
+    record = {path: data for path, data in tree_of(repo).items() if path.startswith(f"{STATE}/")}
+
+    status, out, err = run(home, repo, "remove", "--yes")
+    git(repo, "checkout", head, "--", STATE)
+
+    assert status == EXIT_OK, err
+    assert f"Bring the record back with: git checkout {head} -- {STATE}\n" in out
+    assert {p: d for p, d in tree_of(repo).items() if p.startswith(f"{STATE}/")} == record
+
+
+def test_the_json_of_a_removal_says_where_the_record_went_and_how_to_bring_it_back(home):
+    repo = set_up(home)
+    head = git(repo, "rev-parse", "HEAD").strip()
+
+    _, out, _ = run(home, repo, "remove", "--yes", "--json")
+
+    assert json.loads(out)["record"] == {
+        "state": "archived",
+        "commit": head,
+        "restore": f"git checkout {head} -- {STATE}",
+    }
+
+
+def test_an_uncommitted_record_file_refuses_the_removal_names_it_and_changes_nothing(home):
+    repo = set_up(home)
+    (repo / STATE / "notes.md").write_text("an uncommitted thought\n")
+    before = tree_of(repo)
+
+    status, out, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_REFUSED
+    assert f"{STATE}/notes.md" in err
+    assert "--purge" in err
+    assert (out, tree_of(repo)) == ("", before)
+
+
+def test_a_dry_run_refuses_an_uncommitted_record_too_so_a_plan_never_promises_an_archive(home):
+    repo = set_up(home)
+    (repo / STATE / "notes.md").write_text("an uncommitted thought\n")
+
+    status, _, err = run(home, repo, "remove", "--dry-run")
+
+    assert status == EXIT_REFUSED
+    assert f"{STATE}/notes.md" in err
+
+
+def test_a_purge_deletes_an_uncommitted_record_and_names_every_file_it_deleted(home):
+    repo = set_up(home)
+    for name in ("one.md", "two.md"):
+        (repo / STATE / name).write_text("not in git\n")
+
+    status, out, err = run(home, repo, "remove", "--yes", "--purge")
+
+    assert status == EXIT_OK, err
+    assert not (repo / STATE).exists()
+    assert f"  {STATE}/one.md\n  {STATE}/two.md" in out
+
+
+def test_a_purged_removal_has_no_restore_command_and_says_the_record_was_purged(home):
+    repo = set_up(home)
+    (repo / STATE / "one.md").write_text("not in git\n")
+
+    _, out, _ = run(home, repo, "remove", "--yes", "--purge", "--json")
+
+    assert json.loads(out)["record"] == {"state": "purged", "commit": None, "restore": None}
+
+
+# --- The verb: the pipelines ---------------------------------------------------------------------
+
+
+def test_removal_deletes_the_working_directory_when_every_pipeline_in_it_is_finished(home):
+    repo = set_up(home)
+    a_pipeline(repo, "done", FINISHED)
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    assert not (repo / ".ai-work").exists()
+
+
+@pytest.mark.parametrize("flags", [("--yes",), ("--dry-run",)], ids=["run", "dry-run"])
+def test_an_unfinished_pipeline_refuses_the_removal_names_it_and_changes_nothing(home, flags):
+    repo = set_up(home)
+    a_pipeline(repo, "open", UNFINISHED)
+    before = tree_of(repo)
+
+    status, _, err = run(home, repo, "remove", *flags)
+
+    assert status == EXIT_REFUSED
+    assert ".ai-work/open" in err
+    assert tree_of(repo) == before
+
+
+def test_a_purge_deletes_an_unfinished_pipeline(home):
+    repo = set_up(home)
+    a_pipeline(repo, "open", UNFINISHED)
+
+    status, _, err = run(home, repo, "remove", "--yes", "--purge")
+
+    assert status == EXIT_OK, err
+    assert not (repo / ".ai-work").exists()
+
+
+def test_a_confirmation_for_a_plain_removal_does_not_ask_for_a_purge(home):
+    repo = set_up(home)
+    a_pipeline(repo, "done", FINISHED)
+
+    _, out, _ = run(home, repo, "remove", typed="no")
+
+    assert "to purge" not in out
+    assert "Type 'yes' to remove Praxion from app: " in out
+
+
+# --- The verb: the registry and the clone-only form ----------------------------------------------
+
+
+def test_removal_takes_the_project_out_of_the_registry_and_leaves_the_others(home):
+    repo = set_up(home)
+    other = home / "dev" / "other"
+    other.mkdir()
+    registry = home / REGISTRY
+    entries = json.loads(registry.read_text())
+    entries["projects"].append({"root": str(other), "added": "2026-01-01T00:00:00Z"})
+    registry.write_text(json.dumps(entries))
+
+    run(home, repo, "remove", "--yes")
+
+    assert registered(home) == [str(other)]
+
+
+def test_an_unreadable_registry_is_a_warning_and_the_removal_still_happens(home):
+    repo = set_up(home)
+    (home / REGISTRY).write_text("not json at all")
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK
+    assert not (repo / STATE).exists()
+    assert "projects.json" in err
+    assert (home / REGISTRY).read_text() == "not json at all"
+
+
+def test_a_clone_only_removal_leaves_the_record_the_pipelines_and_the_registry(home):
+    repo = set_up(home)
+    a_pipeline(repo, "open", UNFINISHED)
+    registry = (home / REGISTRY).read_text()
+
+    status, out, err = run(home, repo, "remove", "--local-only", "--yes", "--json")
+
+    assert status == EXIT_OK, err
+    assert (repo / STATE).is_dir()
+    assert (repo / ".ai-work" / "open" / "WIP.md").is_file()
+    assert (home / REGISTRY).read_text() == registry
+    assert json.loads(out)["record"]["state"] == "kept-local-only"

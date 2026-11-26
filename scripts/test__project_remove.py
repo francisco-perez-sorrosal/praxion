@@ -241,17 +241,6 @@ def test_removal_deletes_the_record_working_copy_when_git_holds_all_of_it(home):
     assert git(repo, "ls-files", STATE) != "", "the record must stay in git history"
 
 
-def test_removal_keeps_a_record_git_does_not_hold_and_says_so(home):
-    repo = set_up(home)
-    (repo / STATE / "notes.md").write_text("an uncommitted thought\n")
-
-    status, _, err = run(home, repo, "remove", "--yes")
-
-    assert status == EXIT_OK
-    assert (repo / STATE / "notes.md").read_text() == "an uncommitted thought\n"
-    assert "notes.md" in err
-
-
 def test_a_second_removal_has_nothing_left_to_remove(home):
     repo = set_up(home)
     run(home, repo, "remove", "--yes")

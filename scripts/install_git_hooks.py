@@ -597,6 +597,30 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
 # ---- Uninstall ----------------------------------------------------------------
 
 
+def _take_praxion_slots_out(
+    hooks_dir: Path,
+    hook_names: Collection[str],
+    past_hooks: Mapping[str, frozenset[str]],
+    messages: list[str],
+) -> bool:
+    """Empty each of `hook_names` that holds Praxion's own hook, putting back the hook it replaced
+    from `<name>.pre-praxion`. Returns whether any slot changed."""
+    changed = False
+    for name in (name for name in ALL_HOOK_NAMES if name in hook_names):
+        slot_state = classify_hook_slot(hooks_dir, name, past_hooks.get(name, frozenset()))
+        if not isinstance(slot_state, (PraxionSymlink, PraxionWrapperFile)):
+            continue
+        backup = hooks_dir / f"{name}.pre-praxion"
+        (hooks_dir / name).unlink()
+        changed = True
+        if backup.is_file():
+            backup.replace(hooks_dir / name)
+            messages.append(f"{name}: restored from backup")
+        else:
+            messages.append(f"{name}: removed (no backup -- was a fresh install)")
+    return changed
+
+
 def uninstall(
     repo_root: Path,
     plugin_root: Path | None = None,
@@ -635,18 +659,7 @@ def uninstall(
 
     hooks_dir = hooks_dir_for(repo_root)
     changed |= remove_machinery(repo_root, hooks_dir, messages)
-    for name in (name for name in ALL_HOOK_NAMES if name in hook_names):
-        slot_state = classify_hook_slot(hooks_dir, name, past_hooks.get(name, frozenset()))
-        if not isinstance(slot_state, (PraxionSymlink, PraxionWrapperFile)):
-            continue
-        backup = hooks_dir / f"{name}.pre-praxion"
-        (hooks_dir / name).unlink()
-        changed = True
-        if backup.is_file():
-            backup.replace(hooks_dir / name)
-            messages.append(f"{name}: restored from backup")
-        else:
-            messages.append(f"{name}: removed (no backup -- was a fresh install)")
+    changed |= _take_praxion_slots_out(hooks_dir, hook_names, past_hooks, messages)
 
     if not changed:
         messages.append("nothing to uninstall")

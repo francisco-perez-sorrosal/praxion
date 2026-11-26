@@ -158,8 +158,9 @@ def plan_removal(
     seeds_as_created: frozenset[str],
     filled_blocks_intact: frozenset[str],
 ) -> Plan:
-    """What `remove` would do; with `local_only`, to this clone's machinery alone. `seeds_as_created` are the asset rows whose file is, byte for byte,
-    what the plugin writes: a seed has no baseline, so only that proves a purge may delete it.
+    """What `remove` would do; with `local_only`, to this clone's machinery alone.
+    `seeds_as_created` are the asset rows whose file is, byte for byte, what the plugin writes:
+    a seed has no baseline, so only that proves a purge may delete it.
     `filled_blocks_intact` are the blocks holding per-project text that read, byte for byte, as
     Praxion fills them now: such a block has no baseline either."""
     actions = [

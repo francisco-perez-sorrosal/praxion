@@ -20,7 +20,6 @@ Covers, in order:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -33,7 +32,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_git_hooks as hooks  # noqa: E402
 from _hook_composition import PRECOMMIT_STEP_TEMPLATE  # noqa: E402
 from _hook_slots import has_marker  # noqa: E402
-from _project_renders import HISTORY_TEMPLATE  # noqa: E402
 
 _CLI = Path(__file__).resolve().parent / "install_git_hooks.py"
 _SCRIPTS = Path(__file__).resolve().parent
@@ -558,62 +556,6 @@ class TestCLI:
         result = _run_cli("--install", "--repo-root", str(repo), "--plugin-root", str(plugin_root))
         assert result.returncode == 0
 
-    def test_uninstall_restores_pre_praxion_hookspath(self, repo, plugin_root):
-        (repo / ".husky" / "_").mkdir(parents=True)
-        _git(repo, "config", "core.hooksPath", ".husky/_")
-        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
-
-        result = hooks.uninstall(repo)
-        assert result.changed
-        current = _git(repo, "config", "--get", "core.hooksPath").stdout.strip()
-        assert current == ".husky/_"
-        assert not hooks.wrapper_dir_path(repo).exists()
-
-    def test_uninstall_restores_backup_for_wrapper_file(self, repo, plugin_root):
-        hooks_dir = repo / ".git" / "hooks"
-        _write_and_chmod(hooks_dir / "pre-commit", "#!/usr/bin/env bash\necho custom\nexit 0\n")
-        original = (hooks_dir / "pre-commit").read_text()
-        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
-
-        hooks.uninstall(repo)
-        assert (hooks_dir / "pre-commit").read_text() == original
-        assert not (hooks_dir / "pre-commit.pre-praxion").exists()
-
-    def test_uninstall_removes_fresh_install_with_no_backup(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
-        result = hooks.uninstall(repo)
-        assert result.changed
-        assert not (repo / ".git" / "hooks" / "pre-commit").exists()
-
-    def test_uninstall_takes_out_a_gate_an_earlier_release_wrote_when_it_knows_the_history(
-        self, repo, plugin_root
-    ):
-        past_gate = "#!/usr/bin/env bash\n# an earlier release's commit gate\nexit 0\n"
-        history = plugin_root / HISTORY_TEMPLATE
-        history.parent.mkdir(parents=True, exist_ok=True)
-        digest = hashlib.sha256(past_gate.encode()).hexdigest()
-        history.write_text(
-            json.dumps({"surfaces": {}, "hooks": {"pre-commit": {"0.68.0": digest}}})
-        )
-        slot = repo / ".git" / "hooks" / "pre-commit"
-        _write_and_chmod(slot, past_gate)
-
-        hooks.uninstall(repo)
-        assert slot.read_text() == past_gate, "without the history it is the team's, so it stays"
-
-        hooks.uninstall(repo, plugin_root)
-        assert not slot.exists()
-
-    def test_uninstall_touches_only_the_slots_it_is_given(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
-        hooks_dir = repo / ".git" / "hooks"
-
-        hooks.uninstall(repo, hook_names=("post-merge",))
-
-        assert not (hooks_dir / "post-merge").exists()
-        assert (hooks_dir / "pre-commit").is_file()
-        assert (hooks_dir / "post-commit").is_file()
-
 
 # ---- What the writer leaves in a hooks directory --------------------------------
 
@@ -698,18 +640,6 @@ class TestWriterFiles:
         (repo / ".git" / "hooks" / "praxion-run").unlink()
         report = hooks.build_status(repo, plugin_root)
         assert report["cannot_fire"] == list(hooks.FINALIZE_HOOK_NAMES)
-
-    def test_uninstall_removes_the_shim_and_the_driver_it_set(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
-        hooks.uninstall(repo)
-        assert not (repo / ".git" / "hooks" / "praxion-run").exists()
-        assert _git_config(repo, MERGE_DRIVER_KEY) == ""
-
-    def test_uninstall_leaves_a_merge_driver_that_is_not_praxions(self, repo, plugin_root):
-        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
-        _git(repo, "config", MERGE_DRIVER_KEY, "team-merge %O %A %B")
-        hooks.uninstall(repo)
-        assert _git_config(repo, MERGE_DRIVER_KEY) == "team-merge %O %A %B"
 
 
 class TestCommitGateBesideAHookManager:

@@ -246,7 +246,11 @@ def stand_in(plugin_root: Path, *, status: int, said: str = "") -> Path:
     tool.parent.mkdir(parents=True)
     called = plugin_root / "called"
     tool.write_text(
-        f'#!/bin/sh\necho "$PWD $*" > "{called}"\necho "$HOME" > "{plugin_root}/home_seen"\ncat <<\'SAID\' >&2\n{said}\nSAID\nexit {status}\n'
+        "#!/bin/sh\n"
+        f'echo "$PWD $*" > "{called}"\n'
+        f'echo "$HOME" > "{plugin_root}/home_seen"\n'
+        f"cat <<'SAID' >&2\n{said}\nSAID\n"
+        f"exit {status}\n"
     )
     tool.chmod(0o755)
     return called

@@ -48,6 +48,8 @@ EXEMPT_FILES = (
     ".gitignore",
     ".gitattributes",
     ".claude/settings.json",
+    # This gate's own canaries plant the literals they prove it catches.
+    "tests/test_contract_literals_single_source.py",
 )
 
 # The contract's own definition, its templates and the module that composes hook text. A test
@@ -198,6 +200,13 @@ def fence_literals() -> tuple[ContractLiteral, ...]:
     )
 
 
+# Copies that must never follow the contract: they pin what an earlier release wrote or what its
+# hooks call, so reading the literal from today's contract would let a rename pass unseen.
+FROZEN_PAST: Mapping[str, str] = {
+    "tests/test_stable_entry_points.py": "the scripts and arguments v0.68.0 hooks call",
+}
+
+
 # --- Judging a file ---------------------------------------------------------------------------
 
 
@@ -208,6 +217,7 @@ def is_excused(path: str) -> bool:
         or _is_home(path)
         or path in RETIRING
         or path in KNOWN_COPIES
+        or path in FROZEN_PAST
     )
 
 
@@ -318,8 +328,9 @@ def test_a_declared_home_or_exemption_may_hold_a_literal(literals, path):
     assert find_copies({path: 'x = ".ai-state/*.lock"\n'}, literals) == []
 
 
-def test_every_declared_excuse_names_a_tracked_file(tracked_texts):
-    declared = {**RETIRING, **KNOWN_COPIES}
+def test_every_declared_excuse_names_a_file_that_exists():
+    """An entry for a deleted file is stale; one for a file not yet committed is not."""
+    declared = {**RETIRING, **KNOWN_COPIES, **FROZEN_PAST}
     assert set(RETIRING).isdisjoint(KNOWN_COPIES), "a file is retiring or it stays, not both"
-    gone = sorted(path for path in declared if path not in tracked_texts)
+    gone = sorted(path for path in declared if not (REPO_ROOT / path).is_file())
     assert not gone, f"entries for files that no longer exist, remove them: {gone}"

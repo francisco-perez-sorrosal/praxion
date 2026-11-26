@@ -51,6 +51,8 @@ CONSTITUTION_TEXTS = {
 }
 
 STATEMENT_MINIMUM = 30
+# The prefix of the session-start check's model line (`NOTICE_PREFIX` in hooks/project_check.py).
+PROJECT_NOTICE_PREFIX = "Praxion notice:"
 _PERSONAL_INFO = re.compile(r"^- (Username|Email/GitHub|GitHub): .*$", re.M)
 
 
@@ -62,10 +64,14 @@ def normalize(text: str) -> str:
 
 
 def statements(text: str) -> Counter:
-    """Every statement of `text`, counted: sentences of 30+ characters that are not headings."""
+    """Every statement of `text`, counted: sentences of 30+ characters that are not headings, and
+    not the session-start check's one-line notice about the project's own state, which is no
+    process text (its own scenarios pin it)."""
     found: Counter = Counter()
     for line in text.splitlines():
-        if line.lstrip().startswith("#") or re.fullmatch(r"\s*\|?[-:| ]+\|?\s*", line):
+        if line.lstrip().startswith(("#", PROJECT_NOTICE_PREFIX)) or re.fullmatch(
+            r"\s*\|?[-:| ]+\|?\s*", line
+        ):
             continue
         for sentence in re.split(r";|\.\s", normalize(line)):
             sentence = sentence.strip(" -.")

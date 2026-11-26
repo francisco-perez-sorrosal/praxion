@@ -7,6 +7,7 @@ built in memory. Nothing here reads a file or runs git.
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
 
@@ -478,11 +479,22 @@ def test_a_surface_another_installer_or_a_remote_service_owns_gets_no_state_here
     assert dict(states) == {}
 
 
-def test_the_stamps_profile_selects_the_rows():
+def _gate_block_states(snapshot: ProjectSnapshot) -> dict:
+    slots = {"pre-commit": hook()}
+    snapshot = replace(snapshot, hooks=snapshot_of(slots=slots).hooks)
+    return dict(classify(snapshot, CORE_IN_REPO, contract_of(TESTS_BLOCK), {}))
+
+
+def test_a_praxion_checkout_is_judged_without_the_rows_its_profile_leaves_out():
+    praxion = replace(snapshot_of(stamp=stamp_with()), is_praxion_checkout=True)
+
+    assert _gate_block_states(praxion) == {}
+
+
+def test_a_stamp_recording_plugin_source_does_not_make_a_project_the_plugin_source():
     stamp = stamp_with(profile=Profile.PLUGIN_SOURCE)
 
-    with pytest.raises(ValueError, match="plugin-source"):
-        classify(snapshot_of(stamp=stamp), CORE_IN_REPO, contract_of(SEED), {})
+    assert TESTS_BLOCK.id in _gate_block_states(snapshot_of(stamp=stamp))
 
 
 @pytest.mark.parametrize("spec", [*BASELINE_ROWS, SHIM, DRIVER], ids=lambda spec: spec.id)

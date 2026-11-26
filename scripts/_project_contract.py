@@ -3,7 +3,8 @@ names it and the digest that proves the version honest.
 
 `load_contract(plugin_root)` gathers the rows from the `_contract_*` modules and the template
 bytes they name, once, and returns a `Contract`. Everything on a `Contract` is pure: `select`
-picks the rows one project's answers and stacks call for, `digest` is a value computed at load.
+picks the rows one project's answers, stacks and profile call for, `digest` is a value computed at
+load. The `plugin-source` profile, Praxion's own checkout, leaves out a short named list of rows.
 A row applies while its capability is chosen, or, when its `when` says so, while it is not.
 A row named in `stack_conditions` belongs to some stacks only and is selected for a project with
 one of them. The caller reads the project's stacks once and binds them with `for_stacks`, so every
@@ -36,11 +37,12 @@ from _contract_aac import aac_surfaces
 from _contract_aac import commit_gate_blocks as aac_gate_blocks
 from _contract_arch import ARCH_TEMPLATES, arch_surfaces, commit_gate_blocks
 from _contract_assistants import assistants_surfaces
+from _contract_blocks import ROW_ID_PREFIX as BLOCK_ROW_ID_PREFIX
 from _contract_blocks import block_surfaces
 from _contract_ci import ci_surfaces
 from _contract_core import core_surfaces
 from _contract_hackathon import hackathon_surfaces
-from _contract_machinery import MACHINERY_TEMPLATES, machinery_surfaces
+from _contract_machinery import MACHINERY_TEMPLATES, PRE_COMMIT_HOOK_NAME, machinery_surfaces
 from _contract_ml import ml_surfaces
 from _contract_obsidian import observability_surfaces, obsidian_surfaces
 from _contract_quality import Stack, quality_surfaces
@@ -48,7 +50,16 @@ from _contract_tests import tests_surfaces
 from _contract_version import CONTRACT_VERSION
 from _project_answers import Answers
 from _project_stamp import NOT_RECORDED, Profile, Stamp, SurfaceRecord, render_stamp
-from _project_surface import Capability, Condition, Mode, Placement, SurfaceSpec, _version_key
+from _project_surface import (
+    Capability,
+    Condition,
+    HookBlock,
+    HookSlot,
+    Mode,
+    Placement,
+    SurfaceSpec,
+    _version_key,
+)
 
 # Rows that earlier releases managed and this one no longer does. A retired row keeps its policy
 # so an upgrade can remove what it installed once it is still in its baseline state, and so a
@@ -59,9 +70,6 @@ RETIRED: tuple[SurfaceSpec, ...] = ()
 # Templates no row's policy names: the hook files are copied by name and a capability's commit-gate
 # blocks are composed into the hook, yet a byte of any of them changes what a project receives.
 UNNAMED_TEMPLATES = (*MACHINERY_TEMPLATES, ARCH_TEMPLATES)
-
-# The profiles whose rows are defined; `plugin-source` joins when Praxion manages its own checkout.
-DEFINED_PROFILES: frozenset[Profile] = frozenset({Profile.MANAGED})
 
 
 @dataclass(frozen=True)
@@ -120,9 +128,11 @@ class Contract:
     def _selected(
         self, rows: tuple[SurfaceSpec, ...], answers: Answers, profile: Profile
     ) -> tuple[SurfaceSpec, ...]:
-        if profile not in DEFINED_PROFILES:
-            raise ValueError(f"profile {profile.value!r} has no rows defined yet")
-        return tuple(spec for spec in rows if _applies(spec, answers) and self._suits(spec))
+        return tuple(
+            spec
+            for spec in rows
+            if _applies(spec, answers) and self._suits(spec) and _admits(profile, spec)
+        )
 
     def for_stacks(self, stacks: Iterable[Stack]) -> Contract:
         """This contract, selecting for a project with `stacks`."""
@@ -162,6 +172,22 @@ def load_contract(plugin_root: Path) -> Contract:
     return Contract(
         CONTRACT_VERSION, surfaces, RETIRED, digest, gate_blocks, MappingProxyType(conditions)
     )
+
+
+def _admits(profile: Profile, spec: SurfaceSpec) -> bool:
+    """A managed project takes every row. Praxion's own checkout takes all but a short list: its
+    `pre-commit` framework owns the pre-commit slot, so neither that hook nor the commit-gate
+    blocks composed into it are written, and its `CLAUDE.md` is where the canonical blocks come
+    from, not where they land. The shim, the merge driver and the finalize hooks stay: the shim
+    already runs a checkout's own scripts before an installed plugin's."""
+    if profile is Profile.MANAGED:
+        return True
+    policy = spec.policy
+    if isinstance(policy, HookSlot):
+        return policy.name != PRE_COMMIT_HOOK_NAME
+    if isinstance(policy, HookBlock):
+        return policy.slot != PRE_COMMIT_HOOK_NAME
+    return not spec.id.startswith(BLOCK_ROW_ID_PREFIX)
 
 
 def _applies(spec: SurfaceSpec, answers: Answers) -> bool:

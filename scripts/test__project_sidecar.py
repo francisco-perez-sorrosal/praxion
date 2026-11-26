@@ -397,7 +397,7 @@ def test_a_tracked_file_is_withheld_unless_it_is_shared_or_recorded(contract):
 def test_the_withheld_files_are_listed_once_each_under_the_capability_that_writes_them(contract):
     view = sidecar.sidecar_view(contract, team_instructions=False)
 
-    rows = sidecar.not_installed_rows(view, answers_with(Capability.OBSIDIAN))
+    rows = sidecar.not_installed_rows(view, answers_with(Capability.OBSIDIAN), Profile.MANAGED)
 
     assert [(row.capability, row.path) for row in rows] == [
         (Capability.OBSIDIAN, ".obsidian/app.json")

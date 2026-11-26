@@ -33,7 +33,7 @@ from _project_render_plan import (
     plan_listing,
 )
 from _project_snapshot import ProjectSnapshot
-from _project_stamp import STAMP_PATH, Profile
+from _project_stamp import STAMP_PATH
 from _project_surface import (
     PROJECT,
     Capability,
@@ -133,11 +133,15 @@ def status_rows(
     )
 
 
-def external_rows(contract: Contract, answers: Answers, root: str) -> tuple[ExternalRow, ...]:
-    """The surfaces other installers own that `answers` select, their commands naming `root`."""
+def external_rows(
+    contract: Contract, answers: Answers, snapshot: ProjectSnapshot
+) -> tuple[ExternalRow, ...]:
+    """The surfaces other installers own that `answers` select for `snapshot`'s project, their
+    commands naming its root."""
+    root = str(snapshot.root)
     return tuple(
         ExternalRow(spec.id, spec.capability, *_commands(spec.policy, root))
-        for spec in contract.select(answers, Profile.MANAGED)
+        for spec in contract.select(answers, snapshot.profile)
         if isinstance(spec.policy, External)
     )
 

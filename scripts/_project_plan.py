@@ -59,7 +59,6 @@ from _project_stamp import (
     Ahead,
     FirstOnboarding,
     LegacyStamp,
-    Profile,
     Stamp,
     StampReading,
     render_stamp,
@@ -273,7 +272,7 @@ def build(
     stamp = None
     if not options.local_only:
         stamp = _next_stamp(
-            snapshot.stamp, answers, contract.version, rows, actions, renders, first_onboarding
+            snapshot, answers, contract.version, rows, actions, renders, first_onboarding
         )
         stamp_action = _stamp_action(snapshot.stamp, stamp)
         if stamp_action is None:
@@ -595,7 +594,7 @@ _LEAVES_PRAXIONS_TEXT = frozenset({ActionVerb.ADD, ActionVerb.UPDATE, ActionVerb
 
 
 def _next_stamp(
-    previous: StampReading | None,
+    snapshot: ProjectSnapshot,
     answers: Answers,
     contract_version: str,
     rows: tuple[tuple[SurfaceSpec, SurfaceState], ...],
@@ -606,12 +605,14 @@ def _next_stamp(
     """The stamp after this run: the answers, the contract, and a baseline for each committed
     surface left holding Praxion's current text, none for a surface withdrawn; any other surface
     keeps the baseline it had.
-    The first onboarding is the project's own record when it has one, else `first_onboarding`."""
+    The first onboarding is the project's own record when it has one, else `first_onboarding`.
+    The profile is the snapshot's: what the checkout is, not what an earlier stamp said."""
+    previous, profile = snapshot.stamp, snapshot.profile
     if isinstance(previous, Stamp):
-        stamp = replace(previous, contract=contract_version, answers=answers)
+        stamp = replace(previous, contract=contract_version, profile=profile, answers=answers)
     else:
         first = previous.first if isinstance(previous, LegacyStamp) else first_onboarding
-        stamp = Stamp(contract_version, Profile.MANAGED, first, answers)
+        stamp = Stamp(contract_version, profile, first, answers)
     by_id = {action.surface_id: action for action in actions}
     # An action on a row the answers no longer select is a withdrawal.
     withdrawn = {action.surface_id for action in actions} - {spec.id for spec, _ in rows}

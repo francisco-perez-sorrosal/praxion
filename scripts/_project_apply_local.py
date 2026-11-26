@@ -3,9 +3,9 @@ hook writer.
 
 `apply_local(plan, rows, root, plugin_root, block_bodies)` installs the hooks, the commit gate
 composed from the project's chosen capabilities and the merge driver by handing them to
-`install_git_hooks.install_or_heal`, the one writer of those surfaces. It never writes a committed
-file or the stamp: `apply_committed` owns those, and what a clone has locally is read from markers
-in the snapshot, never from the stamp.
+`install_git_hooks.install_or_heal`, the one writer of those surfaces, naming only the hook slots
+the selected rows name. It never writes a committed file or the stamp: `apply_committed` owns
+those, and what a clone has locally is read from markers in the snapshot, never from the stamp.
 
 The hook writer is idempotent and renders the whole set each time, so one call stands for every
 hook, hook-block and git-config action of the plan; a plan with none of them makes no call at all.
@@ -46,7 +46,13 @@ def apply_local(
     specs = {spec.id: spec for spec in selected}
     if not any(_needs_hook_writer(action, specs) for action in plan.actions):
         return ()
-    result = install_or_heal(root, "install", plugin_root, chosen_blocks(selected, block_bodies))
+    result = install_or_heal(
+        root,
+        "install",
+        plugin_root,
+        chosen_blocks(selected, block_bodies),
+        hook_names=_chosen_hook_names(selected),
+    )
     if result.refused:
         raise PlanRefused(
             "hooks-refused",
@@ -70,6 +76,11 @@ def chosen_blocks(rows: Iterable[SurfaceSpec], block_bodies: Mapping[str, str]) 
             raise ValueError(f"no block body for capability {policy.capability_block!r}")
         blocks[policy.capability_block] = block_bodies[policy.capability_block]
     return blocks
+
+
+def _chosen_hook_names(rows: Iterable[SurfaceSpec]) -> frozenset[str]:
+    """The hook slots a selected row names: a slot no row names is another manager's."""
+    return frozenset(spec.policy.name for spec in rows if isinstance(spec.policy, HookSlot))
 
 
 def _needs_hook_writer(action: Action, specs: Mapping[str, SurfaceSpec]) -> bool:

@@ -53,7 +53,7 @@ from _project_snapshot import (
     Unreadable,
     WrapperChain,
 )
-from _project_stamp import Ahead, LegacyStamp, Profile, Stamp, StampReading
+from _project_stamp import Ahead, LegacyStamp, Stamp, StampReading
 from _project_surface import (
     Absent,
     CreateIfAbsent,
@@ -113,7 +113,7 @@ def classify(
 ) -> Mapping[str, SurfaceState]:
     """The state of every row `answers` call for, keyed by surface id. `renders` holds an entry
     for each row judged against a render: files, blocks, regions, hook slots and git settings."""
-    rows = contract.select(answers, _profile(snapshot.stamp))
+    rows = contract.select(answers, snapshot.profile)
     evidence = _Evidence.of(snapshot.stamp)
     states = ((spec.id, _classify_row(spec, snapshot, evidence, renders)) for spec in rows)
     return MappingProxyType(
@@ -143,10 +143,6 @@ class _Evidence:
             # be the user's edit, so it is never replaced without asking.
             return cls({}, Modified(Decision.PENDING))
         return cls({}, Foreign(NOT_PRAXIONS))
-
-
-def _profile(stamp: StampReading | None) -> Profile:
-    return stamp.profile if isinstance(stamp, Stamp) else Profile.MANAGED
 
 
 def _classify_row(

@@ -59,7 +59,7 @@ from _project_args import UsageProblem
 from _project_contract import Contract
 from _project_plan import Plan
 from _project_render_plan import NotInstalledRow
-from _project_snapshot import main_repository_root
+from _project_snapshot import project_root
 from _project_stamp import STAMP_PATH, Profile, Stamp, parse_stamp
 from _project_surface import (
     Capability,
@@ -139,7 +139,7 @@ class SidecarChoices:
 def placed_contract(contract: Contract, start: Path, choices: SidecarChoices) -> Contract:
     """`contract` for the project containing `start`: unchanged unless it is, or is being set up
     as, a sidecar project."""
-    root = main_repository_root(start)
+    root = project_root(start)
     set_up = isinstance(resolve_placement(root), _SIDECAR_STATES)
     if choices.asked != Placement.SIDECAR.value and not set_up:
         _refuse_in_repository(choices)
@@ -193,11 +193,13 @@ def refuse_unplaceable(answers: Answers) -> None:
         )
 
 
-def not_installed_rows(contract: Contract, answers: Answers) -> tuple[NotInstalledRow, ...]:
+def not_installed_rows(
+    contract: Contract, answers: Answers, profile: Profile
+) -> tuple[NotInstalledRow, ...]:
     """The tracked files the chosen capabilities would write that this placement withholds, one
     row per file (the first row that writes it names it)."""
     rows: dict[str, NotInstalledRow] = {}
-    for spec in contract.select_withheld(answers, Profile.MANAGED):
+    for spec in contract.select_withheld(answers, profile):
         rows.setdefault(_path_of(spec), NotInstalledRow(spec.id, spec.capability, _path_of(spec)))
     return tuple(rows.values())
 

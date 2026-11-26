@@ -2,8 +2,8 @@
 lifecycle. Everything that classifies, plans or renders afterwards is pure over this value.
 
 `gather(start, contract)` takes the repository root from the project's root, a subdirectory or a
-linked worktree (all three agree: the main checkout), then reads each thing the contract names
-exactly once:
+linked worktree (all three agree: the main checkout; a Praxion checkout is the one exception, read
+at the top level the run starts in), then reads each thing the contract names exactly once:
 
 - the stamp, parsed (`StampReading`, or `None` for a project Praxion never touched);
 - one `Reading` per contract row that lives in a file, a git setting or a link: the hash of the
@@ -49,6 +49,7 @@ from _project_stamp import (
     NOT_RECORDED,
     STAMP_PATH,
     LegacyStamp,
+    Profile,
     Stamp,
     StampReading,
     StampUnreadable,
@@ -263,6 +264,12 @@ class ProjectSnapshot:
         object.__setattr__(self, "surfaces", MappingProxyType(dict(self.surfaces)))
 
     @property
+    def profile(self) -> Profile:
+        """The profile whose rows this project is brought to: a Praxion checkout is the plugin
+        source, whatever its stamp records."""
+        return Profile.PLUGIN_SOURCE if self.is_praxion_checkout else Profile.MANAGED
+
+    @property
     def kind(self) -> Kind:
         if self.is_praxion_checkout:
             return Kind.PLUGIN_SOURCE
@@ -302,12 +309,12 @@ def gather(
     `~/.claude/plugins/installed_plugins.json`) and `search_path` (default `PATH`) are where the
     Obsidian signals are looked for, and are read only for a project with no recorded answers or
     with hackathon mode recorded."""
-    root = main_repository_root(start)
+    root = project_root(start)
     stamp = _read_stamp(root, contract)
     rows = contract.every_row
     return ProjectSnapshot(
         root=root,
-        is_praxion_checkout=_names_praxion(root / PLUGIN_MANIFEST),
+        is_praxion_checkout=_is_praxion_checkout(root),
         placement=resolve_placement(root),
         stamp=stamp,
         surfaces=_read_surfaces(root, rows),
@@ -319,18 +326,23 @@ def gather(
     )
 
 
-def main_repository_root(start: Path) -> Path:
-    """The main checkout's root, whether `start` is the root, a subdirectory or a linked worktree
-    of it; a repository whose common directory is not a `.git` is taken at its own top level."""
+def project_root(start: Path) -> Path:
+    """The root of the project containing `start`: the main checkout's, whether `start` is the
+    root, a subdirectory or a linked worktree of it. A Praxion checkout is read at its own top
+    level instead, a linked worktree's included: each one is the plugin source a run there means
+    to manage. A repository whose common directory is not a `.git` is taken at its top level."""
     try:
         result = run_git(start, "rev-parse", "--show-toplevel", "--git-common-dir")
     except GitUnavailableError as error:
         raise NotARepository(start) from error
     if result.returncode != 0:
         raise NotARepository(start)
-    toplevel, relative_common_dir = result.stdout.splitlines()
+    toplevel_text, relative_common_dir = result.stdout.splitlines()
+    toplevel = Path(toplevel_text).resolve()
     common_dir = (start / relative_common_dir).resolve()
-    return common_dir.parent if common_dir.name == ".git" else Path(toplevel).resolve()
+    if common_dir.name != ".git" or _is_praxion_checkout(toplevel):
+        return toplevel
+    return common_dir.parent
 
 
 # --- The stamp ------------------------------------------------------------------------------
@@ -353,6 +365,10 @@ def _needs_signals(stamp: StampReading | None) -> bool:
     if isinstance(stamp, Stamp):
         return stamp.answers.mode is Mode.HACKATHON
     return stamp is None or isinstance(stamp, LegacyStamp)
+
+
+def _is_praxion_checkout(root: Path) -> bool:
+    return _names_praxion(root / PLUGIN_MANIFEST)
 
 
 def _names_praxion(manifest: Path) -> bool:

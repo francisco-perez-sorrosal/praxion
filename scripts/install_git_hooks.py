@@ -62,7 +62,7 @@ import json
 import os
 import shutil
 import sys
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -371,7 +371,9 @@ def _write_wrapper_bodies(
 # ---- Plain (non-chaining) install -------------------------------------------
 
 
-def _install_plain_slots(repo_root: Path, plugin_root: Path, bodies: HookBodies) -> InstallResult:
+def _install_plain_slots(
+    repo_root: Path, plugin_root: Path, bodies: HookBodies, hook_names: Collection[str]
+) -> InstallResult:
     messages: list[str] = []
     try:
         past_hooks = read_past_digests(plugin_root).hooks
@@ -386,7 +388,7 @@ def _install_plain_slots(repo_root: Path, plugin_root: Path, bodies: HookBodies)
     shim = hooks_dir / SHIM_NAME
     changed = write_if_changed(shim, bodies.shim)
     changed |= ensure_merge_driver(repo_root, shim)
-    for name in ALL_HOOK_NAMES:
+    for name in (name for name in ALL_HOOK_NAMES if name in hook_names):
         past = past_hooks.get(name, frozenset())
         wrote, message = _install_plain_slot(hooks_dir, name, plugin_root, bodies, past)
         changed |= wrote
@@ -528,12 +530,19 @@ def install_or_heal(
     mode: str,
     plugin_root: Path,
     blocks: Mapping[str, str],
+    *,
+    hook_names: Collection[str] = ALL_HOOK_NAMES,
 ) -> InstallResult:
     """Observe, then act. ``mode`` is ``"install"`` or ``"heal"``.
 
     ``blocks`` is the project's full capability set (one commit-gate block body per
     capability); every branch writes the gate composed from all of it, so a caller always
     states the set, even when it is `NO_CAPABILITY_BLOCKS`.
+
+    ``hook_names`` are the slots the plain install may write; a slot left out is never read,
+    moved or chained, so a checkout whose own hook manager owns ``pre-commit`` keeps it. A
+    wrapper directory still forwards every hook: it replaces the hooks directory git reads, so a
+    name left out of it would stop the delegate's own hook from running.
 
     Only the ``Unset`` branch distinguishes install from heal: ``heal`` never
     onboards a fresh ``Absent``/``ForeignOccupied`` slot (that is
@@ -577,7 +586,7 @@ def install_or_heal(
     # hooks_state is Unset from here.
     if mode == "heal":
         return _heal_from_unset(repo_root, wrapper_dir_path(repo_root))
-    return _install_plain_slots(repo_root, plugin_root, bodies)
+    return _install_plain_slots(repo_root, plugin_root, bodies, hook_names)
 
 
 # ---- Status -------------------------------------------------------------------

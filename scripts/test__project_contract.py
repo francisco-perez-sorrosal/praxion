@@ -195,11 +195,10 @@ def test_the_quality_capability_selects_the_universal_editor_baseline_only_when_
     assert with_quality - without == {"quality-editorconfig"}
 
 
-def test_selecting_for_a_profile_with_no_rows_defined_refuses() -> None:
+def test_the_plugin_source_profile_keeps_a_row_its_short_list_does_not_name() -> None:
     held = contract_module.Contract("1.0.0", (a_seed("one"),), (), "digest")
 
-    with pytest.raises(ValueError, match="plugin-source"):
-        held.select(answers(), Profile.PLUGIN_SOURCE)
+    assert [spec.id for spec in held.select(answers(), Profile.PLUGIN_SOURCE)] == ["one"]
 
 
 # --- The digest ----------------------------------------------------------------------------

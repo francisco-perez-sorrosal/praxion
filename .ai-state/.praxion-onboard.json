@@ -1,0 +1,33 @@
+{
+  "answers": {
+    "capabilities": [
+      "core",
+      "observability",
+      "quality"
+    ],
+    "mode": "full",
+    "placement": "in-repo"
+  },
+  "contract": "0.70.0",
+  "first": {
+    "at": null,
+    "version": null
+  },
+  "plugin": "praxion",
+  "profile": "plugin-source",
+  "schema": 2,
+  "surfaces": {
+    "consult-costs": {
+      "baseline": "cfe63f28abbf35d07189a86a564cf2c818f5dbb01fe630551c3864b745c1e600"
+    },
+    "consult-ledger": {
+      "baseline": "02f4ed5db8bea7b92ebe5771bf3c839f99215695f9aa049f30a057245a4cb367"
+    },
+    "consult-priors": {
+      "baseline": "5f14ce5a776554d723a3b9cf564e3d4225e0159862051c4b701be69bdec59848"
+    },
+    "tech-debt-ledger": {
+      "baseline": "a3fe8a7691098ae7d2e61554a2f4325067b05df7834470283c7072f5741ad1eb"
+    }
+  }
+}

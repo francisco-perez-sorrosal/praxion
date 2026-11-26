@@ -33,13 +33,14 @@ def row(surface_id, policy, scope=Scope.LOCAL, klass=Klass.MACHINERY) -> Surface
 
 SHIM = row("hook-shim", HookSlot("praxion-run"))
 PRE_COMMIT = row("hook-pre-commit", HookSlot("pre-commit"))
+POST_MERGE = row("hook-post-merge", HookSlot("post-merge"))
 MERGE_DRIVER = row("merge-driver", GitConfig(MERGE_DRIVER_KEY, '"{{PRAXION_RUN}}" merge %O %A %B'))
 ARCH = row("hook-block-arch", HookBlock("pre-commit", "arch"))
 SIDECAR_LINK = row("sidecar-link", Link(".ai-state", ".praxion-state/.ai-state"))
 GITIGNORE = row(
     "gitignore", Seed(".gitignore", "templates/gitignore"), Scope.COMMITTED, Klass.RECORD
 )
-LOCAL_ROWS = (SHIM, PRE_COMMIT, MERGE_DRIVER)
+LOCAL_ROWS = (SHIM, PRE_COMMIT, POST_MERGE, MERGE_DRIVER)
 
 
 def act(spec, verb=ActionVerb.ADD, path=".git/hooks/x") -> Action:
@@ -96,6 +97,17 @@ def test_a_local_only_apply_in_a_fresh_clone_changes_no_tracked_file_and_install
         .endswith('praxion-run" merge_driver_observations.py %O %A %B')
     )
     assert messages
+
+
+def test_a_hook_slot_no_selected_row_names_keeps_its_hook_byte_identical(clone, plugin_root):
+    slot = clone / ".git" / "hooks" / "pre-commit"
+    slot.write_bytes(b"#!/bin/sh\n# another manager's hook\n")
+    rows = (SHIM, POST_MERGE, MERGE_DRIVER)
+
+    apply_local(plan_of(*rows), rows, clone, plugin_root, BLOCK_BODIES)
+
+    assert slot.read_bytes() == b"#!/bin/sh\n# another manager's hook\n"
+    assert "post-merge" in hook_names(clone)
 
 
 def test_a_committed_action_in_the_plan_writes_nothing(clone, plugin_root):

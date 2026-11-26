@@ -402,14 +402,15 @@ def _status(args: argparse.Namespace, world: World) -> Outcome:
         None if args.committed_only else clone_pieces(states),
         world.terminal.environ.get("HOME", ""),
         world.command,
-        () if answers is None else external_rows(world.contract, answers, str(snapshot.root)),
+        () if answers is None else external_rows(world.contract, answers, snapshot),
     )
     style = world.terminal.style(verbose=args.verbose)
     return Outcome(
         render_status(report, world.tool, style),
         status_json(report, world.tool),
         report.exit_status,
-        hooks_warnings(project.hooks),
+        # A Praxion checkout is a development checkout: its hooks running one is the design.
+        () if snapshot.profile is Profile.PLUGIN_SOURCE else hooks_warnings(project.hooks),
     )
 
 
@@ -607,8 +608,8 @@ def _plan_report(
         dry_run,
         world.command,
         new_capabilities(contract, _recorded_contract(snapshot), answers),
-        external_rows(contract, answers, str(snapshot.root)),
-        not_installed_rows(contract, answers),
+        external_rows(contract, answers, snapshot),
+        not_installed_rows(contract, answers, snapshot.profile),
     )
 
 
@@ -621,8 +622,7 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
     run that stops before the local machinery claims nothing it did not reach. A sidecar comes
     first, since the committed files land through its links."""
     root = world.snapshot.root
-    # Managed is the one profile whose rows exist; the plugin-source profile brings its own.
-    rows = world.contract.select(planned.answers, Profile.MANAGED)
+    rows = world.contract.select(planned.answers, world.snapshot.profile)
     place_in_sidecar(
         planned.plan,
         world.contract,

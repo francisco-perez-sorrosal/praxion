@@ -11,7 +11,9 @@ Three verbs start from something other than the project the run was started in:
 - `upgrade --all` runs the `upgrade` verb once for each registered project that is behind, one
   after another, and carries on past a project that refuses (`_project_list` holds the outcomes).
 
-Not available yet, and said so rather than ignored: the verb `remove`, `init --dry-run`, and the
+`remove` takes back the committed surfaces Praxion added (`_project_remove`).
+
+Not available yet, and said so rather than ignored: `init --dry-run`, `remove --local-only`, and the
 options `--diff`, `--restore-record` and `--brief`.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
@@ -77,6 +79,7 @@ from _project_messages import HELP, Problem, error_json, render_refusal, version
 from _project_plan import (
     Command,
 )
+from _project_remove import remove
 from _project_render import (
     ToolInfo,
     Verdict,
@@ -105,6 +108,7 @@ from _project_verbs import (
     status_report,
 )
 
+PROJECT_VERBS = {**ONE_PROJECT_VERBS, "remove": remove}
 INIT_VERB = "init"  # starts before there is a repository to gather
 LIST_VERB = "list"  # reads every registered project, so it starts from no repository
 DEFAULT_VERB = "status"  # the verb named in the JSON of a run that never got as far as one
@@ -244,7 +248,7 @@ def _plugin_version(plugin_root: Path) -> str:
 
 
 def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Terminal) -> Outcome:
-    if args.verb not in (INIT_VERB, LIST_VERB) and args.verb not in ONE_PROJECT_VERBS:
+    if args.verb not in (INIT_VERB, LIST_VERB) and args.verb not in PROJECT_VERBS:
         raise NotYetAvailable(f"praxion-project {args.verb}")
     start = _start_of(args, terminal)
     plugin_root = tool_path.resolve().parent.parent
@@ -258,7 +262,7 @@ def _run(args: argparse.Namespace, tool_path: Path, tool: ToolInfo, terminal: Te
     world = _world_of(
         tool, plugin_root, contract, start, terminal, SidecarChoices.of(args), _prefix(args)
     )
-    return ONE_PROJECT_VERBS[args.verb](args, world)
+    return PROJECT_VERBS[args.verb](args, world)
 
 
 def _world_of(

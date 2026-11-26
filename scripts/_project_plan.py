@@ -96,6 +96,7 @@ PLUGIN_UPDATE = "claude plugin marketplace update && claude plugin update praxio
 class Command(enum.Enum):
     APPLY = "apply"
     UPGRADE = "upgrade"
+    REMOVE = "remove"
 
 
 class Stage(enum.Enum):
@@ -255,7 +256,7 @@ def build(
 ) -> Plan:
     """The plan for `command`. `first_onboarding` is recorded only when this run writes the
     project's first stamp; it is the one clock reading a plan holds, read by the caller."""
-    _refuse_ahead(command, snapshot.stamp, contract.version)
+    refuse_ahead(command, snapshot.stamp, contract.version)
     _refuse_not_set_up(command, snapshot, options)
     states = classify(snapshot, answers, contract, renders)
     rows = _acted_on(contract, states, options.local_only)
@@ -280,7 +281,7 @@ def build(
         else:
             actions.append(stamp_action)
     plan = Plan(tuple(actions), stamp, contract.version, contract.digest)
-    _refuse_dirty(command, plan, snapshot, options.allow_dirty)
+    refuse_dirty(command, plan, snapshot, options.allow_dirty)
     return plan
 
 
@@ -308,7 +309,7 @@ def status(
 # --- Refusals ------------------------------------------------------------------------------
 
 
-def _refuse_ahead(command: Command, stamp: StampReading | None, current: str) -> None:
+def refuse_ahead(command: Command, stamp: StampReading | None, current: str) -> None:
     if isinstance(stamp, Ahead):
         raise PlanRefused(
             "plugin-older",
@@ -330,7 +331,7 @@ def _refuse_not_set_up(command: Command, snapshot: ProjectSnapshot, options: Pla
         )
 
 
-def _refuse_dirty(
+def refuse_dirty(
     command: Command, plan: Plan, snapshot: ProjectSnapshot, allow_dirty: bool
 ) -> None:
     # A keep changes only the stamp, which is an action of its own. Local machinery is held to
@@ -339,12 +340,15 @@ def _refuse_dirty(
     dirty = tuple(sorted(changed & snapshot.dirty_tracked_paths))
     if dirty and not allow_dirty:
         verb = f"praxion-project {command.value}"
+        # A removal deletes, so it never offers to go on over the user's own edits.
+        fixes = [f"commit or stash them, then: {verb}"]
+        if command is not Command.REMOVE:
+            fixes.append(f"{verb} --allow-dirty")
         raise PlanRefused(
             "dirty-files",
             f"{len(dirty)} file(s) it would change have uncommitted changes.",
             "Praxion's changes would mix with yours in the same diff.",
-            f"commit or stash them, then: {verb}",
-            f"{verb} --allow-dirty",
+            *fixes,
             paths=dirty,
         )
 
@@ -395,7 +399,7 @@ def _intent(
     renders: Mapping[str, Expected],
     options: PlanOptions,
 ) -> _Intent | None:
-    live = _live_sha(spec, snapshot)
+    live = live_sha(spec, snapshot)
     if isinstance(state, Absent):
         return ActionVerb.ADD, None, _render_sha(spec, renders)
     if isinstance(state, Stale):
@@ -471,7 +475,7 @@ def _withdrawal(spec: SurfaceSpec, state: SurfaceState, snapshot: ProjectSnapsho
         surface_id=spec.id,
         verb=ActionVerb.REMOVE if removing else ActionVerb.KEEP,
         path=surface_path(spec, snapshot),
-        before_sha=_live_sha(spec, snapshot) if removing else _baseline(snapshot.stamp, spec.id),
+        before_sha=live_sha(spec, snapshot) if removing else _baseline(snapshot.stamp, spec.id),
         after_sha=None,
         scope=spec.scope,
     )
@@ -529,7 +533,7 @@ def _hooks_path(snapshot: ProjectSnapshot) -> str:
         return hooks.configured_path or hooks.directory.as_posix()
 
 
-def _live_sha(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> str | None:
+def live_sha(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> str | None:
     policy = spec.policy
     if isinstance(policy, HookSlot):
         return snapshot.hooks.slots[policy.name].digest

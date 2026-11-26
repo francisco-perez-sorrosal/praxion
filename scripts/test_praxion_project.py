@@ -367,11 +367,13 @@ def test_upgrade_refuses_an_answer_it_would_have_to_change_and_names_apply(repo)
     assert "Fix: praxion-project apply --without …" in err
 
 
-def test_a_verb_this_build_does_not_carry_out_says_so_instead_of_pretending(repo):
-    status, out, err = run(repo, "remove")
+def test_a_preview_this_build_does_not_carry_out_says_so_instead_of_pretending(repo):
+    status, out, err = run(repo, "init", str(repo / "new-app"), "--dry-run")
 
     assert (status, out) == (4, "")
-    assert "Cannot remove: praxion-project remove is not available in this build yet." in err
+    assert (
+        "Cannot init: --dry-run of praxion-project init is not available in this build yet." in err
+    )
 
 
 def test_version_and_help_exit_zero_wherever_they_appear(repo):

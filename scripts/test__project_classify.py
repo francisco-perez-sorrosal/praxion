@@ -168,6 +168,10 @@ def state_of(spec, *, reading=None, slot=None, stamp=None, render=None, answers=
     return state
 
 
+CACHE = "/home/me/.claude/plugins/cache/owner/praxion"
+SELF_HOSTED = "/home/me/dev/praxion/scripts/git-finalize-hook.sh"
+
+
 def hook(digest: str | None = None, **fields) -> HookSlotReading:
     return HookSlotReading(SlotKind.FILE, digest=digest or EDITED, **fields)
 
@@ -371,7 +375,15 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
         (HookSlotReading(SlotKind.OTHER), Foreign(UNUSABLE_SLOT)),
         (hook(CURRENT), Ok()),
         (hook(OLDER), Stale()),
-        (hook(symlink_target="/cache/praxion/0.68.0/scripts/git-finalize-hook.sh"), Stale()),
+        (hook(symlink_target=f"{CACHE}/0.68.0/scripts/git-finalize-hook.sh"), Stale()),
+        (hook(symlink_target=f"{CACHE}/0.70.0/scripts/git-finalize-hook.sh"), Stale()),
+        (hook(symlink_target=SELF_HOSTED), Stale()),
+        (
+            HookSlotReading(SlotKind.OTHER, symlink_target=f"{CACHE}/0.5.0/x/git-finalize-hook.sh"),
+            Stale(),
+        ),
+        (HookSlotReading(SlotKind.OTHER, symlink_target=SELF_HOSTED), Stale()),
+        (HookSlotReading(SlotKind.OTHER, symlink_target="/gone/lefthook"), Foreign(UNUSABLE_SLOT)),
         (hook(blocks=frozenset({"core"})), Stale()),
         (hook(symlink_target="/usr/local/bin/lefthook"), Foreign(FOREIGN_HOOK)),
         (hook(pre_praxion_sibling=True), Foreign(FOREIGN_HOOK)),
@@ -387,7 +399,12 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
         "unusable",
         "current",
         "an-earlier-release",
-        "the-pre-shim-dispatcher-link",
+        "a-live-link-into-an-older-cache-version",
+        "a-live-link-into-the-current-cache-version",
+        "a-live-link-to-a-self-hosted-checkout",
+        "a-dangling-cache-link",
+        "a-dangling-link-to-a-self-hosted-checkout",
+        "a-dangling-link-to-another-file",
         "a-composed-hook-with-other-blocks",
         "a-hook-manager-link",
         "a-users-hook",

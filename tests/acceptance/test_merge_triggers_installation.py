@@ -26,7 +26,6 @@ from tests.acceptance.drivers.hook_installation import (
     hooks_dir_in_use,
     hooks_reported_current,
     installed_hook_names,
-    link_target,
     managed_project,
     mirror_check,
     plain_repository,
@@ -286,14 +285,13 @@ def test_the_upgrade_check_mode_reports_a_missing_rewrite_slot_and_changes_nothi
     assert snapshot(repo) == before
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "the upgrade replaces a link to a self-hosted Praxion checkout with the run-time shim "
-        "hook instead of leaving it alone; whether the shim makes the link redundant is open"
-    ),
-)
-def test_the_upgrade_leaves_a_self_hosted_praxion_link_alone(tmp_path: Path) -> None:
+def test_the_upgrade_replaces_a_self_hosted_praxion_link_with_praxions_hook(
+    tmp_path: Path,
+) -> None:
+    # A link to a dispatcher outside the plugin cache was kept by the pins reconciler only
+    # because it re-pointed links into the cache. The hook Praxion writes now runs a Praxion
+    # checkout's own scripts, so such a link is an earlier form of Praxion's hook and an
+    # upgrade leaves what a fresh setup does.
     repo = managed_project(tmp_path)
     self_hosted = tmp_path / "dev" / "praxion" / "scripts" / "git-finalize-hook.sh"
     write_hook(self_hosted, "#!/usr/bin/env bash\n")
@@ -302,11 +300,13 @@ def test_the_upgrade_leaves_a_self_hosted_praxion_link_alone(tmp_path: Path) -> 
         slot.unlink(missing_ok=True)
         slot.symlink_to(self_hosted)
 
-    project_verb(repo, "upgrade")
+    upgraded = project_verb(repo, "upgrade")
 
-    assert {name: link_target(repo, name) for name in FINALIZE_HOOKS} == {
-        name: str(self_hosted) for name in FINALIZE_HOOKS
-    }
+    assert upgraded.exit_code == 0, str(upgraded)
+    assert {name: finalize_hook_form(repo, name) for name in FINALIZE_HOOKS} == (
+        PRAXION_FINALIZE_HOOKS
+    )
+    assert sorted(path.name for path in (repo / ".git" / "hooks").glob("*.pre-praxion")) == []
 
 
 def test_the_upgrade_records_the_rewrite_hook_among_the_installed_hooks(tmp_path: Path) -> None:

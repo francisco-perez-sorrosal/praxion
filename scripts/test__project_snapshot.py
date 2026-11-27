@@ -197,6 +197,32 @@ def test_only_a_file_can_be_a_wrapper():
         snapshot.HookSlotReading(snapshot.SlotKind.OTHER, wrapper=snapshot.WrapperChain.INTACT)
 
 
+def test_a_link_that_leads_nowhere_reads_as_an_unusable_slot_that_still_names_its_target(tmp_path):
+    (tmp_path / "post-merge").symlink_to(tmp_path / "gone" / "git-finalize-hook.sh")
+
+    reading = snapshot._read_hook_slot(tmp_path, "post-merge")
+
+    assert reading == snapshot.HookSlotReading(
+        snapshot.SlotKind.OTHER, symlink_target=str(tmp_path / "gone" / "git-finalize-hook.sh")
+    )
+
+
+def test_a_live_link_reads_as_a_file_that_names_its_target(tmp_path):
+    target = tmp_path / "git-finalize-hook.sh"
+    target.write_text("#!/bin/sh\n")
+    (tmp_path / "post-merge").symlink_to(target)
+
+    reading = snapshot._read_hook_slot(tmp_path, "post-merge")
+
+    assert (reading.kind, reading.symlink_target) == (snapshot.SlotKind.FILE, str(target))
+
+
+def test_a_directory_in_a_slot_names_no_target(tmp_path):
+    (tmp_path / "post-merge").mkdir()
+
+    assert snapshot._read_hook_slot(tmp_path, "post-merge").symlink_target is None
+
+
 def test_a_hook_slot_has_a_digest_exactly_when_it_holds_a_file():
     message = "^a hook slot has a digest exactly when it holds a file$"
     with pytest.raises(ValueError, match=message):

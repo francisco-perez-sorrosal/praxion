@@ -208,11 +208,6 @@ def finalize_hook_form(repo: Path, name: str) -> str:
     return "praxion" if hands_over and os.access(slot, os.X_OK) else "other"
 
 
-def link_target(repo: Path, name: str) -> str | None:
-    slot = repo / ".git" / "hooks" / name
-    return os.readlink(slot) if slot.is_symlink() else None
-
-
 def hooks_reported_current(repo: Path) -> set[str]:
     """The hook slots `praxion-project status` reports as current for this project."""
     surfaces = lifecycle.surface_states(project_verb(repo, "status", "--json").report)

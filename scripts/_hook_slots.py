@@ -6,6 +6,10 @@ that answer, so it lives here rather than in either of them.
 
     HookSlotState = Absent | PraxionSymlink | PraxionWrapperFile | ForeignOccupied
 
+A slot that is a link is judged by `judge_link`, and by nothing else: the upgrade plan
+(`_project_classify.py`) calls the same function on what the snapshot read, so the plan and the
+writer cannot disagree about a link.
+
 A slot holding, byte for byte, a hook an earlier release's onboarding wrote is Praxion's own:
 those hooks carried no header marker this module knows, so they are recognised by the digests the
 contract history records (`past_digests`). A past hook the team edited matches none of them and
@@ -16,6 +20,7 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 
 from __future__ import annotations
 
+import enum
 import hashlib
 import os
 from dataclasses import dataclass
@@ -53,6 +58,23 @@ class ForeignOccupied:
 HookSlotState = Union[Absent, PraxionSymlink, PraxionWrapperFile, ForeignOccupied]  # noqa: UP007
 
 
+class LinkVerdict(enum.Enum):
+    """What a finalize slot that is a link means. `REPAIR` is Praxion's own link, replaced in
+    place with no copy kept: the finalize hook is the shim's three lines, which run a Praxion
+    checkout's own scripts, so a link to the dispatcher is redundant wherever it points."""
+
+    FOREIGN = "foreign"
+    REPAIR = "repair"
+
+
+def judge_link(target: str) -> LinkVerdict:
+    """The one judgement of a slot that is a link to `target`, live or not. Pure: the plan and
+    the writer each read the target and ask it. A link is Praxion's only when its target is named
+    for the dispatcher, whatever directory it sits in (a self-hosted checkout is typically one
+    named `praxion`, so a directory name is never part of the test)."""
+    return LinkVerdict.REPAIR if Path(target).name == FINALIZE_DISPATCHER else LinkVerdict.FOREIGN
+
+
 def classify_hook_slot(
     hooks_dir: Path, name: str, past_digests: frozenset[str] = frozenset()
 ) -> HookSlotState:
@@ -60,11 +82,7 @@ def classify_hook_slot(
     sha256 of the hooks earlier releases wrote in this slot; an exact copy of one is Praxion's."""
     slot = hooks_dir / name
     if slot.is_symlink():
-        if not slot.exists():
-            # Dangling symlink: neither trusted as ours nor silently ignored.
-            return ForeignOccupied(path=slot)
-        target = Path(os.readlink(slot))
-        if target.name == FINALIZE_DISPATCHER:
+        if judge_link(os.readlink(slot)) is LinkVerdict.REPAIR:
             return PraxionSymlink()
         return ForeignOccupied(path=slot)
     if not slot.exists():

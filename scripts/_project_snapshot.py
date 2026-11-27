@@ -199,9 +199,11 @@ class WrapperChain(enum.Enum):
 
 @dataclass(frozen=True)
 class HookSlotReading:
-    """What one hook slot holds. `digest`, `blocks`, `base_digest`, `symlink_target` and
-    `wrapper` describe a file; a slot Praxion installed before the shim was a link to the finalize
-    dispatcher, and `wrapper` is set only for a file that carries the chaining wrapper's marker.
+    """What one hook slot holds. `digest`, `blocks`, `base_digest` and `wrapper` describe a file;
+    a slot Praxion installed before the shim was a link to the finalize dispatcher, and `wrapper`
+    is set only for a file that carries the chaining wrapper's marker. `symlink_target` is set for
+    a link whether or not it leads anywhere: a link that leads nowhere is `OTHER` and still names
+    where it was meant to go, which is what tells a Praxion link from somebody else's.
 
     `blocks` are the capability blocks the commit gate carries: marked in the slot's own file, or,
     behind a chaining wrapper, in the gate file beside it. `base_digest` is the digest of the
@@ -628,7 +630,9 @@ def _read_hook_slot(directory: Path, name: str) -> HookSlotReading:
     if isinstance(data, Missing):
         return HookSlotReading(SlotKind.ABSENT, pre_praxion_sibling=sibling)
     if not isinstance(data, bytes):
-        return HookSlotReading(SlotKind.OTHER, pre_praxion_sibling=sibling)
+        return HookSlotReading(
+            SlotKind.OTHER, symlink_target=_link_target(slot), pre_praxion_sibling=sibling
+        )
     text = data.decode("utf-8", errors="replace")
     gate_text = _read_gate_file(directory)
     wrapper = read_wrapper(text, name, gate_file_present=gate_text is not None)
@@ -638,11 +642,16 @@ def _read_hook_slot(directory: Path, name: str) -> HookSlotReading:
         SlotKind.FILE,
         digest=bytes_digest(data),
         blocks=marked_blocks(composed),
-        symlink_target=os.readlink(slot) if slot.is_symlink() else None,
+        symlink_target=_link_target(slot),
         pre_praxion_sibling=sibling,
         wrapper=wrapper,
         base_digest=_base_digest(text),
     )
+
+
+def _link_target(slot: Path) -> str | None:
+    """Where `slot` links to, as written, or `None` when it is not a link."""
+    return os.readlink(slot) if slot.is_symlink() else None
 
 
 def _read_gate_file(directory: Path) -> str | None:

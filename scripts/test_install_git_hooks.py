@@ -55,6 +55,32 @@ def _write_and_chmod(path: Path, content: str) -> None:
     path.chmod(0o755)
 
 
+def _cached_dispatcher(home: Path, version: str = "0.70.0") -> Path:
+    """The dispatcher as a plugin install lays it down, under `<home>/.claude/plugins/cache`."""
+    path = home / ".claude" / "plugins" / "cache" / "owner" / "praxion" / version / "scripts"
+    path.mkdir(parents=True, exist_ok=True)
+    _write_and_chmod(path / hooks.FINALIZE_DISPATCHER, "#!/bin/sh\n")
+    return path / hooks.FINALIZE_DISPATCHER
+
+
+def _dispatcher_link_target(tmp_path: Path, shape: str) -> Path:
+    """What a finalize slot's link points at, for each shape of dispatcher link."""
+    if shape == "live-cache":
+        return _cached_dispatcher(tmp_path / "home")
+    if shape == "older-cache":
+        return _cached_dispatcher(tmp_path / "home", "0.5.0")
+    if shape == "dangling-cache":
+        return (
+            tmp_path / "home" / ".claude" / "plugins" / "cache" / "gone" / hooks.FINALIZE_DISPATCHER
+        )
+    if shape == "live-self-hosted":
+        target = tmp_path / "dev" / "praxion" / "scripts" / hooks.FINALIZE_DISPATCHER
+        target.parent.mkdir(parents=True)
+        _write_and_chmod(target, "#!/bin/sh\n")
+        return target
+    return tmp_path / "dev" / "praxion" / "scripts" / hooks.FINALIZE_DISPATCHER  # dangling
+
+
 def _run_cli(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(_CLI), *args], capture_output=True, text=True)
 
@@ -618,6 +644,35 @@ class TestWriterFiles:
         assert not slot.is_symlink()
         assert slot.read_bytes() == _FINALIZE_TEMPLATE.read_bytes()
         assert dispatcher.read_bytes() == before
+
+    @pytest.mark.parametrize(
+        "shape",
+        ["live-cache", "older-cache", "dangling-cache", "live-self-hosted", "dangling-self-hosted"],
+    )
+    def test_a_link_to_the_dispatcher_is_replaced_in_place_with_no_backup_wherever_it_points(
+        self, repo, plugin_root, tmp_path, shape
+    ):
+        slot = repo / ".git" / "hooks" / "post-merge"
+        slot.symlink_to(_dispatcher_link_target(tmp_path, shape))
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        assert slot.read_bytes() == _FINALIZE_TEMPLATE.read_bytes()
+        assert not slot.is_symlink()
+        assert not os.path.lexists(repo / ".git" / "hooks" / "post-merge.pre-praxion")
+
+    def test_a_link_to_another_live_file_is_chained_and_kept_as_the_backup(
+        self, repo, plugin_root, tmp_path
+    ):
+        slot = repo / ".git" / "hooks" / "post-merge"
+        other = tmp_path / "lefthook"
+        _write_and_chmod(other, "#!/bin/sh\n")
+        slot.symlink_to(other)
+        hooks.install_or_heal(repo, "install", plugin_root, hooks.NO_CAPABILITY_BLOCKS)
+        backup = repo / ".git" / "hooks" / "post-merge.pre-praxion"
+        assert os.readlink(backup) == str(other)
+        assert isinstance(
+            hooks.classify_hook_slot(repo / ".git" / "hooks", "post-merge"),
+            hooks.PraxionWrapperFile,
+        )
 
     def test_a_finalize_hook_that_runs_through_the_shim_is_a_praxion_slot(self, repo):
         hooks_dir = repo / ".git" / "hooks"

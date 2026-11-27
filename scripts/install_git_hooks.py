@@ -33,6 +33,10 @@ not an occupant: those releases' hooks carried no header marker this script know
 recognised by the digests the contract history records (`_project_renders.read_past_digests`,
 the same digests the upgrade plan judges the slot by) and replaced in place. A past hook the
 team edited matches no digest and is chained like any other occupant.
+
+A slot that is a link is judged by `_hook_slots.judge_link`, the judgement the upgrade plan
+uses too: a link to the dispatcher, wherever it points and whether or not it leads anywhere, is
+replaced in place with no copy kept; a link to anything else is chained like any other occupant.
     Foreign(d)                -> wrapper directory in the git COMMON dir, delegate
                                  recorded, core.hooksPath re-pointed
     PraxionWrapper            -> refresh wrapper bodies only, no config write

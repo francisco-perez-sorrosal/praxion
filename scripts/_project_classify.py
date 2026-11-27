@@ -31,11 +31,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import NoReturn, Union
 
-from _hook_composition import FINALIZE_DISPATCHER
+from _hook_slots import LinkVerdict, judge_link
 from _project_answers import Answers
 from _project_contract import Contract
 from _project_snapshot import (
@@ -269,6 +268,10 @@ def _by_inclusion(
 def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
     if slot.kind is SlotKind.ABSENT:
         return Absent()
+    # A link is judged by the one judgement the writer applies to it, before anything else about
+    # the slot: where it leads, not what the file at its end holds, says whose it is.
+    if _link_verdict(slot) is LinkVerdict.REPAIR:
+        return Stale()
     if slot.kind is SlotKind.OTHER:
         return Foreign(UNUSABLE_SLOT)
     # A composed hook is Praxion's current text when its base is: each capability block is judged by
@@ -282,14 +285,17 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
     return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK)
 
 
+def _link_verdict(slot: HookSlotReading) -> LinkVerdict | None:
+    """The verdict on a slot that is a link, `None` for one that is not. A link that leads
+    nowhere reads as `OTHER` and still names its target."""
+    if slot.symlink_target is None:
+        return None
+    return judge_link(slot.symlink_target)
+
+
 def _is_praxions_hook(slot: HookSlotReading, expected: Render) -> bool:
-    """A hook an earlier release wrote: its exact bytes, a composed hook's marked blocks, or the
-    link to the finalize dispatcher every finalize hook was before the shim."""
-    is_dispatcher_link = (
-        slot.symlink_target is not None
-        and PurePosixPath(slot.symlink_target).name == FINALIZE_DISPATCHER
-    )
-    return slot.digest in expected.past or bool(slot.blocks) or is_dispatcher_link
+    """A hook an earlier release wrote: its exact bytes, or a composed hook's marked blocks."""
+    return slot.digest in expected.past or bool(slot.blocks)
 
 
 def _hook_block(slot: HookSlotReading, block: str) -> SurfaceState:

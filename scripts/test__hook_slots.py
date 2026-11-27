@@ -17,10 +17,12 @@ from _hook_slots import (  # noqa: E402
     PRECOMMIT_MARKER,
     Absent,
     ForeignOccupied,
+    LinkVerdict,
     PraxionSymlink,
     PraxionWrapperFile,
     classify_hook_slot,
     has_marker,
+    judge_link,
     runs_through_shim,
 )
 
@@ -75,16 +77,64 @@ def test_a_copy_of_a_hook_an_earlier_release_wrote_is_praxions_and_an_edited_one
     assert classify_hook_slot(hooks_dir, "pre-commit", past) == ForeignOccupied(slot)
 
 
-def test_a_link_to_the_finalize_dispatcher_is_praxions_and_any_other_link_is_not(hooks_dir):
-    dispatcher = hooks_dir.parent / FINALIZE_DISPATCHER
-    dispatcher.write_text("#!/bin/sh\n")
-    elsewhere = hooks_dir.parent / "elsewhere"
-    elsewhere.write_text(TEAMS_HOOK)
-    (hooks_dir / "post-merge").symlink_to(dispatcher)
-    (hooks_dir / "post-commit").symlink_to(elsewhere)
+@pytest.mark.parametrize(
+    ("target", "verdict"),
+    [
+        (
+            f"/home/me/.claude/plugins/cache/owner/praxion/0.70.0/scripts/{FINALIZE_DISPATCHER}",
+            "repair",
+        ),
+        (
+            f"/home/me/.claude/plugins/cache/owner/praxion/0.5.0/scripts/{FINALIZE_DISPATCHER}",
+            "repair",
+        ),
+        (f"/home/me/dev/praxion/scripts/{FINALIZE_DISPATCHER}", "repair"),
+        (f"../../scripts/{FINALIZE_DISPATCHER}", "repair"),
+        ("/usr/local/bin/lefthook", "foreign"),
+        ("/home/me/.claude/plugins/cache/o/praxion/0.1.0/scripts/other.sh", "foreign"),
+    ],
+    ids=[
+        "link-into-the-current-cache",
+        "link-into-an-older-cache",
+        "link-to-a-self-hosted-checkout",
+        "relative-link",
+        "link-to-another-file",
+        "cache-link-to-another-file",
+    ],
+)
+def test_a_link_is_praxions_to_repair_exactly_when_its_target_is_named_for_the_dispatcher(
+    target, verdict
+):
+    assert judge_link(target) == LinkVerdict(verdict)
+
+
+@pytest.mark.parametrize(
+    "relative_target",
+    [
+        f"plugins/cache/o/praxion/0.70.0/scripts/{FINALIZE_DISPATCHER}",
+        f"dev/praxion/scripts/{FINALIZE_DISPATCHER}",
+    ],
+    ids=["into-a-cache", "to-a-self-hosted-checkout"],
+)
+@pytest.mark.parametrize("exists", [True, False], ids=["live", "dangling"])
+def test_the_writers_reading_of_a_dispatcher_link_is_praxions_live_or_dangling(
+    hooks_dir, relative_target, exists
+):
+    target = hooks_dir.parent / "world" / relative_target
+    if exists:
+        target.parent.mkdir(parents=True)
+        target.write_text("#!/bin/sh\n")
+    (hooks_dir / "post-merge").symlink_to(target)
 
     assert classify_hook_slot(hooks_dir, "post-merge") == PraxionSymlink()
-    assert isinstance(classify_hook_slot(hooks_dir, "post-commit"), ForeignOccupied)
+
+
+def test_a_live_link_to_another_file_is_somebody_elses(hooks_dir):
+    elsewhere = hooks_dir.parent / "elsewhere"
+    elsewhere.write_text(TEAMS_HOOK)
+    (hooks_dir / "post-merge").symlink_to(elsewhere)
+
+    assert isinstance(classify_hook_slot(hooks_dir, "post-merge"), ForeignOccupied)
 
 
 def test_a_dangling_link_and_a_directory_are_somebody_elses(hooks_dir):

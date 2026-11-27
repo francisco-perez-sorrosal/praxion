@@ -13,10 +13,10 @@ A walkthrough of developing a small application using the Praxion agent pipeline
 2. Verify: `./install.sh --check`
 3. Start a Claude Code session in your project directory
 
-One skill, `onboard-project`, detects your starting point and resolves the right mode — see [Project Onboarding](onboarding.md) for the full contract:
+One skill, `/onboard-project`, detects your starting point and resolves the right mode — see [Project Onboarding](onboarding.md) for the full contract:
 
-- **Empty directory**: `onboard-project my-app` scaffolds a Claude-ready Python starter app, then applies the remaining surfaces.
-- **Existing project (has code already)**: `onboard-project` (no positional arg) applies Praxion's surfaces — `.gitignore` block, `.ai-state/` skeleton, `.gitattributes` + merge drivers, git hooks (pre-commit + post-merge), `.claude/settings.json` toggles, `CLAUDE.md` blocks.
+- **Empty directory**: `praxion-project init my-app` creates the project and sets Praxion up in it.
+- **Existing project (has code already)**: `praxion-project apply` applies Praxion's surfaces — `.gitignore` block, `.ai-state/` skeleton, `.gitattributes` + merge drivers, git hooks (pre-commit + post-merge), `.claude/settings.json` toggles, `CLAUDE.md` blocks.
 
 Both modes converge on the same end state — Praxion-ready repo with a self-contained `## Agent Pipeline` block in `CLAUDE.md`.
 

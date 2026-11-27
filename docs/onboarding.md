@@ -433,7 +433,7 @@ Praxion writes the git hooks through `praxion-project apply`, and `apply --local
 - **Exit codes.** A non-zero exit from a preserved `pre-commit` hook aborts the commit, and Praxion's gates do not run. The `post-*` hooks report a non-zero exit on stderr and continue, always exiting `0`: a hook cannot abort a git operation that has already completed.
 - **`core.hooksPath` set to a value that is not a directory.** Praxion refuses to install or heal, warns once with the observed value, and changes nothing.
 
-The finalize chain runs from `post-merge`, `post-commit`, `post-checkout` and `post-rewrite`. It promotes ADRs, dedupes tech debt, merges worktree logs in at merges, and covers merges finished by a commit or a rebase (`git pull --rebase` included). It warns on a squash merge; squash merges are left to `/merge-worktree`.
+The finalize chain runs from `post-merge`, `post-commit`, `post-checkout` and `post-rewrite`. It promotes ADRs, dedupes tech debt, merges each worktree's observation log in at a merge (the merge-in), and covers merges finished by a commit or a rebase (`git pull --rebase` included). It warns on a squash merge; squash merges are left to `/merge-worktree`.
 
 **Self-heal.** A package manager's `prepare` script (husky on `npm install`, lefthook on `install`) can re-point `core.hooksPath` away from the wrapper. The `SessionStart` hook `hooks/heal_hook_chain.py` restores the chain and prints one line when it does. Opt out with `PRAXION_DISABLE_HOOK_CHAIN_HEAL=1`.
 

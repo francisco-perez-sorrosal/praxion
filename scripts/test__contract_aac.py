@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -46,6 +47,12 @@ FITNESS_PATHS = {
 }
 GATE_ROW = "hook-pre-commit-aac"
 KIT_ROWS = {"aac-diagram-kit", "aac-architecture-workflow"}
+NAMESPACE_ROW = "aac-workflow-namespace"
+PLUGIN_NAMESPACE = "praxion"
+RETIRED_NAMESPACE = "i-am"
+BLOCK_D_FRAGMENT = "precommit-block-d.sh.frag"
+WORKFLOW_TEMPLATE = "architecture.yml.tmpl"
+WORKFLOW_PATH = ".github/workflows/architecture.yml"
 WITH_AAC = Answers(
     surface.Mode.FULL,
     surface.Placement.IN_REPO,
@@ -86,7 +93,7 @@ def test_the_contract_selects_the_rows_only_for_a_project_that_chose_the_capabil
     chosen = {spec.id for spec in contract.select(WITH_AAC, Profile.MANAGED)}
     unchosen = {spec.id for spec in contract.select(WITHOUT_AAC, Profile.MANAGED)}
 
-    assert chosen - unchosen == {*FITNESS_PATHS, GATE_ROW, *KIT_ROWS}
+    assert chosen - unchosen == {*FITNESS_PATHS, GATE_ROW, *KIT_ROWS, NAMESPACE_ROW}
 
 
 def test_the_diagram_kit_and_its_workflow_are_installed_and_checked_by_the_kit_installer():
@@ -102,6 +109,21 @@ def test_the_diagram_kit_and_its_workflow_are_installed_and_checked_by_the_kit_i
     }
     assert (PLUGIN_ROOT / "scripts/install_diagram_kit.py").is_file()
     assert KIT_ROWS & selected == {"aac-diagram-kit"}
+
+
+def test_the_workflow_namespace_is_repaired_by_the_reconciler_in_the_projects_repository_only():
+    (row,) = [spec for spec in aac.aac_surfaces() if spec.id == NAMESPACE_ROW]
+    sidecar = Answers(surface.Mode.FULL, surface.Placement.SIDECAR, WITH_AAC.capabilities)
+    selected = {spec.id for spec in load_contract(PLUGIN_ROOT).select(sidecar, Profile.MANAGED)}
+
+    command = "python3 scripts/reconcile_aac_surfaces.py --plugin-root . --repo-root {project}"
+    assert row.policy == surface.External(
+        installer=f"{command} --surface workflow --no-stage --mode apply",
+        check=f"{command} --surface workflow --no-stage --mode check",
+    )
+    assert (PLUGIN_ROOT / "scripts/reconcile_aac_surfaces.py").is_file()
+    assert (row.scope, row.klass) == (surface.Scope.COMMITTED, surface.Klass.MACHINERY)
+    assert NAMESPACE_ROW not in selected
 
 
 def test_no_row_names_a_release_the_contract_has_not_reached():
@@ -319,6 +341,82 @@ def test_applying_again_leaves_the_gate_and_the_scaffold_as_they_were(project):
 
     assert hook.read_bytes() == gate_before
     assert {path: (project / path).read_bytes() for path in FITNESS_PATHS.values()} == before
+
+
+# --- a project that holds a namespace the plugin has retired ---------------------------------
+
+
+def _retired(text: str) -> str:
+    current = f"{PLUGIN_NAMESPACE}:"
+    assert current in text, "the shipped text no longer names the plugin namespace"
+    return text.replace(current, f"{RETIRED_NAMESPACE}:")
+
+
+def run_command(project: Path, command: str) -> subprocess.CompletedProcess[str]:
+    """A row's command as the upgrade report prints it, run from the plugin root in a sandbox."""
+    sandbox = project.parent / "sandbox"
+    sandbox.mkdir(exist_ok=True)
+    environ = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(sandbox),
+        "XDG_CONFIG_HOME": str(sandbox),
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
+    return subprocess.run(
+        shlex.split(command.replace(surface.PROJECT, str(project))),
+        cwd=PLUGIN_ROOT,
+        env=environ,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_repair_command_of_the_row_re_points_a_workflow_that_names_a_retired_namespace(
+    project,
+):
+    template = (PLUGIN_ROOT / aac.AAC_TEMPLATES / WORKFLOW_TEMPLATE).read_text(encoding="utf-8")
+    workflow = project / WORKFLOW_PATH
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(_retired(template), encoding="utf-8")
+    row = next(spec for spec in aac.aac_surfaces() if spec.id == NAMESPACE_ROW)
+
+    drift = run_command(project, row.policy.check)
+    repaired = run_command(project, row.policy.installer)
+    after = run_command(project, row.policy.check)
+
+    assert (drift.returncode, repaired.returncode, after.returncode) == (1, 0, 0), (
+        drift.stdout + repaired.stdout + after.stdout
+    )
+    assert f"names '{RETIRED_NAMESPACE}'" in drift.stdout
+    assert workflow.read_text(encoding="utf-8") == template
+    staged = subprocess.run(
+        ["git", "-C", str(project), "diff", "--cached", "--name-only"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert staged.stdout == "", "the repair staged a file the project's own commit should carry"
+
+
+def test_an_upgrade_replaces_the_pre_commit_block_d_of_an_earlier_onboarding_whole(project):
+    run(project, "apply", "--with", "aac")
+    hook = project / ".git" / "hooks" / "pre-commit"
+    composed = hook.read_bytes()
+    fragment = (PLUGIN_ROOT / aac.AAC_TEMPLATES / BLOCK_D_FRAGMENT).read_text(encoding="utf-8")
+    notice = "info: {} plugin not found"
+    assert notice.format(PLUGIN_NAMESPACE) in fragment
+    old = fragment.replace(notice.format(PLUGIN_NAMESPACE), notice.format(RETIRED_NAMESPACE))
+    hook.write_text(
+        f"#!/bin/sh\n# Praxion commit gate (installed by /onboard-project)\n{old}", encoding="utf-8"
+    )
+
+    status_code, out = run(project, "upgrade")
+
+    assert status_code == 0, out
+    assert hook.read_bytes() == composed
+    assert notice.format(RETIRED_NAMESPACE) not in hook.read_text(encoding="utf-8")
 
 
 # --- helpers -------------------------------------------------------------------------------

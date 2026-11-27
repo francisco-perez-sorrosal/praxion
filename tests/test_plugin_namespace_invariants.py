@@ -90,6 +90,10 @@ MIGRATION_REFERENCES: dict[str, str] = {
         "fixture input for the stamp reader: a stamp naming the pre-rename "
         "plugin id is a case the reader must classify, not a reference to it"
     ),
+    "scripts/test__contract_aac.py": (
+        "fixture input proving the contract's namespace-repair row re-points an installed "
+        "workflow, and that an upgrade replaces an old Block D, which name the pre-rename token"
+    ),
     "scripts/test_reconcile_aac_surfaces.py": (
         "fixture input for the installed-workflow namespace-drift detection "
         "the reconciler must repair"

@@ -26,6 +26,12 @@ Other surfaces of the capability:
   set, and the workflow takes the project's diagrams directory and Python lower bound, so no
   fixed-path row can say what the installer judges. Its dry run is the check, and it has no
   uninstall. The workflow lives in the project's own CI, so it is in-repo only.
+- The plugin namespace in the workflow's agent-load prompt is `reconcile_aac_surfaces.py`'s to
+  repair, also an `External` row: the kit installer leaves an existing workflow as it is, so a
+  workflow written under a namespace the plugin has since retired would keep naming it. The
+  repair patches that one line and nothing else. The pre-commit fragment that carried the same
+  token needs no row: the composed gate replaces it whole, as it does every hook this capability
+  wrote.
 - The empty `fitness/tests/__init__.py` has no template to copy, and the suite collects without it.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
@@ -54,6 +60,13 @@ AAC_TEMPLATES = "claude/aac-templates"
 RELEASE = "0.70.0"
 DIAGRAM_KIT_INSTALL = f"python3 scripts/install_diagram_kit.py --project-root {PROJECT}"
 DIAGRAM_KIT = External(installer=DIAGRAM_KIT_INSTALL, check=f"{DIAGRAM_KIT_INSTALL} --dry-run")
+_NAMESPACE_REPAIR = (
+    f"python3 scripts/reconcile_aac_surfaces.py --plugin-root . --repo-root {PROJECT}"
+    " --surface workflow --no-stage"
+)
+WORKFLOW_NAMESPACE = External(
+    installer=f"{_NAMESPACE_REPAIR} --mode apply", check=f"{_NAMESPACE_REPAIR} --mode check"
+)
 
 # (id, path in the project, template under `AAC_TEMPLATES`)
 FITNESS_FILES = (
@@ -108,7 +121,14 @@ def aac_surfaces() -> tuple[SurfaceSpec, ...]:
         Klass.MACHINERY,
         placements=frozenset({Placement.IN_REPO}),
     )
-    return (*files, gate, kit, workflow)
+    namespace = _row(
+        "aac-workflow-namespace",
+        WORKFLOW_NAMESPACE,
+        Scope.COMMITTED,
+        Klass.MACHINERY,
+        placements=frozenset({Placement.IN_REPO}),
+    )
+    return (*files, gate, kit, workflow, namespace)
 
 
 def commit_gate_blocks() -> Mapping[str, str]:

@@ -25,17 +25,26 @@ LIFECYCLE_SKILLS = (
 )
 
 
-def _outside_the_lifecycle(digests: dict) -> dict:
+# No shipped file may name the retired onboarding command, and the plugin-install rule's
+# `paths:` does, so that rule and its manifest entry are edited and these, its only exports, move.
+PLUGIN_INSTALL_RULE_EXPORTS = (
+    "cursor/swe/plugin-install-conventions.md",
+    "codex-bridge/praxion/rules_manifest.json",
+)
+
+
+def _pinned(digests: dict) -> dict:
     return {
         k: v
         for k, v in digests.items()
-        if not any(f"/{skill}/" in f"/{k}" for skill in LIFECYCLE_SKILLS)
+        if k not in PLUGIN_INSTALL_RULE_EXPORTS
+        and not any(f"/{skill}/" in f"/{k}" for skill in LIFECYCLE_SKILLS)
     }
 
 
 def test_every_codex_and_cursor_export_file_is_byte_identical_to_todays(tmp_path):
-    exported = _outside_the_lifecycle(readings.export_digests(tmp_path))
-    today = _outside_the_lifecycle(oracles.fixture_json("base_exports.json"))
+    exported = _pinned(readings.export_digests(tmp_path))
+    today = _pinned(oracles.fixture_json("base_exports.json"))
     missing = [k for k in REGENERATED if k not in exported]
     assert missing == [], f"the exporters no longer write {missing}"
     today.update({k: exported[k] for k in REGENERATED})

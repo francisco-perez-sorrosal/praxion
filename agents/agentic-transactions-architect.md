@@ -141,7 +141,7 @@ Implicitly, via shared documents: `RESEARCH_FINDINGS*.md` and `SYSTEMS_PLAN.md` 
 
 ### Onboarding-Mode Compatibility
 
-`systems-architect` runs in *baseline-audit mode* for onboarding Phase 8 and in *greenfield mode* for the `new`-mode seed pipeline (`skills/onboard-project`). Neither mode invokes `agentic-transactions-architect` — baseline-audit describes what *is* (no design decisions); greenfield's seed pipeline makes transaction decisions via the architect with the `agentic-transactions` skill available rather than a separate agent. The systems-architect collaboration bullet is therefore **additive only** — no change to either onboarding mode.
+`systems-architect` runs in *baseline-audit mode* for the `arch` capability and in *greenfield mode* for the seed pipeline `/onboard-project` runs in `new` mode (`skills/onboard-project`). Neither mode invokes `agentic-transactions-architect` — baseline-audit describes what *is* (no design decisions); greenfield's seed pipeline makes transaction decisions via the architect with the `agentic-transactions` skill available rather than a separate agent. The systems-architect collaboration bullet is therefore **additive only** — no change to either onboarding mode.
 
 ## Consumers / Handoff
 

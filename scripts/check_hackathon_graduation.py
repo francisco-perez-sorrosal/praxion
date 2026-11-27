@@ -8,8 +8,9 @@ advises.
 
 Conditional (env-gated, not filesystem-substrate-gated): this check runs only when
 `PRAXION_HACKATHON_MODE` is `"1"` in the project's `.claude/settings.json` `env`
-block -- the same detection Claude Code itself uses to activate hackathon-mode
-sessions (`skills/onboard-project/references/detection.md`). Every non-hackathon
+block -- the same setting Claude Code itself reads to activate hackathon-mode
+sessions (the `hackathon-mode-switch` row of the project contract,
+`scripts/_contract_hackathon.py`). Every non-hackathon
 project (including Praxion's own checkout, which carries no such entry) skips with
 `skipped.HK01 = {"reason": "hackathon-mode-off"}` and never counts anything.
 
@@ -65,10 +66,9 @@ logger = logging.getLogger(SCRIPT_NAME)
 def _hackathon_mode_enabled(repo_root: Path) -> bool:
     """`.claude/settings.json`'s `env.PRAXION_HACKATHON_MODE == "1"` -- the row's own gate.
 
-    Mirrors the fallback branch of `skills/onboard-project/references/detection.md`'s
-    row 2 rather than reading `os.environ`: the settings file is the durable record of
-    whether a project *is* a hackathon-mode project, independent of whatever
-    environment the check happens to run under.
+    Reads the setting the contract's `hackathon-mode-switch` row writes rather than
+    `os.environ`: the settings file is the durable record of whether a project *is* a
+    hackathon-mode project, independent of whatever environment the check happens to run under.
     """
     settings_path = repo_root / _SETTINGS_REL
     if not settings_path.is_file():

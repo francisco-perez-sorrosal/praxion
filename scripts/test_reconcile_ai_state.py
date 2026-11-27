@@ -877,10 +877,10 @@ def _tm_init_sidecar(sidecar_root: Path) -> None:
     `praxion-sidecar init`'s own sequence, `ARCH_WT_RULING.md` § 5).
 
     The driver is registered against THIS worktree's real
-    `merge_driver_observations.py`, at the exact invocation string
-    `skills/onboard-project/references/phases-core.md` § Phase 3 documents
-    for onboarding: `python3 <path>/scripts/merge_driver_observations.py
-    %O %A %B`. Registration happens once, in the sidecar's own git config,
+    `merge_driver_observations.py`, with the same arguments the project
+    contract's `merge-driver` row writes (`merge_driver_observations.py %O %A
+    %B`), run by `python3` on the script's path instead of through the
+    project's `praxion-run` shim. Registration happens once, in the sidecar's own git config,
     which every worktree of that sidecar shares -- exactly the load-bearing
     property `ARCH_WT_RULING.md` § 8 names.
     """

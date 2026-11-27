@@ -1,13 +1,14 @@
 """The finalize hook names agree across every surface that installs or records them.
 
-`install_git_hooks.FINALIZE_HOOK_NAMES` is the one declaration. Four surfaces
-repeat the names as text, because a shell script or a Markdown example cannot
-import a Python tuple: the dispatcher's case arms, the pin upgrade's
-`FINALIZE_HOOKS` array and manifest `hooks` list, and the onboarding manifest
-example. Praxion's own installer names none: it sets its checkout up through the
-contract, whose hook writer reads the declaration itself. Each mirror is parsed with an anchored
-pattern, and a mirror whose structure the pattern cannot find fails here,
-never passes: a reformatted mirror costs a pattern edit, not a silent gap.
+`install_git_hooks.FINALIZE_HOOK_NAMES` is the one declaration. Three surfaces
+repeat the names as text, because a shell script cannot import a Python tuple:
+the dispatcher's case arms and the pin upgrade's `FINALIZE_HOOKS` array and
+manifest `hooks` list. Each is parsed with an anchored pattern, and a mirror
+whose structure the pattern cannot find fails here, never passes: a reformatted
+mirror costs a pattern edit, not a silent gap. The project contract's hook rows
+repeat the names as data, and are compared with the declaration directly.
+Praxion's own installer names none: it sets its checkout up through the
+contract, whose hook writer reads the declaration itself.
 
 The dispatcher also learns which hook it is two ways, its invocation name (a symlink named for
 the hook) or `PRAXION_HOOK_NAME` (the shim's finalize hook); both are run for real below.
@@ -26,6 +27,9 @@ from typing import NamedTuple
 
 import install_git_hooks
 import pytest
+from _contract_machinery import SHIM_NAME
+from _project_contract import load_contract
+from _project_surface import HookSlot
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FINALIZE = install_git_hooks.FINALIZE_HOOK_NAMES
@@ -56,7 +60,6 @@ DISPATCH_CASE = re.compile(r'^case "\$HOOK_NAME" in$(.*?)^esac$', re.MULTILINE |
 DISPATCH_ARM = re.compile(r'^\s*(post-[a-z]+)\)\s+(finalize_chain_[a-z_]+) "\$@" ;;$', re.MULTILINE)
 SHELL_ARRAY = re.compile(r"^FINALIZE_HOOKS=\(([^)\n]*)\)$", re.MULTILINE)
 EXPECTED_ARTIFACTS = re.compile(r"^\s+expected_artifacts='(\{.*\})'$", re.MULTILINE)
-MANIFEST_EXAMPLE_HOOKS = re.compile(r'^\s*"hooks": (\[[^\]\n]*\]),$', re.MULTILINE)
 
 
 def dispatcher_arms(text: str) -> tuple[tuple[str, str], ...]:
@@ -89,11 +92,6 @@ def upgrade_manifest_hooks(text: str) -> tuple[str, ...]:
     return _hooks_list(document, "expected_artifacts")
 
 
-def manifest_example_hooks(text: str) -> tuple[str, ...]:
-    document = _only_match(MANIFEST_EXAMPLE_HOOKS, text, "manifest example").group(1)
-    return _hooks_list(document, "manifest example")
-
-
 # -- The mirrors, and the parity each must keep ----------------------------------------------
 
 
@@ -116,9 +114,6 @@ MIRRORS = {
     "pin upgrade manifest hooks": Mirror(
         "scripts/upgrade_project_pins.sh", upgrade_manifest_hooks, ALL, True
     ),
-    "onboarding manifest example": Mirror(
-        "skills/onboard-project/references/phases-core.md", manifest_example_hooks, ALL, True
-    ),
 }
 
 
@@ -135,6 +130,16 @@ def test_each_mirror_lists_exactly_the_declared_hook_names(mirror: str) -> None:
     assert _comparable(listed, ordered) == _comparable(declared, ordered), (
         f"{mirror} in {path} is stale: lists {listed}, declared {declared}"
     )
+
+
+def test_the_contract_holds_a_hook_row_for_each_declared_hook_and_for_the_shim() -> None:
+    slots = [
+        spec.policy.name
+        for spec in load_contract(REPO_ROOT).surfaces
+        if isinstance(spec.policy, HookSlot)
+    ]
+
+    assert sorted(slots) == sorted((*ALL, SHIM_NAME))
 
 
 def test_each_dispatcher_arm_calls_the_entry_point_its_hook_names() -> None:
@@ -179,11 +184,6 @@ PARSER_CASES = {
         '    expected_artifacts=\'{"hooks":["pre-commit","post-merge","post-commit",'
         '"post-checkout"],"merge_drivers":["observations-jsonl"]}\'\n',
         '    expected_artifacts="$(jq -nc --argjson h "$hooks" \'{hooks: $h}\')"\n',
-    ),
-    "onboarding manifest example": (
-        manifest_example_hooks,
-        '       "hooks": ["pre-commit", "post-merge", "post-commit", "post-checkout"],\n',
-        '       "hooks": [\n         "pre-commit",\n         "post-rewrite"\n       ],\n',
     ),
 }
 

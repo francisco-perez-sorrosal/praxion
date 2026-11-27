@@ -126,7 +126,6 @@ tests = [
   "tests/test_issue_intake_assessment_invariants.py",
   "tests/test_labels_manifest.py",
   "tests/test_labels_reconcile_workflow.py",
-  "tests/test_onboard_project_detection.py",
   "tests/test_retired_onboarding_surfaces.py",
   "tests/test_sentinel_workflow_invariants.py",
   "tests/test_sentinel_workflow_publication_invariants.py",
@@ -195,7 +194,6 @@ tests = [
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
   "tests/consumer_layout/**",
-  "tests/test_onboard_project_detection.py",
   "tests/test_retired_onboarding_surfaces.py",
 ]
 why = "the onboarding installer's script, templates, and the command/skill docs `/onboard-project` and `/new-project` execute or reference; the onboarding placement and capability-install tests run the installer against scratch repos and assert the files it reads and places match these sources"
@@ -793,7 +791,6 @@ tests = [
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
   "tests/consumer_layout/**",
-  "tests/test_onboard_project_detection.py",
   "tests/test_retired_onboarding_surfaces.py",
 ]
 why = "the sidecar CLI managing a project's `.ai-state` mirror repo; the sidecar and onboarding tests drive it as a subprocess against scratch repos to check its commands' behavior"

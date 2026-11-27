@@ -285,7 +285,7 @@ def test_each_migration_reference_is_still_earning_its_exemption(path, reason):
     )
 
 
-def test_upgrade_project_reconciles_the_instantiated_aac_templates():
+def test_the_aac_reconciler_holds_the_anchors_that_detect_namespace_drift():
     """td-145: a rename moves the *shipped* templates, but two of their
     renders are already instantiated into a managed project's own tree --
     `.github/workflows/architecture.yml` and the installed Block D
@@ -294,18 +294,12 @@ def test_upgrade_project_reconciles_the_instantiated_aac_templates():
     architecture sweep never running, and the golden-rule gate's skip notice
     misnames the plugin.
 
-    `skills/upgrade-project/SKILL.md` is a thin wrapper (as of the refactor that
-    followed td-145's original fix) that delegates all reconciliation to
-    `scripts/reconcile_aac_surfaces.py`; the drift-detection anchors --
-    the two target paths and the two namespace-token regexes -- live in that
-    script now, not in the skill doc. This canary pins the delegation
-    itself plus those anchors: if a future edit drops the delegation or
-    either anchor, `/upgrade-project` silently stops detecting the drift and
-    td-145 reopens with no test failing to say so.
+    `scripts/reconcile_aac_surfaces.py` holds the drift-detection anchors --
+    the two target paths and the two namespace-token regexes. This canary
+    pins them: if a future edit drops either anchor, the reconciler silently
+    stops detecting the drift and td-145 reopens with no test failing to say
+    so.
     """
-    wrapper = (REPO_ROOT / "skills" / "upgrade-project" / "SKILL.md").read_text(encoding="utf-8")
-    assert "scripts/reconcile_aac_surfaces.py" in wrapper
-
     reconciler = (REPO_ROOT / "scripts" / "reconcile_aac_surfaces.py").read_text(encoding="utf-8")
     assert ".github/workflows/architecture.yml" in reconciler
     assert ".git/hooks/pre-commit" in reconciler

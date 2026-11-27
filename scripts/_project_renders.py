@@ -35,11 +35,13 @@ from _project_snapshot import (
     block_digest,
     bytes_digest,
     declared_region,
+    fenced_digest,
     setting_digest,
     text_digest,
 )
 from _project_surface import (
     CreateIfAbsent,
+    Fence,
     GitConfig,
     HookSlot,
     JsonSetting,
@@ -117,9 +119,13 @@ def _render_of(
     policy = spec.policy
     if isinstance(policy, CreateIfAbsent):
         return Render(bytes_digest(_template(plugin_root, policy.template)))
+    if isinstance(policy, Seed) and policy.pin is not None:
+        return Render(text_digest(policy.pin.commit))
     if isinstance(policy, Seed):
         seeded = bytes_digest(_template(plugin_root, policy.template))
         return Render(seeded, past.templates.get(spec.id, frozenset()))
+    if isinstance(policy, ManagedBlock) and policy.fence is Fence.TOP_LEVEL_KEY:
+        return _key_block_render(policy, plugin_root)
     if isinstance(policy, ManagedBlock):
         if spec.id in PRESENCE_ONLY_ROWS:
             return PresenceOnly()
@@ -143,6 +149,14 @@ def _render_of(
     if isinstance(policy, JsonSetting):
         return Render(setting_digest(policy.value))
     return None
+
+
+def _key_block_render(policy: ManagedBlock, plugin_root: Path) -> Render:
+    template = _template(plugin_root, policy.template).decode("utf-8")
+    digest = fenced_digest(template, policy.fence_id, policy.fence)
+    if digest is None:
+        raise ValueError(f"template {policy.template} lacks its key {policy.fence_id!r}")
+    return Render(digest)
 
 
 def _template(plugin_root: Path, relative: str) -> bytes:

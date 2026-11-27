@@ -12,6 +12,11 @@ each one by its policy, from nothing but its arguments:
   render is stale. Any other text is the user's, modified and pending, when a legacy or newer
   stamp says Praxion set the project up without recording baselines; it is foreign under a
   current stamp, which records a baseline for everything Praxion writes, and under no stamp;
+- a seeded workflow that runs a reusable workflow of the Praxion hub is judged by the commit its
+  one `uses:` line pins: behind the contract's, it is stale; a file whose line is not one Praxion
+  can move (a foreign hub, a branch or tag, a path in the repository, several pinned lines) is
+  foreign, reported and never written. A seed the project's own policy declines, while it is
+  missing, gets no state;
 - a seeded record file is judged by its presence: once it exists it is the project's, unless it
   is byte for byte a template an earlier release seeded, which nobody has written in since and
   which reads as stale. A ledger read by its declared region reads stale the same way while it
@@ -40,6 +45,7 @@ from _project_contract import Contract
 from _project_snapshot import (
     ConfigValue,
     Content,
+    Declined,
     Elements,
     HookSlotReading,
     LinkTarget,
@@ -152,7 +158,7 @@ def _classify_row(
 ) -> SurfaceState | None:
     policy = spec.policy
     if isinstance(policy, Seed):
-        return _seeded(snapshot.surfaces[spec.id], renders.get(spec.id))
+        return _seed(policy, snapshot.surfaces[spec.id], renders.get(spec.id))
     if isinstance(policy, EnsureLines):
         return _by_inclusion(snapshot.surfaces[spec.id], policy.lines, policy.retired)
     if isinstance(policy, JsonEntries):
@@ -234,6 +240,23 @@ def _is_past_template(reading: Reading, expected: Expected) -> bool:
         and isinstance(expected, Render)
         and reading.file_digest in expected.past
     )
+
+
+def _seed(policy: Seed, reading: Reading, expected: Expected | None) -> SurfaceState | None:
+    if isinstance(reading, Declined):
+        return None  # the project's own policy declines the file, so there is nothing to judge
+    if policy.pin is not None:
+        return _pinned(reading, expected)
+    return _seeded(reading, expected)
+
+
+def _pinned(reading: Reading, expected: Expected | None) -> SurfaceState:
+    """A seeded workflow is Praxion's to move only at the hub commit its one `uses:` line pins:
+    behind the contract's commit it is stale; any other file is reported as it is."""
+    if not isinstance(reading, Content):
+        return _without_content(reading)
+    current = isinstance(expected, Render) and reading.digest == expected.current
+    return Ok() if current else Stale()
 
 
 def _seeded(reading: Reading, expected: Expected | None) -> SurfaceState:

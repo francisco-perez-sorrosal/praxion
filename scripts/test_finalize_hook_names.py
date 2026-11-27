@@ -1,9 +1,8 @@
 """The finalize hook names agree across every surface that installs or records them.
 
-`install_git_hooks.FINALIZE_HOOK_NAMES` is the one declaration. Three surfaces
-repeat the names as text, because a shell script cannot import a Python tuple:
-the dispatcher's case arms and the pin upgrade's `FINALIZE_HOOKS` array and
-manifest `hooks` list. Each is parsed with an anchored pattern, and a mirror
+`install_git_hooks.FINALIZE_HOOK_NAMES` is the one declaration. One surface
+repeats the names as text, because a shell script cannot import a Python tuple:
+the dispatcher's case arms. It is parsed with an anchored pattern, and a mirror
 whose structure the pattern cannot find fails here, never passes: a reformatted
 mirror costs a pattern edit, not a silent gap. The project contract's hook rows
 repeat the names as data, and are compared with the declaration directly.
@@ -58,8 +57,6 @@ def _all_matches(pattern: re.Pattern[str], text: str, mirror: str) -> list[re.Ma
 
 DISPATCH_CASE = re.compile(r'^case "\$HOOK_NAME" in$(.*?)^esac$', re.MULTILINE | re.DOTALL)
 DISPATCH_ARM = re.compile(r'^\s*(post-[a-z]+)\)\s+(finalize_chain_[a-z_]+) "\$@" ;;$', re.MULTILINE)
-SHELL_ARRAY = re.compile(r"^FINALIZE_HOOKS=\(([^)\n]*)\)$", re.MULTILINE)
-EXPECTED_ARTIFACTS = re.compile(r"^\s+expected_artifacts='(\{.*\})'$", re.MULTILINE)
 
 
 def dispatcher_arms(text: str) -> tuple[tuple[str, str], ...]:
@@ -73,25 +70,6 @@ def dispatcher_hooks(text: str) -> tuple[str, ...]:
     return tuple(hook for hook, _ in dispatcher_arms(text))
 
 
-def upgrade_finalize_array(text: str) -> tuple[str, ...]:
-    body = _only_match(SHELL_ARRAY, text, "FINALIZE_HOOKS array").group(1)
-    return tuple(re.findall(r'"([^"]+)"', body))
-
-
-def _hooks_list(document: str, mirror: str) -> tuple[str, ...]:
-    hooks = json.loads(document)
-    if isinstance(hooks, dict):
-        hooks = hooks.get("hooks")
-    if not isinstance(hooks, list):
-        raise MirrorNotFoundError(f"{mirror}: no hooks list in {document!r}")
-    return tuple(hooks)
-
-
-def upgrade_manifest_hooks(text: str) -> tuple[str, ...]:
-    document = _only_match(EXPECTED_ARTIFACTS, text, "expected_artifacts").group(1)
-    return _hooks_list(document, "expected_artifacts")
-
-
 # -- The mirrors, and the parity each must keep ----------------------------------------------
 
 
@@ -99,35 +77,20 @@ class Mirror(NamedTuple):
     path: str
     parse: Callable[[str], tuple[str, ...]]
     declared: tuple[str, ...]
-    # Only the manifest lists are order-exact: the pin upgrade compares JSON
-    # arrays as written. The other mirrors are sets spelled in some order.
-    ordered: bool
 
 
 MIRRORS = {
-    "dispatcher case arms": Mirror(
-        "scripts/git-finalize-hook.sh", dispatcher_hooks, FINALIZE, False
-    ),
-    "pin upgrade FINALIZE_HOOKS": Mirror(
-        "scripts/upgrade_project_pins.sh", upgrade_finalize_array, FINALIZE, False
-    ),
-    "pin upgrade manifest hooks": Mirror(
-        "scripts/upgrade_project_pins.sh", upgrade_manifest_hooks, ALL, True
-    ),
+    "dispatcher case arms": Mirror("scripts/git-finalize-hook.sh", dispatcher_hooks, FINALIZE),
 }
-
-
-def _comparable(names: tuple[str, ...], ordered: bool) -> tuple[str, ...]:
-    return names if ordered else tuple(sorted(names))
 
 
 @pytest.mark.parametrize("mirror", list(MIRRORS))
 def test_each_mirror_lists_exactly_the_declared_hook_names(mirror: str) -> None:
-    path, parse, declared, ordered = MIRRORS[mirror]
+    path, parse, declared = MIRRORS[mirror]
 
     listed = parse((REPO_ROOT / path).read_text())
 
-    assert _comparable(listed, ordered) == _comparable(declared, ordered), (
+    assert sorted(listed) == sorted(declared), (
         f"{mirror} in {path} is stale: lists {listed}, declared {declared}"
     )
 
@@ -173,17 +136,6 @@ PARSER_CASES = {
         dispatcher_hooks,
         THREE_ARMS,
         ARMS_AS_IF_CHAIN,
-    ),
-    "pin upgrade FINALIZE_HOOKS": (
-        upgrade_finalize_array,
-        'FINALIZE_HOOKS=("post-merge" "post-commit" "post-checkout")\n',
-        'FINALIZE_HOOKS=(\n    "post-merge"\n    "post-commit"\n    "post-checkout"\n    "post-rewrite"\n)\n',
-    ),
-    "pin upgrade manifest hooks": (
-        upgrade_manifest_hooks,
-        '    expected_artifacts=\'{"hooks":["pre-commit","post-merge","post-commit",'
-        '"post-checkout"],"merge_drivers":["observations-jsonl"]}\'\n',
-        '    expected_artifacts="$(jq -nc --argjson h "$hooks" \'{hooks: $h}\')"\n',
     ),
 }
 

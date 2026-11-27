@@ -312,7 +312,7 @@ def test_hooks_path_stale_slot_is_warn(hooks_repo: Path, hooks_plugin_root: Path
     row = _result(_sidecar_checks.evaluate_checks(inputs), "hooks-path")
 
     assert row.verdict == _sidecar_checks.Verdict.WARN
-    assert row.fix == "scripts/upgrade_project_pins.sh"
+    assert row.fix == "praxion-project upgrade"
 
 
 def test_hooks_path_unresolvable_hookspath_is_fail(hooks_repo: Path) -> None:
@@ -322,7 +322,7 @@ def test_hooks_path_unresolvable_hookspath_is_fail(hooks_repo: Path) -> None:
     row = _result(_sidecar_checks.evaluate_checks(inputs), "hooks-path")
 
     assert row.verdict == _sidecar_checks.Verdict.FAIL
-    assert row.fix == "scripts/upgrade_project_pins.sh"
+    assert row.fix == "praxion-project upgrade"
 
 
 def test_hooks_chained_absent_when_no_wrapper_installed(healthy_inputs) -> None:

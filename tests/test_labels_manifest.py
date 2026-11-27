@@ -20,21 +20,10 @@ structural concerns live in the sibling `test_labels_reconcile_workflow.py`):
    continue to tolerate a project's own `additional:` growth on managed
    projects (this test only ever runs against Praxion's own manifest, but
    the assertion shape is the same one the drift gate must use everywhere).
-3. **`scripts/refresh_labels_baseline.py`** (does not exist yet) as a pure
-   function: given a shipped baseline template's text and a project
-   manifest's text, the rewritten manifest's `baseline:` must match the
-   shipped template's `baseline:` exactly (structural equality) and the
-   project's `additional:` block — including its own comments — must be
-   preserved byte-for-byte. A thin `main(argv)` CLI wrapper reads two file
-   paths and writes the result back to the project-manifest path in place.
-
-These interfaces (`refresh_baseline_block`, `main`) are not yet implemented;
-importing `scripts.refresh_labels_baseline` is deferred into each test body
-(not done at module import time) so that collection of this file succeeds
-before that module exists — only the tests that exercise it fail, with a
-clean `ModuleNotFoundError`, not a whole-file collection error. `.github/
-labels.yml` is a data file (not a Python import), so its absence surfaces as
-a `FileNotFoundError` raised from inside each test's own helper call.
+3. **`scripts/_yaml_key_block.py`** as a pure function: given a shipped baseline template's
+   text and a project manifest's text, the rewritten manifest's `baseline:` must match the
+   shipped template's `baseline:` exactly (structural equality) and the project's `additional:`
+   block, including its own comments, must be preserved byte-for-byte.
 """
 
 from __future__ import annotations
@@ -185,7 +174,7 @@ def test_every_reviewer_family_value_has_a_corresponding_baseline_label() -> Non
 
 
 # ---------------------------------------------------------------------------
-# scripts/refresh_labels_baseline.py: pure-function fixtures
+# scripts/_yaml_key_block.py: pure-function fixtures
 # ---------------------------------------------------------------------------
 
 _SHIPPED_TEMPLATE_TEXT = (
@@ -218,14 +207,18 @@ _PROJECT_ADDITIONAL_BLOCK_TEXT = (
 
 
 def _refresh_baseline_block():
-    """Import lazily so collection succeeds before the module exists."""
-    from scripts.refresh_labels_baseline import refresh_baseline_block  # noqa: PLC0415
+    """The refresh the contract applies: the project's `baseline:` key block replaced by the
+    shipped template's."""
+    from scripts._yaml_key_block import replace_key_block  # noqa: PLC0415
+
+    def refresh_baseline_block(shipped_text: str, project_text: str) -> str:
+        return replace_key_block(project_text, "baseline", shipped_text)
 
     return refresh_baseline_block
 
 
 # ---------------------------------------------------------------------------
-# scripts/refresh_labels_baseline.py: refresh_baseline_block (pure function)
+# scripts/_yaml_key_block.py: replace_key_block over the `baseline:` key (pure function)
 # ---------------------------------------------------------------------------
 
 
@@ -277,34 +270,4 @@ def test_refresh_baseline_block_never_touches_the_additional_header_comment() ->
     assert result_text.count("# additional: project-owned. Never touched by Praxion.") == 1, (
         "the additional: header comment must appear exactly once, untouched, "
         "in the refreshed manifest. Got:\n" + result_text
-    )
-
-
-# ---------------------------------------------------------------------------
-# scripts/refresh_labels_baseline.py: main() CLI wrapper
-# ---------------------------------------------------------------------------
-
-
-def test_main_writes_the_refreshed_manifest_back_to_the_project_manifest_path(
-    tmp_path: Path,
-) -> None:
-    from scripts.refresh_labels_baseline import main  # noqa: PLC0415
-
-    shipped_path = tmp_path / "labels.yml.tmpl"
-    shipped_path.write_text(_SHIPPED_TEMPLATE_TEXT, encoding="utf-8")
-    project_path = tmp_path / "labels.yml"
-    project_path.write_text(_STALE_PROJECT_MANIFEST_TEXT, encoding="utf-8")
-
-    exit_code = main([str(shipped_path), str(project_path)])
-
-    after = project_path.read_text(encoding="utf-8")
-    after_parsed = yaml.safe_load(after)
-    shipped = yaml.safe_load(_SHIPPED_TEMPLATE_TEXT)
-    assert exit_code == 0, "main() must exit 0 on a successful refresh"
-    assert after_parsed["baseline"] == shipped["baseline"], (
-        "main() must write the refreshed baseline: back to the project manifest path in place"
-    )
-    assert _PROJECT_ADDITIONAL_BLOCK_TEXT in after, (
-        "main() must preserve the project's additional: block byte-for-byte "
-        "when writing the refreshed manifest back to disk"
     )

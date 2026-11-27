@@ -57,11 +57,14 @@ from _project_stamp import (
 )
 from _project_surface import (
     CreateIfAbsent,
+    Declination,
     EnsureLines,
     External,
+    Fence,
     GitConfig,
     HookBlock,
     HookSlot,
+    HubPin,
     JsonEntries,
     JsonSetting,
     Link,
@@ -75,6 +78,7 @@ from _project_surface import (
 )
 from _state_repo import Placement as StatePlacement
 from _state_repo import resolve_placement
+from _yaml_key_block import key_block
 from canonical_block_identity import extract_live_body, hash_block_body
 
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
@@ -140,6 +144,11 @@ class Content:
 
 
 @dataclass(frozen=True)
+class Declined:
+    """The file is not there, and the project's own policy says it is not wanted."""
+
+
+@dataclass(frozen=True)
 class Elements:
     """Which of the row's own elements (required and retired) are present; elements Praxion
     never shipped are not read."""
@@ -176,7 +185,15 @@ class ConfigValue:
 
 
 Reading = Union[  # noqa: UP007 -- runtime value, 3.9 floor
-    Missing, RegionAbsent, Content, Elements, Occupied, Unreadable, LinkTarget, ConfigValue
+    Missing,
+    Declined,
+    RegionAbsent,
+    Content,
+    Elements,
+    Occupied,
+    Unreadable,
+    LinkTarget,
+    ConfigValue,
 ]
 
 
@@ -389,12 +406,16 @@ def _read_surfaces(root: Path, rows: Iterable[SurfaceSpec]) -> dict[str, Reading
 
 
 def _read_surface(root: Path, policy: Policy) -> Reading | None:
-    if isinstance(policy, (CreateIfAbsent, Seed)):
+    if isinstance(policy, CreateIfAbsent):
         return _from_bytes(root / policy.path, lambda data: Content(bytes_digest(data)))
+    if isinstance(policy, Seed):
+        return _seed_reading(root, policy)
     if isinstance(policy, ManagedBlock):
         return _from_bytes(
             root / policy.path,
-            lambda data: _region(block_digest(data.decode("utf-8"), policy.fence_id)),
+            lambda data: _region(
+                fenced_digest(data.decode("utf-8"), policy.fence_id, policy.fence)
+            ),
         )
     if isinstance(policy, ManagedHeader):
         return _from_bytes(root / policy.path, lambda data: _header_reading(data, policy.region))
@@ -414,6 +435,42 @@ def _read_surface(root: Path, policy: Policy) -> Reading | None:
     if isinstance(policy, (HookSlot, HookBlock, External, Remote)):
         return None
     _unreachable(policy)
+
+
+def _seed_reading(root: Path, policy: Seed) -> Reading:
+    reading = _from_bytes(root / policy.path, lambda data: _seed_content(data, policy))
+    if isinstance(reading, Missing) and _declines(root, policy.declined_by):
+        return Declined()
+    return reading
+
+
+def _seed_content(data: bytes, policy: Seed) -> Reading:
+    if policy.pin is None:
+        return Content(bytes_digest(data))
+    return _pin_reading(data.decode("utf-8"), policy.pin)
+
+
+def _pin_reading(text: str, pin: HubPin) -> Reading:
+    """The commit a pinned workflow runs at, as the region the row watches: present when exactly
+    one `uses:` line runs the hub's workflow at a 40-hex commit. Any other file is not one whose
+    pin Praxion can move: a foreign hub, a branch or tag, a path inside the repository, a renamed
+    workflow or several pinned lines."""
+    commits = pinned_commits(text, pin.workflow)
+    if len(commits) == 1:
+        return Content(text_digest(commits[0]))
+    workflow = pin.workflow.rsplit("/", 1)[-1]
+    return Occupied(f"{len(commits)} lines run the hub's {workflow} at a pinned commit")
+
+
+def _declines(root: Path, declination: Declination | None) -> bool:
+    if declination is None:
+        return False
+    data = _read_bytes(root / declination.path)
+    if not isinstance(data, bytes):
+        return False
+    return declared_value(data.decode("utf-8", errors="replace"), declination.key) == (
+        declination.value
+    )
 
 
 def _from_bytes(path: Path, read: Callable[[bytes], Reading]) -> Reading:
@@ -500,6 +557,32 @@ def block_digest(text: str, heading: str) -> str | None:
     heading, whitespace-normalized), `None` when the heading is not in `text`."""
     body = extract_live_body(text, heading)
     return None if body is None else hash_block_body(body)
+
+
+def fenced_digest(text: str, fence_id: str, fence: Fence) -> str | None:
+    """The identity hash of the block `fence_id` names in `text`, by the way `fence` bounds it;
+    `None` when the block is not there."""
+    if fence is Fence.HEADING:
+        return block_digest(text, fence_id)
+    region = key_block(text, fence_id)
+    return None if region is None else text_digest(region)
+
+
+def pinned_commits(text: str, workflow: str) -> list[str]:
+    """The 40-hex commits `uses:` lines of `text` run the hub's `workflow` at, in order."""
+    return [match.group(1) for match in hub_pin_pattern(workflow).finditer(text)]
+
+
+def hub_pin_pattern(workflow: str) -> re.Pattern[str]:
+    """A `uses:` line running `workflow` at a 40-hex commit: group 1 is the commit."""
+    return re.compile(rf"uses:[ \t]*{re.escape(workflow)}@([0-9a-f]{{40}})(?![0-9A-Za-z])")
+
+
+def declared_value(text: str, key: str) -> str | None:
+    """The first value `key` is given in a YAML `text`, its trailing comment dropped; `None`
+    when no line gives one. Read by line, since a policy file is the project's to lay out."""
+    found = re.search(rf"^[ \t]*{re.escape(key)}:[ \t]*([^\s#]*)", text, re.MULTILINE)
+    return found.group(1) if found else None
 
 
 def declared_region(text: str, region: str) -> str | None:

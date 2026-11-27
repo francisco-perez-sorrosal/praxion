@@ -108,9 +108,8 @@ from _repo_root import resolve_repo_root  # noqa: E402
 WRAPPER_DIRNAME = "praxion-hooks"
 DELEGATE_RECORD_FILENAME = ".praxion-delegate"
 # The finalize hook names, declared once. The dispatcher's case arms
-# (git-finalize-hook.sh), upgrade_project_pins.sh (FINALIZE_HOOKS and the
-# manifest hooks list), install_claude.sh and the onboarding manifest example
-# mirror this tuple; scripts/test_finalize_hook_names.py keeps them equal.
+# (git-finalize-hook.sh), install_claude.sh and the contract's hook rows
+# mirror this tuple; scripts/test_finalize_hook_names.py keeps the dispatcher equal.
 FINALIZE_HOOK_NAMES = ("post-merge", "post-commit", "post-checkout", "post-rewrite")
 ALL_HOOK_NAMES = ("pre-commit", *FINALIZE_HOOK_NAMES)
 # No capability contributes a block to the commit gate yet. Checklist: the `--install`/`--heal`
@@ -163,7 +162,7 @@ class Unresolvable:
 
 # `Union`, not `X | Y`: a runtime alias in that form needs Python 3.10, and this
 # script is invoked with the ambient `python3` by the SessionStart heal hook
-# and by `upgrade_project_pins.sh` in consumer projects whose interpreter
+# and by `praxion-project` in consumer projects whose interpreter
 # Praxion does not choose (`scripts/**` targets 3.9+ -- `pyproject.toml`).
 HooksPathState = Union[Unset, PraxionWrapper, Foreign, Unresolvable]  # noqa: UP007
 

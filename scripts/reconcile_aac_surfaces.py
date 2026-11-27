@@ -31,7 +31,7 @@ A Block D that differs from the template without the broken marker and with a
 current namespace (a hand edit, or a future template this reconciler predates)
 is reported and left untouched.
 
-Invoked by ``scripts/upgrade_project_pins.sh`` (the ``[aac]`` section) and
+Invoked by the finalize-chain backstop (``--surface block-d``, `finalize_chain.sh`) and
 runnable standalone. Stdlib-only; the only subprocess is ``git add``.
 
 Usage:

@@ -1,4 +1,6 @@
-"""The unified onboarding skill replaced the two commands, the root script, and its test.
+"""The unified onboarding skill replaced the two commands, the root script, and its test; the
+project lifecycle tool then replaced the terminal onboarding command, its placement helper, the
+pins reconciler and the block-refresh script.
 
 The cut must be atomic: shipping the skill and a same-named command together would
 register duplicate `/praxion:onboard-project` surfaces, and a surviving root script
@@ -12,12 +14,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 RETIRED = (
     "new_project.sh",
     "tests/new_project_test.sh",
+    "scripts/onboard-project",
+    "scripts/onboard_placement.sh",
+    "scripts/upgrade_project_pins.sh",
+    "scripts/refresh_claude_blocks.py",
+    "tests/onboard_project_test.sh",
 )
 
 REPLACEMENTS = (
     "skills/onboard-project/SKILL.md",
-    "scripts/onboard-project",
-    "tests/onboard_project_test.sh",
+    "scripts/praxion-project",
 )
 
 

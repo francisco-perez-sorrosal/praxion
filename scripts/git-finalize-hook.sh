@@ -37,7 +37,7 @@
 # finalize_chain.sh.
 #
 # Installed by install_claude.sh (Praxion self-install), install_git_hooks.py
-# (/onboard-project Phase 4) and upgrade_project_pins.sh (/upgrade-project).
+# (the contract's hook rows, applied by `praxion-project`).
 # The names are declared once in install_git_hooks.py FINALIZE_HOOK_NAMES; the
 # case arms below mirror them (scripts/test_finalize_hook_names.py).
 

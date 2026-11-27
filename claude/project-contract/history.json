@@ -1036,41 +1036,6 @@
         "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
       }
     },
-    "ci-labels-manifest": {
-      "0.60.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.61.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.62.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.63.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.64.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.65.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.65.1": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.66.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.67.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.68.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      },
-      "0.69.0": {
-        "sha256": "3ad968be7942d4036e3f347567a6aa357a9fc217f08b73f9607ada324a4e1cd7"
-      }
-    },
     "ci-labels-reconcile-caller": {
       "0.60.0": {
         "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"

@@ -7,6 +7,8 @@ Praxion ships. The end-to-end test runs `praxion-project apply` on a scratch rep
 from __future__ import annotations
 
 import io
+import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -46,7 +48,11 @@ def with_ci(placement: surface.Placement = surface.Placement.IN_REPO) -> Answers
 
 
 def rendered(surface_id: str, hub_sha: str = ci_rows.HUB_SHA) -> str:
-    template = {row[0]: row[2] for row in ci_rows.SEEDED_FILES}[surface_id]
+    template = {
+        spec.id: spec.policy.template
+        for spec in ci_rows.ci_surfaces()
+        if hasattr(spec.policy, "template")
+    }[surface_id]
     text = installed_text((PLUGIN_ROOT / template).read_text(encoding="utf-8"))
     return ci_rows.ci_template_fills(hub_sha)[surface_id](text)
 
@@ -88,9 +94,11 @@ def test_every_workflow_a_caller_names_is_a_pinned_hub_workflow():
 # --- the rows ------------------------------------------------------------------------------
 
 
-def test_every_file_the_capability_writes_is_an_in_repo_seed():
+def test_every_file_the_capability_writes_is_an_in_repo_row():
     files = {
-        spec.id: spec for spec in ci_rows.ci_surfaces() if isinstance(spec.policy, surface.Seed)
+        spec.id: spec
+        for spec in ci_rows.ci_surfaces()
+        if isinstance(spec.policy, (surface.Seed, surface.ManagedBlock))
     }
 
     assert {surface_id: spec.policy.path for surface_id, spec in files.items()} == EVERY_FILE
@@ -178,3 +186,182 @@ def test_apply_with_ci_writes_every_caller_pinned_to_the_contracts_sha(project):
         EVERY_FILE.values()
     )
     assert f"@{ci_rows.HUB_SHA}" in (project / EVERY_FILE["ci-autofix-caller"]).read_text()
+
+
+# --- the duties a seeded file keeps ----------------------------------------------------------
+
+PINNED = ("ci-autofix-caller", "ci-labels-reconcile-caller")
+POLICY = ".github/autofix-policy.yml"
+CROSS_MODEL = "ci-cross-model-review-caller"
+HUB_AUTOFIX = f"{ci_rows.PRAXION_HUB}/.github/workflows/reusable-ci-autofix.yml"
+THE_TEAMS_NOTE = "# the team's own note\n"
+GATE_OFF = "review:\n  cross_model_gate: off  # all-prs | agent-prs | off\n"
+
+
+@pytest.fixture(autouse=True)
+def isolated_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No home directory or git configuration of the machine is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+def run(project: Path, *argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    status = main(
+        argv,
+        tool_path=PLUGIN_ROOT / "scripts" / "praxion-project",
+        cwd=project,
+        environ={"HOME": os.environ["HOME"]},
+        stdout=out,
+        stderr=io.StringIO(),
+    )
+    return status, out.getvalue()
+
+
+def planned(project: Path) -> dict[str, str]:
+    """The verb the upgrade plan gives each surface it acts on or reports."""
+    _, out = run(project, "upgrade", "--dry-run", "--json")
+    return {action["surface"]: action["action"] for action in json.loads(out)["actions"]}
+
+
+@pytest.fixture
+def ci_project(project: Path) -> Path:
+    run(project, "apply", "--with", "ci")
+    return project
+
+
+def test_the_pinned_callers_are_the_autofix_and_labels_reconcile_ones():
+    pinned = {
+        spec.id
+        for spec in ci_rows.ci_surfaces()
+        if isinstance(spec.policy, surface.Seed) and spec.policy.pin is not None
+    }
+
+    assert pinned == set(PINNED)
+
+
+def test_each_pin_names_the_workflow_its_caller_runs_at_the_contracts_commit():
+    pins = {
+        spec.id: spec.policy.pin
+        for spec in ci_rows.ci_surfaces()
+        if isinstance(spec.policy, surface.Seed) and spec.policy.pin is not None
+    }
+
+    assert {pin.workflow for pin in pins.values()} == {
+        f"{ci_rows.PRAXION_HUB}/.github/workflows/{CALLERS[surface_id]}" for surface_id in PINNED
+    }
+    assert {pin.commit for pin in pins.values()} == {ci_rows.HUB_SHA}
+
+
+def test_the_label_manifest_is_a_block_fenced_by_its_baseline_key():
+    manifest = next(spec for spec in ci_rows.ci_surfaces() if spec.id == "ci-labels-manifest")
+
+    assert isinstance(manifest.policy, surface.ManagedBlock)
+    assert (manifest.policy.fence, manifest.policy.fence_id) == (
+        surface.Fence.TOP_LEVEL_KEY,
+        "baseline",
+    )
+
+
+@pytest.mark.parametrize("surface_id", PINNED)
+def test_an_upgrade_moves_a_behind_callers_commit_and_no_other_byte(ci_project, surface_id):
+    caller = ci_project / EVERY_FILE[surface_id]
+    behind = caller.read_text(encoding="utf-8").replace(ci_rows.HUB_SHA, OTHER_SHA) + THE_TEAMS_NOTE
+    caller.write_text(behind, encoding="utf-8")
+
+    status, _ = run(ci_project, "upgrade")
+
+    assert status == 0
+    assert caller.read_text(encoding="utf-8") == behind.replace(OTHER_SHA, ci_rows.HUB_SHA)
+
+
+def test_an_upgrade_names_the_behind_caller_in_its_plan_and_writes_nothing(ci_project):
+    caller = ci_project / EVERY_FILE["ci-autofix-caller"]
+    behind = caller.read_text(encoding="utf-8").replace(ci_rows.HUB_SHA, OTHER_SHA)
+    caller.write_text(behind, encoding="utf-8")
+
+    assert planned(ci_project)["ci-autofix-caller"] == "update"
+    assert caller.read_text(encoding="utf-8") == behind
+
+
+def test_a_caller_already_at_the_contracts_commit_is_not_in_the_plan(ci_project):
+    assert planned(ci_project) == {}
+
+
+def _foreign_hub(text: str) -> str:
+    return text.replace(
+        HUB_AUTOFIX, "someone-else/praxion/.github/workflows/reusable-ci-autofix.yml"
+    )
+
+
+def _mutable_ref(text: str) -> str:
+    return text.replace(f"{HUB_AUTOFIX}@{ci_rows.HUB_SHA}", f"{HUB_AUTOFIX}@main")
+
+
+def _self_host(text: str) -> str:
+    return text.replace(
+        f"{HUB_AUTOFIX}@{ci_rows.HUB_SHA}", "./.github/workflows/reusable-ci-autofix.yml"
+    )
+
+
+def _two_pinned_lines(text: str) -> str:
+    uses = f"uses: {HUB_AUTOFIX}@{OTHER_SHA}"
+    return text.replace(f"uses: {HUB_AUTOFIX}@{ci_rows.HUB_SHA}", uses) + f"  canary:\n    {uses}\n"
+
+
+@pytest.mark.parametrize(
+    "shape", [_foreign_hub, _mutable_ref, _self_host, _two_pinned_lines], ids=lambda f: f.__name__
+)
+def test_an_upgrade_leaves_a_caller_it_cannot_re_pin_as_it_is_and_reports_it(ci_project, shape):
+    caller = ci_project / EVERY_FILE["ci-autofix-caller"]
+    caller.write_text(shape(caller.read_text(encoding="utf-8")), encoding="utf-8")
+    before = caller.read_bytes()
+
+    status, _ = run(ci_project, "upgrade")
+
+    assert status == 0
+    assert caller.read_bytes() == before
+    assert planned(ci_project)["ci-autofix-caller"] == "untouched"
+
+
+def test_a_project_whose_gate_is_off_is_not_given_the_cross_model_caller(project):
+    (project / ".github").mkdir()
+    (project / POLICY).write_text(GATE_OFF, encoding="utf-8")
+
+    run(project, "apply", "--with", "ci")
+
+    assert not (project / EVERY_FILE[CROSS_MODEL]).exists()
+    assert (project / EVERY_FILE["ci-autofix-caller"]).is_file()
+
+
+def test_an_upgrade_does_not_add_the_cross_model_caller_once_the_gate_is_off(ci_project):
+    (ci_project / EVERY_FILE[CROSS_MODEL]).unlink()
+    (ci_project / POLICY).write_text(GATE_OFF, encoding="utf-8")
+
+    run(ci_project, "upgrade")
+
+    assert CROSS_MODEL not in planned(ci_project)
+    assert not (ci_project / EVERY_FILE[CROSS_MODEL]).exists()
+
+
+def test_a_missing_cross_model_caller_is_added_while_the_gate_is_on(ci_project):
+    (ci_project / EVERY_FILE[CROSS_MODEL]).unlink()
+
+    run(ci_project, "upgrade")
+
+    assert (ci_project / EVERY_FILE[CROSS_MODEL]).is_file()
+
+
+def test_a_cross_model_caller_the_project_holds_stays_while_its_gate_is_off(ci_project):
+    caller = ci_project / EVERY_FILE[CROSS_MODEL]
+    before = caller.read_bytes()
+    (ci_project / POLICY).write_text(GATE_OFF, encoding="utf-8")
+
+    run(ci_project, "upgrade")
+
+    assert caller.read_bytes() == before

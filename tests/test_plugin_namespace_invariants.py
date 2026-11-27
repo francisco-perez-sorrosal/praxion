@@ -90,11 +90,6 @@ MIGRATION_REFERENCES: dict[str, str] = {
         "fixture input for the stamp reader: a stamp naming the pre-rename "
         "plugin id is a case the reader must classify, not a reference to it"
     ),
-    "scripts/test_upgrade_project_pins.py": (
-        "fixture input driving the two reconciliation behaviors above: a "
-        "workflow file still naming the retired agent prefix, and a merge "
-        "driver still pointing at the retired plugin-cache path"
-    ),
     "scripts/test_reconcile_aac_surfaces.py": (
         "fixture input for the installed-workflow namespace-drift detection "
         "the reconciler must repair"

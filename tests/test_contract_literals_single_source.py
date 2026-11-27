@@ -65,15 +65,9 @@ HOME_PREFIXES = (
 
 # The writers being replaced by the contract engine, each still carrying its own copy. Every
 # deletion removes its entries; the table is empty once the last of them is gone.
-_TERMINAL_COMMAND = "the terminal onboarding command"
-_PINS_RECONCILER = "the pins reconciler"
 _PHASE_PROSE = "phase prose whose content moved into the contract"
 _JUDGMENT_LAYER = "a skill thinned to the judgment layer, with no literal of its own"
 RETIRING: Mapping[str, str] = {
-    "scripts/onboard-project": _TERMINAL_COMMAND,
-    "tests/onboard_project_test.sh": _TERMINAL_COMMAND,
-    "scripts/upgrade_project_pins.sh": _PINS_RECONCILER,
-    "scripts/test_upgrade_project_pins.py": _PINS_RECONCILER,
     "skills/onboard-project/references/phases-core.md": _PHASE_PROSE,
     "skills/onboard-project/references/phases-optional.md": _PHASE_PROSE,
     "skills/onboard-project/SKILL.md": _JUDGMENT_LAYER,

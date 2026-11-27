@@ -5,7 +5,9 @@ action of a committed surface calls for, and the stamp last. The edit of every s
 pure function of its current text, so what Praxion adds is the whole difference:
 
 - a block under a heading is replaced in place, or appended when its heading is not there; the
-  user's sections, and the blank lines around the block, stay as they were;
+  user's sections, and the blank lines around the block, stay as they were; a block fenced by a
+  top-level YAML key is replaced the same way, every other key staying byte for byte;
+- the hub commit of a seeded workflow is moved by its one pinned `uses:` line alone;
 - lines are added at the end of Praxion's own comment block (or in a new one at the end of the
   file) and retired lines are dropped; every other line stays, in order;
 - JSON entries are added to the array at the pointer, retired ones dropped, and every entry Praxion
@@ -57,11 +59,13 @@ from _git_runner import GitUnavailableError, run_git
 from _project_contract import Contract
 from _project_plan import STAMP_SURFACE_ID, Action, ActionVerb, Plan, PlanRefused
 from _project_render import RecordInfo, RecordState
-from _project_snapshot import STATE_DIRECTORY, declared_region
+from _project_snapshot import STATE_DIRECTORY, declared_region, hub_pin_pattern
 from _project_stamp import render_stamp
 from _project_surface import (
     CreateIfAbsent,
     EnsureLines,
+    Fence,
+    HubPin,
     JsonEntries,
     JsonSetting,
     ManagedBlock,
@@ -72,6 +76,7 @@ from _project_surface import (
     SurfaceSpec,
 )
 from _template_doc import installed_text
+from _yaml_key_block import replace_key_block, without_key_block
 from canonical_block_identity import find_heading_span
 
 DIGEST_PREFIX = "sha256:"
@@ -204,8 +209,12 @@ def _edited(
 ) -> bytes:
     policy: Policy = spec.policy
     before = None if current is None else current.decode("utf-8")
+    if isinstance(policy, Seed) and policy.pin is not None and before is not None:
+        return _repinned(before, policy.pin).encode("utf-8")
     if isinstance(policy, (CreateIfAbsent, Seed)):
         return template_text(spec).encode("utf-8")
+    if isinstance(policy, ManagedBlock) and policy.fence is Fence.TOP_LEVEL_KEY:
+        return _managed_key_block(before, template_text(spec), policy.fence_id).encode("utf-8")
     if isinstance(policy, ManagedBlock):
         return _managed_block(before, template_text(spec), policy.fence_id).encode("utf-8")
     if isinstance(policy, ManagedHeader) and _is_past_template(current, past_templates):
@@ -235,6 +244,8 @@ def _without(spec: SurfaceSpec, current: bytes | None, *, is_link: bool) -> byte
 def _part_taken_out(spec: SurfaceSpec, current: bytes) -> bytes:
     policy: Policy = spec.policy
     before = current.decode("utf-8")
+    if isinstance(policy, ManagedBlock) and policy.fence is Fence.TOP_LEVEL_KEY:
+        return without_key_block(before, policy.fence_id).encode("utf-8")
     if isinstance(policy, ManagedBlock):
         return _without_block(before, policy.fence_id).encode("utf-8")
     if isinstance(policy, EnsureLines):
@@ -293,6 +304,19 @@ def restore_record(root: Path, commit: str) -> None:
 
 
 # --- Edits: each a pure function of the file's current text ----------------------------------
+
+
+def _managed_key_block(current: str | None, template: str, key: str) -> str:
+    return template if current is None else replace_key_block(current, key, template)
+
+
+def _repinned(current: str, pin: HubPin) -> str:
+    """`current` with the commit of its one pinned `uses:` line moved to the pin's; every other
+    byte of the file stays."""
+    pattern = hub_pin_pattern(pin.workflow)
+    if len(pattern.findall(current)) != 1:
+        raise ValueError(f"the file does not pin {pin.workflow} at one commit")
+    return pattern.sub(lambda found: found.group(0).replace(found.group(1), pin.commit), current)
 
 
 def _managed_block(current: str | None, template: str, heading: str) -> str:

@@ -114,6 +114,46 @@ class SurfaceSpec:
 # --- Policies: how Praxion owns a surface --------------------------------------------------
 
 
+class Fence(str, enum.Enum):  # noqa: UP042 -- StrEnum is 3.11+, the floor is 3.9
+    """What bounds a managed block inside its shared file: a markdown heading, up to the next
+    heading of its level, or a top-level YAML key, from the key line through the line before the
+    next top-level key. The text is a string so the contract digest can describe it."""
+
+    HEADING = "heading"
+    TOP_LEVEL_KEY = "top-level-key"
+
+
+@dataclass(frozen=True)
+class HubPin:
+    """The commit of the Praxion hub that a seeded workflow runs `workflow` (`owner/repo/path`) at.
+    A seed carrying one is still the project's file, but the `@<commit>` token of its one
+    `uses:` line moves with the contract, and nothing else in the file does."""
+
+    workflow: str
+    commit: str
+
+    def __post_init__(self) -> None:
+        _require_text("workflow", self.workflow)
+        if not _COMMIT.fullmatch(self.commit):
+            raise ValueError(f"a hub pin names a 40-hex commit, got {self.commit!r}")
+
+
+@dataclass(frozen=True)
+class Declination:
+    """A project's own way to decline a seeded file: its policy file `path` holds `key` set to
+    `value`. While it does, a missing file is not Praxion's to add; one the project has is
+    judged like any seed."""
+
+    path: str
+    key: str
+    value: str
+
+    def __post_init__(self) -> None:
+        _require_repository_path(self.path)
+        _require_text("key", self.key)
+        _require_text("value", self.value)
+
+
 @dataclass(frozen=True)
 class CreateIfAbsent:
     """A whole file Praxion writes from `template`."""
@@ -128,11 +168,13 @@ class CreateIfAbsent:
 
 @dataclass(frozen=True)
 class ManagedBlock:
-    """The fenced region `fence_id` inside a shared file; the text around it is the user's."""
+    """The fenced region `fence_id` inside a shared file; the text around it is the user's.
+    `fence` says what `fence_id` names: a heading (the default) or a top-level key."""
 
     path: str
     fence_id: str
     template: str
+    fence: Fence = Fence.HEADING
 
     def __post_init__(self) -> None:
         _require_repository_path(self.path)
@@ -143,10 +185,13 @@ class ManagedBlock:
 @dataclass(frozen=True)
 class Seed:
     """A record file Praxion creates once; from then on it is the project's, so only its
-    presence is Praxion's business."""
+    presence is Praxion's business. Two exceptions, each declared: `pin` moves the hub commit a
+    workflow runs at, and `declined_by` withholds the file from a project that opted out."""
 
     path: str
     template: str
+    pin: HubPin | None = None
+    declined_by: Declination | None = None
 
     def __post_init__(self) -> None:
         _require_repository_path(self.path)
@@ -401,6 +446,9 @@ SurfaceState = Union[Ok, Absent, Stale, Modified, Foreign, Unchecked]  # noqa: U
 
 _EVERY_STATE: frozenset[type] = frozenset({Ok, Absent, Stale, Modified, Foreign, Unchecked})
 _PRESENCE_ONLY: frozenset[type] = frozenset({Absent, Ok})
+# A pinned seed is behind when its hub commit is, and foreign when its `uses:` line is not one
+# Praxion's pin can move.
+_PINNED_SEED: frozenset[type] = frozenset({Absent, Ok, Stale, Foreign})
 # Judged by set inclusion or by markers: there is no "the user's version" to keep, so a
 # difference is always work for Praxion (stale), never an edit.
 _NEVER_MODIFIED: frozenset[type] = _EVERY_STATE - {Modified}
@@ -412,7 +460,7 @@ def legal_states(policy: Policy) -> frozenset[type]:
     if isinstance(policy, (CreateIfAbsent, ManagedBlock, ManagedHeader, JsonSetting)):
         return _EVERY_STATE
     if isinstance(policy, Seed):
-        return _PRESENCE_ONLY
+        return _PINNED_SEED if policy.pin is not None else _PRESENCE_ONLY
     if isinstance(policy, (EnsureLines, JsonEntries, HookSlot, HookBlock, GitConfig, Link)):
         return _NEVER_MODIFIED
     if isinstance(policy, (External, Remote)):
@@ -440,6 +488,7 @@ def state_to_wire(state: SurfaceState) -> dict[str, str]:
 # --- Construction checks -------------------------------------------------------------------
 
 _ID = re.compile(r"\S+")
+_COMMIT = re.compile(r"[0-9a-f]{40}")
 _VERSION = re.compile(r"\d+(?:\.\d+)*")
 
 

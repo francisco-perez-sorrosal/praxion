@@ -18,8 +18,9 @@ from tests.acceptance.drivers.kernel_sandbox import REPO_ROOT, frontmatter
 # change appends one sentence to the summary paragraph of the ledger pair in the
 # intermediate-documents rule (a small defect is fixed, not filed). The lessons batch adds a bullet
 # or a table row to a list or table of three path-scoped rules; the block is one paragraph, so it
-# reads as reworded though every line it had is still there. Each index is the paragraph's
-# position in the frozen fixture.
+# reads as reworded though every line it had is still there. The onboarding scrub names the
+# capability a coding-style paragraph and a shipped-artifact-isolation paragraph once cited as an
+# onboarding phase. Each index is the paragraph's position in the frozen fixture.
 DECLARED_REWORDINGS = {
     ("CLAUDE.md", "## Agent reading order [1]", 0),
     ("rules/swe/agent-model-routing.md", "## Agent Model Routing [1]", 1),
@@ -33,8 +34,10 @@ DECLARED_REWORDINGS = {
         " {#tech_debt_ledger-summary} [1]",
         0,
     ),
+    ("rules/swe/coding-style.md", "### Baseline Configuration [1]", 3),
     ("rules/swe/gate-liveness.md", "### Anti-patterns [1]", 0),
     ("rules/swe/id-citation-discipline.md", "### Narrow Exceptions (and their reasons) [1]", 0),
+    ("rules/swe/shipped-artifact-isolation.md", "### Praxion-internal files are exempt [1]", 1),
     ("rules/swe/testing-conventions.md", "### Cleanup [1]", 1),
     ("rules/swe/testing-conventions.md", "### Determinism [1]", 5),
     ("rules/swe/testing-conventions.md", "### Fixtures Under Gitignored Paths [1]", 1),

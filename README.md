@@ -26,7 +26,7 @@ Compatible with **Claude Code** (primary), **Claude Desktop**, **Cursor**, and A
 
 ## What You Get
 
-- **107 skills** — Python, API design, CI/CD, deployment, observability, refactoring, spec-driven development, security review, testing, ML/AI training, web/TUI/API interface design, and more. Loaded automatically when the task matches. 44 of them are user-invoked workflows — commits, worktrees, memory management, project scaffolding, testing, releases, code review, roadmap generation, metrics, ML experiment dispatch — invoked with `/<name>`.
+- **108 skills** — Python, API design, CI/CD, deployment, observability, refactoring, spec-driven development, security review, testing, ML/AI training, web/TUI/API interface design, and more. Loaded automatically when the task matches. 44 of them are user-invoked workflows — commits, worktrees, memory management, project scaffolding, testing, releases, code review, roadmap generation, metrics, ML experiment dispatch — invoked with `/<name>`.
 - **17 specialized agents** — research, architecture, interface design, planning, implementation, testing, verification, structural validation, roadmap cartography. They collaborate on complex features through a shared-document pipeline.
 - **23 rules** — coding style, git conventions, documentation standards, agent coordination. Auto-loaded by context.
 - **MCP servers** — agent-lifecycle observability via the Task Chronograph server.

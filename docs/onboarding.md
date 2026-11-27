@@ -491,6 +491,10 @@ Use `/upgrade-project` instead when the **plugin version changed**. It runs `pra
 
 A customized `CLAUDE.md` block is an edited surface like any other: `/upgrade-project` asks what to do with it. `praxion-project upgrade` on the terminal never replaces an edited surface without being told.
 
+## Offboarding
+
+`/offboard-project` takes Praxion out of a project from a session. It shows `praxion-project remove --dry-run` (what goes, what stays because you edited it), says what becomes of the record, asks once, then removes with `--expect <digest>`. `.ai-state/` is archived to git history and the restore command is shown; nothing is committed. `here-only` removes only this clone's hooks, and `purge` is taken only when typed, never offered. A refusal is shown as the tool wrote it.
+
 ## Hook chaining
 
 Phase 4's git hooks are installed and repaired by one deterministic reconciler, `scripts/install_git_hooks.py`, rather than by writing straight into `.git/hooks` and hoping nothing else is using it. It **observes** the repository's hook configuration first and installs the shape that *composes* with what it finds, instead of silently doing nothing or displacing an existing hook manager.

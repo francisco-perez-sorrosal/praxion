@@ -42,7 +42,7 @@ Parse the mode and flags from that line, per `argument-hint`; when it is empty, 
 
 - [references/phases-core.md](references/phases-core.md) -- always-on phase bodies: 0.5, 1, 2, 3, 4, 5, 5b, 6, 7, 9
 - [references/phases-optional.md](references/phases-optional.md) -- opt-in phase bodies: 8, 8b, 8c, 8d, 8e
-- [references/claude-md-blocks.md](references/claude-md-blocks.md) -- the 9 canonical `CLAUDE.md` block bodies
+- [canonical-blocks/](../../claude/canonical-blocks/) -- the canonical `CLAUDE.md` block bodies, one file per block
 - [references/seed-pipeline.md](references/seed-pipeline.md) -- greenfield-only seed-pipeline content (from the retired `/new-project` command)
 
 ## §Pre-flight

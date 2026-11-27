@@ -229,6 +229,31 @@ def test_dry_run_exits_zero_on_in_sync_real_repo() -> None:
     )
 
 
+def test_only_the_commit_process_pair_embeds_a_block() -> None:
+    """The onboarding blocks are read from their canonical files; nothing embeds them."""
+    mod = _load_module()
+
+    assert mod.COMMAND_FILES == (
+        REPO_ROOT / "skills" / "co" / "SKILL.md",
+        REPO_ROOT / "skills" / "cop" / "SKILL.md",
+    )
+    assert {slug for slug, spec in mod.BLOCKS.items() if spec.consumers} == {"commit-process"}
+
+
+def test_every_registered_block_has_a_canonical_file() -> None:
+    mod = _load_module()
+
+    missing = [slug for slug in mod.BLOCKS if not (mod.CANONICAL_DIR / f"{slug}.md").is_file()]
+
+    assert missing == []
+
+
+def test_the_onboarding_embedding_is_gone() -> None:
+    embedding = REPO_ROOT / "skills" / "onboard-project" / "references" / "claude-md-blocks.md"
+
+    assert not embedding.exists()
+
+
 # ---------------------------------------------------------------------------
 # Internal-function tests: check_file (drift detection)
 # ---------------------------------------------------------------------------

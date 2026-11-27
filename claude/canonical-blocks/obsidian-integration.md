@@ -31,7 +31,7 @@ This is why `move`/`rename` are denied above: file renames go through `git mv`, 
 
 ### Opt-out
 
-Obsidian integration can be skipped with `onboard-project --without obsidian` (the legacy `--no-obsidian` flag is accepted for one release with a deprecation warning). To retrofit integration later, re-run `onboard-project --with obsidian` — Phase 8d is idempotent.
+Obsidian integration is the optional `obsidian` capability: decline it when `/onboard-project` offers the capabilities, or add it later by running `/onboard-project` again and choosing it. Choosing it again changes nothing already in place.
 
 ### Reference
 

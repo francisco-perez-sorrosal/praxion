@@ -250,7 +250,6 @@ WIDER_SCAN_ALLOWLIST: dict[str, str] = {
     # The hackathon spine's own definition: the orchestrator records skipped
     # stages and mid-task movement here, and the block names it as sole writer.
     "claude/canonical-blocks/hackathon-mode.md": "defines the orchestrator-owned journal",
-    "skills/onboard-project/references/claude-md-blocks.md": "synced copy of the block above",
     # States that the agent no longer maintains the log -- a denial, not a mandate.
     "skills/skill-genesis/SKILL.md": "documents the retirement",
     # Consumes orchestrator writes; the branch is live but narrow.

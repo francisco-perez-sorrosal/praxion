@@ -1,8 +1,8 @@
 """The label taxonomy a project that chose the `ci` capability is given.
 
 A manifest of the labels the project's automation uses, and a caller that runs the hub's reconciler
-to create them on GitHub. Both are `Seed` rows of the project contract: written once, then the
-project's own. These tests select the rows from the contract, fill the caller's template with the
+to create them on GitHub. The caller is a `Seed` row of the project contract, written once and then
+the project's own; the manifest is a block row, Praxion's `baseline:` key over the project's. These tests select the rows from the contract, fill the caller's template with the
 contract's own fills and run `praxion-project apply --with ci` in-process over a scratch repository
 under `tmp_path`, with the home directory and git configuration stood in for under `tmp_path` too.
 """
@@ -100,15 +100,26 @@ def test_choosing_ci_writes_the_manifest_and_the_caller_to_those_paths(project):
     assert c.missing_skeleton_files(tuple(INSTALLED_PATHS.values()), project) == ()
 
 
-@pytest.mark.parametrize("surface_id", INSTALLED_PATHS)
-def test_a_file_the_project_already_holds_is_never_overwritten(project, surface_id):
-    path = project / INSTALLED_PATHS[surface_id]
+def test_a_caller_the_project_already_holds_is_never_overwritten(project):
+    path = project / INSTALLED_PATHS[RECONCILER_CALLER]
     path.parent.mkdir(parents=True)
     path.write_text(THE_TEAMS_OWN, encoding="utf-8")
 
     apply_with_ci(project)
 
     assert path.read_text(encoding="utf-8") == THE_TEAMS_OWN
+
+
+def test_a_manifest_the_project_already_holds_keeps_its_text_and_gains_the_baseline(project):
+    path = project / INSTALLED_PATHS[MANIFEST]
+    path.parent.mkdir(parents=True)
+    path.write_text(THE_TEAMS_OWN, encoding="utf-8")
+
+    apply_with_ci(project)
+
+    installed = path.read_text(encoding="utf-8")
+    assert installed.startswith(THE_TEAMS_OWN)
+    assert "baseline:" in installed
 
 
 def test_the_caller_runs_the_hubs_reconciler_at_a_real_commit():

@@ -25,6 +25,7 @@ from _project_stamp import Profile
 from _project_surface import (
     Capability,
     EnsureLines,
+    Fence,
     JsonEntries,
     JsonSetting,
     ManagedBlock,
@@ -47,7 +48,13 @@ def contract() -> Contract:
 
 
 def blocks_of(view: Contract) -> list[ManagedBlock]:
-    return [spec.policy for spec in view.surfaces if isinstance(spec.policy, ManagedBlock)]
+    """The blocks under a heading of the instruction file; a key block of another file is no
+    instruction block."""
+    return [
+        spec.policy
+        for spec in view.surfaces
+        if isinstance(spec.policy, ManagedBlock) and spec.policy.fence is Fence.HEADING
+    ]
 
 
 # --- the contract as a sidecar project sees it -----------------------------------------------

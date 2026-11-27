@@ -1,17 +1,10 @@
-"""Structural tests for the consult-ledger §Phase 2 onboarding sub-step.
+"""The three consult ledgers a project is given: empty tables, its own schema, and never overwritten.
 
-`/onboard-project` (now `skills/onboard-project/SKILL.md` + its phase-body
-references) is executed by a live Claude Code session — it cannot be invoked
-from pytest. These tests validate the documented contract by parsing
-`skills/onboard-project/references/phases-core.md` structurally, matching the
-precedent set by `tests/commands/test_onboard_praxion_feedback_install.py`.
-
-The gap these guard against is invisible from inside Praxion: Praxion's own
-`.ai-state/` already holds the three consult ledgers, so a consult convened here
-succeeds while the same consult in a freshly-onboarded project would be told to
-append to files that do not exist. The consult mechanism's producer (the
-`discipline-consultant` agent and `/consult`) ships with the plugin; these
-skeletons are its consumer.
+The gap these guard against is invisible from inside Praxion: Praxion's own `.ai-state/` already
+holds the ledgers, so a consult convened here succeeds while the same consult in a freshly set up
+project would be told to append to files that do not exist. The consult mechanism's producer (the
+`discipline-consultant` agent and `/consult`) ships with the plugin; these records are its consumer.
+The ledger rows are applied by the production writer to a scratch repository under `tmp_path`.
 """
 
 from __future__ import annotations
@@ -19,122 +12,86 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).parents[2]
-ONBOARD_FILE = REPO_ROOT / "skills" / "onboard-project" / "references" / "phases-core.md"
+import pytest
 
-LEDGER_PATHS = (
-    ".ai-state/CONSULT_LEDGER.md",
-    ".ai-state/CONSULT_COSTS.md",
-    ".ai-state/CONSULT_PRIORS.md",
-)
+from tests.consumer_layout import contract as c
 
-# Table-row counts per skeleton: a header row plus its separator, per table.
-# CONSULT_PRIORS carries two tables (Sealed Priors, Challenge Classification).
-EXPECTED_TABLE_LINES = {
-    ".ai-state/CONSULT_LEDGER.md": 2,
-    ".ai-state/CONSULT_COSTS.md": 2,
-    ".ai-state/CONSULT_PRIORS.md": 4,
-}
+LEDGER_ROW_IDS = ("consult-ledger", "consult-costs", "consult-priors")
+# Table lines per skeleton: a header row plus its separator, per table. The priors file holds two
+# tables (sealed priors, challenge classification).
+EXPECTED_TABLE_LINES = {"consult-ledger": 2, "consult-costs": 2, "consult-priors": 4}
+COLUMN_DEFINITIONS = "## Column Definitions"
+DECISION_RECORD_ID = re.compile(r"\bdec-\d{2,}\b")
+OBSERVED_ROW = "| 2026-11-01 | an observation the project made |"
 
 
-def _onboard_body() -> str:
-    """Return the full onboard-project.md content (read lazily so collection succeeds)."""
-    return ONBOARD_FILE.read_text(encoding="utf-8")
+def ledger_rows() -> tuple[c.SurfaceSpec, ...]:
+    return tuple(c.row(surface_id) for surface_id in LEDGER_ROW_IDS)
 
 
-def _phase_2_section() -> str:
-    """Return the '## §Phase 2' section body, up to the next '## ' heading.
-
-    A fixed heading-to-heading window keeps assertions scoped to this phase's
-    own text and unable to pass vacuously against a neighboring phase.
-    """
-    match = re.search(r"##\s+§Phase 2 .*?(?=\n## |\Z)", _onboard_body(), re.DOTALL)
-    return match.group(0) if match else ""
+def text_of(tree: Path, surface_id: str) -> str:
+    return (tree / c.path_of(c.row(surface_id))).read_text(encoding="utf-8")
 
 
-def _skeleton_block(path: str) -> str:
-    """Return the fenced Markdown skeleton that follows the given ledger path.
-
-    Locating the fence by the path that introduces it — rather than by ordinal
-    position — keeps the helper stable if the bullets are ever reordered.
-    """
-    section = _phase_2_section()
-    idx = section.find(f"`{path}`:")
-    assert idx != -1, f"§Phase 2 must introduce a skeleton for {path}"
-    fence = re.search(r"```markdown\n(.*?)```", section[idx:], re.DOTALL)
-    assert fence, f"The {path} bullet must be followed by a fenced markdown skeleton"
-    return fence.group(1)
+def table_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.strip().startswith("|")]
 
 
-def test_phase_2_documents_all_three_consult_ledger_skeletons() -> None:
-    section = _phase_2_section()
-    assert section, "§Phase 2 section not found in phases-core.md"
-    missing = [path for path in LEDGER_PATHS if path not in section]
-    assert not missing, (
-        f"§Phase 2 must document creating these consult ledgers as skeletons: {missing}. "
-        "The consult producer ships globally, so a managed project without them has a "
-        "convener instructed to append to files that do not exist."
-    )
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    tree = c.bare_repo(tmp_path / "project")
+    c.apply_rows(ledger_rows(), tree)
+    return tree
 
 
-def test_skips_without_overwriting_when_a_ledger_already_exists() -> None:
-    section = _phase_2_section()
-    idx = section.find(LEDGER_PATHS[0])
-    assert idx != -1, "consult-ledger sub-step not documented yet"
-    following = section[idx : idx + 2000]
-    predicate = re.search(r"\*\*Predicate.*?\*\*.*?(?=\n\s*\*\*Action|\Z)", following, re.DOTALL)
-    assert predicate, "The consult-ledger sub-step must document a Predicate (skip-if-exists guard)"
-    body = predicate.group(0)
-    assert re.search(r"skip|never overwrit", body, re.IGNORECASE), (
-        "Predicate must document skipping — an existing ledger already holds committed, "
-        "append-only rows and must never be overwritten"
-    )
+def test_a_core_project_is_selected_all_three_consult_ledgers():
+    selected = {spec.id for spec in c.committed_rows(c.CORE_ANSWERS)}
+
+    assert set(LEDGER_ROW_IDS) <= selected
 
 
-def test_skeletons_are_header_only_with_no_seeded_data_row() -> None:
-    """A fabricated row is indistinguishable from a real observation.
-
-    These ledgers are read as data series, so any seeded example row permanently
-    contaminates every count computed over them. Each table must ship with its
-    header and separator only.
-    """
-    for path, expected in EXPECTED_TABLE_LINES.items():
-        block = _skeleton_block(path)
-        table_lines = [line for line in block.splitlines() if line.strip().startswith("|")]
-        assert len(table_lines) == expected, (
-            f"{path} skeleton must contain exactly {expected} table line(s) "
-            f"(header + separator per table), found {len(table_lines)}: {table_lines}"
-        )
-        separators = [line for line in table_lines if set(line.strip()) <= set("|- ")]
-        assert len(separators) * 2 == expected, (
-            f"{path} skeleton's table lines must pair one separator per header row — "
-            "any extra row is a seeded observation"
-        )
+def test_each_ledger_lives_under_the_state_directory():
+    assert all(c.path_of(spec).startswith(c.STATE_DIRECTORY) for spec in ledger_rows())
 
 
-def test_each_skeleton_carries_its_own_column_definitions() -> None:
-    """The convening instructions cite `<file> § Column Definitions` as the schema.
-
-    Each ledger is therefore its own schema anchor; a skeleton that omits the
-    section leaves that pointer dangling in every managed project.
-    """
-    for path in LEDGER_PATHS:
-        block = _skeleton_block(path)
-        assert "## Column Definitions" in block, (
-            f"{path} skeleton must ship a '## Column Definitions' section — the consult "
-            "convener is instructed to read it as the schema"
-        )
+def test_setup_creates_every_ledger(project):
+    assert c.missing_skeleton_files(tuple(c.path_of(spec) for spec in ledger_rows()), project) == ()
 
 
-def test_skeletons_cite_no_praxion_local_decision_records() -> None:
-    """Shipped artifacts must not reference this repo's own `.ai-state/` entries.
+@pytest.mark.parametrize(("surface_id", "expected"), EXPECTED_TABLE_LINES.items())
+def test_a_skeleton_is_header_only_with_no_seeded_data_row(project, surface_id, expected):
+    """A fabricated row is indistinguishable from a real observation: these ledgers are read as
+    data series, so a seeded example would contaminate every count computed over them."""
+    lines = table_lines(text_of(project, surface_id))
+    separators = [line for line in lines if set(line.strip()) <= set("|- ")]
 
-    A `dec-NNN` embedded in a scaffolded file dangles the moment it lands in
-    someone else's project. Rationale belongs inline, in words.
-    """
-    for path in LEDGER_PATHS:
-        block = _skeleton_block(path)
-        assert not re.search(r"\bdec-\d{2,}\b", block), (
-            f"{path} skeleton cites a concrete decision-record id; state the rationale "
-            "inline instead — the id does not resolve in a managed project"
-        )
+    assert (len(lines), len(separators) * 2) == (expected, expected)
+
+
+@pytest.mark.parametrize("surface_id", LEDGER_ROW_IDS)
+def test_each_skeleton_carries_its_own_column_definitions(project, surface_id):
+    """The convening instructions cite `<file> § Column Definitions` as the schema, so each file
+    is its own anchor; a skeleton without the section leaves that pointer dangling."""
+    assert COLUMN_DEFINITIONS in text_of(project, surface_id)
+
+
+@pytest.mark.parametrize("surface_id", LEDGER_ROW_IDS)
+def test_a_skeleton_cites_no_praxion_local_decision_record(project, surface_id):
+    """A `dec-NNN` in a scaffolded file dangles the moment it lands in someone else's project."""
+    assert not DECISION_RECORD_ID.search(text_of(project, surface_id))
+
+
+@pytest.mark.parametrize("surface_id", LEDGER_ROW_IDS)
+def test_a_ledger_that_already_holds_rows_keeps_every_one_when_setup_runs_again(
+    project, surface_id
+):
+    path = project / c.path_of(c.row(surface_id))
+    path.write_text(path.read_text(encoding="utf-8") + f"{OBSERVED_ROW}\n", encoding="utf-8")
+
+    c.apply_rows(ledger_rows(), project)
+
+    assert OBSERVED_ROW in path.read_text(encoding="utf-8").splitlines()
+
+
+def test_setup_run_again_changes_no_ledger(project):
+    assert c.apply_rows(ledger_rows(), project) == ()

@@ -120,6 +120,7 @@ KNOWN_COPIES: Mapping[str, str] = {
     "scripts/test_sidecar_link.py": _ASSERTS,
     "tests/test_contract_history.py": _ASSERTS,
     "tests/test_install_own_repo_setup.py": _ASSERTS,
+    "tests/commands/test_onboard_hackathon_teardown.py": _ASSERTS,
     "tests/test_project_contract_templates.py": _ASSERTS,
 }
 

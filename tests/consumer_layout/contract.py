@@ -24,8 +24,9 @@ from typing import Any
 REPO_ROOT = Path(__file__).parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from _contract_fills import filled_templates, read_template_facts  # noqa: E402
 from _project_answers import Answers  # noqa: E402
-from _project_apply import apply_committed, template_reader  # noqa: E402
+from _project_apply import apply_committed  # noqa: E402
 from _project_contract import Contract, load_contract  # noqa: E402
 from _project_plan import Action, ActionVerb, Plan  # noqa: E402
 from _project_stamp import Profile  # noqa: E402
@@ -33,6 +34,7 @@ from _project_surface import (  # noqa: E402
     Capability,
     CreateIfAbsent,
     EnsureLines,
+    Fence,
     JsonEntries,
     JsonSetting,
     ManagedBlock,
@@ -184,14 +186,16 @@ def bare_repo(root: Path) -> Path:
 
 
 def apply_rows(rows: tuple[SurfaceSpec, ...], tree: Path) -> tuple[str, ...]:
-    """Write `rows` into `tree` with the production writer; the paths it changed, in order."""
+    """Write `rows` into `tree` with the production writer, reading templates as a run that writes
+    does, with each row's placeholders filled from the project; the paths it changed, in order."""
     current = contract()
+    facts = read_template_facts(tree, current.stacks, new_project=True)
     actions = tuple(
         Action(order, spec.id, ActionVerb.ADD, path_of(spec), None, None, spec.scope)
         for order, spec in enumerate(rows)
     )
     plan = Plan(actions, None, current.version, current.digest)
-    return apply_committed(plan, current, tree, template_reader(REPO_ROOT))
+    return apply_committed(plan, current, tree, filled_templates(REPO_ROOT, facts))
 
 
 def is_ignored(tree: Path, path: str) -> bool:
@@ -239,8 +243,14 @@ def missing_entries(spec: SurfaceSpec, tree: Path) -> tuple[str, ...]:
 
 
 def carries_heading(spec: SurfaceSpec, tree: Path) -> bool:
-    """True when the file holds the block's heading as a line of its own, at its own level."""
-    return spec.policy.fence_id in _read(tree / path_of(spec)).splitlines()
+    """True when the file holds the block's heading as a line of its own, at its own level. A
+    block fenced by a top-level YAML key opens with the key line, in column 0, as the policy
+    bounds it."""
+    policy = spec.policy
+    lines = _read(tree / path_of(spec)).splitlines()
+    if policy.fence is Fence.TOP_LEVEL_KEY:
+        return any(line.startswith(f"{policy.fence_id}:") for line in lines)
+    return policy.fence_id in lines
 
 
 def _read(path: Path) -> str:

@@ -58,6 +58,9 @@ ATTRIBUTE_LINES = c.row("gitattributes").policy.lines
 BASELINES = [c.allow_baseline(), c.deny_baseline()]
 
 USER_CLAUDE_MD = "# My project\n\nNotes the team wrote by hand.\n"
+USER_LABELS_YML = 'additional:\n  - { name: team-label, color: "ededed" }\n'
+# What a project already holds in the file a block row shares with it, by that file.
+USER_TEXT_BY_FILE = {".github/labels.yml": USER_LABELS_YML}
 
 
 # -- Contract completeness ---------------------------------------------------
@@ -140,13 +143,16 @@ def test_each_block_installs_under_its_heading_and_leaves_the_users_text(
     spec, tmp_path: Path
 ) -> None:
     tree = c.bare_repo(tmp_path / "consumer")
-    (tree / "CLAUDE.md").write_text(USER_CLAUDE_MD, encoding="utf-8")
+    shared = tree / c.path_of(spec)
+    users = USER_TEXT_BY_FILE.get(c.path_of(spec), USER_CLAUDE_MD)
+    shared.parent.mkdir(parents=True, exist_ok=True)
+    shared.write_text(users, encoding="utf-8")
 
     c.apply_rows((spec,), tree)
-    written = (tree / "CLAUDE.md").read_text(encoding="utf-8")
+    written = shared.read_text(encoding="utf-8")
 
     assert c.carries_heading(spec, tree), f"{spec.id}: the block is missing its own heading"
-    assert written.startswith(USER_CLAUDE_MD.rstrip("\n")), f"{spec.id}: the user's text moved"
+    assert written.startswith(users.rstrip("\n")), f"{spec.id}: the user's text moved"
     assert c.apply_rows((spec,), tree) == (), f"{spec.id}: a re-run rewrote the block"
 
 
@@ -259,6 +265,20 @@ def test_flags_a_block_installed_below_its_own_heading_level(tmp_path: Path) -> 
     written = (tree / "CLAUDE.md").read_text(encoding="utf-8")
     (tree / "CLAUDE.md").write_text(
         written.replace(spec.policy.fence_id, "#" + spec.policy.fence_id, 1), encoding="utf-8"
+    )
+
+    assert not c.carries_heading(spec, tree)
+
+
+def test_flags_a_key_block_whose_key_is_no_longer_top_level(tmp_path: Path) -> None:
+    """An indented key line is a child of another key: the block is not there for the reader."""
+    spec = c.row("ci-labels-manifest")
+    tree = c.bare_repo(tmp_path / "consumer")
+    c.apply_rows((spec,), tree)
+    assert c.carries_heading(spec, tree)
+    path = tree / c.path_of(spec)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("baseline:", "  baseline:", 1), encoding="utf-8"
     )
 
     assert not c.carries_heading(spec, tree)

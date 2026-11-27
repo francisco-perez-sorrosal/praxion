@@ -1,8 +1,10 @@
 """A top-level key of a YAML file, read and replaced as the block it owns, by lines and with no
 YAML parser.
 
-The block of a key is the key line through the line before the next top-level line (a line
-starting in column 0, a comment included), together with the comment lines directly above the key.
+The block of a key is the key line through its last non-blank line before the next top-level line
+(a line starting in column 0, a comment included), together with the comment lines directly above
+the key. The blank lines after it, and the end of the file's last line, are the project's layout
+and stay as they were, so replacing a block with its own text changes nothing.
 `labels.yml` keeps its Praxion-owned `baseline:` block this way: replacing it leaves every other
 key of the project's manifest, and the comments around them, as the project wrote them.
 
@@ -60,10 +62,14 @@ def _leading_comment_start(lines: list[str], key_index: int) -> int:
 
 
 def _block_end(lines: list[str], key_index: int) -> int:
-    for index in range(key_index + 1, len(lines)):
-        if _is_top_level_line(lines[index]):
-            return index
-    return len(lines)
+    next_top_level = next(
+        (index for index in range(key_index + 1, len(lines)) if _is_top_level_line(lines[index])),
+        len(lines),
+    )
+    end = next_top_level
+    while end > key_index + 1 and not lines[end - 1].strip():
+        end -= 1
+    return end
 
 
 def _is_top_level_line(line: str) -> bool:

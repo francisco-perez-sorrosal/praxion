@@ -33,8 +33,19 @@ from tests.acceptance.drivers.command_migration import (
 ALL = names()
 USER_ONLY = names("user-only")
 MODEL_INVOCABLE = names("model-invocable")
-WITH_HINT = [w["name"] for w in manifest()["workflows"] if w["argument_hint"] is not None]
-WITHOUT_HINT = [w["name"] for w in manifest()["workflows"] if w["argument_hint"] is None]
+# Workflows retired since the record froze: the block-refresh skill went with its script, replaced
+# by the lifecycle tool's block rows. The skills the same work rewrote are still held to these.
+RETIRED = {"refresh-claude-blocks"}
+WITH_HINT = [
+    w["name"]
+    for w in manifest()["workflows"]
+    if w["argument_hint"] is not None and w["name"] not in RETIRED
+]
+WITHOUT_HINT = [
+    w["name"]
+    for w in manifest()["workflows"]
+    if w["argument_hint"] is None and w["name"] not in RETIRED
+]
 
 
 def test_the_frozen_before_state_records_every_workflow_with_the_stated_totals():

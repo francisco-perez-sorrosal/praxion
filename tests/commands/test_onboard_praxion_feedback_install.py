@@ -1,118 +1,103 @@
-"""Structural tests for the healing-sidecar §Phase 2 onboarding sub-step.
+"""The pending-feedback ledger a project is given.
 
-`/onboard-project` (now `skills/onboard-project/SKILL.md` + its phase-body
-references) is executed by a live Claude Code session — it cannot be invoked
-from pytest. These tests validate the documented contract by parsing
-`skills/onboard-project/references/phases-core.md` structurally, matching the
-precedent set by `tests/commands/test_onboard_ci_autofix_install.py`.
-
-Unlike the ci-autofix sub-step (its own `### Sub-step 8e.8` heading), the
-healing-sidecar install is a new bullet inside the existing `## §Phase 2` list
-(mirroring the `.ai-state/metrics_reports/index.html` bullet already there) —
-so assertions scope to the §Phase 2 section body, not to a dedicated heading.
+`.ai-state/praxion_feedback/PENDING.md` is a `Seed` row of the project contract: a header-only
+skeleton where `/report-praxion-issue` queues what it could not file, written once and then the
+project's own. The reporter and its command ship with the plugin, so the ledger is the one thing
+a project holds of the feedback loop. These tests select the row from the contract and run
+`praxion-project apply` in-process over a scratch repository under `tmp_path`, with the home
+directory and git configuration stood in for under `tmp_path` too.
 """
 
 from __future__ import annotations
 
-import re
+import io
+import os
+import sys
 from pathlib import Path
 
-ONBOARD_FILE = (
-    Path(__file__).parents[2] / "skills" / "onboard-project" / "references" / "phases-core.md"
-)
+import pytest
 
-PENDING_PATH = ".ai-state/praxion_feedback/PENDING.md"
+from tests.consumer_layout import contract as c
 
+sys.path.insert(0, str(c.REPO_ROOT / "scripts"))
+from _project_cli import main  # noqa: E402
+from _template_doc import installed_text  # noqa: E402
 
-def _onboard_body() -> str:
-    """Return the full phases-core.md content (read lazily so collection succeeds)."""
-    return ONBOARD_FILE.read_text(encoding="utf-8")
-
-
-def _phase_2_section() -> str:
-    """Return the '## §Phase 2' section body, up to the next '## ' heading.
-
-    A fixed heading-to-heading window keeps assertions scoped to this phase's
-    own text and unable to pass vacuously against a neighboring phase.
-    """
-    match = re.search(r"##\s+§Phase 2 .*?(?=\n## |\Z)", _onboard_body(), re.DOTALL)
-    return match.group(0) if match else ""
+TOOL = c.REPO_ROOT / "scripts" / "praxion-project"
+SURFACE_ID = "praxion-feedback"
+PENDING_PATH = c.path_of(c.row(SURFACE_ID))
+THE_TEAMS_OWN = "# Our own queue\n"
 
 
-def _manifest_artifacts_snippet() -> str:
-    """Return the text following the '"artifacts"' key in the §Phase 9 manifest example.
-
-    A fixed-size window (not brace-matching) is intentional: the manifest JSON
-    example is illustrative Markdown, not parseable JSON, so a generous
-    character window is more robust than exact brace nesting.
-    """
-    body = _onboard_body()
-    idx = body.find('"artifacts"')
-    assert idx != -1, "phases-core.md must document an 'artifacts' manifest key"
-    return body[idx : idx + 700]
+@pytest.fixture(autouse=True)
+def isolated_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No home directory or git configuration of the machine is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
-def test_phase_2_documents_the_pending_ledger_skeleton() -> None:
-    section = _phase_2_section()
-    assert section, "§Phase 2 section not found in phases-core.md"
-    assert PENDING_PATH in section, (
-        f"§Phase 2 must document creating '{PENDING_PATH}' as a header-only "
-        "skeleton — not found. The implementer must add it."
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    return c.bare_repo(tmp_path / "project")
+
+
+def apply(project: Path) -> None:
+    status = main(
+        ["apply"],
+        tool_path=TOOL,
+        cwd=project,
+        environ={"HOME": os.environ["HOME"]},
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
     )
+    assert status == 0
 
 
-def test_skips_without_overwriting_when_pending_already_exists() -> None:
-    section = _phase_2_section()
-    assert PENDING_PATH in section, "PENDING.md sub-step not documented yet"
-    # Scope to the text following the PENDING.md bullet, up to the next top-level bullet.
-    idx = section.find(PENDING_PATH)
-    following = section[idx : idx + 700]
-    predicate_match = re.search(r"\*\*Predicate.*?\*\*.*?(?=\n\*\*Action|\Z)", following, re.DOTALL)
-    assert predicate_match, "PENDING.md sub-step must document a Predicate (skip-if-exists guard)"
-    predicate = predicate_match.group(0)
-    assert PENDING_PATH in predicate, "Predicate must check for an existing PENDING.md"
-    assert re.search(r"skip", predicate, re.IGNORECASE), (
-        "Predicate must document skipping (never overwriting) when PENDING.md already exists"
-    )
+def template_text() -> str:
+    return (c.REPO_ROOT / c.row(SURFACE_ID).policy.template).read_text(encoding="utf-8")
 
 
-def test_writes_header_only_skeleton_content() -> None:
-    section = _phase_2_section()
-    assert PENDING_PATH in section, "PENDING.md sub-step not documented yet"
-    idx = section.find(PENDING_PATH)
-    following = section[idx : idx + 1000]
-    assert re.search(r"\bAction\b", following), "PENDING.md sub-step must document an Action"
-    assert "Pending Praxion Feedback" in following, (
-        "Action must write the header-only skeleton content "
-        "(the '# Pending Praxion Feedback' heading)"
-    )
-    assert "/report-praxion-issue" in following, (
-        "Skeleton content must reference /report-praxion-issue"
-    )
+def test_a_project_with_only_the_core_is_given_the_ledger_at_that_path():
+    selected = {c.path_of(spec) for spec in c.committed_rows(c.CORE_ANSWERS)}
+
+    assert PENDING_PATH in selected
 
 
-def test_records_install_in_onboard_manifest() -> None:
-    snippet = _manifest_artifacts_snippet()
-    assert re.search(r'"[a-z_]*praxion_feedback[a-z_]*"\s*:', snippet, re.IGNORECASE), (
-        "The §Phase 9 onboard-manifest 'artifacts' example must gain a new key "
-        "recording the installed praxion_feedback ledger — not found near the "
-        "'artifacts' block."
-    )
+def test_the_skeleton_ships_in_the_plugin():
+    assert c.missing_assets((c.row(SURFACE_ID).policy.template,), c.REPO_ROOT) == ()
 
 
-def test_reporter_and_command_documented_as_plugin_global_not_per_project() -> None:
-    section = _phase_2_section()
-    assert PENDING_PATH in section, "PENDING.md sub-step not documented yet"
-    idx = section.find(PENDING_PATH)
-    preceding_and_following = section[max(0, idx - 200) : idx + 700]
-    assert re.search(r"plugin-global", preceding_and_following, re.IGNORECASE), (
-        "Sub-step must document that the reporter script and command are "
-        "plugin-global (no per-project copy needed)"
-    )
-    assert re.search(
-        r"no.{0,40}per-project (copy|wiring)", preceding_and_following, re.IGNORECASE
-    ), (
-        "Sub-step must explicitly rule out any additional per-project asset "
-        "install beyond the PENDING.md skeleton (reporter/command/hook ship "
-        "plugin-wide via hooks/hooks.json)"
-    )
+def test_the_skeleton_is_header_only_and_points_at_the_command_that_fills_it():
+    text = template_text()
+
+    assert "Pending Praxion Feedback" in text
+    assert "/report-praxion-issue" in text
+
+
+def test_applying_writes_the_skeleton_the_template_holds(project):
+    apply(project)
+
+    assert (project / PENDING_PATH).read_text(encoding="utf-8") == installed_text(template_text())
+
+
+def test_a_ledger_the_project_already_holds_is_never_overwritten(project):
+    path = project / PENDING_PATH
+    path.parent.mkdir(parents=True)
+    path.write_text(THE_TEAMS_OWN, encoding="utf-8")
+
+    apply(project)
+
+    assert path.read_text(encoding="utf-8") == THE_TEAMS_OWN
+
+
+def test_the_ledger_is_the_only_file_of_the_feedback_loop_a_project_holds():
+    """The reporter, its command and its hook ship plugin-wide: no row copies them in."""
+    rows = c.contract().surfaces
+
+    held = [c.path_of(spec) for spec in rows if "feedback" in getattr(spec.policy, "path", "")]
+
+    assert held == [PENDING_PATH]

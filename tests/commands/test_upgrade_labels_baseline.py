@@ -1,105 +1,121 @@
-"""Structural tests for `/upgrade-project`'s label-taxonomy baseline refresh + re-point.
+"""The label taxonomy of a project that chose `ci`, carried through `praxion-project upgrade`.
 
-`/upgrade-project` is a slash command (Markdown body executed by a live
-Claude Code session) — it cannot be invoked from pytest. These tests validate
-the documented contract by parsing `skills/upgrade-project/SKILL.md`
-structurally, matching the precedent set by
-`tests/commands/test_upgrade_project_command.py`.
-
-The command already documents the `labels-reconcile.yml` caller alongside
-`ci-autofix.yml` in the numbered surface-5 list item — `_ci_autofix_repoint_description()`
-anchors there rather than on the old `CI_AUTOFIX_REPOINT_ANCHOR` free-text
-phrase the rewrite dropped. Naming `refresh_labels_baseline.py` explicitly in
-surface 6 is the one genuine gap this file pins down until the implementer
-closes it.
+The manifest (`.github/labels.yml`) and the caller that runs the hub's reconciler are `Seed` rows
+of the project contract: written once, then the project's own, so an upgrade adds them when they
+are missing and otherwise leaves them as the team has them. These tests run `apply` and `upgrade`
+in-process over scratch repositories under `tmp_path`, with the home directory and git
+configuration stood in for under `tmp_path` too, and read the plan and the tree back.
 """
 
 from __future__ import annotations
 
-import re
+import io
+import json
+import os
+import sys
 from pathlib import Path
 
-UPGRADE_FILE = Path(__file__).parents[2] / "skills" / "upgrade-project" / "SKILL.md"
+import pytest
+
+from tests.consumer_layout import contract as c
+
+sys.path.insert(0, str(c.REPO_ROOT / "scripts"))
+from _contract_ci import ci_template_fills  # noqa: E402
+from _project_cli import main  # noqa: E402
+from _template_doc import installed_text  # noqa: E402
+
+TOOL = c.REPO_ROOT / "scripts" / "praxion-project"
+MANIFEST = "ci-labels-manifest"
+RECONCILER_CALLER = "ci-labels-reconcile-caller"
+THE_TEAMS_OWN_LABELS = "additional:\n  - {name: team-owned, color: ededed}\n"
 
 
-def _upgrade_body() -> str:
-    """Return the full upgrade-project.md content (read lazily so collection succeeds)."""
-    return UPGRADE_FILE.read_text(encoding="utf-8")
+@pytest.fixture(autouse=True)
+def isolated_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No home directory or git configuration of the machine is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
-def _ci_autofix_repoint_description() -> str:
-    """Return the numbered surface-5 list item describing the ci-autofix.yml
-    re-point, or '' if not found.
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """A project set up with the `ci` capability, as a person chooses it."""
+    path = c.bare_repo(tmp_path / "project")
+    status, _ = run(path, "apply", "--with", "ci")
+    assert status == 0
+    return path
 
-    Anchored on the structural numbered-list marker (`5. The hub-SHA-pinned
-    workflow callers ... ci-autofix.yml`), windowed to the next numbered item
-    (or +600 chars as a fallback) — not the old `CI_AUTOFIX_REPOINT_ANCHOR`
-    free-text phrase, which the doc rewrite dropped. This keeps the
-    "labels-reconcile mentioned alongside it" assertion anchored to the
-    actual surface-5 description, instead of matching an unrelated
-    'labels-reconcile' mention elsewhere in the file.
-    """
-    body = _upgrade_body()
-    match = re.search(
-        r"\n5\.\s+The hub-SHA-pinned workflow callers.*?`ci-autofix\.yml`", body, re.DOTALL
+
+def run(project: Path, *argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    status = main(
+        argv,
+        tool_path=TOOL,
+        cwd=project,
+        environ={"HOME": os.environ["HOME"]},
+        stdout=out,
+        stderr=io.StringIO(),
     )
-    if not match:
-        return ""
-    start = match.start()
-    next_item = re.search(r"\n6\.\s", body[match.end() :])
-    end = match.end() + next_item.start() if next_item else min(len(body), start + 600)
-    return body[start:end]
+    return status, out.getvalue()
 
 
-def test_documents_invoking_refresh_labels_baseline_script() -> None:
-    body = _upgrade_body()
-    assert re.search(r"refresh_labels_baseline\.py", body), (
-        "skills/upgrade-project/SKILL.md must document invoking "
-        "'scripts/refresh_labels_baseline.py' (or reference the script by "
-        "name) to refresh the project's labels.yml baseline block — not "
-        "found. The implementer must add it."
+def path_of(surface_id: str) -> str:
+    return c.path_of(c.row(surface_id))
+
+
+def rendered(surface_id: str) -> str:
+    template = c.REPO_ROOT / c.row(surface_id).policy.template
+    return ci_template_fills()[surface_id](installed_text(template.read_text(encoding="utf-8")))
+
+
+def planned_surfaces(project: Path) -> list[str]:
+    _, out = run(project, "upgrade", "--dry-run", "--json")
+    return [action["surface"] for action in json.loads(out)["actions"]]
+
+
+def test_an_upgrade_of_a_project_with_its_labels_in_place_has_nothing_to_do(project):
+    assert planned_surfaces(project) == []
+
+
+def test_an_upgrade_leaves_the_labels_the_team_added_to_the_manifest(project):
+    manifest = project / path_of(MANIFEST)
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8") + THE_TEAMS_OWN_LABELS, encoding="utf-8"
     )
+    before = manifest.read_bytes()
+
+    status, _ = run(project, "upgrade")
+
+    assert status == 0
+    assert manifest.read_bytes() == before
 
 
-def test_refresh_description_preserves_additional_block() -> None:
-    body = _upgrade_body()
-    idx = body.find("refresh_labels_baseline.py")
-    assert idx != -1, (
-        "skills/upgrade-project/SKILL.md must document the labels baseline "
-        "refresh before its preservation guarantee can be checked"
-    )
-    window = body[max(0, idx - 200) : idx + 600]
-    assert re.search(r"additional", window, re.IGNORECASE), (
-        "The labels baseline refresh description must document that the "
-        "project's `additional:` block is preserved untouched by the refresh"
-    )
+def test_an_upgrade_names_a_missing_manifest_in_its_plan_before_adding_it(project):
+    (project / path_of(MANIFEST)).unlink()
+
+    assert planned_surfaces(project) == [MANIFEST]
+    assert not (project / path_of(MANIFEST)).exists()
 
 
-def test_hub_sha_repoint_description_also_mentions_labels_reconcile_caller() -> None:
-    context = _ci_autofix_repoint_description()
-    assert context, (
-        "skills/upgrade-project/SKILL.md's existing ci-autofix caller re-point "
-        "description (surface 5) was not found — cannot verify the "
-        "labels-reconcile caller is documented alongside it"
-    )
-    assert re.search(r"labels-reconcile\.yml", context), (
-        "skills/upgrade-project/SKILL.md must document that the "
-        "'labels-reconcile.yml' caller is ALSO re-pointed by the hub-SHA "
-        "resolution, alongside the existing ci-autofix.yml caller re-point "
-        "description"
-    )
+def test_an_upgrade_adds_back_the_manifest_the_project_removed(project):
+    (project / path_of(MANIFEST)).unlink()
+
+    status, _ = run(project, "upgrade")
+
+    assert status == 0
+    assert (project / path_of(MANIFEST)).read_text(encoding="utf-8") == rendered(MANIFEST)
 
 
-def test_upgrade_project_pins_script_hub_sha_flag_reconciles_labels_caller() -> None:
-    body = _upgrade_body()
-    assert re.search(r"upgrade_project_pins\.sh[^\n]*--hub-sha", body), (
-        "skills/upgrade-project/SKILL.md must forward the resolved hub SHA to "
-        "scripts/upgrade_project_pins.sh via '--hub-sha' (pre-existing "
-        "contract; this test pins that the invocation line still exists as "
-        "the anchor the labels-reconcile re-point rides on)"
-    )
-    assert re.search(r"labels-reconcile\.yml", body), (
-        "skills/upgrade-project/SKILL.md must mention 'labels-reconcile.yml' "
-        "somewhere, documenting that scripts/upgrade_project_pins.sh "
-        "--hub-sha also re-points this third caller"
+def test_an_upgrade_adds_back_the_reconciler_caller_the_project_removed(project):
+    (project / path_of(RECONCILER_CALLER)).unlink()
+
+    status, _ = run(project, "upgrade")
+
+    assert status == 0
+    assert (project / path_of(RECONCILER_CALLER)).read_text(encoding="utf-8") == rendered(
+        RECONCILER_CALLER
     )

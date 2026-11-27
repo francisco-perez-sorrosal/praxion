@@ -365,7 +365,12 @@ DELETED_ON_PURPOSE = {"scripts/test_export_codex_command_skills.py"}
 # migration test was selected by a skill edit only through `check_id_citation_discipline.py`,
 # whose exempt `skills/` prefix is a path literal; once that gate's git calls moved to
 # `_commit_scope.py` the migration test names that module instead, and the edge went with it.
-UNREACHED_ON_PURPOSE = {"scripts/test__git_runner.py"}
+# The placement-matrix test read the onboarding skill's prose; it now asserts through the project
+# contract module, so a skill edit no longer reaches it.
+UNREACHED_ON_PURPOSE = {
+    "scripts/test__git_runner.py",
+    "tests/commands/test_onboard_placement_phase_matrix.py",
+}
 
 
 def _selected(changed: str) -> set[str] | None:

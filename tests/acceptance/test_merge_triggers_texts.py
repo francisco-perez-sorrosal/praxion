@@ -125,7 +125,8 @@ HOOK_ENUMERATIONS = {
     "the onboarding Phase 4 section": _phase_four_section,
     "the onboarding manifest example": _manifest_example_hooks,
     "docs/onboarding.md": lambda: _read("docs/onboarding.md"),
-    "skills/upgrade-project/SKILL.md": lambda: _read("skills/upgrade-project/SKILL.md"),
+    # skills/upgrade-project/SKILL.md no longer names the hooks: the decision loop hands every
+    # surface to `praxion-project`, whose hook writer is listed below.
     "README_DEV.md": lambda: _read("README_DEV.md"),
     "scripts/CLAUDE.md": lambda: _read("scripts/CLAUDE.md"),
     "docs/architecture.md": lambda: _read("docs/architecture.md"),

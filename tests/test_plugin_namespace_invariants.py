@@ -62,9 +62,6 @@ def _names_retired_namespace(text: str) -> bool:
 # any *new* file naming it is precisely what this gate exists to catch. Entries
 # are validated below, so a stale one fails rather than silently widening scope.
 MIGRATION_REFERENCES: dict[str, str] = {
-    "skills/upgrade-project/SKILL.md": (
-        "documents the manual step for projects onboarded before the rename (td-145)"
-    ),
     "claude/aac-templates/precommit-block-d.sh.frag": (
         "shipped Block D template must resolve PLUGIN_ROOT via the pre-rename "
         "plugin-cache key too, or an already-onboarded project's golden-rule "

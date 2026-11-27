@@ -487,9 +487,9 @@ Every phase's write is gated by an idempotency predicate — re-running `onboard
 
 Use `onboard-project` again to **add** a capability you skipped (`onboard-project --with aac`) or to promote out of hackathon mode (`--full`).
 
-Use `/upgrade-project` (wrapping `scripts/upgrade_project_pins.sh`) instead when the **plugin version changed** and you need the pinned surfaces re-pointed at the live install — finalize-hook symlinks, the merge-driver `git config` entry, the hub-SHA workflow callers, the `.github/labels.yml` baseline block, and the instantiated AaC surfaces (`architecture.yml` prompt + pre-commit Block D, including the structural repair of the broken pre-fix Block D resolution). A narrower, gate-free operation than a full re-run — and for the caller SHAs, labels baseline, and AaC surfaces it is the **only** refresh path, since a re-run's file-existence predicates skip them.
+Use `/upgrade-project` instead when the **plugin version changed**. It runs `praxion-project plan`, shows what would change, and asks about each surface you edited: show the difference, keep yours, take Praxion's, or decide later. It then applies the plan with `praxion-project apply --expect <digest>`. Hooks, the merge driver, CI callers, the labels baseline, the AaC surfaces and the `CLAUDE.md` blocks all go through this one path. It names optional capabilities added since your project's version and adds none unless you say yes. A newer hub commit is reported when `gh` is available.
 
-Use `/refresh-claude-blocks` when you only need the four refreshable `CLAUDE.md` canonical blocks brought current. After a plugin upgrade, the complete runbook is `/upgrade-project` (pins) followed by `/refresh-claude-blocks` (block content).
+A customized `CLAUDE.md` block is an edited surface like any other: `/upgrade-project` asks what to do with it. `praxion-project upgrade` on the terminal never replaces an edited surface without being told.
 
 ## Hook chaining
 

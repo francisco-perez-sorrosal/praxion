@@ -82,7 +82,7 @@ Phase identifiers are preserved verbatim from the two prior surfaces — `0.5, 1
 
 | Capability | Phases | Writes | Idempotency predicate | Runs in |
 |---|---|---|---|---|
-| `core` | `0.5, 1, 2, 3, 4, 6, 7, 9` | gitignore block, `.ai-state/` skeleton, gitattributes + merge driver, git hooks, CLAUDE.md blocks | Per-phase — see [`SKILL.md` §Idempotency Predicates](../skills/onboard-project/SKILL.md#idempotency-predicates--per-phase-contracts) | every mode, always on |
+| `core` | `0.5, 1, 2, 3, 4, 6, 7, 9` | gitignore block, `.ai-state/` skeleton, gitattributes + merge driver, git hooks, CLAUDE.md blocks | Per-phase — see [`onboard-project` skill](../skills/onboard-project/SKILL.md) | every mode, always on |
 | `observability` | `5` | `.claude/settings.json` `env.PRAXION_DISABLE_OBSERVABILITY` | Key present, any value | every mode |
 | `0s` (seed pipeline) | `0s` | the app itself — delegates to the full agent pipeline | n/a — implied by `new` mode | `new` only |
 | `5b` / `5b.t` | `5b`, `5b.t` | six hackathon artifacts / their removal | `PRAXION_HACKATHON_MODE` key presence; teardown fires only under `promote` | `5b`: `hackathon`; `5b.t`: `promote` |

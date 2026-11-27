@@ -6,9 +6,9 @@ variables, and `python3` on PATH the suite's interpreter:
 
 * the onboarding hook reconciler, `scripts/install_git_hooks.py`, in one of its
   install, heal, status and uninstall modes (plugin root: this repository);
-* the pin upgrade, `scripts/upgrade_project_pins.sh`, against a managed project
-  onboarded by an earlier release, with a fake live plugin install whose
-  `scripts/git-finalize-hook.sh` the hooks must end up pointing at;
+* the project lifecycle command's `upgrade`, `status` and `plan` verbs
+  (`scripts/praxion-project`), against a managed project onboarded by an earlier
+  release, whose finalize hooks the verb must leave handing over to Praxion's dispatcher;
 * the hook-mirror check, `scripts/check_hook_installation.py`;
 * the finalize dispatcher, invoked under a name it does not serve.
 
@@ -27,16 +27,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tests.acceptance.drivers import project_lifecycle as lifecycle
 from tests.acceptance.drivers.hooks import FINALIZE_HOOKS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RECONCILER = REPO_ROOT / "scripts" / "install_git_hooks.py"
-PIN_UPGRADE = REPO_ROOT / "scripts" / "upgrade_project_pins.sh"
 MIRROR_CHECK = REPO_ROOT / "scripts" / "check_hook_installation.py"
 DISPATCHER = REPO_ROOT / "scripts" / "git-finalize-hook.sh"
 PROJECT_HOOKS = ("pre-commit", *FINALIZE_HOOKS)
 EARLIER_FINALIZE_HOOKS = ("post-merge", "post-commit", "post-checkout")
-LIVE_VERSION = "0.9.0"
 EARLIER_VERSION = "0.8.0"
 BACKUP_SUFFIX = ".pre-praxion"
 # The run-time shim the hooks call lives beside them but is no hook slot: git never runs it.
@@ -136,11 +135,11 @@ def installed_hook_names(hooks_dir: Path) -> set[str]:
     }
 
 
-# -- The pin upgrade ---------------------------------------------------------------------
+# -- The project upgrade -----------------------------------------------------------------
 
 
-def managed_project(tmp_path: Path) -> tuple[Path, Path]:
-    """A project onboarded by an earlier release, and the live plugin install it must point at.
+def managed_project(tmp_path: Path) -> Path:
+    """A project onboarded by an earlier release.
 
     Its three finalize hooks point at an earlier, garbage-collected plugin version,
     its `post-rewrite` slot is empty, and its manifest records the hooks an earlier
@@ -149,9 +148,7 @@ def managed_project(tmp_path: Path) -> tuple[Path, Path]:
     sandbox = tmp_path / "sandbox"
     repo = plain_repository(tmp_path / "proj", sandbox)
     (repo / ".ai-state").mkdir()
-    live = repo / "cache" / "praxion" / LIVE_VERSION
     stale = repo / "cache" / "praxion" / EARLIER_VERSION
-    write_hook(live / "scripts" / "git-finalize-hook.sh", "#!/usr/bin/env bash\n")
     (stale / "scripts").mkdir(parents=True)
     for name in EARLIER_FINALIZE_HOOKS:
         (repo / ".git" / "hooks" / name).symlink_to(stale / "scripts" / "git-finalize-hook.sh")
@@ -180,19 +177,35 @@ def managed_project(tmp_path: Path) -> tuple[Path, Path]:
     (repo / ".ai-state" / ".praxion-onboard.json").write_text(
         json.dumps(manifest) + "\n", encoding="utf-8"
     )
-    return repo, live
+    return repo
 
 
-def upgrade_pins(repo: Path, live: Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    return _run(
-        ["bash", str(PIN_UPGRADE), "--repo-root", str(repo), "--plugin-path", str(live), *extra],
-        repo.parent / "sandbox",
-        repo,
-    )
+def project_verb(repo: Path, verb: str, *extra: str) -> lifecycle.Result:
+    """Run `praxion-project <verb>` in `repo`, from this checkout, in the repository's own sandbox.
+
+    HOME, the git configuration, the plugin registry and the project registry all sit inside
+    `<repo's parent>/sandbox`, and the `claude` on PATH is a stand-in that starts no session.
+    """
+    sb = lifecycle.sandbox(repo.parent)
+    sb = sb.with_env(XDG_CONFIG_HOME=str(sb.home / ".config"))
+    return lifecycle.praxion_project(sb, repo, verb, *extra)
 
 
-def live_hook(live: Path) -> str:
-    return str(live / "scripts" / "git-finalize-hook.sh")
+def finalize_hook_form(repo: Path, name: str) -> str:
+    """How a finalize slot is filled: `absent`, `link`, `praxion` or `other`.
+
+    `praxion` is an executable file that hands over to Praxion's finalize dispatcher, directly
+    or through a chaining wrapper, and pins no versioned plugin-cache path; a link, whether
+    dangling or not, is `link`.
+    """
+    slot = repo / ".git" / "hooks" / name
+    if slot.is_symlink():
+        return "link"
+    if not slot.is_file():
+        return "absent"
+    text = slot.read_text(encoding="utf-8")
+    hands_over = DISPATCHER.name in text and "/cache/praxion/" not in text
+    return "praxion" if hands_over and os.access(slot, os.X_OK) else "other"
 
 
 def link_target(repo: Path, name: str) -> str | None:
@@ -200,9 +213,14 @@ def link_target(repo: Path, name: str) -> str | None:
     return os.readlink(slot) if slot.is_symlink() else None
 
 
-def recorded_hooks(repo: Path) -> list[str]:
-    manifest = json.loads((repo / ".ai-state" / ".praxion-onboard.json").read_text("utf-8"))
-    return manifest["artifacts"]["hooks"]
+def hooks_reported_current(repo: Path) -> set[str]:
+    """The hook slots `praxion-project status` reports as current for this project."""
+    surfaces = lifecycle.surface_states(project_verb(repo, "status", "--json").report)
+    return {
+        surface.removeprefix("hook-")
+        for surface, state in surfaces.items()
+        if surface.startswith("hook-") and state == "ok"
+    }
 
 
 def snapshot(repo: Path) -> dict[str, object]:

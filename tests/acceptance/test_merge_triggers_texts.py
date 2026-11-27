@@ -134,7 +134,8 @@ HOOK_ENUMERATIONS = {
     # install_claude.sh no longer names the hooks: it hands Praxion's own checkout to
     # `praxion-project apply --local-only`, whose hook writer is listed here.
     "scripts/install_git_hooks.py": lambda: _read("scripts/install_git_hooks.py"),
-    "scripts/upgrade_project_pins.sh": lambda: _read("scripts/upgrade_project_pins.sh"),
+    # scripts/upgrade_project_pins.sh is gone: `praxion-project upgrade` repairs a managed
+    # project's hooks through the same hook writer, which is listed above.
 }
 THREE_FINALIZE_HOOKS = re.compile(
     r"\b(three|3)\s+(finalize[- ]hooks?|finalize-hook symlinks|triggers|git hooks|symlinks"

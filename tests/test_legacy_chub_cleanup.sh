@@ -34,14 +34,24 @@
 #     can script a specific sequence of prompt choices — e.g. `--answer 2
 #     --answer 2` to explicitly decline two prompts in a row — not just
 #     accept every default with Enter.
-#   - `install.sh --uninstall` (plain, not --complete-uninstall) is
-#     deliberately never invoked here: it calls uninstall_python_tooling(),
-#     which `rm -rf`s "${SCRIPT_DIR}/.venv" — the REAL repo's virtualenv,
-#     not anything under the scenario's temp HOME (SCRIPT_DIR is resolved
-#     from the script's own path, independent of $HOME). Every interactive/
-#     removal scenario below drives `--complete-uninstall` instead, whose
-#     dispatch (install_claude.sh's complete_uninstall_from_plugin) never
-#     reaches that code path.
+#   - `--complete-uninstall` is `--uninstall` under the marketplace's name: one
+#     ordered machine uninstall (lib/uninstall.sh) that reads an inventory,
+#     asks ONE question (`--yes` answers it; a closed stdin is a no, and the
+#     run exits 0 having removed nothing), then asks the legacy chub offer and
+#     the other shared-tool questions each on its own (`--yes` never answers
+#     those), and removes the plugin last. A scenario that must reach the
+#     per-remnant offers therefore passes `--yes`.
+#   - That sequence `rm -rf`s "${SCRIPT_DIR}/.venv" and removes the rendered
+#     claude/config files, and SCRIPT_DIR is resolved from the installer's own
+#     path, independent of $HOME. So no uninstall scenario runs the REAL
+#     checkout's installer: `make_installer_dir` builds a scratch folder of
+#     links to the checkout's files, minus `.venv` and the rendered files, and
+#     the scenarios run that folder's install.sh (UNINSTALL_SH). What the
+#     uninstall deletes under SCRIPT_DIR is then a link or nothing there,
+#     never the checkout's own.
+#   - `scc` is stubbed too: the uninstall asks before removing it whenever one
+#     is on PATH, so the stand-in keeps the number of prompts the same on
+#     every machine and the scripted answers never depend on the host.
 #
 # Run from repo root:
 #   bash tests/test_legacy_chub_cleanup.sh
@@ -59,6 +69,10 @@ PTY_RUNNER="${REPO_ROOT}/tests/support/pty_scripted_run.py"
 
 SUITE_TMP="$(mktemp -d)"
 trap 'rm -rf "$SUITE_TMP"' EXIT
+
+# The installer every uninstall scenario runs; built by make_installer_dir below.
+UNINSTALL_ROOT="${SUITE_TMP}/installer"
+UNINSTALL_SH="${UNINSTALL_ROOT}/install.sh"
 
 FAIL_COUNT=0
 PASS_COUNT=0
@@ -145,7 +159,47 @@ printf 'launchctl %s\n' "$*" >> "$STUB_LOG"
 exit 0
 STUBEOF
     chmod +x "${bindir}/launchctl"
+
+    # The uninstall asks before removing scc, and only when one is on PATH: a
+    # stand-in makes that question appear on every machine, and nothing it is
+    # answered can reach a real scc.
+    cat > "${bindir}/scc" <<'STUBEOF'
+#!/bin/sh
+printf 'scc %s\n' "$*" >> "$STUB_LOG"
+case "$1" in
+    --version) echo "scc version 9.9.9" ;;
+esac
+exit 0
+STUBEOF
+    chmod +x "${bindir}/scc"
 }
+
+# A scratch folder standing in for the checkout, for every run that uninstalls:
+# each top-level entry links to the checkout's own, except what an uninstall
+# would delete or write there. `.venv` is left out; `claude/config` is a real
+# folder of links without the files the installer renders (CLAUDE.md and
+# .personal_info.env), so those can only be created and removed in the copy.
+make_installer_dir() {
+    local dir="$1" entry name
+    mkdir -p "${dir}/claude/config"
+    for entry in "$REPO_ROOT"/* "$REPO_ROOT"/.[!.]*; do
+        name="$(basename "$entry")"
+        case "$name" in .venv|.git|claude) continue ;; esac
+        if [ -e "$entry" ] || [ -L "$entry" ]; then ln -s "$entry" "${dir}/${name}"; fi
+    done
+    for entry in "$REPO_ROOT"/claude/*; do
+        name="$(basename "$entry")"
+        [ "$name" = config ] && continue
+        ln -s "$entry" "${dir}/claude/${name}"
+    done
+    for entry in "$REPO_ROOT"/claude/config/*; do
+        name="$(basename "$entry")"
+        [ "$name" = CLAUDE.md ] && continue
+        ln -s "$entry" "${dir}/claude/config/${name}"
+    done
+}
+
+make_installer_dir "$UNINSTALL_ROOT"
 
 # Seed a HOME with all four legacy chub remnant kinds: claude-json-mcp,
 # settings-json-mcp, npm-global (paired with the stub above via
@@ -377,7 +431,7 @@ start_test "test_seeded_non_tty_complete_uninstall_removes_nothing_and_prints_ma
     chub_home_listing_before="$(find "${home}/.chub" | sort)"
 
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
-        STUB_NPM_HAS_CHUB=1 "$INSTALL_SH" code --complete-uninstall < /dev/null 2>&1)"
+        STUB_NPM_HAS_CHUB=1 "$UNINSTALL_SH" code --complete-uninstall --yes < /dev/null 2>&1)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then
@@ -508,7 +562,7 @@ assert_single_remnant_non_tty_complete_uninstall_completes() {
     : > "$stublog"
 
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
-        STUB_NPM_HAS_CHUB="$npm_has_chub" "$INSTALL_SH" code --complete-uninstall < /dev/null 2>&1)"
+        STUB_NPM_HAS_CHUB="$npm_has_chub" "$UNINSTALL_SH" code --complete-uninstall --yes < /dev/null 2>&1)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then
@@ -517,7 +571,7 @@ assert_single_remnant_non_tty_complete_uninstall_completes() {
         fail "non-TTY --complete-uninstall with only '$label' present exited $rc: $output"
     fi
 
-    if printf '%s' "$output" | grep -qF 'Praxion complete uninstall done'; then
+    if printf '%s' "$output" | grep -qF 'Uninstall complete'; then
         pass "non-TTY --complete-uninstall with only '$label' present reaches the done banner"
     else
         fail "non-TTY --complete-uninstall with only '$label' present never reached the done banner: $output"
@@ -551,7 +605,7 @@ assert_single_remnant_interactive_complete_uninstall_completes() {
 
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
         STUB_NPM_HAS_CHUB="$npm_has_chub" python3 "$PTY_RUNNER" --timeout 20 --answers 2 \
-        --answer-delay 0.3 -- "$INSTALL_SH" code --complete-uninstall)"
+        --answer-delay 0.3 -- "$UNINSTALL_SH" code --complete-uninstall --yes)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then
@@ -560,7 +614,7 @@ assert_single_remnant_interactive_complete_uninstall_completes() {
         fail "interactive --complete-uninstall with only '$label' present exited $rc: $output"
     fi
 
-    if printf '%s' "$output" | grep -qF 'Praxion complete uninstall done'; then
+    if printf '%s' "$output" | grep -qF 'Uninstall complete'; then
         pass "interactive --complete-uninstall with only '$label' present reaches the done banner"
     else
         fail "interactive --complete-uninstall with only '$label' present never reached the done banner: $output"
@@ -640,7 +694,8 @@ assert_odd_json_shape_does_not_crash_check 'top-level-array' '[1, 2, 3]'
 # -----------------------------------------------------------------------------
 # Scenario (c): `--complete-uninstall` no longer runs the shared scc/Python/
 # Obsidian installers — regression test for the --complete-uninstall
-# dispatch fix. Uses a clean HOME; this is orthogonal to chub state.
+# dispatch fix. Uses a clean HOME; this is orthogonal to chub state. `--yes`
+# is passed so the run goes past its one question, as the real removal does.
 # -----------------------------------------------------------------------------
 
 start_test "test_complete_uninstall_skips_shared_installers"
@@ -654,7 +709,7 @@ start_test "test_complete_uninstall_skips_shared_installers"
     venv_before="$( [ -d "${REPO_ROOT}/.venv" ] && echo present || echo absent )"
 
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
-        "$INSTALL_SH" code --complete-uninstall < /dev/null 2>&1)"
+        "$UNINSTALL_SH" code --complete-uninstall --yes < /dev/null 2>&1)"
     rc=$?
 
     venv_after="$( [ -d "${REPO_ROOT}/.venv" ] && echo present || echo absent )"
@@ -665,7 +720,10 @@ start_test "test_complete_uninstall_skips_shared_installers"
         fail "--complete-uninstall exited $rc: $output"
     fi
 
-    if printf '%s' "$output" | grep -qiE 'Optional Metrics Tool|Obsidian|Python Tooling for Praxion'; then
+    # An installer step announces itself with a "Shared —" header. The overview
+    # banner every mode prints names the same tools in passing, so it is not
+    # matched: only a step that ran is.
+    if printf '%s' "$output" | grep -qE 'Shared — (Optional Metrics Tool|Python Tooling for Praxion|Obsidian)'; then
         fail "--complete-uninstall still ran a shared installer step: $output"
     else
         pass "--complete-uninstall runs no shared installer step (scc/Python/Obsidian)"
@@ -696,7 +754,7 @@ start_test "test_interactive_complete_uninstall_enter_defaults"
 
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
         STUB_NPM_HAS_CHUB=1 python3 "$PTY_RUNNER" --timeout 20 --answers 6 --answer-delay 0.3 \
-        -- "$INSTALL_SH" code --complete-uninstall)"
+        -- "$UNINSTALL_SH" code --complete-uninstall --yes)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then
@@ -753,9 +811,11 @@ sys.exit(0 if 'chub' not in d.get('mcpServers', {}) else 1)
 # only exercises Enter-key defaults; these three script a specific non-default
 # answer at one prompt while defaulting every other, through the same
 # full-remnants seed. Prompt order is claude-json-mcp, settings-json-mcp,
-# chub-home, npm-global — the shim asks per-kind, in that order, and this is
-# confirmed by the absence of ~/.claude/rules or ~/.local/bin in these temp
-# HOMEs (present, they would add two unrelated prompts ahead of these four).
+# chub-home, npm-global — the shim asks per-kind, in that order — and the scc
+# question follows them. The uninstall's one owned-removals question is
+# answered by `--yes`, and the Obsidian plugin and marketplace questions are
+# not asked: the claude stand-in lists neither. Those temp HOMEs hold no
+# registered project and no link, so nothing else is asked.
 # -----------------------------------------------------------------------------
 
 start_test "test_interactive_chub_home_explicit_remove"
@@ -769,11 +829,11 @@ start_test "test_interactive_chub_home_explicit_remove"
 
     # claude-json-mcp: default (Remove); settings-json-mcp: default (Remove);
     # chub-home: explicit "2" (Remove — its default is [1] Keep); npm-global:
-    # default (Remove).
+    # default (Remove); scc: default (kept).
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
         STUB_NPM_HAS_CHUB=1 python3 "$PTY_RUNNER" --timeout 20 \
-        --answer "" --answer "" --answer 2 --answer "" \
-        --answer-delay 0.3 -- "$INSTALL_SH" code --complete-uninstall)"
+        --answer "" --answer "" --answer 2 --answer "" --answer "" \
+        --answer-delay 0.3 -- "$UNINSTALL_SH" code --complete-uninstall --yes)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then
@@ -799,11 +859,11 @@ start_test "test_interactive_npm_global_decline_keeps_package"
     : > "$stublog"
 
     # claude-json-mcp/settings-json-mcp/chub-home: defaults; npm-global:
-    # explicit "2" (Keep — its default is [1] Remove).
+    # explicit "2" (Keep — its default is [1] Remove); scc: default (kept).
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
         STUB_NPM_HAS_CHUB=1 python3 "$PTY_RUNNER" --timeout 20 \
-        --answer "" --answer "" --answer "" --answer 2 \
-        --answer-delay 0.3 -- "$INSTALL_SH" code --complete-uninstall)"
+        --answer "" --answer "" --answer "" --answer 2 --answer "" \
+        --answer-delay 0.3 -- "$UNINSTALL_SH" code --complete-uninstall --yes)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then
@@ -829,11 +889,11 @@ start_test "test_interactive_claude_json_mcp_decline_keeps_entry"
     : > "$stublog"
 
     # claude-json-mcp: explicit "2" (Keep — its default is [1] Remove);
-    # settings-json-mcp/chub-home/npm-global: defaults.
+    # settings-json-mcp/chub-home/npm-global: defaults; scc: default (kept).
     output="$(env HOME="$home" PATH="${bindir}:${PATH}" STUB_LOG="$stublog" \
         STUB_NPM_HAS_CHUB=1 python3 "$PTY_RUNNER" --timeout 20 \
-        --answer 2 --answer "" --answer "" --answer "" \
-        --answer-delay 0.3 -- "$INSTALL_SH" code --complete-uninstall)"
+        --answer 2 --answer "" --answer "" --answer "" --answer "" \
+        --answer-delay 0.3 -- "$UNINSTALL_SH" code --complete-uninstall --yes)"
     rc=$?
 
     if [ "$rc" -eq 0 ]; then

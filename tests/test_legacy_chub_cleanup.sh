@@ -126,6 +126,16 @@ printf 'claude %s\n' "$*" >> "$STUB_LOG"
 exit 1
 STUBEOF
     chmod +x "${bindir}/claude"
+
+    # The uninstall asks before removing scc through the package manager; a
+    # scripted answer meant for another prompt must never reach the machine's
+    # real `brew`, so it records and refuses instead.
+    cat > "${bindir}/brew" <<'STUBEOF'
+#!/bin/sh
+printf 'brew %s\n' "$*" >> "$STUB_LOG"
+exit 1
+STUBEOF
+    chmod +x "${bindir}/brew"
 }
 
 # Seed a HOME with all four legacy chub remnant kinds: claude-json-mcp,

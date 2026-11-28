@@ -33,6 +33,9 @@ OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 uninstall_claude_code() {
     header "Uninstalling Claude Code config"
 
+    # First, while the plugin's tools still work: a project's commit gate needs the plugin.
+    release_registered_projects
+
     # What the install linked into the home goes only when it is Praxion's: a
     # link is Praxion's when it points into a Praxion tree, and whatever else
     # stands at those paths is the person's and stays (release_praxion_link).
@@ -57,6 +60,87 @@ uninstall_claude_code() {
 
     printf "\n"
     info "Uninstall complete"
+}
+
+# =============================================================================
+# Registered projects: this machine's machinery goes, the project's own files stay
+# =============================================================================
+
+# Lists every project in the registry and what happens to it, then runs
+# `praxion-project remove --local-only --yes` in each. A path is acted on only when it can be
+# confirmed (confirm_project_removal); one that cannot is listed, skipped and left exactly as it
+# is. A removal that fails is named and does not stop the others.
+release_registered_projects() {
+    local tool="${SCRIPT_DIR}/scripts/praxion-project" roots root reason confirmed=""
+    step "Registered projects"
+    if ! roots="$(registered_project_roots)"; then
+        warn "The project registry is not readable, so no project is touched"
+        roots=""
+    fi
+    if [ -n "$roots" ]; then
+        step "Each loses only this machine's machinery: its hooks and git settings go, a replaced hook comes back byte-identical, and its committed files are never touched. A full removal is 'praxion-project remove', run in that project."
+    fi
+    while IFS= read -r root; do
+        [ -z "$root" ] && continue
+        if reason="$(confirm_project_removal "$tool" "$root")"; then
+            step "${root}: local machinery will be removed"
+            confirmed="${confirmed}${root}"$'\n'
+        else
+            warn "${root}: skipped, ${reason}"
+        fi
+    done <<< "$roots"
+    step "A project that is not registered keeps its local machinery, and its commit gate refuses with a message naming the missing plugin"
+    step "'praxion-project list --scan <folder>' registers such projects: run it before the uninstall"
+    while IFS= read -r root; do
+        [ -z "$root" ] && continue
+        "$tool" remove -C "$root" --local-only --yes \
+            || warn "Could not remove Praxion's local machinery from ${root}"
+    done <<< "$confirmed"
+}
+
+# Prints the registered roots, one per line; nothing for a machine without a registry. Reads
+# through the registry's own parser so the two cannot disagree about its shape.
+registered_project_roots() {
+    python3 - "${SCRIPT_DIR}/scripts" "${HOME}" <<'PYEOF'
+import sys
+from pathlib import Path
+
+scripts, home = sys.argv[1:3]
+sys.path.insert(0, scripts)
+from _project_registry import RegistryUnreadable, read_registry, registry_file
+
+try:
+    registry = read_registry(registry_file(Path(home)))
+except RegistryUnreadable as problem:
+    print(problem.cause, file=sys.stderr)
+    sys.exit(1)
+for entry in registry.entries:
+    print(entry.root)
+PYEOF
+}
+
+# Succeeds, printing nothing, when the project at $2 is certainly the one registered: an
+# absolute path that exists and is the top of its own git repository, whose Praxion state the
+# tool reads. Otherwise fails, printing the reason. A path inside some other repository is not
+# confirmed: `-C` would resolve it to that repository.
+#
+# Arguments:
+#   $1 — tool: absolute path of praxion-project
+#   $2 — root: the registered path
+confirm_project_removal() {
+    local tool="$1" root="$2" top output status=0
+    case "$root" in /*) ;; *) echo "its path is not absolute"; return 1 ;; esac
+    [ -d "$root" ] || { echo "the folder no longer exists"; return 1; }
+    top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" \
+        || { echo "it is not a git repository"; return 1; }
+    [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ] \
+        || { echo "it is inside another repository, not the top of its own"; return 1; }
+    output="$("$tool" remove -C "$root" --local-only --dry-run 2>&1)" || status=$?
+    # 0 and 1 are a plan, with or without changes; anything higher is a refusal or an error.
+    if [ "$status" -gt 1 ]; then
+        echo "its Praxion state cannot be confirmed: $(printf '%s\n' "$output" | sed -n '/./{p;q;}')"
+        return 1
+    fi
 }
 
 # =============================================================================

@@ -21,11 +21,13 @@ Read top-down:
   sidecar does not own; `set_up_sidecar` answers the sidecar's exit statuses with the
   `_exit_contract` types. A plan that is not the approved one sets up nothing.
 
-- `keep_mount_changes(...)`, `take_out_links(...)` and `take_out_ignores(...)` are the removal's
-  reverse: the mount's last changes committed to the sidecar, the shadow links and the state
-  mount `praxion-sidecar` made in the checkout taken away, then the sidecar's ignore fence and
-  this clone's other `.git/info/exclude` blocks. The sidecar repository itself is not touched; a
-  later `apply` links the checkout to it again.
+- `refuse_unkept_seeds(...)`, `keep_mount_changes(...)`, `take_out_links(...)` and
+  `take_out_ignores(...)` are the removal's reverse: a refusal, before anything changes, while a
+  file Praxion seeded in the mount holds uncommitted edits; then the mount's other changes
+  committed to the sidecar, the shadow links and the state mount `praxion-sidecar` made in the
+  checkout taken away, and the sidecar's ignore fence and this clone's other `.git/info/exclude`
+  blocks. The sidecar repository itself is not touched; a later `apply` links the checkout to it
+  again.
 
 Checklist: the sidecar writes the links and its ignore entries, so a plan that calls for them is
 carried out before any committed file is written, which then lands through the links.
@@ -65,7 +67,7 @@ from _project_answers import Answers
 from _project_apply import DIGEST_PREFIX, apply_committed
 from _project_args import UsageProblem
 from _project_contract import Contract
-from _project_plan import Plan
+from _project_plan import Plan, PlanRefused
 from _project_render_plan import NotInstalledRow
 from _project_snapshot import parse_porcelain_z, project_root
 from _project_stamp import STAMP_PATH, Profile, Stamp, parse_stamp
@@ -542,33 +544,62 @@ def keep_mount_changes(
     praxions_own: Mapping[str, bytes | None],
 ) -> None:
     """Commit what the state mount holds that the sidecar repository does not, so taking the mount
-    away loses nothing. `praxions_own` names, per mount path, what Praxion itself left there: the
-    bytes it wrote, or `None` for a file it keeps whatever it holds. A mount whose only changes
-    are those is left alone, so a sidecar nobody edited is not touched. A commit that fails stops
-    the run with the status `praxion-sidecar` answered with, and the mount stays."""
-    if _holds_changes_of_the_person(root / MOUNT_DIRECTORY, praxions_own):
+    away loses nothing. `praxions_own` names, per mount path, the bytes Praxion wrote there: a
+    file reading so is Praxion's own and needs no commit, so a mount whose only changes are those
+    is left alone and a sidecar nobody edited is not touched. A commit that fails stops the run
+    with the status `praxion-sidecar` answered with, and the mount stays. A seeded file with
+    edits never gets here: `refuse_unkept_seeds` stopped the run before anything was changed."""
+    uncommitted = _uncommitted_in(root / MOUNT_DIRECTORY)
+    if uncommitted is None or any(
+        not _is_as_written(root / MOUNT_DIRECTORY / path, praxions_own.get(path))
+        for path in uncommitted
+    ):
         _run_sidecar(root, plugin_root, [COMMIT], environ)
 
 
-def _holds_changes_of_the_person(mount: Path, praxions_own: Mapping[str, bytes | None]) -> bool:
+def refuse_unkept_seeds(root: Path, praxions_own: Mapping[str, bytes | None], command: str) -> None:
+    """Refuse, before anything is changed, a removal that would delete the mount while a file
+    Praxion seeded in it holds changes the sidecar repository does not: committing them is the
+    person's to do, since the removal never touches the sidecar's history on their behalf."""
+    mount = root / MOUNT_DIRECTORY
+    edited = edited_seeds_in_mount(mount, praxions_own)
+    if not edited:
+        return
+    raise PlanRefused(
+        "mount-uncommitted",
+        f"{MOUNT_DIRECTORY}/ holds changes to files Praxion seeded that the sidecar repository "
+        "does not have.",
+        "Removal deletes the mount, and the sidecar repository is left as it is.",
+        f"praxion-sidecar commit   (run from {root}), then: {command} remove",
+        paths=tuple(f"{MOUNT_DIRECTORY}/{path}" for path in edited),
+    )
+
+
+def edited_seeds_in_mount(mount: Path, praxions_own: Mapping[str, bytes | None]) -> tuple[str, ...]:
+    """The mount's uncommitted paths that Praxion seeded (`praxions_own` names them) and that do
+    not read as Praxion wrote them; a path whose bytes are `None` is one Praxion keeps whatever
+    it holds, so any change to it is an edit. Empty for a mount that is not a repository to ask."""
+    uncommitted = _uncommitted_in(mount) or ()
+    return tuple(
+        path
+        for path in uncommitted
+        if path in praxions_own and not _is_as_written(mount / path, praxions_own[path])
+    )
+
+
+def _uncommitted_in(mount: Path) -> list[str] | None:
+    """What the mount's index and tree hold that its last commit does not; `None` when git cannot
+    say (the commit then says why it cannot be made)."""
     # `--no-optional-locks`: the probe must not refresh the mount's index, which is the sidecar's.
     done = run_git(
         mount, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"
     )
-    if done.returncode != 0:
-        return True  # the commit says why it cannot be made
-    return any(
-        not _is_praxions_own(mount / path, praxions_own, path)
-        for path in parse_porcelain_z(done.stdout)
-    )
+    return None if done.returncode != 0 else list(parse_porcelain_z(done.stdout))
 
 
-def _is_praxions_own(file: Path, praxions_own: Mapping[str, bytes | None], path: str) -> bool:
-    if path not in praxions_own:
-        return False
-    written = praxions_own[path]
+def _is_as_written(file: Path, written: bytes | None) -> bool:
     if written is None:
-        return True
+        return False
     try:
         return file.read_bytes() == written
     except OSError:

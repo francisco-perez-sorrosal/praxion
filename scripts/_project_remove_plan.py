@@ -31,6 +31,7 @@ from _project_remove_record import (
     UncommittedRecord,
     WorkingDirectory,
     WorkingFacts,
+    ignored_own_of,
 )
 from _project_render import SurfaceRow
 from _project_renders import PRESENCE_ONLY_ROWS
@@ -61,6 +62,15 @@ WORKING_ROW = SurfaceRow(
 )
 # Rows of the plan that are no surface of the contract: a directory the removal deletes whole.
 DIRECTORY_ROWS = {RECORD_SURFACE_ID: RECORD_ROW, WORKING_SURFACE_ID: WORKING_ROW}
+# ...and each ignored file of Praxion's own that goes with the record, its surface id the path
+# behind this prefix.
+IGNORED_PREFIX = "ignored:"
+
+
+def ignored_row(action: Action) -> SurfaceRow:
+    return SurfaceRow(
+        action.surface_id, action.path, "", Capability.CORE, Scope.COMMITTED, Klass.RECORD
+    )
 
 
 def plan_removal(
@@ -205,6 +215,12 @@ def _directory_actions(record: RecordFacts, working: WorkingFacts, purge: bool) 
                 RECORD_SURFACE_ID, STATE_DIRECTORY, ActionVerb.PURGE, Stage.RECORD_SKELETON
             )
         )
+    actions.extend(
+        _directory_action(
+            f"{IGNORED_PREFIX}{path}", path, ActionVerb.DISCARD, Stage.RECORD_SKELETON
+        )
+        for path in ignored_own_of(record)
+    )
     return actions
 
 

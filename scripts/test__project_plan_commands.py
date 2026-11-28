@@ -23,6 +23,7 @@ from _project_plan_testkit import (
     EDITED,
     EVERY_ROW,
     FILE,
+    FINALIZE_HOOK,
     RENDERS,
     SHIM,
     by_id,
@@ -165,15 +166,15 @@ def test_dirty_files_the_plan_leaves_alone_are_no_reason_to_refuse():
 
 def test_a_dirty_hook_in_a_tracked_hooks_directory_is_a_file_the_plan_would_change():
     snapshot = snapshot_of(
-        slots={"praxion-run": HookSlotReading(SlotKind.FILE, digest=EDITED)},
+        slots={"post-merge": HookSlotReading(SlotKind.FILE, digest=EDITED)},
         hooks_directory=Path("/project/.githooks"),
         configured_hooks=".githooks",
-        dirty={".githooks/praxion-run"},
+        dirty={".githooks/post-merge"},
     )
     with pytest.raises(PlanRefused) as refused:
-        plan_of(snapshot)
+        plan_of(snapshot, rows=(FINALIZE_HOOK,))
     assert refused.value.code == "dirty-files"
-    assert refused.value.paths == (".githooks/praxion-run",)
+    assert refused.value.paths == (".githooks/post-merge",)
 
 
 def test_allow_dirty_plans_over_uncommitted_changes():

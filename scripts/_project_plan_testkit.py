@@ -86,6 +86,7 @@ BLOCK = row("claude-md-process", ManagedBlock("CLAUDE.md", "## Praxion Process",
 FILE = row("contributing", CreateIfAbsent("CONTRIBUTING.md", "t/contributing.tmpl"))
 ASSET = row("metrics-stub", Seed(".ai-state/metrics/index.html", "t/m.tmpl"), klass=Klass.ASSET)
 SHIM = row("hook-shim", HookSlot("praxion-run"), Scope.LOCAL)
+FINALIZE_HOOK = row("hook-post-merge", HookSlot("post-merge"), Scope.LOCAL)
 GATE_BLOCK = row("hook-core", HookBlock("pre-commit", "core"), Scope.LOCAL)
 DRIVER = row("merge-driver", GitConfig("merge.x.driver", "{{RUN}} driver.py"), Scope.LOCAL)
 LINK = row("link", Link(".praxion-link", ".praxion-state/x"), Scope.LOCAL)
@@ -97,6 +98,7 @@ RENDERS = {
     BLOCK.id: Render(CURRENT, frozenset({OLDER})),
     FILE.id: Render(CURRENT, frozenset({OLDER})),
     SHIM.id: Render(HOOK),
+    FINALIZE_HOOK.id: Render(HOOK),
     DRIVER.id: Render(DRIVER_VALUE),
 }
 CURRENT_READINGS = {
@@ -113,6 +115,7 @@ CURRENT_READINGS = {
 }
 CURRENT_SLOTS = {
     "praxion-run": HookSlotReading(SlotKind.FILE, digest=HOOK),
+    "post-merge": HookSlotReading(SlotKind.FILE, digest=HOOK),
     "pre-commit": HookSlotReading(SlotKind.FILE, digest=CURRENT, blocks=frozenset({"core"})),
 }
 BASELINED = (HEADER, BLOCK, FILE)

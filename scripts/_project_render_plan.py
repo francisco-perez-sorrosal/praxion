@@ -158,6 +158,7 @@ _PLAN_GROUPS: tuple[tuple[ActionVerb, str, str | None], ...] = (
     (ActionVerb.RESTORE, "Restore yours", "to restore"),
     (ActionVerb.ARCHIVE, "Archive to git history", "to archive"),
     (ActionVerb.PURGE, "Delete for good", "to delete"),
+    (ActionVerb.DISCARD, "Delete with the record — ignored by git", "ignored to delete"),
     (ActionVerb.KEEP, "You changed it — kept", None),
     (ActionVerb.UNTOUCHED, "Not Praxion's — untouched", None),
     (ActionVerb.EXTERNAL, EXTERNAL_LABEL, None),
@@ -282,6 +283,7 @@ _PLAN_DETAILS: Mapping[ActionVerb, str] = {
     ActionVerb.CHAIN: "your hook keeps running first; restored by remove",
     ActionVerb.TAKE: "yours is replaced with the {current} text",
     ActionVerb.REMOVE: "no longer selected; unchanged since Praxion wrote it",
+    ActionVerb.DISCARD: "named by Praxion's own ignore line; no commit holds it",
     ActionVerb.KEEP: "yours; Praxion's differs — see: {tool} plan --diff {path}",
     ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
 }
@@ -313,14 +315,33 @@ def _plan_trailer(report: PlanReport) -> list[str]:
             f"{SEPARATOR.join(counts)}{SEPARATOR}nothing is committed or staged.",
             f"Run: {run}",
         ]
-    if report.decisions:
-        count = plural(len(report.decisions), "decision")
-        first = report.decisions[0].surface.path
-        return [
-            f"Nothing to change; {count} pending: "
-            f"{report.tool} plan --diff {first}, then --take or --keep"
-        ]
+    waiting = [*_decisions_waiting(report), *_places_held(report)]
+    if waiting:
+        return [f"Nothing to change; {'; '.join(waiting)}"]
     return [f"Up to date: nothing to change (contract {report.current})."]
+
+
+def _decisions_waiting(report: PlanReport) -> list[str]:
+    if not report.decisions:
+        return []
+    count = plural(len(report.decisions), "decision")
+    first = report.decisions[0].surface.path
+    return [f"{count} pending: {report.tool} plan --diff {first}, then --take or --keep"]
+
+
+def _places_held(report: PlanReport) -> list[str]:
+    """The places held by the person's own file that Praxion cannot act on: a plan that leaves
+    them unresolved is not up to date, and the person is the one who clears them."""
+    held = report.rows_of(ActionVerb.UNTOUCHED)
+    if not held:
+        return []
+    count = plural(len(held), "place")
+    names = ", ".join(row.surface.shown for row in held)
+    move = "it" if len(held) == 1 else "each"
+    return [
+        f"{count} held by your own file: {names} — move {move} aside, "
+        f"then: {report.tool} {report.run_next}"
+    ]
 
 
 def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:

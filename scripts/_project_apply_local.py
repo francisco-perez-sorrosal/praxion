@@ -28,13 +28,39 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from _contract_machinery import SHIM_NAME
 from _hook_composition import COMPOSED_SLOT
-from _project_plan import Action, Plan, PlanRefused
+from _project_plan import Action, ActionVerb, Plan, PlanRefused
 from _project_surface import GitConfig, HookBlock, HookSlot, Scope, SurfaceSpec
 from install_git_hooks import install_or_heal, uninstall
 
 # Surfaces the hook writer installs; a `Link` is the sidecar's.
 _HOOK_WRITER_POLICIES = (HookSlot, HookBlock, GitConfig)
+
+
+def refuse_held_shim(plan: Plan, rows: Iterable[SurfaceSpec]) -> None:
+    """Refuse, before anything is written, a run whose hook writer would put the shim over
+    something that is not Praxion's: the writer overwrites a file there and fails on a directory,
+    and the plan holds the place instead of chaining it, since git never runs the shim."""
+    specs = {spec.id: spec for spec in rows}
+    held = tuple(
+        action.path
+        for action in plan.actions
+        if action.verb is ActionVerb.UNTOUCHED and _is_shim(specs.get(action.surface_id))
+    )
+    if held and any(_needs_hook_writer(action, specs) for action in plan.actions):
+        raise PlanRefused(
+            "shim-held",
+            f"{held[0]} holds something that is not Praxion's run-time shim.",
+            "Praxion's hooks and merge driver run through it, and installing them would "
+            "overwrite it.",
+            "move it aside, then: praxion-project apply",
+            paths=held,
+        )
+
+
+def _is_shim(spec: SurfaceSpec | None) -> bool:
+    return spec is not None and isinstance(spec.policy, HookSlot) and spec.policy.name == SHIM_NAME
 
 
 def apply_local(

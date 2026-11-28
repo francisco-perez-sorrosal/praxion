@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import pytest
-from _exit_contract import EXIT_OK, EXIT_REFUSED
+from _exit_contract import EXIT_ACTIONABLE, EXIT_OK, EXIT_REFUSED
 from _project_plan import PlanRefused
 from _project_remove_record import (
     CommittedRecord,
@@ -150,6 +150,80 @@ def test_an_ignored_file_in_the_record_is_a_local_log_no_commit_can_hold(tmp_pat
     assert gather_record(repo, {}) == UncommittedRecord(
         (f"{STATE}/notes.md",), (f"{STATE}/observations.jsonl",)
     )
+
+
+# The lines the contract's own ignore rows hold for the record, as `gather_record` is handed them.
+CONTRACT_IGNORE_LINES = (
+    "tmp/",
+    f"{STATE}/*.lock",
+    f"{STATE}/**/*.lock",
+    f"{STATE}/observations.jsonl",
+    f"{STATE}/observations.jsonl.*",
+)
+
+
+def a_repository_ignoring(tmp_path: Path, *lines: str) -> Path:
+    repo = a_repository_with_a_record(tmp_path)
+    (repo / ".gitignore").write_text("".join(f"{line}\n" for line in lines))
+    commit_everything(repo)
+    return repo
+
+
+def test_a_file_the_contracts_ignore_lines_name_is_deleted_with_the_record_and_is_not_a_refusal(
+    tmp_path,
+):
+    repo = a_repository_ignoring(tmp_path, *CONTRACT_IGNORE_LINES)
+    (repo / STATE / "observations.jsonl").write_text("{}\n")
+    (repo / STATE / "observations.jsonl.1").write_text("{}\n")
+    (repo / STATE / "decisions").mkdir()
+    (repo / STATE / "decisions" / "drafts.lock").write_text("held\n")
+
+    record = gather_record(repo, {}, CONTRACT_IGNORE_LINES)
+
+    assert record == CommittedRecord(
+        git(repo, "rev-parse", "HEAD").strip(),
+        (
+            f"{STATE}/decisions/drafts.lock",
+            f"{STATE}/observations.jsonl",
+            f"{STATE}/observations.jsonl.1",
+        ),
+    )
+
+
+def test_an_ignored_file_no_contract_line_names_still_refuses_even_beside_one_that_is_named(
+    tmp_path,
+):
+    repo = a_repository_ignoring(tmp_path, "*.log", *CONTRACT_IGNORE_LINES)
+    (repo / STATE / "observations.jsonl").write_text("{}\n")
+    (repo / STATE / "scratch.log").write_text("mine\n")
+
+    record = gather_record(repo, {}, CONTRACT_IGNORE_LINES)
+
+    assert record == UncommittedRecord(
+        (), (f"{STATE}/scratch.log",), (f"{STATE}/observations.jsonl",)
+    )
+
+
+def test_a_line_names_a_file_by_git_glob_rules_a_star_stops_at_a_slash(tmp_path):
+    repo = a_repository_ignoring(tmp_path, "*.jsonl")
+    (repo / STATE / "top.jsonl").write_text("{}\n")
+    (repo / STATE / "deep").mkdir()
+    (repo / STATE / "deep" / "other.jsonl").write_text("{}\n")
+
+    record = gather_record(repo, {}, (f"{STATE}/*.jsonl",))
+
+    assert record == UncommittedRecord((), (f"{STATE}/deep/other.jsonl",), (f"{STATE}/top.jsonl",))
+
+
+def test_a_named_file_that_is_not_ignored_is_untracked_so_it_refuses_as_a_file_a_commit_holds(
+    tmp_path,
+):
+    repo = a_repository_with_a_record(tmp_path)  # no ignore line: the contract's is not in force
+    (repo / STATE / "observations.jsonl").write_text("{}\n")
+
+    record = gather_record(repo, {}, CONTRACT_IGNORE_LINES)
+
+    assert record == UncommittedRecord((f"{STATE}/observations.jsonl",))
 
 
 def test_a_file_reading_as_praxion_wrote_it_needs_no_commit_and_an_edited_one_does(tmp_path):
@@ -395,25 +469,87 @@ def test_an_edited_ledger_in_a_project_not_yet_committed_refuses_the_removal_nam
     assert (out, tree_of(repo)) == ("", before)
 
 
-def test_a_local_log_refuses_the_removal_without_offering_a_commit_and_a_purge_deletes_it(home):
+def test_a_local_log_the_contract_does_not_name_refuses_the_removal_and_a_purge_deletes_it(home):
     repo = set_up(home)
-    log = repo / STATE / "observations.jsonl"
-    log.write_text("{}\n")
-    git(repo, "check-ignore", f"{STATE}/observations.jsonl")
+    (repo / ".gitignore").open("a").write("*.scratch\n")
+    commit_everything(repo)
+    log = repo / STATE / "notes.scratch"
+    log.write_text("mine\n")
+    git(repo, "check-ignore", f"{STATE}/notes.scratch")
 
     status, _, err = run(home, repo, "remove", "--yes")
 
     assert status == EXIT_REFUSED
     assert "local logs" in err
-    assert f"{STATE}/observations.jsonl" in err
+    assert f"{STATE}/notes.scratch" in err
     assert "git add" not in err
     assert log.is_file()
 
     status, out, err = run(home, repo, "remove", "--yes", "--purge")
 
     assert status == EXIT_OK, err
-    assert f"  {STATE}/observations.jsonl" in out
+    assert f"  {STATE}/notes.scratch" in out
     assert not (repo / STATE).exists()
+
+
+def an_observation_log_and_a_lock_with_text(repo: Path) -> tuple[str, str]:
+    """The ignored files the contract names, written the way the hooks leave them."""
+    log, lock = f"{STATE}/observations.jsonl", f"{STATE}/.tech_debt_ledger_finalize.lock"
+    (repo / log).write_text("{}\n")
+    (repo / lock).write_text("held\n")
+    git(repo, "check-ignore", log, lock)
+    return log, lock
+
+
+def test_a_dry_run_lists_each_ignored_file_the_removal_would_delete_with_the_record(home):
+    repo = set_up(home)
+    log, lock = an_observation_log_and_a_lock_with_text(repo)
+
+    status, out, err = run(home, repo, "remove", "--dry-run")
+
+    assert status == EXIT_ACTIONABLE, err
+    assert "Delete with the record — ignored by git (2)" in out
+    assert log in out
+    assert lock in out
+
+
+def test_removal_deletes_the_ignored_files_with_the_record_and_names_them_in_the_done_line(home):
+    repo = set_up(home)
+    log, lock = an_observation_log_and_a_lock_with_text(repo)
+
+    status, out, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_OK, err
+    assert not (repo / STATE).exists()
+    done = out[out.index("Done:") :]
+    assert f"Deleted with it, ignored by git and held by no commit (2):\n  {lock}\n  {log}" in done
+    assert "Bring the record back with: git checkout" in done
+
+
+def test_the_json_of_a_removal_lists_each_ignored_file_as_a_discarded_action(home):
+    repo = set_up(home)
+    log, _ = an_observation_log_and_a_lock_with_text(repo)
+
+    _, out, _ = run(home, repo, "remove", "--dry-run", "--json")
+
+    discarded = [a["path"] for a in json.loads(out)["actions"] if a["action"] == "discard"]
+    assert str(repo / log) in discarded
+
+
+def test_an_ignored_file_beside_one_the_contract_names_still_refuses_and_nothing_is_deleted(home):
+    repo = set_up(home)
+    log, _ = an_observation_log_and_a_lock_with_text(repo)
+    (repo / ".gitignore").open("a").write("*.scratch\n")
+    commit_everything(repo)
+    (repo / STATE / "notes.scratch").write_text("mine\n")
+    before = tree_of(repo)
+
+    status, _, err = run(home, repo, "remove", "--yes")
+
+    assert status == EXIT_REFUSED
+    assert f"{STATE}/notes.scratch" in err
+    assert log not in err
+    assert tree_of(repo) == before
 
 
 # --- The verb: the pipelines ---------------------------------------------------------------------

@@ -32,6 +32,7 @@ from _project_plan_testkit import (
     EDITED,
     EVERY_ROW,
     FILE,
+    FINALIZE_HOOK,
     GATE_BLOCK,
     HEADER,
     HOOK,
@@ -190,15 +191,15 @@ def test_a_link_is_hashed_by_its_target():
 
 
 def test_a_foreign_hook_file_is_chained_behind_praxions():
-    chained = snapshot_of(slots={"praxion-run": HookSlotReading(SlotKind.FILE, digest=EDITED)})
-    action = by_id(plan_of(chained))[SHIM.id]
+    chained = snapshot_of(slots={"post-merge": HookSlotReading(SlotKind.FILE, digest=EDITED)})
+    action = by_id(plan_of(chained, rows=(FINALIZE_HOOK,)))[FINALIZE_HOOK.id]
     assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.CHAIN, EDITED, HOOK)
     assert action.writes
 
 
 def test_a_slot_that_is_a_directory_or_a_dangling_link_is_chained_as_the_writer_does():
-    occupied = snapshot_of(slots={"praxion-run": HookSlotReading(SlotKind.OTHER)})
-    action = by_id(plan_of(occupied))[SHIM.id]
+    occupied = snapshot_of(slots={"post-merge": HookSlotReading(SlotKind.OTHER)})
+    action = by_id(plan_of(occupied, rows=(FINALIZE_HOOK,)))[FINALIZE_HOOK.id]
     assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.CHAIN, None, HOOK)
     assert action.writes
 

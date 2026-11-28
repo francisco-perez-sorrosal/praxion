@@ -107,6 +107,35 @@ def test_a_plan_with_only_a_pending_decision_never_claims_nothing_is_left():
     )
 
 
+def test_a_plan_whose_only_row_is_a_held_place_names_it_and_never_claims_up_to_date():
+    plan = plan_report(PlanRow(EDITORCONFIG, ActionVerb.UNTOUCHED), ok_count=0, recorded="0.70.0")
+
+    text = render_plan(plan)
+
+    assert "Up to date" not in text
+    assert text.endswith(
+        "Nothing to change; 1 place held by your own file: .editorconfig — "
+        "move it aside, then: praxion-project apply\n"
+    )
+    assert plan.exit_status == EXIT_OK
+
+
+def test_a_plan_with_a_decision_and_a_held_place_says_both_on_one_line():
+    plan = plan_report(
+        PlanRow(CI_FILE, ActionVerb.KEEP),
+        PlanRow(EDITORCONFIG, ActionVerb.UNTOUCHED),
+        ok_count=0,
+        recorded="0.70.0",
+    )
+
+    assert render_plan(plan).endswith(
+        "Nothing to change; 1 decision pending: "
+        "praxion-project plan --diff .github/workflows/ci-autofix.yml, then --take or --keep; "
+        "1 place held by your own file: .editorconfig — move it aside, "
+        "then: praxion-project apply\n"
+    )
+
+
 def test_a_kept_surface_with_nothing_new_from_praxion_is_listed_and_is_no_decision():
     plan = plan_report(PlanRow(CI_FILE, ActionVerb.KEEP, settled=True), ok_count=0)
 

@@ -5,7 +5,10 @@
   (`CommittedRecord`, which carries the commit that restores it). Any other file is lost with the
   directory: the removal refuses naming it, and `--purge` deletes it anyway. A file git ignores
   (the observation log and its archives) is named apart as a local log: no commit can hold it, so
-  committing is no way out for it.
+  committing is no way out for it. The exception is a file the contract's own ignore rows name
+  (the observation logs, the locks): Praxion's derived files, deleted with the working copy and
+  listed (`ignored_own`), never a refusal. The set is read from those rows' lines, so a row that
+  changes changes it; any other ignored file is still a local log.
 - `.ai-work/`, the pipelines' scratch space. It goes with the removal unless a pipeline directory
   in it is unfinished: its `WIP.md` progress list still has a step not ticked (not started, in
   progress or blocked), or a `REWORK_MANIFEST.md` is there (the manifest is deleted once its rework
@@ -19,7 +22,7 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
@@ -46,19 +49,23 @@ class NoRecord:
 class CommittedRecord:
     """Every file in the record directory is held, unchanged, by git history or reads as Praxion
     wrote it. `commit` is where history can restore the files it holds from: `None` when no commit
-    holds any."""
+    holds any. `ignored_own` are the files git ignores that the contract's own ignore lines name:
+    deleted with the directory, held by no commit."""
 
     commit: str | None
+    ignored_own: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class UncommittedRecord:
     """Files in the record directory that git history does not hold, or holds differently, and
     that are not as Praxion wrote them. `paths` can still be committed (modified or untracked);
-    `local_logs` are ignored by git, so no commit can hold them."""
+    `local_logs` are ignored by git, so no commit can hold them. `ignored_own` is as for
+    `CommittedRecord`: they never make a record uncommitted."""
 
     paths: tuple[str, ...]
     local_logs: tuple[str, ...] = ()
+    ignored_own: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not (self.paths or self.local_logs):
@@ -72,9 +79,18 @@ class UncommittedRecord:
 RecordFacts = Union[NoRecord, CommittedRecord, UncommittedRecord]  # noqa: UP007 -- 3.9 floor
 
 
-def gather_record(root: Path, as_created: Mapping[str, bytes]) -> RecordFacts:
+def ignored_own_of(record: RecordFacts) -> tuple[str, ...]:
+    """The ignored files of Praxion's own that go with the record directory, none for no record."""
+    return () if isinstance(record, NoRecord) else record.ignored_own
+
+
+def gather_record(
+    root: Path, as_created: Mapping[str, bytes], ignore_lines: Iterable[str] = ()
+) -> RecordFacts:
     """`as_created` is, per record path, the bytes Praxion writes there now: a file of that
-    content is Praxion's own and needs no commit."""
+    content is Praxion's own and needs no commit. `ignore_lines` are the contract's own ignore
+    lines: a file git ignores that one of them names goes with the directory, unlisted as a
+    local log and unrefused."""
     record = root / STATE_DIRECTORY
     if record.is_symlink() or not record.is_dir():
         return NoRecord()
@@ -88,17 +104,42 @@ def gather_record(root: Path, as_created: Mapping[str, bytes]) -> RecordFacts:
     if done.returncode != 0:
         raise GitFailed(f"git status failed in {root}: {done.stderr.strip()}")
     ignored = frozenset(entry[3:] for entry in done.stdout.split("\0") if entry.startswith("!!"))
+    patterns = [pattern for line in ignore_lines if (pattern := _ignore_pattern(line))]
+    own = tuple(sorted(path for path in ignored if any(p.fullmatch(path) for p in patterns)))
     left = sorted(
         path
         for path in parse_porcelain_z(done.stdout)
-        if not _reads_as_created(root / path, as_created.get(path))
+        if path not in own and not _reads_as_created(root / path, as_created.get(path))
     )
     if left:
         return UncommittedRecord(
             tuple(path for path in left if path not in ignored),
             tuple(path for path in left if path in ignored),
+            own,
         )
-    return CommittedRecord(_commit_holding_record(root))
+    return CommittedRecord(_commit_holding_record(root), own)
+
+
+def _ignore_pattern(line: str) -> re.Pattern[str] | None:
+    """The path a gitignore `line` names inside the record directory, as git reads its globs
+    (`*` and `?` stop at a slash, `**/` is any depth, the line is anchored by its slash). A line
+    this reading does not take (outside the directory, a directory line, a character class)
+    names nothing, so a file it would ignore stays a refusal."""
+    if not line.startswith(f"{STATE_DIRECTORY}/") or line.endswith("/") or "[" in line:
+        return None
+    parts = line.split("/")
+    last = len(parts) - 1
+    regex = "".join(_glob_segment(part, is_last=index == last) for index, part in enumerate(parts))
+    return re.compile(regex)
+
+
+def _glob_segment(part: str, *, is_last: bool) -> str:
+    if part == "**":
+        return ".+" if is_last else "(?:[^/]+/)*"
+    body = "".join(
+        "[^/]*" if char == "*" else "[^/]" if char == "?" else re.escape(char) for char in part
+    )
+    return body if is_last else f"{body}/"
 
 
 def _reads_as_created(path: Path, created: bytes | None) -> bool:

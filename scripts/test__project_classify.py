@@ -114,6 +114,7 @@ SETTINGS = row(
     ),
 )
 SHIM = row("hook-shim", HookSlot("praxion-run"), Scope.LOCAL)
+FINALIZE_HOOK = row("hook-post-merge", HookSlot("post-merge"), Scope.LOCAL)
 TESTS_BLOCK = row("hook-tests", HookBlock("pre-commit", "tests"), Scope.LOCAL)
 DRIVER = row("merge-driver", GitConfig("merge.x.driver", '"{{RUN}}" driver.py'), Scope.LOCAL)
 LINK = row(
@@ -429,6 +430,37 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
     ],
 )
 def test_a_hook_slot_is_judged_by_its_markers(slot, expected):
+    assert (
+        state_of(FINALIZE_HOOK, slot=slot, render=Render(CURRENT, past=frozenset({OLDER})))
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("slot", "expected"),
+    [
+        (HookSlotReading(SlotKind.ABSENT), Absent()),
+        (hook(CURRENT), Ok()),
+        (hook(OLDER), Stale()),
+        (hook(), Foreign(FOREIGN_HOOK, chainable=False)),
+        (hook(symlink_target="/usr/local/bin/lefthook"), Foreign(FOREIGN_HOOK, chainable=False)),
+        (HookSlotReading(SlotKind.OTHER), Foreign(UNUSABLE_SLOT, chainable=False)),
+        (
+            HookSlotReading(SlotKind.OTHER, symlink_target="/gone/lefthook"),
+            Foreign(UNUSABLE_SLOT, chainable=False),
+        ),
+    ],
+    ids=[
+        "absent",
+        "current",
+        "an-earlier-release",
+        "a-users-file",
+        "a-link-to-another-file",
+        "a-directory",
+        "a-dangling-link",
+    ],
+)
+def test_the_shim_slot_is_never_chainable_since_git_never_runs_the_shim(slot, expected):
     assert state_of(SHIM, slot=slot, render=Render(CURRENT, past=frozenset({OLDER}))) == expected
 
 

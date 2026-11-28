@@ -36,7 +36,9 @@ This clone's own machinery goes with them: the hooks (a hook Praxion replaced is
 `.pre-praxion` copy, byte for byte, and one chained under another manager is unchained), the commit
 gate, the shim and the merge driver, and under sidecar placement the shadow links, the state
 mount and the entries Praxion added to `.git/info/exclude`: what the person changed in the mount
-is committed to the sidecar repository first, and a commit that fails stops the run.
+is committed to the sidecar repository first, and a commit that fails stops the run. A file
+Praxion seeded in the mount that holds uncommitted edits refuses the run before anything is
+written (`mount-uncommitted`), naming each and the sidecar's own commit command.
 `--local-only` takes only those, so it never
 touches a committed file or the stamp: it is what the machine uninstall runs for each project.
 
@@ -84,7 +86,9 @@ from _project_remove_leftovers import (
 )
 from _project_remove_plan import (
     DIRECTORY_ROWS,
+    IGNORED_PREFIX,
     RECORD_SURFACE_ID,
+    ignored_row,
     is_in_record,
     plan_removal,
 )
@@ -97,6 +101,7 @@ from _project_remove_record import (
     WorkingFacts,
     gather_record,
     gather_working_directory,
+    ignored_own_of,
     refuse_uncommitted_record,
     refuse_unfinished_pipelines,
     restore_command,
@@ -105,6 +110,7 @@ from _project_render import (
     ExternalRow,
     Leftover,
     ProjectInfo,
+    SurfaceRow,
     envelope,
     join_blocks,
     leftover_json,
@@ -117,6 +123,7 @@ from _project_report import surface_row
 from _project_sidecar import (
     MOUNT_DIRECTORY,
     keep_mount_changes,
+    refuse_unkept_seeds,
     sidecar_id_for,
     take_out_ignores,
     take_out_links,
@@ -131,6 +138,7 @@ from _project_snapshot import (
 )
 from _project_stamp import STAMP_PATH, Stamp, render_stamp
 from _project_surface import (
+    EnsureLines,
     Klass,
     ManagedBlock,
     ManagedHeader,
@@ -150,13 +158,14 @@ FINALIZE_LOCK_PATHS = (
     f"{STATE_DIRECTORY}/.tech_debt_ledger_finalize.lock",
     f"{STATE_DIRECTORY}/decisions/drafts/.finalize.lock",
 )
+IGNORE_FILE = ".gitignore"
 CONFIRMATION = "yes"
 
 # --- Use: carry the plan out, the record last ---------------------------------------------------
 
 
 # What a removal deletes whole. Run in the plan's order, which ends with the record.
-_DELETIONS = frozenset({ActionVerb.PURGE, ActionVerb.ARCHIVE})
+_DELETIONS = frozenset({ActionVerb.PURGE, ActionVerb.ARCHIVE, ActionVerb.DISCARD})
 
 
 def carry_out(
@@ -225,6 +234,12 @@ def _keep_mount_changes(
         keep_mount_changes(root, plugin_root, environ, praxions_own)
 
 
+def _refuse_unkept_seeds(plan: Plan, world: World) -> None:
+    root = world.snapshot.root
+    if takes_checkout_from_sidecar(plan) and (root / MOUNT_DIRECTORY / ".git").exists():
+        refuse_unkept_seeds(root, _praxions_own_in_mount(world), world.command)
+
+
 def _delete(action: Action, path: Path, written: int) -> int:
     """1 for the deletion made, 0 for a path that is gone already (a second run finishing the
     job); a failure says how many changes came before it."""
@@ -261,6 +276,7 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
     refuse_unfinished_pipelines(working, args.purge, world.command)
     plan = _plan(args, world, states, status.answers.placement, record, working)
     refuse_dirty(Command.REMOVE, plan, snapshot, args.dry_run)
+    _refuse_unkept_seeds(plan, world)
     uninstalls = planned_uninstalls(contract, status.answers, snapshot, local_only=args.local_only)
     report = replace(
         _report(args, world, status.project, status.answers, status.recorded, plan, record),
@@ -319,12 +335,27 @@ def _gather_directories(args: argparse.Namespace, world: World) -> tuple[RecordF
     if args.local_only:
         return NoRecord(), NoWorkingDirectory()
     root = world.snapshot.root
-    return gather_record(root, _record_as_created(world)), gather_working_directory(root)
+    return (
+        gather_record(root, _record_as_created(world), _contract_ignore_lines(world)),
+        gather_working_directory(root),
+    )
+
+
+def _contract_ignore_lines(world: World) -> tuple[str, ...]:
+    """Every line of the contract's rows on the project's ignore file: what the contract itself
+    asks git to ignore, which is Praxion's to delete with the working copy."""
+    return tuple(
+        line
+        for spec in world.contract.surfaces
+        if isinstance(spec.policy, EnsureLines) and spec.policy.path == IGNORE_FILE
+        for line in spec.policy.lines
+    )
 
 
 def _praxions_own_in_mount(world: World) -> dict[str, bytes | None]:
-    """What Praxion itself leaves uncommitted in the sidecar's state mount: its record files as
-    created, and each baseline file it keeps (a shadowed file holds one under its bare name)."""
+    """What Praxion itself seeds in the sidecar's state mount: its record files as created, and
+    each baseline file it keeps (a shadowed file holds one under its bare name), whatever it
+    holds. A file reading as created needs no commit; a kept baseline with changes does."""
     own: dict[str, bytes | None] = dict(_record_as_created(world))
     for spec in world.contract.surfaces:
         path = getattr(spec.policy, "path", None)
@@ -483,9 +514,7 @@ def _report(
     specs = {spec.id: spec for spec in world.contract.surfaces}
     rows = tuple(
         PlanRow(
-            DIRECTORY_ROWS[action.surface_id]
-            if action.surface_id in DIRECTORY_ROWS
-            else surface_row(specs[action.surface_id], action.path),
+            _row_of(action, specs),
             action.verb,
             settled=action.verb is ActionVerb.KEEP,
             in_git=not _deleted_unheld(action, record),
@@ -508,6 +537,14 @@ def _report(
         args.dry_run,
         world.command,
     )
+
+
+def _row_of(action: Action, specs: Mapping[str, SurfaceSpec]) -> SurfaceRow:
+    if action.surface_id in DIRECTORY_ROWS:
+        return DIRECTORY_ROWS[action.surface_id]
+    if action.surface_id.startswith(IGNORED_PREFIX):
+        return ignored_row(action)
+    return surface_row(specs[action.surface_id], action.path)
 
 
 def _verb_line(args: argparse.Namespace) -> str:
@@ -557,16 +594,23 @@ def _performed(
 
 def _about_record(record: RecordFacts) -> list[str]:
     """What the person is told of the record once it is gone: where to bring it back from, or
-    which files git never held and are lost."""
+    which files git never held and are lost, and the ignored files of Praxion's own it deleted."""
+    lines: list[str] = []
     if isinstance(record, CommittedRecord):
         command = restore_command(record)
-        return [] if command is None else [f"Bring the record back with: {command}"]
-    if isinstance(record, UncommittedRecord):
-        return [
+        lines = [] if command is None else [f"Bring the record back with: {command}"]
+    elif isinstance(record, UncommittedRecord):
+        lines = [
             f"Deleted for good, git history did not hold {len(record.named)} file(s):",
             *(f"  {path}" for path in record.named),
         ]
-    return []
+    ignored = ignored_own_of(record)
+    if ignored:
+        lines += [
+            f"Deleted with it, ignored by git and held by no commit ({len(ignored)}):",
+            *(f"  {path}" for path in ignored),
+        ]
+    return lines
 
 
 def _with_record(

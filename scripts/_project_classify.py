@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import NoReturn, Union
 
+from _contract_machinery import SHIM_NAME
 from _hook_slots import LinkVerdict, judge_link
 from _project_answers import Answers
 from _project_contract import Contract
@@ -177,7 +178,11 @@ def _classify_row(
             spec, snapshot.surfaces[spec.id], evidence, _render(renders, spec)
         )
     if isinstance(policy, HookSlot):
-        return _hook_slot(snapshot.hooks.slots[policy.name], _full_render(renders, spec))
+        return _hook_slot(
+            snapshot.hooks.slots[policy.name],
+            _full_render(renders, spec),
+            chainable=policy.name != SHIM_NAME,
+        )
     if isinstance(policy, HookBlock):
         return _hook_block(snapshot.hooks.slots[policy.slot], policy.capability_block)
     if isinstance(policy, GitConfig):
@@ -293,7 +298,9 @@ def _by_inclusion(
 # --- Markers in this clone: hooks, git settings and links --------------------------------------
 
 
-def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
+def _hook_slot(slot: HookSlotReading, expected: Render, *, chainable: bool) -> SurfaceState:
+    """`chainable` is false for the run-time shim: git never runs it, so there is no hook to run
+    first behind it, and an occupant that is not Praxion's shim is the person's to move."""
     if slot.kind is SlotKind.ABSENT:
         return Absent()
     # A link is judged by the one judgement the writer applies to it, before anything else about
@@ -301,7 +308,7 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
     if _link_verdict(slot) is LinkVerdict.REPAIR:
         return Stale()
     if slot.kind is SlotKind.OTHER:
-        return Foreign(UNUSABLE_SLOT, chainable=True)
+        return Foreign(UNUSABLE_SLOT, chainable=chainable)
     # A composed hook is Praxion's current text when its base is: each capability block is judged by
     # its own row, so the chosen capabilities never make the slot read as behind.
     if expected.current in (slot.digest, slot.base_digest):
@@ -310,7 +317,9 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
         # The chaining wrapper is Praxion's file whatever hook it chains to, so the user's hook
         # beside it never makes the slot foreign; the writer refreshes a wrapper that is behind.
         return Ok() if slot.wrapper is WrapperChain.INTACT else Stale()
-    return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK, chainable=True)
+    return (
+        Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK, chainable=chainable)
+    )
 
 
 def _link_verdict(slot: HookSlotReading) -> LinkVerdict | None:

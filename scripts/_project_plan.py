@@ -146,6 +146,7 @@ class ActionVerb(enum.Enum):
     UNARCHIVE = "unarchive"
     ARCHIVE = "archive"
     PURGE = "purge"
+    DISCARD = "discard"
     KEEP = "keep"
     UNTOUCHED = "untouched"
     EXTERNAL = "external"

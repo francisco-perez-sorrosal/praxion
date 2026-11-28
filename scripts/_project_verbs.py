@@ -36,7 +36,7 @@ from _project_answers import (
     NotSetUp,
 )
 from _project_apply import TemplateText, apply_committed
-from _project_apply_local import apply_local
+from _project_apply_local import apply_local, refuse_held_shim
 from _project_args import (
     ANSWER_FLAGS,
     SURFACE_FLAGS,
@@ -390,6 +390,7 @@ def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) ->
     first, since the committed files land through its links."""
     root = world.snapshot.root
     rows = world.contract.select(planned.answers, world.snapshot.profile)
+    refuse_held_shim(planned.plan, rows)
     place_in_sidecar(
         planned.plan,
         world.contract,

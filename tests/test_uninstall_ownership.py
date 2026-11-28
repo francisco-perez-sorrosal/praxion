@@ -129,6 +129,18 @@ def test_a_script_link_pointing_outside_praxion_is_kept(installed, tmp_path):
     assert foreign.resolve() == (tmp_path / "team" / A_SCRIPT).resolve()
 
 
+def test_a_script_the_person_replaced_with_a_file_is_kept_and_named(installed):
+    own = installed.home / ".local" / "bin" / A_SCRIPT
+    own.unlink()
+    _own_file(own)
+
+    result = _uninstall(installed)
+
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
+    assert own.read_bytes() == HAND_WRITTEN
+    assert f"Kept {A_SCRIPT} in ~/.local/bin/: it is not a link" in result.stdout
+
+
 def test_a_rule_file_the_install_backed_up_comes_back_byte_identical(m, tmp_path):
     rule = _own_file(m.home / ".claude" / "rules" / A_RULE)
     assert mu.install(m).returncode == 0

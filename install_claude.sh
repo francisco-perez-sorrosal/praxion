@@ -279,6 +279,36 @@ render_claude_md() {
     fi
 }
 
+# Links this checkout's user-facing scripts into ~/.local/bin, replacing what is there after a
+# backup. The install-from-plugin path uses link_user_scripts instead, which leaves a person's
+# own entry alone.
+relink_cli_scripts() {
+    local scripts_src="${SCRIPT_DIR}/scripts"
+    local bin_dir="${HOME}/.local/bin"
+
+    # Runs on every relink, not only the full install: a retired command's link must not outlive
+    # the update that removed its script.
+    sweep_stale_script_symlinks
+
+    if [ -d "$scripts_src" ] && [ -n "$(ls -A "$scripts_src" 2>/dev/null)" ]; then
+        mkdir -p "$bin_dir"
+        local scripts_count=0
+        for script in "$scripts_src"/*; do
+            # Combined predicate (dec-042): user-facing scripts are regular
+            # files with the executable bit set. Internal helpers invoked by
+            # git (merge drivers, git-* hooks) must stay out of $PATH even
+            # though they are executable.
+            script_is_user_facing "$script" || continue
+            local name
+            name="$(basename "$script")"
+            back_up_before_replacing "${bin_dir}/${name}" "$name"
+            ln -sf "$script" "${bin_dir}/${name}"
+            scripts_count=$((scripts_count + 1))
+        done
+        info "Scripts: ${scripts_count} files linked"
+    fi
+}
+
 relink_all() {
     # 1. Personal config
     local src_dir="$CLAUDE_CONFIG_DIR"
@@ -305,30 +335,7 @@ relink_all() {
     info "Rules: ${LINK_RULES_COUNT} files linked"
 
     # 3. CLI scripts
-    local scripts_src="${SCRIPT_DIR}/scripts"
-    local bin_dir="${HOME}/.local/bin"
-
-    # Runs on every relink, not only the full install: a retired command's link must not outlive
-    # the update that removed its script.
-    sweep_stale_script_symlinks
-
-    if [ -d "$scripts_src" ] && [ -n "$(ls -A "$scripts_src" 2>/dev/null)" ]; then
-        mkdir -p "$bin_dir"
-        local scripts_count=0
-        for script in "$scripts_src"/*; do
-            # Combined predicate (dec-042): user-facing scripts are regular
-            # files with the executable bit set. Internal helpers invoked by
-            # git (merge drivers, git-* hooks) must stay out of $PATH even
-            # though they are executable.
-            script_is_user_facing "$script" || continue
-            local name
-            name="$(basename "$script")"
-            back_up_before_replacing "${bin_dir}/${name}" "$name"
-            ln -sf "$script" "${bin_dir}/${name}"
-            scripts_count=$((scripts_count + 1))
-        done
-        info "Scripts: ${scripts_count} files linked"
-    fi
+    relink_cli_scripts
 
     # 4. Remove the legacy new-project symlink, if any (runs on every
     # relink/upgrade, not just uninstall — see remove_stale_new_project_symlink).
@@ -375,7 +382,10 @@ set_up_own_checkout() {
 activate_pre_commit_framework() {
     local repo_root="$1"
     local config="${repo_root}/.pre-commit-config.yaml"
-    local precommit_dst="${repo_root}/.git/hooks/pre-commit"
+    # `.git` is a file in a linked worktree, so ask git where the hook lives.
+    local precommit_dst
+    precommit_dst="$(git -C "$repo_root" rev-parse --path-format=absolute --git-path hooks/pre-commit 2>/dev/null)" \
+        || precommit_dst="${repo_root}/.git/hooks/pre-commit"
 
     [ -f "$config" ] || return 0
 
@@ -587,7 +597,7 @@ complete_install_rules_step() {
 complete_install_scripts_step() {
     printf "\n  ${B}[1] Symlink CLI scripts to ~/.local/bin/?${R}\n"
     printf "      ${D}check_id_citation_discipline.py, praxion-parallel (multi-session launcher),\n"
-    printf "      chronograph-ctl, phoenix-ctl, onboard-project — runnable from any\n"
+    printf "      chronograph-ctl, phoenix-ctl, praxion-project — runnable from any\n"
     printf "      shell. Filters internal helpers (merge drivers, git hooks).${R}\n"
     printf "  ${B}[2] Skip scripts${R}\n"
     ask 1 2

@@ -84,7 +84,8 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     assets = [path.relative_to(REPO_ROOT) for path in REPO_ROOT.glob(SKILL_ASSETS)]
     for piece in [*map(Path, CHECKOUT_PIECES), *assets]:
         _copy_in(root, piece)
-    env = _ambient()
+    # A scratch HOME, so a global `commit.gpgsign` or `core.hooksPath` cannot reach the commit.
+    env = {**_ambient(), "HOME": str(tmp_path_factory.mktemp("home"))}
     _git(root.parent, env, "init", "-q", "-b", "main", str(root))
     _git(root, env, "add", "-A")
     _git(root, env, "commit", "-q", "-m", "checkout")
@@ -255,3 +256,19 @@ def test_a_checkout_the_old_installer_set_up_ends_as_a_fresh_apply_leaves_it(
     fresh = _machinery_after(template, tmp_path, env, run_apply)
 
     assert (upgraded["hooks"], _drivers(upgraded)) == (fresh["hooks"], _drivers(fresh))
+
+
+def test_a_foreign_pre_commit_hook_is_backed_up_from_a_linked_worktree(
+    template: Path, tmp_path: Path, env: dict[str, str]
+) -> None:
+    checkout = _clone(template, tmp_path / "praxion", env)
+    foreign = checkout / ".git" / "hooks" / "pre-commit"
+    foreign.write_text("#!/bin/sh\necho mine\n")
+    foreign.chmod(0o755)
+    linked = tmp_path / "linked"
+    _git(checkout, env, "worktree", "add", "-q", "--detach", str(linked))
+
+    run_installer_setup(linked, env)
+
+    assert not foreign.exists()
+    assert foreign.with_name("pre-commit.pre-praxion").read_text() == "#!/bin/sh\necho mine\n"

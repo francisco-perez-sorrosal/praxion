@@ -420,7 +420,10 @@ link_rules_keeping_originals() {
 #   $2 — label: short name for the notes
 release_praxion_link() {
     local link="$1" label="$2"
-    [ -L "$link" ] || return 0
+    if [ ! -L "$link" ]; then
+        [ -e "$link" ] && step "Kept ${label}: it is not a link"
+        return 0
+    fi
     if ! is_praxion_link "$link"; then
         step "Kept ${label}: it points outside Praxion"
         return 0

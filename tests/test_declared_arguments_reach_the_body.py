@@ -67,7 +67,7 @@ def test_the_corpus_scan_sees_the_declaring_artifacts() -> None:
     """Guards against a broken glob producing a vacuous pass."""
     names = {path.parent.name for path in _declaring_files()}
 
-    assert {"lens-fanout", "onboard-project"} <= names, names
+    assert {"lens-fanout"} <= names, names
 
 
 @pytest.mark.parametrize("path", _declaring_files(), ids=lambda p: str(p.relative_to(REPO_ROOT)))

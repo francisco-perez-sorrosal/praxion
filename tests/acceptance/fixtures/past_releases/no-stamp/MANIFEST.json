@@ -1,0 +1,35 @@
+{
+  "tag": "v0.8.0",
+  "shape": "no stamp",
+  "summary": "onboarded by v0.8.0, the newest release before the stamp",
+  "first_version": "0.8.0",
+  "first_time": null,
+  "own_files": {
+    "README.md": "# An existing project\n",
+    "CLAUDE.md": "# An existing project\n\nOur own words.\n",
+    "src/app.py": "def main():\n    return 0\n",
+    ".gitignore": "__pycache__/\n*.pyc\n"
+  },
+  "git_config": {
+    "merge.observations-jsonl.driver": "python3 {{PLUGIN_ROOT}}/scripts/merge_driver_observations.py %O %A %B"
+  },
+  "notes": [
+    "no stamp: first_version is the release that built it (v0.8.0)"
+  ],
+  "files": {
+    "project/.ai-state/TECH_DEBT_LEDGER.md": "c944f4907d2f5eb5c74868bb346086b15265348605161563eebde9526790dac9",
+    "project/.ai-state/calibration_log.md": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539",
+    "project/.ai-state/decisions/DECISIONS_INDEX.md": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c",
+    "project/.ai-state/metrics_reports/index.html": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59",
+    "project/.claude/settings.json": "aa25f8008e92cbb0ef2fbb907c2fe4316c44508277bfbd7a2558657999127cbd",
+    "project/.gitattributes": "c3973ecf21dac25c2be025af48ef04e7c2baa2c2dbc456a2a71f575f3d08800a",
+    "project/.gitignore": "1a9f73f14c3022f2603586aa3d9d0a83a66166454b61908d483b2b0817547f74",
+    "project/CLAUDE.md": "f638d73603152e2c776d55b11eee381214968948d0788d47651a1e71e2072eea",
+    "project/README.md": "71d659f7af0fb8f3af5ad2bd4bc7008ce710cb7a98063f14e3e75f2df1107eae",
+    "project/src/app.py": "1043ef52e8b2145382368acfe3244720f319f539a54f1542a9c3c857ed3d2111",
+    "hooks/post-checkout.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-commit.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-merge.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/pre-commit": "408540db134d43e0bcb516b7d2e41c6647438c2b65e4f0ec9214e82e360302a6"
+  }
+}

@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-r"""Sync canonical-block files with embedded blocks in command files.
+r"""Sync canonical-block files with the copies embedded in skill files.
 
-Canonical content blocks live in ``claude/canonical-blocks/<slug>.md`` and
-are embedded verbatim into one or more consumer command files.  Each embedded
-block is anchored by a ``<!-- canonical-source: ... -->`` comment that names
-the canonical file, followed by a fence pair that bounds the embedded body.
+Canonical content blocks live in ``claude/canonical-blocks/<slug>.md``. A block that
+a managed project's ``CLAUDE.md`` receives has no copy: the project contract
+(``scripts/_contract_blocks.py``) reads the canonical file and ``block-history.json``
+directly. A block whose text is also a skill's own prose is embedded verbatim into
+each consumer file, anchored by a ``<!-- canonical-source: ... -->`` comment that
+names the canonical file, followed by a fence pair that bounds the embedded body.
 
 Two fence styles are supported, configured per-block in ``BLOCKS`` below:
 
-* **Code-fenced** (``\`\`\`markdown`` / ``\`\`\```) — for blocks that the
-  consumer command will *install* into a destination file (e.g., the four
-  CLAUDE.md blocks shared between ``onboard-project`` and ``new-project``).
-  The fence keeps the content visually grouped and tells readers it is a
-  payload to be copied verbatim.
+* **Code-fenced** (``\`\`\`markdown`` / ``\`\`\```) — for a payload a consumer
+  shows as a code block, to be copied verbatim.
 * **HTML-comment-fenced** (``<!-- canonical-content-start -->`` /
   ``<!-- canonical-content-end -->``) — for blocks whose content is the
   skill's own prose (e.g., the shared commit workflow embedded in
@@ -31,9 +30,9 @@ Five invocation modes:
 
 The last two modes generate and verify ``claude/canonical-blocks/block-history.json``
 -- a plugin-shipped, git-derived manifest mapping each refresh-eligible block slug
-(``canonical_block_identity.REFRESHABLE_SLUGS``) to its current body hash and a
+(``canonical_block_identity.MANIFEST_SLUGS``) to its current body hash and a
 deduped, oldest-to-newest history of prior body hashes. This is the build-time half
-of the canonical-block refresh mechanism; ``refresh_claude_blocks.py`` is the
+of the canonical-block refresh mechanism; the lifecycle tool's block rows (`_contract_blocks.py`) are the
 run-time consumer that classifies a managed project's live blocks against it.
 
 Exit codes:
@@ -88,16 +87,15 @@ COMMENT_FENCE_CLOSER = "<!-- canonical-content-end -->"
 
 @dataclass(frozen=True)
 class BlockSpec:
-    """Per-block configuration: which files embed it, and which fence to use."""
+    """Per-block configuration: which files embed it, and which fence to use.
 
-    consumers: tuple[Path, ...]
+    A block with no consumers is read from its canonical file alone.
+    """
+
+    consumers: tuple[Path, ...] = ()
     fence_opener: str = CODE_FENCE_OPENER
     fence_closer: str = CODE_FENCE_CLOSER
 
-
-_ONBOARDING_CONSUMERS = (
-    REPO_ROOT / "skills" / "onboard-project" / "references" / "claude-md-blocks.md",
-)
 
 _COMMIT_PAIR = (
     REPO_ROOT / "skills" / "co" / "SKILL.md",
@@ -105,16 +103,18 @@ _COMMIT_PAIR = (
 )
 
 # Block registry. Order is preserved for deterministic help/error messages.
+# Checklist: a block added here that a project's instruction file receives also needs a row in
+# `BLOCK_CONDITIONS` of `scripts/_contract_blocks.py`.
 BLOCKS: dict[str, BlockSpec] = {
-    "agent-pipeline": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "compaction-guidance": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "behavioral-contract": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "praxion-process": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "hackathon-mode": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "project-essentials": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "testing": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "obsidian-integration": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
-    "sidecar-placement": BlockSpec(consumers=_ONBOARDING_CONSUMERS),
+    "agent-pipeline": BlockSpec(),
+    "compaction-guidance": BlockSpec(),
+    "behavioral-contract": BlockSpec(),
+    "praxion-process": BlockSpec(),
+    "hackathon-mode": BlockSpec(),
+    "project-essentials": BlockSpec(),
+    "testing": BlockSpec(),
+    "obsidian-integration": BlockSpec(),
+    "sidecar-placement": BlockSpec(),
     "commit-process": BlockSpec(
         consumers=_COMMIT_PAIR,
         fence_opener=COMMENT_FENCE_OPENER,
@@ -414,7 +414,7 @@ def run_check() -> int:
         return 1
 
     file_count = len(COMMAND_FILES)
-    block_count = len(BLOCKS)
+    block_count = sum(1 for spec in BLOCKS.values() if spec.consumers)
     print(f"checked {block_count} block(s) across {file_count} file(s); all in sync.")
     return 0
 

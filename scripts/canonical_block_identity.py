@@ -5,7 +5,7 @@ canonical CLAUDE.md block refresh mechanism.
 ``normalize_block_body`` is the **single normalization producer and
 consumer both import** — the history-manifest generator
 (``sync_canonical_blocks.py --write-history``) and the runtime classifier
-(``refresh_claude_blocks.py``) must never each implement their own
+(the project lifecycle tool's block rows) must never each implement their own
 whitespace handling. If the two ever diverge, a stale-but-unmodified block
 misclassifies as locally customized (fails safe, but defeats the whole
 refresh mechanism) — so any change to normalization semantics must be made
@@ -21,7 +21,7 @@ Four primitives:
   refresh: the unconditional, byte-identical blocks. Conditional or
   template-filled blocks are excluded by membership, not by runtime
   classification.
-* ``CONDITIONAL_REFRESHABLE_SLUGS`` — opt-in blocks (today the hackathon block):
+* ``CONDITIONAL_REFRESHABLE_SLUGS`` — opt-in blocks (the hackathon and obsidian blocks):
   refreshed in place when a project carries them, never appended when absent,
   because a project that did not opt in must not gain one. ``MANIFEST_SLUGS``
   is the union the history manifest and the classifier both range over.
@@ -42,7 +42,9 @@ REFRESHABLE_SLUGS: frozenset[str] = frozenset(
     }
 )
 
-CONDITIONAL_REFRESHABLE_SLUGS: frozenset[str] = frozenset({"hackathon-mode"})
+CONDITIONAL_REFRESHABLE_SLUGS: frozenset[str] = frozenset(
+    {"hackathon-mode", "obsidian-integration"}
+)
 
 MANIFEST_SLUGS: frozenset[str] = REFRESHABLE_SLUGS | CONDITIONAL_REFRESHABLE_SLUGS
 
@@ -84,7 +86,7 @@ def find_heading_span(lines: list[str], heading: str) -> tuple[int, int] | None:
     more than once, the first occurrence wins deterministically.
 
     This is the single boundary-index primitive: both ``extract_live_body``
-    (classify-time, below) and ``refresh_claude_blocks.py``'s apply-mode
+    (classify-time, below) and the lifecycle tool's block writer (`_project_apply.py`)
     span lookup call it, so classify-time and apply-time boundaries can
     never silently diverge -- see the module docstring for why that would
     corrupt a managed project's ``CLAUDE.md``.

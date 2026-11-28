@@ -1,306 +1,159 @@
-"""Machine-derived model of the consumer layout `/onboard-project` installs.
+"""The consumer layout Praxion installs, read from the project contract module.
 
-Support module for `test_consumer_layout.py`. Nothing here asserts; it parses
-`skills/onboard-project/SKILL.md` + its `phases-core.md`/`phases-optional.md`
-references into a typed contract and provides a runner that executes the
-contract's own shell fragments against a scratch tree.
+Support module for `test_consumer_layout.py`. Nothing here asserts; it selects rows from
+`scripts/_project_contract.py`, applies them to a scratch tree with the production writer, and
+reads the tree back so a canary can drive the same check with a known-bad input.
 
-**Why a parser and not a hand-written list.** A hand-written expectation is an
-answer key: it passes because someone transcribed the command correctly once,
-and it drifts silently the moment a phase is added. Deriving the phase set, the
-write payloads, and the idempotency predicates from the command's own text means
-a new phase enters the harness the moment it enters the contract.
-
-**Two extraction surfaces, deliberately kept apart.**
-
-* *Payloads* -- the fenced literal blocks a phase writes into the consumer tree
-  (`.gitignore` lines, the `.gitattributes` entry, the `jq` merge, the CLAUDE.md
-  block bodies). These are what onboarding *does*.
-* *Predicates* -- the shell fragments in the `§Idempotency Predicates` table and
-  the phase bodies, which decide whether a phase has already run. These are what
-  onboarding *checks*.
-
-The two are written independently in the command and nothing today proves they
-agree. Pairing them is the point of this harness.
+**Why the contract and not a hand-written list.** A hand-written expectation is an answer key: it
+passes because someone transcribed the rows correctly once, and it drifts the moment a row is
+added. Selecting rows from the contract means a new surface enters the harness the moment it
+enters the contract, and applying it with the production writer means the harness proves what
+the writer *produces*, not what a second copy of its logic would.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
-import shutil
 import subprocess
-from dataclasses import dataclass
+import sys
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).parents[2]
-_SKILL_ROOT = REPO_ROOT / "skills" / "onboard-project"
-_ONBOARD_FILES = (
-    _SKILL_ROOT / "SKILL.md",
-    _SKILL_ROOT / "references" / "phases-core.md",
-    _SKILL_ROOT / "references" / "phases-optional.md",
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from _contract_fills import filled_templates, read_template_facts  # noqa: E402
+from _project_answers import Answers  # noqa: E402
+from _project_apply import apply_committed  # noqa: E402
+from _project_contract import Contract, load_contract  # noqa: E402
+from _project_plan import Action, ActionVerb, Plan  # noqa: E402
+from _project_stamp import Profile  # noqa: E402
+from _project_surface import (  # noqa: E402
+    Capability,
+    CreateIfAbsent,
+    EnsureLines,
+    Fence,
+    JsonEntries,
+    JsonSetting,
+    ManagedBlock,
+    ManagedHeader,
+    Mode,
+    Placement,
+    Scope,
+    Seed,
+    SurfaceSpec,
 )
-_CLAUDE_MD_BLOCKS_FILE = _SKILL_ROOT / "references" / "claude-md-blocks.md"
 
-# Joins the three files with a sentinel that is not itself a `## ` heading, so
-# `section()`'s `(?=\n## |\Z)` lookahead cannot let one file's section window
-# bleed into the next file's content -- the join boundary is unambiguous.
-_FILE_BOUNDARY_SENTINEL = "\n\n## §File Boundary\n\n"
+# A project that chose nothing beyond the always-on core, and one that chose every capability.
+CORE_ANSWERS = Answers(Mode.FULL, Placement.IN_REPO, frozenset({Capability.CORE}))
+EVERY_CAPABILITY_ANSWERS = Answers(Mode.FULL, Placement.IN_REPO, frozenset(Capability))
 
-HAVE_JQ = shutil.which("jq") is not None
+STATE_DIRECTORY = ".ai-state/"
+SETTINGS_PATH = ".claude/settings.json"
+ALLOW_POINTER = "/permissions/allow"
+DENY_POINTER = "/permissions/deny"
 
-# Phase ids as the command writes them: 1, 5b, 8c, 0.5.
-_PHASE_ID = r"[0-9]+(?:\.5)?[a-z]?"
-
-# A fragment is a candidate shell command only if it opens with one of these.
-# Everything else inside backticks in a predicate cell is a path, a key name, or
-# a heading -- not something to run.
-_TREE_COMMANDS = ("grep ", "test ", "readlink ", "git config ", "jq ")
-_HOST_COMMANDS = ("command -v", "claude plugin", "claude ")
-
-
-@lru_cache(maxsize=1)
-def onboard_text() -> str:
-    """Return `SKILL.md` + `phases-core.md` + `phases-optional.md`, sentinel-joined.
-
-    The three files are the driver plus its two phase-body references; joining
-    them (rather than picking one) is what makes every downstream `section()` /
-    `sub_step()` lookup transparent to which file actually carries a heading.
-    """
-    return _FILE_BOUNDARY_SENTINEL.join(f.read_text(encoding="utf-8") for f in _ONBOARD_FILES)
+_FILE_POLICIES = (
+    CreateIfAbsent,
+    ManagedBlock,
+    Seed,
+    ManagedHeader,
+    EnsureLines,
+    JsonEntries,
+    JsonSetting,
+)
+_RECORD_POLICIES = (Seed, ManagedHeader)
 
 
 @lru_cache(maxsize=1)
-def claude_md_blocks_text() -> str:
-    """Return `references/claude-md-blocks.md` verbatim."""
-    return _CLAUDE_MD_BLOCKS_FILE.read_text(encoding="utf-8")
+def contract() -> Contract:
+    """The contract of this checkout, read once: the templates it names are read with it."""
+    return load_contract(REPO_ROOT)
 
 
-def section(heading_pattern: str, text: str | None = None) -> str:
-    """Return one `## ` section body, from its heading to the next `## `.
-
-    A fixed heading-to-heading window keeps every downstream match scoped to the
-    phase that owns it, so no assertion can pass vacuously against a neighbour.
-    """
-    body = onboard_text() if text is None else text
-    match = re.search(rf"^##\s+{heading_pattern}.*?(?=\n## |\Z)", body, re.DOTALL | re.MULTILINE)
-    return match.group(0) if match else ""
+# -- Selecting rows ----------------------------------------------------------
 
 
-def sub_step(heading_pattern: str) -> str:
-    """Return one `### Sub-step ...` body, from its heading to the next `### ` or `## `."""
-    match = re.search(
-        rf"^###\s+{heading_pattern}.*?(?=\n### |\n## |\Z)", onboard_text(), re.DOTALL | re.MULTILINE
+def committed_rows(answers: Answers) -> tuple[SurfaceSpec, ...]:
+    """Rows a managed project with `answers` receives as files in its own repository."""
+    return tuple(
+        spec
+        for spec in contract().select(answers, Profile.MANAGED)
+        if spec.scope is Scope.COMMITTED and isinstance(spec.policy, _FILE_POLICIES)
     )
-    return match.group(0) if match else ""
 
 
-def _fences(body: str, language: str) -> list[str]:
-    return [m.group(1) for m in re.finditer(rf"```{language}\n(.*?)```", body, re.DOTALL)]
+def row(surface_id: str) -> SurfaceSpec:
+    for spec in contract().surfaces:
+        if spec.id == surface_id:
+            return spec
+    raise KeyError(f"the contract holds no row {surface_id!r}")
 
 
-def _dedent(block: str) -> str:
-    """Strip the uniform indent a fenced block carries when nested under a bullet."""
-    lines = [line for line in block.splitlines() if line.strip()]
-    if not lines:
-        return block
-    indent = min(len(line) - len(line.lstrip()) for line in lines)
-    return "\n".join(line[indent:] for line in block.splitlines())
-
-
-# -- Phase inventory ---------------------------------------------------------
-
-
-def _table_phase_ids(body: str) -> tuple[str, ...]:
-    return tuple(re.findall(rf"^\|\s*({_PHASE_ID})\s*\|", body, re.MULTILINE))
-
-
-def flow_phases() -> tuple[str, ...]:
-    """Phase ids declared by the `§Flow` table -- the command's own running order."""
-    return _table_phase_ids(section("§Flow"))
-
-
-def idempotency_phases() -> tuple[str, ...]:
-    """Phase ids carrying a row in the `§Idempotency Predicates` table."""
-    return _table_phase_ids(section("§Idempotency Predicates"))
-
-
-def phase_headings() -> tuple[str, ...]:
-    """Phase ids that have a `## §Phase N` section of their own."""
-    return tuple(re.findall(rf"^## §Phase ({_PHASE_ID}) ", onboard_text(), re.MULTILINE))
-
-
-# -- Payloads: what a phase writes -------------------------------------------
+def path_of(spec: SurfaceSpec) -> str:
+    return spec.policy.path  # every file policy names its path
 
 
 def ai_state_skeleton() -> tuple[str, ...]:
-    """Consumer-relative `.ai-state/` paths the skeleton phase creates.
+    """Consumer-relative `.ai-state/` files a core-only project is given at setup.
 
-    Derived from every backticked `.ai-state/...` path in the phase body, minus
-    the bare parent directories (implied by their children) and minus the one
-    path the phase explicitly forbids creating: the observability WAL, which the
-    semantic merge driver expects to be absent until first use.
+    The observation logs are not rows: the raw log is created by its hook on first use, which
+    the semantic merge driver expects, so the skeleton must not carry it.
     """
-    body = section(r"§Phase 2 — `\.ai-state/` skeleton")
-    found = set(re.findall(r"`(\.ai-state/[A-Za-z0-9_./-]+)`", body))
-    forbidden = set(re.findall(r"Do NOT create `(\.ai-state/[A-Za-z0-9_./-]+)`", body))
-    parents = {p for p in found if any(o != p and o.startswith(p) for o in found)}
-    return tuple(sorted(found - forbidden - parents))
-
-
-def gitignore_payloads() -> dict[str, str]:
-    """Every literal `.gitignore` block onboarding appends, keyed by owning phase.
-
-    Keyed by the *top-level* phase id because that is the grain of the predicate
-    table, so a payload joins to its own check without a second mapping.
-    """
-    return {
-        "1": _dedent(_fences(section(r"§Phase 1 "), "gitignore")[0]),
-        "8c": _dedent(_fences(sub_step(r"Sub-step 8c\.2"), "gitignore")[0]),
-        "8d": _dedent(_fences(sub_step(r"Sub-step 8d\.1"), "gitignore")[0]),
-    }
-
-
-def gitattributes_payload() -> str:
-    """The literal `.gitattributes` block the merge-driver phase appends."""
-    return _dedent(_fences(section(r"§Phase 3 "), "gitattributes")[0])
-
-
-def claude_md_blocks() -> dict[str, str]:
-    """Each `## §<Name> Block` section's fenced payload, keyed by its own heading.
-
-    The command installs these bodies into the consumer's `CLAUDE.md`; the
-    idempotency table then greps for a heading inside them. Key by the heading
-    the payload actually carries, so the pairing test compares two independently
-    authored texts rather than one text with itself.
-    """
-    blocks: dict[str, str] = {}
-    for match in re.finditer(
-        r"^## §(.+?) Block\b.*?(?=\n## §|\Z)", claude_md_blocks_text(), re.S | re.M
-    ):
-        fences = _fences(match.group(0), "markdown")
-        if not fences:
-            continue
-        body = _dedent(fences[0])
-        heading = re.search(r"^## .+$", body, re.MULTILINE)
-        if heading:
-            blocks[heading.group(0)] = body
-    return blocks
-
-
-@dataclass(frozen=True)
-class JqPair:
-    """A sub-step's idempotency check paired with the merge that satisfies it."""
-
-    name: str
-    target: str
-    predicate: str
-    action: str
-
-
-def jq_pairs() -> tuple[JqPair, ...]:
-    """Sub-steps that document both a `jq` predicate and the `jq` merge behind it."""
-    pairs = []
-    for name, heading, target in (
-        ("permissions.allow baseline", r"Sub-step 5b", ".claude/settings.json"),
-        ("permissions.deny baseline", r"Sub-step 8d\.5b", ".claude/settings.json"),
-    ):
-        body = sub_step(heading)
-        blocks = [b.strip() for b in _fences(body, "bash")]
-        predicate = next((b for b in blocks if b.startswith("jq -e")), "")
-        action = next((b for b in blocks if b.startswith("jq '") or b.startswith('jq "')), "")
-        pairs.append(JqPair(name=name, target=target, predicate=predicate, action=action))
-    return tuple(pairs)
-
-
-def plugin_asset_paths() -> tuple[str, ...]:
-    """Plugin-side source paths the command reads or copies into a consumer.
-
-    Two unambiguous sources: any path prefixed with a plugin-root shell variable,
-    and the brace-expanded list in the code-quality phase's *Asset resolution*
-    paragraph, which states outright that those files live in the plugin install.
-    Ambiguous bare paths are deliberately excluded -- several name consumer-side
-    files with the same shape.
-    """
-    text = onboard_text()
-    found: set[str] = set()
-
-    var = r"(?:\$\{PLUGIN_INSTALL_PATH\}|\$\{PLUGIN_ROOT\}|\$CLAUDE_PLUGIN_ROOT)"
-    found.update(re.findall(rf"{var}/([A-Za-z0-9_./-]+)", text))
-
-    resolution = re.search(r"\*\*Asset resolution\.\*\*(.*)", text)
-    if resolution:
-        for base, names in re.findall(r"`([A-Za-z0-9_./-]+)/\{([^}]+)\}`", resolution.group(1)):
-            found.update(f"{base}/{name.strip()}" for name in names.split(","))
-    return tuple(sorted(found))
-
-
-# -- Predicates: what a phase checks -----------------------------------------
-
-
-@dataclass(frozen=True)
-class Predicate:
-    """One shell fragment lifted verbatim from the command's predicate prose."""
-
-    phase: str
-    snippet: str
-    kind: str  # tree | host | elided | templated
-
-    @property
-    def label(self) -> str:
-        return f"phase {self.phase}: {self.snippet}"
-
-
-def _classify(snippet: str) -> str | None:
-    if snippet.startswith(_HOST_COMMANDS):
-        return "host"
-    if not snippet.startswith(_TREE_COMMANDS):
-        return None
-    if re.search(r"<[a-z][a-z-]*>", snippet):
-        return "templated"
-    if "[...]" in snippet:
-        return "elided"
-    return "tree"
-
-
-def predicates() -> tuple[Predicate, ...]:
-    """Every shell fragment the `§Idempotency Predicates` table cites, classified.
-
-    Fragments are lifted **verbatim**, backslashes included. A cell's `\\|` is
-    ambiguous by construction -- it is both the Markdown escape for a literal
-    pipe and a BRE alternation -- and normalising it either way would silently
-    rewrite one of the two readings into a fragment the command never wrote.
-    """
-    out: list[Predicate] = []
-    for phase, cell in re.findall(
-        rf"^\|\s*({_PHASE_ID})\s*\|(.*)$", section("§Idempotency Predicates"), re.MULTILINE
-    ):
-        for raw in re.findall(r"`([^`]+)`", cell):
-            snippet = raw.strip()
-            kind = _classify(snippet)
-            if kind:
-                out.append(Predicate(phase=phase, snippet=snippet, kind=kind))
-    return tuple(out)
-
-
-def predicate_row(phase: str) -> str:
-    """The raw `§Idempotency Predicates` cell for one phase."""
-    match = re.search(
-        rf"^\|\s*{re.escape(phase)}\s*\|(.*)$", section("§Idempotency Predicates"), re.MULTILINE
+    return tuple(
+        sorted(
+            path_of(spec)
+            for spec in committed_rows(CORE_ANSWERS)
+            if isinstance(spec.policy, _RECORD_POLICIES)
+            and path_of(spec).startswith(STATE_DIRECTORY)
+        )
     )
-    return match.group(1) if match else ""
+
+
+def block_rows() -> tuple[SurfaceSpec, ...]:
+    """Every `CLAUDE.md` block row, whatever condition makes a project hold it."""
+    return tuple(spec for spec in contract().surfaces if isinstance(spec.policy, ManagedBlock))
+
+
+def allow_baseline() -> SurfaceSpec:
+    return _settings_array_row(ALLOW_POINTER)
+
+
+def deny_baseline() -> SurfaceSpec:
+    return _settings_array_row(DENY_POINTER)
+
+
+def _settings_array_row(pointer: str) -> SurfaceSpec:
+    (found,) = (
+        spec
+        for spec in contract().surfaces
+        if isinstance(spec.policy, JsonEntries)
+        and spec.policy.path == SETTINGS_PATH
+        and spec.policy.pointer == pointer
+    )
+    return found
+
+
+def template_paths() -> tuple[str, ...]:
+    """Plugin-side templates the contract's rows install from."""
+    named = {getattr(spec.policy, "template", None) for spec in contract().surfaces}
+    return tuple(sorted(path for path in named if path))
+
+
+def probe_path(ignore_line: str) -> str:
+    """A concrete path the ignore line must cover: wildcards filled, a directory entered."""
+    path = ignore_line.replace("**/", "nested/").replace("*", "probe")
+    return f"{path}probe" if path.endswith("/") else path
 
 
 # -- The runner --------------------------------------------------------------
 
 
-# The scratch tree must answer for itself, not for the machine running the
-# suite. A developer with the merge driver registered at global scope would
-# otherwise see the `git config --get` predicate report "already done" on a repo
-# that was never onboarded -- a machine-dependent result from a test whose whole
-# subject is a tree.
+# The scratch tree must answer for itself, not for the machine running the suite. A developer
+# with a merge driver or an ignore file at global scope would otherwise see a rule hold on a
+# repo that was never onboarded -- a machine-dependent result from a test whose subject is a tree.
 _ISOLATED_GIT_ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_SYSTEM": os.devnull,
@@ -308,60 +161,58 @@ _ISOLATED_GIT_ENV = {
 }
 
 
-def _env() -> dict[str, str]:
-    return {**os.environ, **_ISOLATED_GIT_ENV}
+def _env(tree: Path) -> dict[str, str]:
+    home = str(tree.parent / "home")
+    return {**os.environ, **_ISOLATED_GIT_ENV, "HOME": home, "XDG_CONFIG_HOME": home}
+
+
+def _git(tree: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=tree,
+        check=check,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=_env(tree),
+    )
 
 
 def bare_repo(root: Path) -> Path:
     """An empty git repo -- a project the instant before onboarding first runs."""
     root.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["git", "init", "-q"],
-        cwd=root,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        env=_env(),
-    )
+    _git(root, "init", "-q")
     return root
 
 
-def run_shell(snippet: str, tree: Path) -> subprocess.CompletedProcess[str]:
-    """Execute a contract fragment for real, inside a scratch tree.
-
-    Running the literal text is the whole point: a structural test proves the
-    command *says* the right thing, and this proves the thing it says *works*.
-    """
-    return subprocess.run(
-        ["bash", "-c", snippet],
-        cwd=tree,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        env=_env(),
+def apply_rows(rows: tuple[SurfaceSpec, ...], tree: Path) -> tuple[str, ...]:
+    """Write `rows` into `tree` with the production writer, reading templates as a run that writes
+    does, with each row's placeholders filled from the project; the paths it changed, in order."""
+    current = contract()
+    facts = read_template_facts(tree, current.stacks, new_project=True)
+    actions = tuple(
+        Action(order, spec.id, ActionVerb.ADD, path_of(spec), None, None, spec.scope)
+        for order, spec in enumerate(rows)
     )
+    plan = Plan(actions, None, current.version, current.digest)
+    return apply_committed(plan, current, tree, filled_templates(REPO_ROOT, facts))
 
 
-def holds(snippet: str, tree: Path) -> bool:
-    """True when the fragment reports "already done" for this tree."""
-    return run_shell(snippet, tree).returncode == 0
+def is_ignored(tree: Path, path: str) -> bool:
+    """True when git, asked as it would be at `git add`, ignores `path` in `tree`."""
+    return _git(tree, "check-ignore", "-q", "--", path, check=False).returncode == 0
+
+
+def merge_driver_of(tree: Path, path: str) -> str:
+    """The merge driver git resolves for `path` in `tree` (`unspecified` when none)."""
+    output = _git(tree, "check-attr", "merge", "--", path).stdout
+    return output.rsplit(":", 1)[1].strip()
 
 
 # -- The checks themselves, as plain functions -------------------------------
 #
 # Each returns its findings rather than asserting, so a canary can drive the
 # same function with a known-bad input and prove the check bites.
-
-
-def table_parity_gaps(declared: tuple[str, ...], predicated: tuple[str, ...]) -> tuple[str, ...]:
-    """Phases that run without a row in the per-phase predicate table.
-
-    A phase missing from that table has no stated contract for re-runs -- it
-    either rewrites on every invocation or skips one it never performed, and
-    which of the two is undiscoverable from the table that claims to say.
-    """
-    return tuple(sorted(set(declared) - set(predicated)))
 
 
 def missing_assets(paths: tuple[str, ...], plugin_root: Path) -> tuple[str, ...]:
@@ -376,17 +227,56 @@ def missing_assets(paths: tuple[str, ...], plugin_root: Path) -> tuple[str, ...]
 
 def missing_skeleton_files(paths: tuple[str, ...], tree: Path) -> tuple[str, ...]:
     """Declared skeleton entries the tree does not carry."""
-    return tuple(sorted(p for p in paths if not holds(f"test -e {p}", tree)))
+    return tuple(sorted(p for p in paths if not (tree / p).exists()))
+
+
+def missing_lines(spec: SurfaceSpec, tree: Path) -> tuple[str, ...]:
+    """Lines an `EnsureLines` row ships that its file in `tree` does not hold."""
+    present = {line.strip() for line in _read(tree / path_of(spec)).splitlines()}
+    return tuple(line for line in spec.policy.lines if line.strip() not in present)
+
+
+def missing_entries(spec: SurfaceSpec, tree: Path) -> tuple[str, ...]:
+    """Entries a `JsonEntries` row ships that the array in `tree`'s file does not hold."""
+    held = _array_at(_document(tree / path_of(spec)), spec.policy.pointer)
+    return tuple(entry for entry in spec.policy.entries if entry not in held)
+
+
+def carries_heading(spec: SurfaceSpec, tree: Path) -> bool:
+    """True when the file holds the block's heading as a line of its own, at its own level. A
+    block fenced by a top-level YAML key opens with the key line, in column 0, as the policy
+    bounds it."""
+    policy = spec.policy
+    lines = _read(tree / path_of(spec)).splitlines()
+    if policy.fence is Fence.TOP_LEVEL_KEY:
+        return any(line.startswith(f"{policy.fence_id}:") for line in lines)
+    return policy.fence_id in lines
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def _document(path: Path) -> Any:
+    text = _read(path)
+    return json.loads(text) if text.strip() else {}
+
+
+def _array_at(document: Any, pointer: str) -> list[Any]:
+    node = document
+    for token in pointer.removeprefix("/").split("/"):
+        node = node.get(token) if isinstance(node, dict) else None
+    return node if isinstance(node, list) else []
 
 
 def settings_of(tree: Path) -> dict:
     """Parse the consumer's Claude settings file."""
-    return json.loads((tree / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    return json.loads((tree / SETTINGS_PATH).read_text(encoding="utf-8"))
 
 
 def seed_settings(tree: Path, content: dict) -> Path:
     """Write a starting `.claude/settings.json` for a merge round trip."""
-    path = tree / ".claude" / "settings.json"
+    path = tree / SETTINGS_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(content), encoding="utf-8")
     return path

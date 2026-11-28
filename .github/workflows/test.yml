@@ -108,6 +108,16 @@ jobs:
     # whole suite with no file list to keep in step, and the count is the
     # matrix's length alone. The coverage floor moves to the job below, which
     # combines the shards' data, so it measures the same set as before.
+    # SEVEN shards since 2026-11-28. A few tests each run a whole suite in a
+    # subprocess (the eval suite, the installer tests twice, a kit's fixtures,
+    # the adherence sessions), 3 to 9 min apiece, and a shard holding several
+    # cannot finish in 15 min. The project-lifecycle merge added installer
+    # tests, so four shards overran (run 46183385687); five put all five
+    # heavy tests in shard 3 (run 46185997502); seven puts each in a shard of
+    # its own. The hash is blind to duration: when a shard overruns again,
+    # check where the heavy tests land before raising the count.
+    # If you change this count, re-check that spread (CRC-32 of each heavy
+    # node id, modulo the count).
     name: Test root suite (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -115,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7]
 
     concurrency:
       group: test-root-${{ github.ref }}-${{ matrix.shard }}
@@ -144,12 +154,12 @@ jobs:
         run: uv sync --frozen
 
       - name: Assert jq is present
-        # tests/consumer_layout/ has 9 tests guarded by skipif(jq absent), and
         # tests/test_architecture_gate_canary.py executes the architecture
-        # workflow's real jq gate. GitHub runners ship jq today, so all of them
-        # run -- but a skip is silent, and a runner image that dropped jq would
-        # retire ten executable checks behind a green tick. Assert the
-        # precondition so the tier cannot stop running without saying so.
+        # workflow's real jq gate, and its tests are guarded by skipif(jq
+        # absent). GitHub runners ship jq today, so they run -- but a skip is
+        # silent, and a runner image that dropped jq would retire those checks
+        # behind a green tick. Assert the precondition so the tier cannot stop
+        # running without saying so.
         run: command -v jq
 
       - name: Pytest (this shard of tests/ + scripts/ + hooks/ + skills/)
@@ -442,6 +452,25 @@ jobs:
 
       - name: Validate .ai-state/ ledgers
         run: python3 scripts/check_state_ledgers.py --check
+
+  committed-surfaces:
+    # Hard gate on every push: the surfaces Praxion commits to this repository
+    # must be current, and a missing or behind one fails the run by name.
+    # --committed-only skips this clone's local machinery (hooks, registry),
+    # which a CI runner never has.
+    name: Praxion committed surfaces
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # sized: measured=2026-11-25 commit=d367eee4af1e where=local step=0.28s scale=1.53 setup=10s fixed=0s margin=1.5 limit=10min
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Check the committed surfaces are current
+        run: python3 scripts/praxion-project status --committed-only
 
   release-staleness:
     # Advisory (never blocks): after a merge lands on main, report agents

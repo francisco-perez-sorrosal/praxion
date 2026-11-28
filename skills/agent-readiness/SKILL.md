@@ -195,7 +195,7 @@ When a project is at level N and you want to reach level N+1:
    - **For the universal code-quality baselines** (`c.style.precommit_config`,
      `c.codequality.typecheck_config`, `c.docs.contributing`, plus the L1–L2
      linter/formatter/editorconfig criteria): the fastest remediation is
-     `/onboard-project` **Phase 8e**, which installs all of them idempotently
+     the `quality` capability of `/onboard-project`, which installs all of them idempotently
      from Praxion's canonical baseline assets (never overwriting an existing
      config). Re-run it; only escalate to a feature pipeline for project-specific
      tuning of the installed configs.
@@ -251,12 +251,12 @@ When a project is at level N and you want to reach level N+1:
 
 - **`/project-metrics`** — the user-invoked skill that runs the readiness engine. All
   readiness flags are arguments to this skill.
-- **`/onboard-project` Phase 8e** — installs the universal code-quality baselines
+- **`/onboard-project` `quality` capability** — installs the universal code-quality baselines
   (linter/formatter/editorconfig, pre-commit, type-check config, `CONTRIBUTING.md`)
   from canonical assets; the fastest path to the L1–L3 Style/Code-Quality/Docs
   mechanical criteria (`c.style.*`, `c.codequality.typecheck_config`, `c.docs.contributing`).
 - **`python-development` / `typescript-development`** — own the canonical
-  linter/formatter/type-check baseline assets Phase 8e installs.
+  linter/formatter/type-check baseline assets the `quality` capability installs.
 - **`doc-management`** — improves README quality and contributing guide
   presence (affects `c.docs.readme`, `c.docs.contributing`, `c.docs.readme_quality`).
 - **`observability`** — improves logging config and health-check presence, and

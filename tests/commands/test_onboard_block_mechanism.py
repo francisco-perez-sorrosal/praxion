@@ -1,74 +1,70 @@
-"""Successor to hooks/test_onboard_praxion_block.py after the onboarding unification.
+"""The `CLAUDE.md` blocks a project is brought to: one writer, idempotent, and held only where chosen.
 
-That file parsed the onboard-project and new-project command files — both
-retired by the atomic cut — and mostly asserted byte-identity of canonical blocks
-across the two commands, a duplication the unification removed (the blocks now
-have one embedding site, checked against claude/canonical-blocks/ by
-scripts/sync_canonical_blocks.py --check). Two guards remain meaningful and live
-here: Phase 6 must delegate refreshable-block idempotency to the 4-state
-classifier, and no other phase body may grow a second block-append mechanism.
+Onboarding once taught two block-append mechanisms and a guard kept the second from growing back.
+The contract now has one: every block is a `ManagedBlock` row, written by the production writer
+and judged by the classifier. These tests apply the rows to a scratch repository under `tmp_path`
+and read `CLAUDE.md` back, so they hold whichever caller drives the writer.
 """
+
+from __future__ import annotations
 
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+import pytest
 
-PHASES_CORE = REPO_ROOT / "skills" / "onboard-project" / "references" / "phases-core.md"
-SEED_PIPELINE = REPO_ROOT / "skills" / "onboard-project" / "references" / "seed-pipeline.md"
-PHASES_OPTIONAL = REPO_ROOT / "skills" / "onboard-project" / "references" / "phases-optional.md"
+from tests.consumer_layout import contract as c
 
-REFRESHABLE_BLOCK_NAMES = (
-    "Agent Pipeline",
-    "Compaction Guidance",
-    "Behavioral Contract",
-    "Praxion Process",
+# The four blocks every project holds, whatever it chose: the unconditional core.
+CORE_BLOCK_HEADINGS = (
+    "## Agent Pipeline",
+    "## Compaction Guidance",
+    "## Behavioral Contract",
+    "## Praxion Process",
 )
+TESTING_HEADING = "## Testing"
+INSTRUCTION_FILE = "CLAUDE.md"
 
 
-def _phase_6_section() -> str:
-    text = PHASES_CORE.read_text(encoding="utf-8")
-    start = text.index("## §Phase 6")
-    tail = text[start + 1 :]
-    end = tail.find("\n## §Phase ")
-    return text[start : start + 1 + end] if end != -1 else text[start:]
-
-
-def test_phase_6_delegates_refreshable_blocks_to_the_4_state_classifier():
-    section = _phase_6_section()
-    assert "refresh_claude_blocks.py" in section, (
-        "Phase 6 must delegate the four refreshable blocks to the 4-state "
-        "classifier — the sole idempotency mechanism after the D2 dedup."
+def _block_rows_for(capabilities: frozenset[c.Capability]) -> tuple[c.SurfaceSpec, ...]:
+    answers = c.Answers(c.Mode.FULL, c.Placement.IN_REPO, capabilities)
+    return tuple(
+        spec for spec in c.committed_rows(answers) if isinstance(spec.policy, c.ManagedBlock)
     )
 
 
-def test_phase_6_names_every_refreshable_block():
-    section = _phase_6_section()
-    missing = [n for n in REFRESHABLE_BLOCK_NAMES if n not in section]
-    assert not missing, f"Phase 6 no longer names refreshable blocks: {missing}"
+def _headings(tree: Path) -> list[str]:
+    text = (tree / INSTRUCTION_FILE).read_text(encoding="utf-8")
+    return [line for line in text.splitlines() if line.startswith("## ")]
 
 
-def test_seed_pipeline_only_cites_phase_6_for_the_refresh_mechanism():
-    """seed-pipeline.md may reference refresh_claude_blocks.py only while
-    citing Phase 6 as its owner — a mention outside a Phase 6 citation is a
-    second block-append mechanism growing back (the D2 regression)."""
-    lines = SEED_PIPELINE.read_text(encoding="utf-8").splitlines()
-    offenders = [
-        line for line in lines if "refresh_claude_blocks.py" in line and "Phase 6" not in line
-    ]
-    assert not offenders, (
-        "seed-pipeline.md runs the refresh mechanism instead of citing "
-        f"Phase 6 as its owner: {offenders}"
-    )
+@pytest.fixture
+def core_blocks_applied(tmp_path: Path) -> Path:
+    tree = c.bare_repo(tmp_path / "project")
+    c.apply_rows(_block_rows_for(frozenset({c.Capability.CORE})), tree)
+    return tree
 
 
-def test_no_flat_grep_block_predicate_outside_phase_6():
-    """The retired /new-project mechanism probed refreshable blocks with flat
-    heading-greps; only Phase 6 may state block-presence predicates for the
-    four refreshable headings."""
-    for path in (SEED_PIPELINE, PHASES_OPTIONAL):
-        text = path.read_text(encoding="utf-8")
-        offenders = [n for n in REFRESHABLE_BLOCK_NAMES if f"grep -q '^## {n}$'" in text]
-        assert not offenders, (
-            f"{path.name} carries a flat-grep predicate for {offenders} — "
-            "that mechanism was deleted with the D2 dedup."
-        )
+def test_a_project_that_chose_only_the_core_holds_the_four_core_blocks(core_blocks_applied):
+    assert set(CORE_BLOCK_HEADINGS) <= set(_headings(core_blocks_applied))
+
+
+def test_applying_the_blocks_again_changes_nothing_and_leaves_one_copy_of_each(core_blocks_applied):
+    rows = _block_rows_for(frozenset({c.Capability.CORE}))
+
+    changed = c.apply_rows(rows, core_blocks_applied)
+
+    assert changed == ()
+    held = _headings(core_blocks_applied)
+    assert [held.count(heading) for heading in CORE_BLOCK_HEADINGS] == [1, 1, 1, 1]
+
+
+def test_the_testing_block_is_absent_until_the_tests_capability_is_chosen(core_blocks_applied):
+    assert TESTING_HEADING not in _headings(core_blocks_applied)
+
+
+def test_the_testing_block_is_added_once_the_tests_capability_is_chosen(core_blocks_applied):
+    chosen = frozenset({c.Capability.CORE, c.Capability.TESTS})
+
+    c.apply_rows(_block_rows_for(chosen), core_blocks_applied)
+
+    assert _headings(core_blocks_applied).count(TESTING_HEADING) == 1

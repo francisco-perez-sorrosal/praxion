@@ -1,0 +1,34 @@
+# Program
+
+<!-- program.md is the project-local meta-prompt for this experiment loop.
+     It guides the autonomous training cycle. Praxion recognizes it as an
+     artifact category alongside CLAUDE.md. See skills/ml-training/SKILL.md
+     for the vocabulary and artifact types this file governs. -->
+
+## Goal
+
+[Describe the training objective: model architecture, dataset, target metric threshold]
+
+## Hypothesis Space
+
+[What configurations or architecture changes will this loop explore?]
+
+## Simplicity Criterion
+
+[What is the simplest run that would confirm the hypothesis? Start here.]
+
+## Tracker
+
+mlflow  # or: wandb
+
+## Autonomy Contract
+
+[How much should /run-experiment decide autonomously vs. pause for human input?]
+
+## Current Run
+
+[Leave empty — /run-experiment populates this section]
+
+## History
+
+[Summarize past runs, key results, and what changed between them]

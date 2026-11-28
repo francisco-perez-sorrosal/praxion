@@ -1,12 +1,10 @@
 """Canary for the canonical-block-sync and behavioral-contract gates' `files:` regexes.
 
-The onboarding unification retires `commands/onboard-project.md` and
-`commands/new-project.md` as canonical-block consumers in favor of the single
-`skills/onboard-project/references/claude-md-blocks.md` file. If the
-`canonical-block-sync` hook's `files:` regex in `.pre-commit-config.yaml`
-still matched only the old paths -- or matched nothing at all -- the gate would
-fail **open**: no file staged, no hook fires, and a canonical-block edit could
-drift out of sync with the onboarding skill undetected.
+The onboarding blocks have no embedded copy: `claude/canonical-blocks/<slug>.md` is the one
+home a managed project's `CLAUDE.md` blocks are read from. If the `canonical-block-sync`
+hook's `files:` regex in `.pre-commit-config.yaml` stopped matching those files -- or matched
+nothing at all -- the gate would fail **open**: no file staged, no hook fires, and an edit
+could drift from the history manifest or from the commit-process pair undetected.
 
 Both hooks' regexes are read from `.pre-commit-config.yaml` at test runtime,
 never transcribed here. A copy would pass because someone typed it correctly
@@ -60,11 +58,21 @@ def _behavioral_contract_files_regex() -> str:
     return _files_regex_for(BEHAVIORAL_CONTRACT_HOOK_ID)
 
 
-def test_matches_the_new_consolidated_consumer_path() -> None:
+def test_matches_every_canonical_block_file() -> None:
     pattern = _canonical_block_sync_files_regex()
-    assert re.match(pattern, "skills/onboard-project/references/claude-md-blocks.md"), (
-        f"{HOOK_ID}'s files regex {pattern!r} does not match the new single consumer file -- "
-        "an edit to it would never trigger the sync check."
+    for slug in sync_canonical_blocks.BLOCKS:
+        path = f"claude/canonical-blocks/{slug}.md"
+        assert re.match(pattern, path), (
+            f"{HOOK_ID}'s files regex {pattern!r} does not match {path!r} -- an edit to "
+            "the block would never trigger the sync check."
+        )
+
+
+def test_does_not_match_the_deleted_onboarding_embedding() -> None:
+    pattern = _canonical_block_sync_files_regex()
+    assert not re.match(pattern, "skills/onboard-project/references/claude-md-blocks.md"), (
+        f"{HOOK_ID}'s files regex {pattern!r} still matches the deleted onboarding embedding -- "
+        "the gate would fire on a file no longer read by anything."
     )
 
 

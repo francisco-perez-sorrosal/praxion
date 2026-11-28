@@ -98,7 +98,9 @@ def hooks_plugin_root(tmp_path: Path) -> Path:
 
 
 def _healthy_hooks_status(repo: Path, plugin_root: Path) -> dict:
-    install_git_hooks.install_or_heal(repo, "install", plugin_root)
+    install_git_hooks.install_or_heal(
+        repo, "install", plugin_root, install_git_hooks.NO_CAPABILITY_BLOCKS
+    )
     return install_git_hooks.build_status(repo, plugin_root)
 
 
@@ -109,7 +111,9 @@ def _stale_hooks_status(repo: Path, plugin_root: Path) -> dict:
     `.git/hooks/<name>` (`hooks_path_state: "Unset"`) -- a wrapper
     *directory* only exists once a `Foreign` `core.hooksPath` is adopted,
     see `test_hooks_chained_with_an_adopted_team_hook_is_pass`."""
-    install_git_hooks.install_or_heal(repo, "install", plugin_root)
+    install_git_hooks.install_or_heal(
+        repo, "install", plugin_root, install_git_hooks.NO_CAPABILITY_BLOCKS
+    )
     (repo / ".git" / "hooks" / "pre-commit").unlink()
     return install_git_hooks.build_status(repo, plugin_root)
 
@@ -308,7 +312,7 @@ def test_hooks_path_stale_slot_is_warn(hooks_repo: Path, hooks_plugin_root: Path
     row = _result(_sidecar_checks.evaluate_checks(inputs), "hooks-path")
 
     assert row.verdict == _sidecar_checks.Verdict.WARN
-    assert row.fix == "scripts/upgrade_project_pins.sh"
+    assert row.fix == "praxion-project upgrade"
 
 
 def test_hooks_path_unresolvable_hookspath_is_fail(hooks_repo: Path) -> None:
@@ -318,7 +322,7 @@ def test_hooks_path_unresolvable_hookspath_is_fail(hooks_repo: Path) -> None:
     row = _result(_sidecar_checks.evaluate_checks(inputs), "hooks-path")
 
     assert row.verdict == _sidecar_checks.Verdict.FAIL
-    assert row.fix == "scripts/upgrade_project_pins.sh"
+    assert row.fix == "praxion-project upgrade"
 
 
 def test_hooks_chained_absent_when_no_wrapper_installed(healthy_inputs) -> None:
@@ -367,7 +371,7 @@ def test_hooks_chained_missing_chain_call_is_fail_naming_the_slot(
     )
     wrapper_path = common_dir / "praxion-hooks" / "pre-commit"
     body = wrapper_path.read_text(encoding="utf-8")
-    corrupted = body.replace("praxion-precommit-hook.sh.tmpl", "")
+    corrupted = body.replace(install_git_hooks.GATE_FILENAME, "")
     wrapper_path.write_text(corrupted, encoding="utf-8")
     status = install_git_hooks.build_status(hooks_repo, hooks_plugin_root)
     inputs = _healthy_sidecar_owned_inputs(status)

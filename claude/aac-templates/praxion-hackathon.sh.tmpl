@@ -1,9 +1,10 @@
+# -- template-doc: installed as scripts/praxion-hackathon, made executable, by hackathon mode.
+# ----------------------------------------------------------------------------
 #!/usr/bin/env bash
 # praxion-hackathon — launch `claude` with hackathon-mode context trimming.
 # Mode activation itself comes from PRAXION_HACKATHON_MODE in settings.json;
 # this wrapper adds the launch-time skill-surface trim that settings.json cannot.
 #
-# Template: copy to scripts/praxion-hackathon and make executable (chmod +x).
 # The PRAXION_DIR default below resolves relative to the script location using
 # a symlink-safe dirname expansion.
 set -euo pipefail

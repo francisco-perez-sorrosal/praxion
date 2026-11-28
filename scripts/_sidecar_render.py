@@ -336,9 +336,7 @@ def _health_lines(status: Status) -> list[str]:
         count = len(status.failed_checks)
         return [_continuation(f"{count} problem(s) found. Run: praxion-sidecar doctor")]
     if isinstance(status, InRepoStatus):
-        return [
-            _continuation("Healthy. For pin drift, run: scripts/upgrade_project_pins.sh --check")
-        ]
+        return [_continuation("Healthy. For pin drift, run: praxion-project upgrade --dry-run")]
     return [_continuation("Healthy.")]
 
 

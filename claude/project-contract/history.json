@@ -1,0 +1,1303 @@
+{
+  "schema": 1,
+  "releases": [
+    "0.8.0",
+    "0.9.0",
+    "0.60.0",
+    "0.61.0",
+    "0.62.0",
+    "0.63.0",
+    "0.64.0",
+    "0.65.0",
+    "0.65.1",
+    "0.66.0",
+    "0.67.0",
+    "0.68.0",
+    "0.69.0"
+  ],
+  "surfaces": {
+    "gitignore": {
+      "0.8.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local"
+        ]
+      },
+      "0.9.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local"
+        ]
+      },
+      "0.60.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.61.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.62.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.63.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.64.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.65.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.65.1": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.66.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.67.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.68.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      },
+      "0.69.0": {
+        "block_id": "AI assistants",
+        "lines": [
+          ".ai-work/",
+          ".ai-state/*.lock",
+          ".ai-state/**/*.lock",
+          ".ai-state/*.backup.json",
+          ".ai-state/observations.jsonl",
+          ".ai-state/observations.jsonl.*",
+          ".claude/settings.local.json",
+          ".claude/worktrees/",
+          ".env",
+          ".env.*",
+          ".env.local",
+          "tmp/"
+        ]
+      }
+    },
+    "gitattributes": {
+      "0.8.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.9.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.60.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.61.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.62.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.63.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.64.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.65.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.65.1": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.66.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.67.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.68.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      },
+      "0.69.0": {
+        "block_id": "Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md",
+        "lines": [
+          ".ai-state/observations_summary.jsonl merge=observations-jsonl"
+        ]
+      }
+    },
+    "settings": {
+      "0.8.0": {
+        "entries": []
+      },
+      "0.9.0": {
+        "entries": []
+      },
+      "0.60.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.61.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.62.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.63.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.64.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.65.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.65.1": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.66.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.67.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.68.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      },
+      "0.69.0": {
+        "entries": [
+          "Write(.ai-work/**)"
+        ]
+      }
+    },
+    "tech-debt-ledger": {
+      "0.8.0": {
+        "sha256": "c944f4907d2f5eb5c74868bb346086b15265348605161563eebde9526790dac9"
+      },
+      "0.9.0": {
+        "sha256": "c944f4907d2f5eb5c74868bb346086b15265348605161563eebde9526790dac9"
+      },
+      "0.60.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.61.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.62.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.63.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.64.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.65.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.65.1": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.66.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.67.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.68.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      },
+      "0.69.0": {
+        "sha256": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9"
+      }
+    },
+    "consult-ledger": {
+      "0.60.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.61.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.62.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.63.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.64.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.65.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.65.1": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.66.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.67.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.68.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      },
+      "0.69.0": {
+        "sha256": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61"
+      }
+    },
+    "consult-costs": {
+      "0.60.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.61.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.62.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.63.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.64.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.65.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.65.1": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.66.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.67.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.68.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      },
+      "0.69.0": {
+        "sha256": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653"
+      }
+    },
+    "consult-priors": {
+      "0.60.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.61.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.62.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.63.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.64.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.65.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.65.1": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.66.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.67.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.68.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      },
+      "0.69.0": {
+        "sha256": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982"
+      }
+    },
+    "decisions-index": {
+      "0.8.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.9.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.60.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.61.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.62.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.63.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.64.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.65.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.65.1": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.66.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.67.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.68.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      },
+      "0.69.0": {
+        "sha256": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c"
+      }
+    },
+    "calibration-log": {
+      "0.8.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.9.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.60.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.61.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.62.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.63.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.64.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.65.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.65.1": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.66.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.67.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.68.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      },
+      "0.69.0": {
+        "sha256": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539"
+      }
+    },
+    "praxion-feedback": {
+      "0.60.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.61.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.62.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.63.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.64.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.65.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.65.1": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.66.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.67.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.68.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      },
+      "0.69.0": {
+        "sha256": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad"
+      }
+    },
+    "principles": {
+      "0.60.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.61.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.62.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.63.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.64.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.65.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.65.1": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.66.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.67.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.68.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      },
+      "0.69.0": {
+        "sha256": "bf09ed4f7d3a7e7564f640b6b2814b2af587037b49fb2b3e29743d8795d3a72e"
+      }
+    },
+    "metrics-stub": {
+      "0.8.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.9.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.60.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.61.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.62.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.63.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.64.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.65.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.65.1": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.66.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.67.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.68.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      },
+      "0.69.0": {
+        "sha256": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59"
+      }
+    },
+    "rules-blacklist-example": {
+      "0.8.0": {
+        "sha256": "4bae9264e3dde84bb97b8690a212579bf6c0d54118d7b59234c8f4608d5bbbf4"
+      },
+      "0.9.0": {
+        "sha256": "4bae9264e3dde84bb97b8690a212579bf6c0d54118d7b59234c8f4608d5bbbf4"
+      },
+      "0.60.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.61.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.62.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.63.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.64.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.65.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.65.1": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.66.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.67.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.68.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      },
+      "0.69.0": {
+        "sha256": "7ca7f56ebc99d35f7a507f0177ec1420fd4f59ffefcf504fd0cdd19225690a91"
+      }
+    },
+    "tests-acceptance-readme": {
+      "0.60.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.61.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.62.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.63.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.64.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.65.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.65.1": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.66.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.67.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.68.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      },
+      "0.69.0": {
+        "sha256": "7c44f394f2171663bb51d7e43dd4be53b46b20e94259e40badc41c79bbebd388"
+      }
+    },
+    "tests-e2e-readme": {
+      "0.60.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.61.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.62.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.63.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.64.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.65.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.65.1": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.66.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.67.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.68.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      },
+      "0.69.0": {
+        "sha256": "b2e7c025a7532ccf26425ebd924d33d20565241818f04637c391e2b4ae2ad377"
+      }
+    },
+    "tests-declared-deps": {
+      "0.60.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.61.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.62.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.63.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.64.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.65.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.65.1": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.66.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.67.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.68.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      },
+      "0.69.0": {
+        "sha256": "aa404aa0f8c860f9e17c232fbdc20ddb8c90b353e2b35c2688f7bf675c134163"
+      }
+    },
+    "tests-workflow": {
+      "0.60.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.61.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.62.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.63.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.64.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.65.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.65.1": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.66.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.67.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.68.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      },
+      "0.69.0": {
+        "sha256": "90b0d81f6ffbff406d71afcec50a7d1b7260d7698e0888af31ba9f1ae62ecc05"
+      }
+    },
+    "tests-scheduled-workflow": {
+      "0.60.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.61.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.62.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.63.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.64.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.65.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.65.1": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.66.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.67.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.68.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      },
+      "0.69.0": {
+        "sha256": "bce4ad0eac90c74510f0918760d23a2747df8be939b2ee42c74249f5713f187c"
+      }
+    },
+    "ci-autofix-caller": {
+      "0.60.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.61.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.62.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.63.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.64.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.65.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.65.1": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.66.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.67.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.68.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      },
+      "0.69.0": {
+        "sha256": "19a1d5fa1911b41494c9567aef5ecfc69dde6a64264c01d4532ad4302a5abfda"
+      }
+    },
+    "ci-autofix-policy": {
+      "0.60.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.61.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.62.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.63.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.64.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.65.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.65.1": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.66.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.67.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.68.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      },
+      "0.69.0": {
+        "sha256": "6223077c5b65dc3e30b24e6ae5c20956e0701908056c3319522ea9536f6ad66c"
+      }
+    },
+    "ci-cross-model-review-caller": {
+      "0.60.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.61.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.62.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.63.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.64.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.65.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.65.1": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.66.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.67.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.68.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      },
+      "0.69.0": {
+        "sha256": "45c7cf7a878a3d1face988933147384b0167b0fcdbd701f3c41ab12b960e1d3c"
+      }
+    },
+    "ci-labels-reconcile-caller": {
+      "0.60.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.61.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.62.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.63.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.64.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.65.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.65.1": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.66.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.67.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.68.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      },
+      "0.69.0": {
+        "sha256": "db38664ca367b2127e64205a93227cd77ebab1f4851874a5e11367cade0a75b2"
+      }
+    },
+    "aac-fitness-import-linter": {
+      "0.8.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.9.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.60.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.61.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.62.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.63.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.64.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.65.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.65.1": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.66.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.67.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.68.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      },
+      "0.69.0": {
+        "sha256": "6852321bbb0a884d608bdc716a5cebffb055078d84cdae54d2f7a52f34b9b6e9"
+      }
+    },
+    "aac-fitness-readme": {
+      "0.8.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.9.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.60.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.61.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.62.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.63.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.64.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.65.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.65.1": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.66.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.67.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.68.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      },
+      "0.69.0": {
+        "sha256": "0056f8f0952bf1404128f2a280cb629dde4478e61ba6abbc8fcdc6e6bb0f8b27"
+      }
+    },
+    "aac-fitness-conftest": {
+      "0.8.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.9.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.60.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.61.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.62.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.63.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.64.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.65.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.65.1": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.66.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.67.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.68.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      },
+      "0.69.0": {
+        "sha256": "11fed98b7663af512b68c88e2c965d694f3c25a0f1d314e17d8d81dc4b9630af"
+      }
+    },
+    "aac-fitness-meta-citation": {
+      "0.8.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.9.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.60.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.61.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.62.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.63.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.64.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.65.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.65.1": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.66.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.67.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.68.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      },
+      "0.69.0": {
+        "sha256": "62dd6d795613070716eadd3db600a541b70311aa9f94aac31f69e3a169c5d57e"
+      }
+    },
+    "aac-fitness-starter": {
+      "0.8.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.9.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.60.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.61.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.62.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.63.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.64.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.65.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.65.1": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.66.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.67.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.68.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      },
+      "0.69.0": {
+        "sha256": "76ad87a3e46517f0b5d4f7de33eada58fa84151b7a32f82ada5870dadef57d52"
+      }
+    },
+    "ml-experiments-readme": {},
+    "ml-gpu-budget": {},
+    "ml-program": {},
+    "ml-checkpoint-gitignore": {},
+    "obsidian-gitignore": {},
+    "obsidian-settings-deny": {}
+  },
+  "hooks": {
+    "pre-commit": {
+      "0.8.0": "408540db134d43e0bcb516b7d2e41c6647438c2b65e4f0ec9214e82e360302a6",
+      "0.9.0": "408540db134d43e0bcb516b7d2e41c6647438c2b65e4f0ec9214e82e360302a6",
+      "0.60.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.61.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.62.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.63.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.64.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.65.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.65.1": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.66.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.67.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.68.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e",
+      "0.69.0": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e"
+    }
+  }
+}

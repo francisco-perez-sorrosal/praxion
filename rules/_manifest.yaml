@@ -3,7 +3,7 @@
 #
 # Schema version: 1
 version: 1
-generated_at: '2026-11-18T20:11:16Z'
+generated_at: '2026-11-28T00:34:33Z'
 rules:
 - id: swe/adr-conventions
   path: rules/swe/adr-conventions.md
@@ -136,7 +136,7 @@ rules:
   load: path_scoped
   core: false
   install: symlink
-  chars: 14903
+  chars: 14908
   paths:
   - '**/*.py'
   - '**/*.pyi'
@@ -205,19 +205,18 @@ rules:
   load: path_scoped
   core: false
   install: symlink
-  chars: 3646
+  chars: 3619
   paths:
   - install*.sh
   - scripts/install*.sh
   - claude/canonical-blocks/**/*.md
   - skills/onboard-project/**/*.md
-  - scripts/onboard-project
 - id: swe/shipped-artifact-isolation
   path: rules/swe/shipped-artifact-isolation.md
   load: path_scoped
   core: false
   install: symlink
-  chars: 3400
+  chars: 3417
   paths:
   - rules/**
   - skills/**

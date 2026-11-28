@@ -2,9 +2,11 @@
 # scripts/git-finalize-hook.sh — multiplexed git hook entry point.
 #
 # A single script handles the four finalize hooks: post-merge, post-commit,
-# post-checkout and post-rewrite. Each `.git/hooks/<name>` is a symlink to this
-# file; dispatch is by the basename of the invocation path ($0). This collapses
-# one near-identical hook script per trigger into one.
+# post-checkout and post-rewrite. Each `.git/hooks/<name>` runs this file through
+# the `praxion-run` shim and names itself in PRAXION_HOOK_NAME; a hook set up
+# before the shim is a symlink to this file and is named by the basename of the
+# invocation path ($0). This collapses one near-identical hook script per
+# trigger into one.
 #
 # Trigger coverage:
 #
@@ -35,7 +37,7 @@
 # finalize_chain.sh.
 #
 # Installed by install_claude.sh (Praxion self-install), install_git_hooks.py
-# (/onboard-project Phase 4) and upgrade_project_pins.sh (/upgrade-project).
+# (the contract's hook rows, applied by `praxion-project`).
 # The names are declared once in install_git_hooks.py FINALIZE_HOOK_NAMES; the
 # case arms below mirror them (scripts/test_finalize_hook_names.py).
 
@@ -61,10 +63,15 @@ _resolve_script_dir() {
 # shellcheck source=./finalize_chain.sh
 . "$(_resolve_script_dir "${BASH_SOURCE[0]}")/finalize_chain.sh"
 
-# Dispatch by basename of $0. When git invokes .git/hooks/post-merge (a
-# symlink to this script), $0 is the symlink path and its basename names
-# the hook. This avoids per-hook shim files at the cost of one indirection.
-case "$(basename "$0")" in
+# Dispatch by hook name. A hook run through `praxion-run` hands its own name in
+# PRAXION_HOOK_NAME, since this script is then exec'd under its own name; a hook
+# that is a symlink to this script (a project set up before the shim) names
+# itself through the basename of $0 instead. The variable is read once and
+# dropped, so a git command a finalize step runs cannot pass its name on to
+# the hook that command triggers.
+HOOK_NAME="${PRAXION_HOOK_NAME:-$(basename "$0")}"
+unset PRAXION_HOOK_NAME
+case "$HOOK_NAME" in
     post-merge)    finalize_chain_post_merge "$@" ;;
     post-commit)   finalize_chain_post_commit "$@" ;;
     post-checkout) finalize_chain_post_checkout "$@" ;;
@@ -73,7 +80,7 @@ case "$(basename "$0")" in
         # Direct invocation (basename = git-finalize-hook.sh) or unknown hook
         # name. Print usage and exit cleanly — git would never invoke us this
         # way, so this only fires from a misconfigured manual run.
-        echo "git-finalize-hook.sh: invoked as '$(basename "$0")'; expected" \
+        echo "git-finalize-hook.sh: invoked as '$HOOK_NAME'; expected" \
              "post-merge / post-commit / post-checkout / post-rewrite. No-op." >&2
         ;;
 esac

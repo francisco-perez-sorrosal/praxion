@@ -1,164 +1,77 @@
 ---
 name: upgrade-project
-description: Re-point this project's version-pinned Praxion surfaces (git hooks, merge driver, CI callers, labels baseline, AaC surfaces) to the live plugin install after a praxion plugin upgrade
-argument-hint: "[--check | --dry-run]"
-allowed-tools: [Bash(bash:*), Bash(git:*), Bash(gh:*), Bash(jq:*), Read]
+description: "Bring this project up to the Praxion you have installed, after a plugin update: show what would change, ask about each file you edited, then apply."
+argument-hint: "[check | yes]"
+allowed-tools: ["Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/praxion-project *)", "Bash(gh api repos/francisco-perez-sorrosal/praxion/commits/main *)", Read, AskUserQuestion]
 disable-model-invocation: true
 ---
 
-# Upgrade Praxion pins for this project
+# Upgrade this project to the installed Praxion
 
-Reconcile the surfaces that `/onboard-project` installed into this **managed
-project** so they point at the **currently installed** praxion plugin version.
-Run this once after upgrading the praxion plugin (e.g. `0.25.0 → 0.26.0`): the
-per-project git-hook symlinks and merge-driver registration encode the old
-plugin-cache path, which is garbage-collected on upgrade, leaving them
-dangling. (On Praxion's own self-hosted checkout every surface is recognized
-as a dev install and the run is a no-op — the skill targets onboarded
-projects, not this repo.)
+This skill is the judgment layer over `praxion-project`. The tool compares the project with the contract of the installed plugin, plans every change and writes it; this skill asks, for each file the person edited and each place their own file holds, what to do with it, then hands the answers back.
 
-This is the focused, gate-free counterpart to re-running the full
-`/onboard-project`. All reconciliation logic lives in the deterministic,
-idempotent, tested script `scripts/upgrade_project_pins.sh` (resolved from the
-live plugin install); this skill is a thin wrapper that resolves the two
-inputs the script must not fetch itself (the live plugin path and the current
-hub SHA), runs it, and surfaces the result. The script reconciles:
+Invocation arguments: $ARGUMENTS
 
-1. The four finalize-hook symlinks (`post-merge`, `post-commit`, `post-checkout`, `post-rewrite`)
-2. The `merge.observations-jsonl.driver` git config
-3. Any retired merge driver + its `.gitattributes` line (cross-version cleanup)
-4. The `.ai-state/.praxion-onboard.json` version stamp
-5. The hub-SHA-pinned workflow callers — `ci-autofix.yml` and
-   `labels-reconcile.yml` re-pointed to the current hub commit, and
-   `cross-model-review.yml` added when absent and the `autofix-policy.yml`
-   gate allows it. Reconciled only when `gh` resolved a current hub SHA for
-   this run (see Process step 2); a foreign, hand-edited, or non-SHA-pinned
-   caller is always left untouched.
-6. The `.github/labels.yml` `baseline:` block (delegated to
-   `scripts/refresh_labels_baseline.py`), refreshed from the shipped
-   template — the project's `additional:` block and surrounding comments are
-   preserved. Mode-aware: `--check`/`--dry-run` report the verdict without
-   touching the manifest.
-7. The two AaC surfaces instantiated by onboarding's AaC tier (delegated to
-   `scripts/reconcile_aac_surfaces.py`): the `architecture.yml` agent-load
-   prompt and the pre-commit Block D fragment get their embedded plugin
-   namespace re-pointed line-in-place, and a Block D carrying the broken
-   pre-fix `PLUGIN_ROOT` resolution (which made the AaC gate silently skip on
-   every commit) is structurally repaired from the shipped template. A
-   hand-edited Block D is reported and left untouched.
+Read the arguments from that line. `check` shows the state and the plan and stops, writing nothing. `yes` takes every default (every edited file and held place stays as it is, no capability is added) and asks nothing. Empty means ask. Run the tool as `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/praxion-project`; below it is written `praxion-project`.
 
-The Phase-4 pre-commit hook body resolves the plugin path at run time, so it
-never goes stale and is left alone — only its appended Block D fragment
-(surface 7) can drift.
+## Gotchas
 
-## Arguments
+- **The tool is the only writer of contract surfaces.** Never write, edit or delete a hook, ignore line, settings entry, ledger or instruction-file block yourself, and never describe one by hand. Name surfaces by the ids `status --json` returns.
+- **An edited surface or a held place is never replaced unasked.** Praxion's copy goes in only where the person chose `Take Praxion's`; the tool leaves every other such file as it is and says so.
+- **Apply only with `--expect <digest>`**, the `digest` of the plan the person saw, built with the same `--take`, `--keep` and `--with` flags as the apply. A `plan-changed` refusal means plan again, show it again and confirm again.
+- **Nothing is added that the person did not choose.** A capability Praxion gained since the project's version is named, never turned on unless the person says yes.
+- **Read `$ARGUMENTS`, not an `arguments:` map.** Declaring one stops the harness from passing the input at all.
+- **Show the tool's own text verbatim**; branch on its `--json`. One renderer means one wording.
+- **One confirmation, before anything is written.** Nothing is ever committed or staged, by the tool or by you.
+- **A refusal is shown verbatim.** Ask only when it has a judgment answer: `dirty-files` becomes "Continue with uncommitted edits in <files>? Praxion's changes would share one diff with yours." (`Stop so I can commit first`, `Continue`), and Continue adds `--allow-dirty`. Anything else stops.
+- **Without `AskUserQuestion`**, show each question, take its default and still stop before the apply, unless `yes` was given.
 
-- (none) — apply the reconciliation and `git add` the touched tracked files.
-  **Never commits** — you review and commit.
-- `--check` — report drift only; exit non-zero if any pin is stale. Mutates
-  nothing. Use in CI or before deciding to upgrade.
-- `--dry-run` — print what would change; mutate nothing.
+## 1. Read the state
 
-## Process
+Run `praxion-project status --json`. When `status` fails with `not-a-repo`, or `project.kind` is `plugin-source` (Praxion's own checkout), show the tool's message and stop. Otherwise branch on `verdict`:
 
-1. **Resolve the live plugin install path** from
-   `~/.claude/plugins/installed_plugins.json`, preferring a project-scoped
-   entry for this repo over user scope (the same precedence the script itself
-   uses):
-   ```bash
-   PLUGIN_ROOT="$(jq -r --arg root "$(git rev-parse --show-toplevel)" '
-     (.plugins["praxion@bit-agora"] // [])
-     | (map(select(.scope=="project" and .projectPath==$root)) + map(select(.scope=="user")) + .)
-     | (.[0].installPath // empty)' "$HOME/.claude/plugins/installed_plugins.json")"
-   ```
-   If that is empty, tell the user the praxion plugin is not installed and stop
-   — there is nothing to re-point *to*. (Install via
-   `claude plugin install praxion@bit-agora` or `./install.sh code` from a
-   Praxion checkout.)
+| Verdict | Do |
+| --- | --- |
+| `not-set-up`, `incomplete`, `local-missing` | Say `Praxion is not fully set up here; /praxion:onboard-project sets it up, then come back.` and stop |
+| `ahead` | Show the tool's text, which names the plugin update, and stop |
+| `unchecked` | Show each surface's `reason` and stop |
+| `current` | Say `<name> is already current (contract <current>). Nothing to upgrade.`, then go to 5 |
+| `behind`, `decision-pending` | Go to 2 |
 
-2. **Resolve the current hub SHA**, so surface 5 always uses a real, current
-   commit — never a placeholder, and never a mutable tag or branch ref:
-   ```bash
-   NEW_SHA="$(gh api repos/francisco-perez-sorrosal/praxion/commits/main --jq .sha 2>/dev/null)" || NEW_SHA=""
-   printf '%s' "$NEW_SHA" | grep -Eq '^[0-9a-f]{40}$' || NEW_SHA=""
-   ```
-   This is the same resolution call and 40-hex validation the onboarding CI
-   sub-step uses for `{{HUB_SHA}}`. If `gh` is unavailable, unauthenticated,
-   or anything other than a 40-hex SHA came back, print an advisory and
-   proceed without `--hub-sha`:
-   ```
-   Advisory: gh is unavailable or unauthenticated — surface 5 (the hub-SHA
-   caller re-points and the cross-model-review add) is skipped this run;
-   the pre-existing surfaces 1–4 plus surfaces 6–7 still reconcile below.
-   ```
+## 2. Plan
 
-3. **Run the reconciler**, forwarding `$ARGUMENTS` (`--check` / `--dry-run` or
-   nothing) and, when it resolved, the hub SHA:
-   ```bash
-   bash "$PLUGIN_ROOT/scripts/upgrade_project_pins.sh" ${NEW_SHA:+--hub-sha "$NEW_SHA"} $ARGUMENTS
-   ```
+Run `praxion-project plan --json`, show the tool's text form of the plan, and keep its `digest`. The project keeps the mode, placement and capabilities it was set up with; nothing in the plan changes them. With `check`, stop here.
 
-4. **Report the outcome** verbatim from the script — which surfaces were
-   stale, what was re-pointed or repaired, and what was staged. If the
-   `[caller]` section reports the `cross-model-review.yml` caller was
-   installed this run, print the one-time operator step (never auto-run it —
-   the same print-not-inject convention onboarding uses for this secret):
-   ```
-   gh secret set CURSOR_API_KEY
-   ```
-   Without it, the review gate's reviewer step no-ops.
+## 3. Decide each edited surface and each held place
 
-5. **If changes were applied** (not `--check`/`--dry-run`), remind the user
-   that the staged changes are ready and propose a commit message — do **not**
-   commit for them:
-   ```
-   chore: re-point Praxion pins to <version>
-   ```
-   Note that the hook symlink, git-config, and Block D changes are **not**
-   tracked files (they live in `.git/`), so the staged diff covers
-   `.gitattributes`, the onboard manifest, and — when surfaces 5–7 reconciled
-   — the touched `.github/` files. The hook/driver re-points take effect
-   immediately.
+For every surface `status --json` returns with `decision` `pending`, ask in one `AskUserQuestion` form where possible. That is a `modified` surface (the person edited Praxion's copy) or a `foreign` one (a held place: the person's own file sits where Praxion writes one). Name it by its `label` and `path`, and say which of the two it is:
 
-6. **Point at the companion steps.** This skill covers path/SHA/namespace
-   pins; two sibling maintenance surfaces are intentionally out of its scope:
-   - `/refresh-claude-blocks` — reconciles the four canonical `CLAUDE.md`
-     blocks against the newly installed plugin (content-versioned, with an
-     interactive disposition loop for locally customized blocks). Suggest
-     running it after any plugin upgrade.
-   - If the plugin itself hasn't been refreshed yet, that comes first:
-     `claude plugin marketplace update` then `claude plugin update praxion`,
-     and re-run this skill afterwards.
+- `Show the difference`: run `praxion-project plan --diff <id>`, show it verbatim, then ask this question again without this option.
+- `Keep yours`: collect `--keep <id>`. Praxion stops asking until its own copy of that surface changes again.
+- `Take Praxion's`: collect `--take <id>`. The person's text is replaced.
+- `Decide later`: collect nothing. The surface stays pending and is asked about again next time. This is the default.
 
-## Notes
+When `plan --json` carries `new_capabilities`, name each one with its `summary` and the contract version in `since`, and ask which to add (none by default). Collect `--with <id>` for each yes.
 
-- **Idempotent.** Re-running on an already-current project is a no-op.
-- **Safe on dev/self-host installs.** A finalize-hook symlink that already
-  resolves to a real file outside the `/praxion/<version>/` cache (a
-  `--plugin-dir` dev install, or Praxion's own self-hosted tree) is recognized
-  and left alone.
-- **Never overwrites a non-Praxion hook or merge driver** — a foreign value in
-  the `merge.observations-jsonl.driver` slot is reported and left as-is; a
-  non-Praxion hook is backed up to `<name>.pre-praxion` before installing.
-- **Surface 5 is gh-gated, not a hard dependency.** A missing or
-  unauthenticated `gh` never fails the whole upgrade — it only skips the
-  hub-SHA caller surfaces; everything else reconciles regardless.
-- **Relationship to `/onboard-project`.** A full onboarding re-run reconciles
-  the version-aware core surfaces (hooks, merge driver, manifest) but **not**
-  surfaces 5–7 — its idempotency predicates are file-existence guards that
-  deliberately skip files that already exist, so the SHA-pinned callers, the
-  labels baseline, and the instantiated AaC surfaces refresh **only** through
-  this skill. The two paths are complements, not alternatives.
-- **Block D repair history.** Every Block D installed from the pre-fix
-  template resolves `PLUGIN_ROOT` by walking the top level of
-  `installed_plugins.json` (whose real shape nests installs under `.plugins`),
-  so the AaC golden-rule gate silently skipped on every commit while printing
-  a green result. Surface 7 detects that shape and replaces the block with the
-  fixed shipped template. Confirm a project needed it with
-  `grep -n 'data.items()' .git/hooks/pre-commit`. This particular repair also
-  self-delivers: the finalize hook chain carries it as a backstop, so once the
-  plugin is updated, the next merge/commit/checkout in a project heals its
-  hook even if this skill is never run. The earlier namespace-rename
-  staleness (a project onboarded under the old plugin name carrying
-  `i-am:architect-validator` in `architecture.yml`) is handled by the same
-  surface's token re-point.
+Plan again with every collected flag, `praxion-project plan <flags> --json`, and show the tool's text form, so the person sees the plan their answers produce. Keep the new `digest`.
+
+## 4. Confirm and apply
+
+Confirm once: `Apply this plan to <name>? It adds <n> and updates <n> files, replaces <n> of yours. Nothing is committed.` Options: `Apply`, `Cancel`. Stop on Cancel; nothing has been written. Without a change in the plan, skip the confirmation and the apply.
+
+Apply with the same flags: `praxion-project apply <flags> --expect <digest> --json`. Read the outcome from the JSON, not from your own reading of the tree. A non-zero exit is shown verbatim and stops here.
+
+## 5. Report
+
+When `gh` is available, compare the hub commit the project's CI files pin with the hub's current one. Take the pin from the `uses:` line of the surface in `status --json` whose `capability` is `ci` (Read its `path`), and the current one from `gh api repos/francisco-perez-sorrosal/praxion/commits/main --jq .sha`. A failure, or an answer that is not 40 hexadecimal characters, skips this note without a word. When they differ, say `The hub has a newer commit than this project pins. A Praxion release adopts it; nothing to do here.` The tool never reaches the network, and you change nothing.
+
+Print this last, with the slots filled from the tool's JSON:
+
+```
+<name> is on contract <current>
+  Changes     <n> added, <n> updated<, n replaced at your choice> · nothing committed — review with: git status
+  Kept        <n> of yours kept<, n undecided: /praxion:upgrade-project asks again>
+Next
+  1. Commit the upgrade: /praxion:co
+  2. Any time: praxion-project status
+```

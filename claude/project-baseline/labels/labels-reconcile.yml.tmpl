@@ -1,7 +1,8 @@
+# -- template-doc (stripped at install) ------------------------------------
 # Canonical Praxion baseline label-taxonomy-reconciler caller template — thin,
 # SHA-pinned invoker of the public `reusable-labels-reconcile.yml` hub.
 #
-# The /onboard-project label-taxonomy onboarding sub-step (8e.9) installs this
+# The `ci` capability of `praxion-project` installs this
 # as `.github/workflows/labels-reconcile.yml` alongside `labels.yml.tmpl`, when
 # neither `.github/labels.yml` nor this caller already exists — never
 # overwriting an existing installation. Two placeholders are filled at install
@@ -25,6 +26,7 @@
 # the same deliberate divergence as `ci-autofix.yml.tmpl`'s and
 # `cross-model-review.yml.tmpl`'s own caller #1.
 # Delete this comment after tailoring.
+# ---------------------------------------------------------------------------
 
 name: Labels Reconcile
 

@@ -31,7 +31,7 @@ RULES_OFFER = (
 SCRIPTS_OFFER = (
     "\n  [1] Symlink CLI scripts to ~/.local/bin/?\n"
     "      check_id_citation_discipline.py, praxion-parallel (multi-session launcher),\n"
-    "      chronograph-ctl, phoenix-ctl, onboard-project — runnable from any\n"
+    "      chronograph-ctl, phoenix-ctl, praxion-project — runnable from any\n"
     "      shell. Filters internal helpers (merge drivers, git hooks).\n"
     "  [2] Skip scripts\n"
     "\n  Choice [1]: "

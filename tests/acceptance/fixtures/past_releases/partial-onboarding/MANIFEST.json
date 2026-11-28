@@ -1,0 +1,36 @@
+{
+  "tag": "v0.68.0",
+  "shape": "partial onboarding",
+  "summary": "v0.68.0 stopped after its hook phase: no settings, blocks, gitattributes or stamp",
+  "first_version": "0.68.0",
+  "first_time": null,
+  "own_files": {
+    "README.md": "# An existing project\n",
+    "CLAUDE.md": "# An existing project\n\nOur own words.\n",
+    "src/app.py": "def main():\n    return 0\n",
+    ".gitignore": "__pycache__/\n*.pyc\n"
+  },
+  "git_config": {},
+  "notes": [
+    "no stamp: first_version is the release that built it (v0.68.0)"
+  ],
+  "files": {
+    "project/.ai-state/CONSULT_COSTS.md": "c7785d30808b2259f3c3499083bd38f709a5bd7ad3b08ddf999868ccea355653",
+    "project/.ai-state/CONSULT_LEDGER.md": "4e11ec265e89275cc154aa5602a51ff5e7f77ebe715f6215e22f25f3059a4e61",
+    "project/.ai-state/CONSULT_PRIORS.md": "aef57452e0bf7722402be8c1218ea840693a07dd5a119cfba8c027b772e89982",
+    "project/.ai-state/TECH_DEBT_LEDGER.md": "428268c58657837381ea1b4d2360653c4358b97b28e735a6630b44d7b8af53b9",
+    "project/.ai-state/calibration_log.md": "487a9b945f7bb58308d47691207dadb1ce9a9db53e8a65d3bac6472490ce3539",
+    "project/.ai-state/decisions/DECISIONS_INDEX.md": "63752feacd64d65b983db84859cd9aadb659451f3483ecd396c112c517dfa46c",
+    "project/.ai-state/metrics_reports/index.html": "a644733078b44c9b18bbd302f3602f3a71b6da45d12e49f095d3ec3989068a59",
+    "project/.ai-state/praxion_feedback/PENDING.md": "6e19c77595a55d0353ddec4a5197c221d92cdd9c530c28f36efa643b366680ad",
+    "project/.gitignore": "1db1a64dc7c739f9f2526150d1a44c1908a2159dd2c635b23dfbc5af568d0f42",
+    "project/CLAUDE.md": "4d1e73d38cdd33d10ba4849356e6fc19869f3b120c821c446a1dfd9d1739289c",
+    "project/README.md": "71d659f7af0fb8f3af5ad2bd4bc7008ce710cb7a98063f14e3e75f2df1107eae",
+    "project/src/app.py": "1043ef52e8b2145382368acfe3244720f319f539a54f1542a9c3c857ed3d2111",
+    "hooks/post-checkout.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-commit.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-merge.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/post-rewrite.link": "562811e747b9c6a0557047c0624451c1d574e6a88be93caf5096ed5bc0635bf8",
+    "hooks/pre-commit": "0c0ea3842ad80ae512d5012319ed5d33a25c27df7f5864de039010b0708a957e"
+  }
+}

@@ -141,8 +141,7 @@ repos:
 
       # Block B — canonical-block sync. Whole-repo --check; fires only when a
       # canonical block or one of its registered consumers (BLOCKS in
-      # sync_canonical_blocks.py: the onboarding skill's consolidated
-      # claude-md-blocks.md, plus the commit-process pair skills/co/SKILL.md
+      # sync_canonical_blocks.py: the commit-process pair skills/co/SKILL.md
       # and skills/cop/SKILL.md) is staged. A test asserts this pattern matches every
       # path COMMAND_FILES names, so a new consumer entry there fails here
       # instead of shipping ungated.
@@ -150,7 +149,7 @@ repos:
         name: Canonical-block sync
         entry: python3 scripts/sync_canonical_blocks.py --check
         language: system
-        files: '^(claude/canonical-blocks/.*\.md|skills/onboard-project/references/claude-md-blocks\.md|skills/co/SKILL\.md|skills/cop/SKILL\.md)$'
+        files: '^(claude/canonical-blocks/.*\.md|skills/co/SKILL\.md|skills/cop/SKILL\.md)$'
         pass_filenames: false
 
       # Block B2 — canonical-block history-manifest liveness. Whole-repo
@@ -586,7 +585,7 @@ repos:
         # language: python (not system) -- reads YAML; see rules-manifest-drift.
         language: python
         additional_dependencies: ['pyyaml']
-        files: '^(rules/swe/agent-behavioral-contract\.md|agents/[^/]+\.md|skills/code-review/references/report-template\.md|scripts/check_behavioral_contract\.py|claude/kernels/core(-blocks)?\.md|claude/canonical-blocks/behavioral-contract\.md|skills/onboard-project/references/claude-md-blocks\.md|README\.md|codex/config/AGENTS\.md\.tmpl|AGENTS\.md)$'
+        files: '^(rules/swe/agent-behavioral-contract\.md|agents/[^/]+\.md|skills/code-review/references/report-template\.md|scripts/check_behavioral_contract\.py|claude/kernels/core(-blocks)?\.md|claude/canonical-blocks/behavioral-contract\.md|README\.md|codex/config/AGENTS\.md\.tmpl|AGENTS\.md)$'
         pass_filenames: false
 
       # Block Q — ADR health (DH02 DH04 DH05). Advisory (no --check): decay and

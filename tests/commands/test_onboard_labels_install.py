@@ -1,143 +1,145 @@
-"""Structural tests for the label-taxonomy-manifest onboarding install sub-step.
+"""The label taxonomy a project that chose the `ci` capability is given.
 
-`/onboard-project` (now `skills/onboard-project/SKILL.md` + its phase-body
-references) is executed by a live Claude Code session — it cannot be invoked
-from pytest. These tests validate the documented contract by parsing
-`skills/onboard-project/references/phases-optional.md` structurally, matching
-the precedent set by `tests/commands/test_onboard_ci_autofix_install.py`.
+A manifest of the labels the project's automation uses, and a caller that runs the hub's reconciler
+to create them on GitHub. The caller is a `Seed` row of the project contract, written once and then
+the project's own; the manifest is a block row, Praxion's `baseline:` key over the project's. These tests select the rows from the contract, fill the caller's template with the
+contract's own fills and run `praxion-project apply --with ci` in-process over a scratch repository
+under `tmp_path`, with the home directory and git configuration stood in for under `tmp_path` too.
 """
 
 from __future__ import annotations
 
+import io
+import os
 import re
+import sys
 from pathlib import Path
 
-ONBOARD_FILE = (
-    Path(__file__).parents[2] / "skills" / "onboard-project" / "references" / "phases-optional.md"
-)
+import pytest
 
-# The caller template's exact placeholder tokens, matching sub-step 8e.8's own
-# resolution convention (claude/project-baseline/ci-autofix/ci-autofix.yml.tmpl).
-HUB_SHA_PLACEHOLDER = "{{HUB_SHA}}"
-HUB_OWNER_PLACEHOLDER = "{{PRAXION_HUB}}"
+from tests.consumer_layout import contract as c
 
+sys.path.insert(0, str(c.REPO_ROOT / "scripts"))
+from _contract_ci import PRAXION_HUB, ci_template_fills  # noqa: E402
+from _project_cli import main  # noqa: E402
+from _template_doc import installed_text  # noqa: E402
 
-def _onboard_body() -> str:
-    """Return the full onboard-project.md content (read lazily so collection succeeds)."""
-    return ONBOARD_FILE.read_text(encoding="utf-8")
-
-
-def _hub_sha_shared_section() -> str:
-    """Return the '§ Hub SHA resolution' section shared-procedures.md now owns.
-
-    A dedup pass moved the hub-SHA resolution rules — including
-    the "never a placeholder, never a mutable ref" requirement asserted below —
-    out of the per-sub-step body and into one shared section cited by anchor.
-    Behavior is unchanged; only its location moved.
-    """
-    text = (ONBOARD_FILE.parents[0] / "shared-procedures.md").read_text(encoding="utf-8")
-    match = re.search(r"##\s+§ Hub SHA resolution.*?(?=\n## |\Z)", text, re.DOTALL)
-    return match.group(0) if match else ""
+TOOL = c.REPO_ROOT / "scripts" / "praxion-project"
+MANIFEST = "ci-labels-manifest"
+RECONCILER_CALLER = "ci-labels-reconcile-caller"
+INSTALLED_PATHS = {
+    MANIFEST: ".github/labels.yml",
+    RECONCILER_CALLER: ".github/workflows/labels-reconcile.yml",
+}
+HUB_RECONCILER = f"{PRAXION_HUB}/.github/workflows/reusable-labels-reconcile.yml"
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+UNFILLED_PLACEHOLDER = re.compile(r"(?<!\$)\{\{")
+THE_TEAMS_OWN = "# the team's own, tuned\n"
 
 
-def _sub_step_8e9_section() -> str:
-    """Return the '### Sub-step 8e.9' section body, or '' if not yet documented.
-
-    Mirrors the sibling sub-steps' heading shape (e.g. '### Sub-step 8e.8 —
-    CI autofix caller + policy + cross-model review gate'), extracting up to
-    the next '##'-or-shallower heading so assertions stay scoped to this
-    sub-step's own text and cannot pass vacuously against 8e.8's prose.
-    Appends the shared hub-SHA resolution section it cites by anchor, so
-    assertions written against the pre-dedup inline text still see the same
-    behavioral content.
-    """
-    match = re.search(r"###\s+Sub-step 8e\.9.*?(?=\n##|\Z)", _onboard_body(), re.DOTALL)
-    section = match.group(0) if match else ""
-    if section and "shared-procedures.md#" in section:
-        section += "\n\n" + _hub_sha_shared_section()
-    return section
+def chose_ci() -> c.Answers:
+    capabilities = frozenset({c.Capability.CORE, c.Capability.CI})
+    return c.Answers(c.Mode.FULL, c.Placement.IN_REPO, capabilities)
 
 
-def test_label_taxonomy_install_substep_is_documented() -> None:
-    section = _sub_step_8e9_section()
-    assert section, (
-        "phases-optional.md must document a 'Sub-step 8e.9' for the "
-        "label taxonomy manifest + reconciler caller install — not found. "
-        "The implementer must add it immediately after sub-step 8e.8."
+def rendered(surface_id: str) -> str:
+    template = c.REPO_ROOT / c.row(surface_id).policy.template
+    return ci_template_fills()[surface_id](installed_text(template.read_text(encoding="utf-8")))
+
+
+@pytest.fixture(autouse=True)
+def isolated_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No home directory or git configuration of the machine is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    return c.bare_repo(tmp_path / "project")
+
+
+def apply_with_ci(project: Path) -> None:
+    """What a person chooses the capability with: the plan decides which files are written."""
+    status = main(
+        ["apply", "--with", "ci"],
+        tool_path=TOOL,
+        cwd=project,
+        environ={"HOME": os.environ["HOME"]},
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
     )
-    assert re.search(r"label", section, re.IGNORECASE), (
-        "Sub-step 8e.9 must be about the label taxonomy manifest install "
-        "(heading/body should name 'label')"
-    )
+    assert status == 0
 
 
-def test_skips_without_overwriting_when_manifest_or_caller_already_exists() -> None:
-    section = _sub_step_8e9_section()
-    assert section, "Sub-step 8e.9 not documented yet"
-    predicate_match = re.search(r"\*\*Predicate\.?\*\*.*?(?=\n\*\*Action|\Z)", section, re.DOTALL)
-    assert predicate_match, "Sub-step 8e.9 must document a Predicate (skip-if-exists guard)"
-    predicate = predicate_match.group(0)
-    assert ".github/labels.yml" in predicate, (
-        "Predicate must check for an existing .github/labels.yml"
-    )
-    assert re.search(r"labels-reconcile\.yml", predicate), (
-        "Predicate must also check for an existing reconciler caller "
-        "(.github/workflows/labels-reconcile.yml)"
-    )
-    assert re.search(r"skip", predicate, re.IGNORECASE), (
-        "Predicate must document skipping when either file already exists"
-    )
-    assert re.search(r"never overwrit", section, re.IGNORECASE), (
-        "Sub-step 8e.9 must explicitly state it never overwrites an existing "
-        "manifest or caller installation, mirroring sub-step 8e.8's own "
-        "file-existence idempotency guard"
-    )
+def test_a_project_that_chose_ci_is_given_the_manifest_and_the_reconciler_caller():
+    selected = {c.path_of(spec) for spec in c.committed_rows(chose_ci())}
+
+    assert set(INSTALLED_PATHS.values()) <= selected
 
 
-def test_installs_manifest_and_caller_templates_into_dot_github() -> None:
-    section = _sub_step_8e9_section()
-    assert section, "Sub-step 8e.9 not documented yet"
-    action_match = re.search(r"\*\*Action\.?\*\*.*", section, re.DOTALL)
-    assert action_match, "Sub-step 8e.9 must document an Action"
-    action = action_match.group(0)
-    assert "claude/project-baseline/labels/labels.yml.tmpl" in action, (
-        "Sub-step 8e.9's Action must read the manifest template "
-        "'claude/project-baseline/labels/labels.yml.tmpl'"
-    )
-    assert "claude/project-baseline/labels/labels-reconcile.yml.tmpl" in action, (
-        "Sub-step 8e.9's Action must read the caller template "
-        "'claude/project-baseline/labels/labels-reconcile.yml.tmpl'"
-    )
-    assert ".github/labels.yml" in action, (
-        "Sub-step 8e.9's Action must write the rendered manifest to .github/labels.yml"
-    )
-    assert ".github/workflows/labels-reconcile.yml" in action, (
-        "Sub-step 8e.9's Action must write the rendered caller to "
-        ".github/workflows/labels-reconcile.yml"
-    )
+def test_a_project_that_did_not_choose_ci_is_given_neither():
+    selected = {c.path_of(spec) for spec in c.committed_rows(c.CORE_ANSWERS)}
+
+    assert selected.isdisjoint(INSTALLED_PATHS.values())
 
 
-def test_resolves_hub_sha_and_hub_owner_placeholders_same_as_sub_step_8e8() -> None:
-    section = _sub_step_8e9_section()
-    assert section, "Sub-step 8e.9 not documented yet"
-    assert HUB_SHA_PLACEHOLDER in section, (
-        f"Sub-step 8e.9 must reference the '{HUB_SHA_PLACEHOLDER}' placeholder "
-        "from the caller template, matching sub-step 8e.8's own resolution "
-        "convention for this token"
-    )
-    assert HUB_OWNER_PLACEHOLDER in section, (
-        f"Sub-step 8e.9 must reference the '{HUB_OWNER_PLACEHOLDER}' "
-        "placeholder from the caller template, matching sub-step 8e.8's own "
-        "resolution convention for this token"
-    )
-    assert re.search(r"real|actual|resolved|current", section, re.IGNORECASE), (
-        "Sub-step 8e.9 must document resolving {{HUB_SHA}} to a real, current "
-        "commit SHA at install time — an unresolved placeholder or mutable "
-        "ref must never survive in the installed caller (same discipline as "
-        "sub-step 8e.8)"
-    )
-    assert re.search(r"never.{0,60}(placeholder|mutable|tag|branch)", section, re.IGNORECASE), (
-        "Sub-step 8e.9 must explicitly rule out shipping an unresolved "
-        "placeholder or a mutable tag/branch for {{HUB_SHA}}, mirroring "
-        "sub-step 8e.8's resolution discipline verbatim"
-    )
+def test_both_templates_ship_in_the_plugin():
+    templates = tuple(c.row(surface_id).policy.template for surface_id in INSTALLED_PATHS)
+
+    assert c.missing_assets(templates, c.REPO_ROOT) == ()
+
+
+def test_choosing_ci_writes_the_manifest_and_the_caller_to_those_paths(project):
+    apply_with_ci(project)
+
+    assert c.missing_skeleton_files(tuple(INSTALLED_PATHS.values()), project) == ()
+
+
+def test_a_caller_the_project_already_holds_is_never_overwritten(project):
+    path = project / INSTALLED_PATHS[RECONCILER_CALLER]
+    path.parent.mkdir(parents=True)
+    path.write_text(THE_TEAMS_OWN, encoding="utf-8")
+
+    apply_with_ci(project)
+
+    assert path.read_text(encoding="utf-8") == THE_TEAMS_OWN
+
+
+def test_a_manifest_the_project_already_holds_keeps_its_text_and_gains_the_baseline(project):
+    path = project / INSTALLED_PATHS[MANIFEST]
+    path.parent.mkdir(parents=True)
+    path.write_text(THE_TEAMS_OWN, encoding="utf-8")
+
+    apply_with_ci(project)
+
+    installed = path.read_text(encoding="utf-8")
+    assert installed.startswith(THE_TEAMS_OWN)
+    assert "baseline:" in installed
+
+
+def test_the_caller_runs_the_hubs_reconciler_at_a_real_commit():
+    """A mutable tag or branch, or a placeholder left unfilled, must never survive in a caller."""
+    uses = re.search(rf"uses: {re.escape(HUB_RECONCILER)}@(\S+)", rendered(RECONCILER_CALLER))
+
+    assert uses is not None
+    assert COMMIT_SHA.fullmatch(uses.group(1))
+
+
+@pytest.mark.parametrize("surface_id", INSTALLED_PATHS)
+def test_no_rendered_file_keeps_a_placeholder_or_the_maintainer_header(surface_id):
+    text = rendered(surface_id)
+
+    assert not UNFILLED_PLACEHOLDER.search(text)
+    assert "Delete this comment" not in text
+
+
+def test_the_installed_caller_is_the_rendered_one(project):
+    apply_with_ci(project)
+
+    installed = (project / INSTALLED_PATHS[RECONCILER_CALLER]).read_text(encoding="utf-8")
+    assert installed == rendered(RECONCILER_CALLER)

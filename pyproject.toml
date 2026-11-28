@@ -6,7 +6,7 @@
 # [tool.commitizen].version_files with a disambiguating regex.
 [project]
 name = "praxion"
-version = "0.69.0"
+version = "0.70.0"
 description = "Operational infrastructure for spec-driven development and context engineering"
 requires-python = ">=3.11"
 # Runtime dependency for the repo-root Python surface (scripts/). structlog is the
@@ -18,7 +18,7 @@ dependencies = [
 
 [tool.commitizen]
 name = "cz_conventional_commits"
-version = "0.69.0"
+version = "0.70.0"
 version_files = [
     ".claude-plugin/plugin.json:version",
     "task-chronograph-mcp/pyproject.toml:version",
@@ -165,7 +165,7 @@ exclude_lines = [
 output = "coverage.xml"
 # --- end test-coverage skill defaults ---------------------------------------
 
-# --- code-quality baseline (Praxion dogfoods its own onboarding Phase 8e) ----
+# --- code-quality baseline (Praxion dogfoods its own `quality` capability) ----
 # Single source of truth: skills/python-development/assets/ruff-baseline.toml.
 # Installed here by the same mechanism /onboard-project applies to managed
 # projects. Edit the asset, not this copy, to evolve the baseline. Satisfies the
@@ -190,7 +190,7 @@ quote-style = "double"
 indent-style = "space"
 # --- end code-quality baseline ----------------------------------------------
 
-# --- static type-check baseline (Praxion dogfoods its own onboarding Phase 8e) ---
+# --- static type-check baseline (Praxion dogfoods its own `quality` capability) ---
 # Satisfies the agent-readiness Code Quality criterion (a static type-checker
 # config is present). Scoped to scripts/ — the real root-level Python surface
 # (the root has no src/). Subpackages (task-chronograph-mcp/, eval/) carry their

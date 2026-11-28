@@ -17,19 +17,45 @@
 # copy should be gated by the copy it maintains. A missing checker is
 # announced, never silently skipped — a gate that exits 0 because it could
 # not find itself is indistinguishable from no gate at all.
+#
+# Every non-zero exit below says why and what to do. The plugin is resolved
+# with python3, which the checkers need anyway, and every lookup that can fail
+# is guarded, so `set -e` never ends the hook before its message.
 set -eo pipefail
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || REPO_ROOT=""
 [ -z "$REPO_ROOT" ] && exit 0
 
-PLUGIN_ROOT=""
-for KEY in "praxion@bit-agora" "i-am@bit-agora"; do
-  CANDIDATE="$(jq -r --arg k "$KEY" '.plugins[$k][0].installPath // empty' \
-    "$HOME/.claude/plugins/installed_plugins.json" 2>/dev/null)"
-  if [ -n "$CANDIDATE" ] && [ -d "$CANDIDATE" ]; then
-    PLUGIN_ROOT="$CANDIDATE"
-    break
-  fi
-done
+gate_did_not_run() {
+  echo "pre-commit: Praxion's commit gate did NOT run: $1." >&2
+  echo "  Fix: reinstall the Praxion plugin, or, if this project no longer uses" >&2
+  echo "  Praxion, delete .git/hooks/pre-commit (a pre-commit.pre-praxion file" >&2
+  echo "  beside it, if present, is the hook it replaced)." >&2
+  echo "  To commit once without the gate: git commit --no-verify" >&2
+  exit 1
+}
+
+command -v python3 >/dev/null 2>&1 || gate_did_not_run "python3 is not on PATH"
+
+# The pre-rename key is kept so a project onboarded before the rename still
+# finds its plugin.
+PLUGIN_ROOT="$(python3 - "$HOME/.claude/plugins/installed_plugins.json" 2>/dev/null <<'PY'
+import json
+import os
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as registry:
+        plugins = json.load(registry)["plugins"]
+    for key in ("praxion@bit-agora", "i-am@bit-agora"):
+        for entry in plugins.get(key) or []:
+            path = entry.get("installPath")
+            if isinstance(path, str) and os.path.isdir(path):
+                print(path)
+                sys.exit(0)
+except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    pass
+PY
+)" || PLUGIN_ROOT=""
 
 if [ -n "$PLUGIN_ROOT" ] && [ -f "${PLUGIN_ROOT}/scripts/check_ruff_pin_drift.py" ]; then
   python3 "${PLUGIN_ROOT}/scripts/check_ruff_pin_drift.py" --repo-root "$REPO_ROOT"
@@ -38,9 +64,7 @@ fi
 CHECK="${REPO_ROOT}/scripts/check_id_citation_discipline.py"
 [ ! -f "$CHECK" ] && CHECK="${PLUGIN_ROOT}/scripts/check_id_citation_discipline.py"
 if [ ! -f "$CHECK" ]; then
-  echo "pre-commit: id-citation checker not found (repo copy absent and no" >&2
-  echo "            Praxion plugin installed) — the gate did NOT run." >&2
-  exit 1
+  gate_did_not_run "its id-citation checker was not found (no scripts/ copy in this repository and no Praxion plugin registered in ~/.claude/plugins/installed_plugins.json)"
 fi
 
 STAGED="$(git diff --cached --name-only --diff-filter=ACMR || true)"

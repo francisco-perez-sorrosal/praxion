@@ -26,7 +26,7 @@ Compatible with **Claude Code** (primary), **Claude Desktop**, **Cursor**, and A
 
 ## What You Get
 
-- **107 skills** — Python, API design, CI/CD, deployment, observability, refactoring, spec-driven development, security review, testing, ML/AI training, web/TUI/API interface design, and more. Loaded automatically when the task matches. 44 of them are user-invoked workflows — commits, worktrees, memory management, project scaffolding, testing, releases, code review, roadmap generation, metrics, ML experiment dispatch — invoked with `/<name>`.
+- **107 skills** — Python, API design, CI/CD, deployment, observability, refactoring, spec-driven development, security review, testing, ML/AI training, web/TUI/API interface design, and more. Loaded automatically when the task matches. 35 of them are user-invoked workflows — commits, worktrees, memory management, project scaffolding, testing, releases, code review, roadmap generation, metrics, ML experiment dispatch — invoked with `/<name>`.
 - **17 specialized agents** — research, architecture, interface design, planning, implementation, testing, verification, structural validation, roadmap cartography. They collaborate on complex features through a shared-document pipeline.
 - **23 rules** — coding style, git conventions, documentation standards, agent coordination. Auto-loaded by context.
 - **MCP servers** — agent-lifecycle observability via the Task Chronograph server.
@@ -46,14 +46,19 @@ Other targets: `./install.sh desktop` (Claude Desktop), `./install.sh cursor` (C
 
 ### Onboard a Project
 
-One command, `onboard-project`, detects the directory's state and resolves the right mode. Every mode converges on the same Praxion-aware end state — identical `.gitignore` block, `.ai-state/` skeleton, git hooks, and `CLAUDE.md` blocks.
+`praxion-project` sets Praxion up in a project, keeps it current and removes it. In a session, `/onboard-project` asks the questions only a person can answer, then calls it.
 
 ```bash
-onboard-project <name>   # empty directory — scaffolds, then onboards
-onboard-project          # existing project — onboards this directory
+praxion-project init <dir>   # create a project in <dir> and set Praxion up in it
+praxion-project status       # is this project current?
+praxion-project plan         # what apply would change; changes nothing
+praxion-project apply        # bring this project to the current contract
+praxion-project upgrade      # apply for a project already set up, keeping its answers
+praxion-project remove       # remove Praxion's machinery; archive .ai-state/ to git history
+praxion-project list         # projects registered on this machine and their state
 ```
 
-Three gates total (mode confirm, build intent, capability Profile) replace the old two-command, 20-gate split. See [Project Onboarding](docs/onboarding.md) for the full contract, including the opt-in architecture baseline that produces `.ai-state/DESIGN.md` + `docs/architecture.md` from the existing codebase. For a pipeline walkthrough from ideation through verification, see [Getting Started](docs/getting-started.md).
+See [Project Onboarding](docs/onboarding.md) for the journeys and the contract.
 
 ## Core Concepts
 
@@ -75,7 +80,7 @@ Praxion manages three project archetypes through one shared pipeline:
 - **Agentic-AI apps** — agents-as-products; activated by `agentic-sdks`, `agent-evals`, `mcp-crafting`, `communicating-agents`.
 - **ML/AI training** — pre-training projects with compute budgets, eval thresholds, and experiment loops; activated by `ml-training`, `llm-training-eval`, `neo-cloud-abstraction`, `experiment-tracking`. Run `/run-experiment` to dispatch a training run, `/check-experiment` to poll one. See the [ML/AI Training Onramp](docs/ml-training-onramp.md).
 
-Orthogonal to the archetypes, **hackathon mode** is a project-scoped opt-in that replaces the 5-tier process selector with a flexible-entry **Hackathon Spine**: a fixed-order pipeline you enter at any stage by describing what you need in natural language, move around in freely mid-task, and exit. Test/SDD/ADR ceremony is relaxed for proof-of-concept work; the behavioral contract and the verifier remain. Enabled via `onboard-project <name> --hackathon`; promote to fully managed later with `onboard-project --full`; day-to-day launch is `scripts/praxion-hackathon`. Component map: [Architecture Guide §11](docs/architecture.md#11-hackathon-mode).
+Orthogonal to the archetypes, **hackathon mode** is a project-scoped opt-in that replaces the 5-tier process selector with a flexible-entry **Hackathon Spine**: a fixed-order pipeline you enter at any stage by describing what you need in natural language, move around in freely mid-task, and exit. Test/SDD/ADR ceremony is relaxed for proof-of-concept work; the behavioral contract and the verifier remain. Enabled via `praxion-project apply --mode hackathon`; promote to fully managed later with `praxion-project apply --mode full`; day-to-day launch is `scripts/praxion-hackathon`. Component map: [Architecture Guide §11](docs/architecture.md#11-hackathon-mode).
 
 ## Guiding Principles
 
@@ -187,7 +192,7 @@ The main entry point is `install.sh`, which routes to `install_claude.sh` (Claud
 ./install.sh cursor /path/repo  # Cursor (per-project at /path/repo/.cursor/)
 ./install.sh codex /path/repo   # Codex / AGENTS.md-aware agents
 ./install.sh --check            # Verify installation health
-./install.sh --uninstall        # Remove installation
+./install.sh --uninstall        # Remove installation (lists what goes, asks once)
 ./install.sh code --dry-run     # Show what would be installed
 ```
 
@@ -221,7 +226,10 @@ Praxion auto-completes setup on the first Claude Code session — rules are syml
 
 **After plugin updates** — run `claude plugin update praxion@bit-agora` and restart Claude Code. The first session of the new version re-points the script and rule links at it, removes links to scripts and rules the new version dropped, and re-renders `~/.claude/CLAUDE.md` from the new template with your existing personal values. For a clone install, run `bash install.sh --relink` instead: a clone's links, a regular-file `~/.claude/CLAUDE.md` and links outside the plugin cache are never touched. If the first session reports that it could not finish, run `/praxion-complete-install` and then, in your own terminal, the command it prints: it links the rules and scripts and also finishes `~/.claude/CLAUDE.md`, carrying your values forward or asking for each one when it cannot read them back. `bash install.sh --check` names every stale or missing rule link.
 
-**Uninstall order** — run `/praxion-complete-uninstall` and then, in your own terminal, the `install.sh … --complete-uninstall` command it prints — **before** `claude plugin uninstall praxion`. The reverse order deletes that cached `install.sh` along with the plugin and leaves dangling symlinks in `~/.claude/rules/` and `~/.local/bin/` to remove by hand.
+**Uninstall** — two entries, one per install path:
+
+- **Clone install:** `./install.sh --uninstall` from the checkout. `./install.sh --uninstall --dry-run` lists what it would remove and changes nothing. A plain run asks once; `--yes` answers that question. `--purge` also deletes the declared user data, which is kept otherwise.
+- **Marketplace install:** `/praxion-complete-uninstall` checks the install, asks whether your data goes too, and prints `install.sh code --complete-uninstall` (with `--purge` when it does) to run in your own terminal. That command runs the same sequence as `./install.sh --uninstall` and removes the plugin last, so no `claude plugin uninstall praxion` follows.
 
 To reconfigure personal settings or recover from corruption, `/praxion-complete-install` checks the current state, then hands you the exact command to run in your own terminal — where the underlying `install.sh --complete-install` is idempotent and prompts before each system-level change.
 

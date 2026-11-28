@@ -70,7 +70,6 @@ tests = [
   "scripts/test_return_contract_clause_completeness.py",
   "scripts/test_rules_bridge_parsing.py",
   "scripts/test_run_check_families.py",
-  "scripts/test_upgrade_project_pins.py",
   "tests/test_aac_fence_validator.py",
   "tests/test_agent_frontmatter_plugin_compat.py",
   "tests/test_check_id_citation_discipline.py",
@@ -92,8 +91,6 @@ paths = [
 tests = [
   "scripts/test_check_release_staleness.py",
   "scripts/test_context_baseline.py",
-  "scripts/test_onboard_placement_composition_agreement.py",
-  "scripts/test_onboard_project_placement.py",
   "scripts/test_reconcile_aac_surfaces.py",
   "scripts/test_self_healing_metrics.py",
   "tests/commands/test_onboard_block_mechanism.py",
@@ -107,10 +104,8 @@ tests = [
   "tests/commands/test_onboard_placement_phase_matrix.py",
   "tests/commands/test_onboard_praxion_feedback_install.py",
   "tests/commands/test_onboard_principles_install.py",
-  "tests/commands/test_onboard_seed_signal_agreement.py",
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
-  "tests/consumer_layout/**",
   "tests/test_architecture_gate_canary.py",
   "tests/test_ci_autofix_dogfooding_parity.py",
   "tests/test_ci_autofix_hub_contract.py",
@@ -127,7 +122,6 @@ tests = [
   "tests/test_issue_intake_assessment_invariants.py",
   "tests/test_labels_manifest.py",
   "tests/test_labels_reconcile_workflow.py",
-  "tests/test_onboard_project_detection.py",
   "tests/test_retired_onboarding_surfaces.py",
   "tests/test_sentinel_workflow_invariants.py",
   "tests/test_sentinel_workflow_publication_invariants.py",
@@ -171,16 +165,11 @@ paths = [
   ".github/workflows/cross-model-review.yml",
   ".github/workflows/labels-reconcile.yml",
   "claude/project-baseline/**",
-  "new_project.sh",
-  "scripts/onboard-project",
-  "scripts/onboard_placement.sh",
   "skills/onboard-project/SKILL.md",
   "skills/onboard-project/references/*.md",
   "skills/upgrade-project/SKILL.md",
 ]
 tests = [
-  "scripts/test_onboard_placement_composition_agreement.py",
-  "scripts/test_onboard_project_placement.py",
   "scripts/test_reconcile_aac_surfaces.py",
   "tests/commands/test_onboard_block_mechanism.py",
   "tests/commands/test_onboard_capability_defaults.py",
@@ -193,11 +182,9 @@ tests = [
   "tests/commands/test_onboard_placement_phase_matrix.py",
   "tests/commands/test_onboard_praxion_feedback_install.py",
   "tests/commands/test_onboard_principles_install.py",
-  "tests/commands/test_onboard_seed_signal_agreement.py",
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
   "tests/consumer_layout/**",
-  "tests/test_onboard_project_detection.py",
   "tests/test_retired_onboarding_surfaces.py",
 ]
 why = "the onboarding installer's script, templates, and the command/skill docs `/onboard-project` and `/new-project` execute or reference; the onboarding placement and capability-install tests run the installer against scratch repos and assert the files it reads and places match these sources"
@@ -287,7 +274,6 @@ tests = [
   "scripts/test_list_harvest_sources.py",
   "scripts/test_measure_token_budget.py",
   "scripts/test_parse_pre_refactor_yaml.py",
-  "scripts/test_refresh_claude_blocks.py",
   "scripts/test_regenerate_rules_manifest.py",
   "scripts/test_render_claude_md.py",
   "scripts/test_resolve_test_scope.py",
@@ -336,11 +322,8 @@ tests = [
   "scripts/test_context_baseline.py",
   "scripts/test_list_harvest_sources.py",
   "scripts/test_measure_token_budget.py",
-  "scripts/test_onboard_placement_composition_agreement.py",
-  "scripts/test_onboard_project_placement.py",
   "scripts/test_parse_pre_refactor_yaml.py",
   "scripts/test_reconcile_aac_surfaces.py",
-  "scripts/test_refresh_claude_blocks.py",
   "scripts/test_regenerate_rules_manifest.py",
   "scripts/test_render_claude_md.py",
   "scripts/test_resolve_test_scope.py",
@@ -359,7 +342,6 @@ tests = [
   "tests/commands/test_onboard_placement_phase_matrix.py",
   "tests/commands/test_onboard_praxion_feedback_install.py",
   "tests/commands/test_onboard_principles_install.py",
-  "tests/commands/test_onboard_seed_signal_agreement.py",
   "tests/commands/test_resume_rework.py",
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
@@ -405,7 +387,6 @@ paths = [
   "install_cursor.sh",
   "lib/install_shared.sh",
   "scripts/assets/praxion-hook-wrapper.sh.tmpl",
-  "scripts/upgrade_project_pins.sh",
 ]
 tests = [
   "scripts/test_check_hook_installation.py",
@@ -418,13 +399,11 @@ tests = [
   "scripts/test_install_git_hooks.py",
   "scripts/test_manage_codex_mcp.py",
   "scripts/test_rules_bridge_parsing.py",
-  "scripts/test_upgrade_project_pins.py",
 ]
 why = "the installer scripts and the per-tool config trees `install_claude.sh`/`install_codex.sh`/`install_cursor.sh` place; the install-and-export tests run these scripts against scratch homes and assert the files and symlinks they produce"
 
 [[dep]]
 paths = [
-  "claude/config/CLAUDE.md",
   "claude/config/CLAUDE.md.tmpl",
   "docs/**/*.md",
   "scripts/skill_description_diet.yaml",
@@ -438,7 +417,6 @@ tests = [
   "scripts/test_check_token_ratchet.py",
   "scripts/test_claude_to_agents.py",
   "scripts/test_measure_token_budget.py",
-  "scripts/test_refresh_claude_blocks.py",
   "scripts/test_regenerate_rules_manifest.py",
   "scripts/test_render_claude_md.py",
   "scripts/test_strip_progress_mandate.py",
@@ -481,7 +459,6 @@ tests = [
   "scripts/test_check_token_ratchet.py",
   "scripts/test_claude_to_agents.py",
   "scripts/test_measure_token_budget.py",
-  "scripts/test_refresh_claude_blocks.py",
   "scripts/test_regenerate_rules_manifest.py",
   "scripts/test_render_claude_md.py",
   "scripts/test_return_contract_clause_completeness.py",
@@ -749,7 +726,6 @@ tests = [
   "scripts/test_regenerate_adr_index.py",
   "scripts/test_regenerate_specs_index.py",
   "scripts/test_rules_bridge_parsing.py",
-  "scripts/test_upgrade_project_pins.py",
   "scripts/test_validate_adr_references.py",
   "tests/test_adr_frontmatter_parseable.py",
   "tests/test_criteria_spec_eval.py",
@@ -765,8 +741,6 @@ paths = [
 tests = [
   "scripts/test__git_runner.py",
   "scripts/test_mutation_sensor.py",
-  "scripts/test_onboard_placement_composition_agreement.py",
-  "scripts/test_onboard_project_placement.py",
   "scripts/test_praxion_sidecar.py",
   "scripts/test_reconcile_aac_surfaces.py",
   "scripts/test_repo_root.py",
@@ -793,11 +767,8 @@ tests = [
   "tests/commands/test_onboard_placement_phase_matrix.py",
   "tests/commands/test_onboard_praxion_feedback_install.py",
   "tests/commands/test_onboard_principles_install.py",
-  "tests/commands/test_onboard_seed_signal_agreement.py",
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
-  "tests/consumer_layout/**",
-  "tests/test_onboard_project_detection.py",
   "tests/test_retired_onboarding_surfaces.py",
 ]
 why = "the sidecar CLI managing a project's `.ai-state` mirror repo; the sidecar and onboarding tests drive it as a subprocess against scratch repos to check its commands' behavior"
@@ -936,31 +907,6 @@ why = "reads these files in a child process or by a directory scan; found unsele
 
 [[dep]]
 paths = [
-  "scripts/_git_runner.py",
-  "scripts/_sidecar_checks.py",
-  "scripts/_sidecar_cli.py",
-  "scripts/_sidecar_commit.py",
-  "scripts/_sidecar_convergence.py",
-  "scripts/_sidecar_git.py",
-  "scripts/_sidecar_identity.py",
-  "scripts/_sidecar_init.py",
-  "scripts/_sidecar_inputs.py",
-  "scripts/_sidecar_link.py",
-  "scripts/_sidecar_manifest.py",
-  "scripts/_sidecar_mergeback.py",
-  "scripts/_sidecar_mount.py",
-  "scripts/_sidecar_publish.py",
-  "scripts/_sidecar_render.py",
-  "scripts/_state_repo.py",
-  "scripts/install_git_hooks.py",
-]
-tests = [
-  "scripts/test_onboard_project_placement.py",
-]
-why = "reads these files in a child process or by a directory scan; found unselected by the gate-liveness selection audit"
-
-[[dep]]
-paths = [
   "scripts/_sidecar_checks.py",
   "scripts/_sidecar_cli.py",
   "scripts/_sidecar_commit.py",
@@ -1010,31 +956,6 @@ paths = [
 ]
 tests = [
   "scripts/test_step_schema.py",
-]
-why = "reads these files in a child process or by a directory scan; found unselected by the gate-liveness selection audit"
-
-[[dep]]
-paths = [
-  "claude/aac-templates/architecture.yml.tmpl",
-  "scripts/_sidecar_checks.py",
-  "scripts/_sidecar_cli.py",
-  "scripts/_sidecar_commit.py",
-  "scripts/_sidecar_convergence.py",
-  "scripts/_sidecar_identity.py",
-  "scripts/_sidecar_init.py",
-  "scripts/_sidecar_inputs.py",
-  "scripts/_sidecar_link.py",
-  "scripts/_sidecar_manifest.py",
-  "scripts/_sidecar_mergeback.py",
-  "scripts/_sidecar_publish.py",
-  "scripts/_sidecar_render.py",
-  "scripts/install_git_hooks.py",
-  "scripts/praxion-sidecar",
-  "scripts/reconcile_aac_surfaces.py",
-  "scripts/refresh_labels_baseline.py",
-]
-tests = [
-  "scripts/test_upgrade_project_pins.py",
 ]
 why = "reads these files in a child process or by a directory scan; found unselected by the gate-liveness selection audit"
 

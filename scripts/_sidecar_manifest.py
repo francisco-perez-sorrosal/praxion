@@ -92,6 +92,7 @@ SHADOWABLE_PATHS = frozenset(
         "docs/architecture.md",
         "architecture/",
         "fitness/",
+        "program.md",
     }
 )
 

@@ -109,3 +109,6 @@ bump_output.txt
 
 # Plugin trigger-eval results (cost and run output; never committed)
 evals/results/
+
+# AI assistants
+.claude/settings.local.json

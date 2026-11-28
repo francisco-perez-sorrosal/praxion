@@ -81,6 +81,18 @@ the first.
 | 2026-10-17T04:57:11Z | lean-spawn-continuation | statistician | architecture | P-06 | lens | REQ-06 sets each mechanical allowance at a per-check 95% quantile with no adjustment for the number of mechanical checks; across k checks an unchanged role's family-wise false-block rate is about 1-0.95^k (26% at six), so calibration alone does not deliver a nominal gate |
 | 2026-10-17T04:57:11Z | lean-spawn-continuation | statistician | architecture | P-07 | lens | REQ-05 changes C5's binding after the verifier's run failed on C5 (6-0); a re-trial under the changed instrument is a second look chosen because the first failed, and REQ-07's listing must carry the instrument change beside the earlier failing run or the reader sees a fresh draw |
 | 2026-10-17T04:57:11Z | lean-spawn-continuation | statistician | architecture | P-08 | prior | An allowance from the trial's own discordance (exact McNemar on b+c) needs no calibration sessions but inflates with a real effect and cannot detect a 3-0 regression at about 24 pairs; the spec does not state why a calibration source is preferred over it, which a cost-driven design will reopen |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-01 | lens | DS-3 stamp v2 is committed yet its `surfaces` map would hold hashes of local-scope surfaces (hooks, merge-driver config) that differ per clone; per-clone provenance has no home outside the committed stamp |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-02 | lens | DS-3 `first` allows version null with `at` non-null (correlated nullables); known-vs-unknown first onboarding is a sum the shape does not encode |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-03 | lens | DS-3 `Answers` constrains mode x placement only; capability x mode legality (a capability that does not apply in hackathon mode) is representable and unenforced |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-04 | lens | DS-2 `Kept(kept_sha, upstream_sha)` duplicates `found_sha`; the state after the user edits a kept surface again (found differs from kept_sha) is undefined |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-05 | lens | DS-2 `Unchecked` is rendered on the wire as another state plus a reason, so a consumer cannot tell an undecided surface from a decided one by the state field |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-06 | lens | DS-2 is one state set for every DS-1 policy, but some states are illegal for some policies (Foreign for EnsureLines or JsonEntries entries); the per-policy legal state space is narrower than the type |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-07 | lens | DS-1 invariants name id uniqueness but not path ownership: the pre-commit slot can be targeted by a HookSlot row and several HookBlock rows, two writers of one file (the H1 defect class) |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-08 | lens | CONTRACT_VERSION has two named homes (`_project_contract.py` and the leaf `_contract_version.py`); one constant, two definitions |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-09 | lens | The contract version is declared a literal string, yet REQ-12 needs a total order (ahead vs behind); the representation carries no ordering rule |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-10 | lens | The session-start check reads the stamp with its own light parser instead of the DS-3 smart constructor: two parsers of one schema with no parity enforcer |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-11 | lens | Evolution: v0.68.0 writers on a teammate's machine (onboarding re-run, the pins upgrade) rewrite or shallow-merge `.ai-state/.praxion-onboard.json`, so a mixed-version team can clobber or hybridize the v2 stamp; the evolution contract covers readers only |
+| 2026-11-25T03:13:06Z | project-lifecycle | data-structure-specialist | architecture | P-12 | lens | DS-7 keys history by contract version, but releases before this work have no contract version; the mapping from a v1 stamp's plugin version into DS-7's key space is undefined |
 
 ## Challenge Classification
 
@@ -137,6 +149,13 @@ the first.
 | 2026-10-17T05:10:40Z | lean-spawn-continuation | statistician | architecture | CH-04 | novel |  | 60debb088e26c7433d73ce5fc3be7ecd78c2007c | 4 |
 | 2026-10-17T05:10:40Z | lean-spawn-continuation | statistician | architecture | CH-05 | matched | P-02 | 60debb088e26c7433d73ce5fc3be7ecd78c2007c | 4 |
 | 2026-10-17T05:10:40Z | lean-spawn-continuation | statistician | architecture | CH-06 | novel |  | 60debb088e26c7433d73ce5fc3be7ecd78c2007c | 4 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-01 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-02 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-03 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-04 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-05 | matched | P-11 | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-06 | novel |  | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
+| 2026-11-25T03:24:30Z | project-lifecycle | data-structure-specialist | architecture | CH-07 | matched | P-01 | 92df3e9b902997f9b19244ac0ca3a0c04e664741 | 2 |
 
 ## Column Definitions
 

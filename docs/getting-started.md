@@ -13,10 +13,10 @@ A walkthrough of developing a small application using the Praxion agent pipeline
 2. Verify: `./install.sh --check`
 3. Start a Claude Code session in your project directory
 
-One skill, `onboard-project`, detects your starting point and resolves the right mode — see [Project Onboarding](onboarding.md) for the full contract:
+One skill, `/onboard-project`, detects your starting point and resolves the right mode — see [Project Onboarding](onboarding.md) for the full contract:
 
-- **Empty directory**: `onboard-project my-app` scaffolds a Claude-ready Python starter app, then applies the remaining surfaces.
-- **Existing project (has code already)**: `onboard-project` (no positional arg) applies Praxion's surfaces — `.gitignore` block, `.ai-state/` skeleton, `.gitattributes` + merge drivers, git hooks (pre-commit + post-merge), `.claude/settings.json` toggles, `CLAUDE.md` blocks.
+- **Empty directory**: `praxion-project init my-app` creates the project and sets Praxion up in it.
+- **Existing project (has code already)**: `praxion-project apply` applies Praxion's surfaces — `.gitignore` block, `.ai-state/` skeleton, `.gitattributes` + merge drivers, git hooks (pre-commit + post-merge), `.claude/settings.json` toggles, `CLAUDE.md` blocks.
 
 Both modes converge on the same end state — Praxion-ready repo with a self-contained `## Agent Pipeline` block in `CLAUDE.md`.
 
@@ -195,7 +195,7 @@ Not every task needs the full pipeline. Match pipeline depth to task complexity:
 
 The pipeline scales proportionally. A one-line bug fix doesn't need twelve agents.
 
-**PoC / hackathon work?** Hackathon mode replaces this table with a natural-language entry point: describe what you need and the orchestrator infers the starting stage, with free mid-task movement and relaxed test/SDD/ADR ceremony. Enable it at project setup via `onboard-project --hackathon`. See [Architecture Guide §11](architecture.md#11-hackathon-mode) and `skills/onboard-project/SKILL.md` § Phase 5b for the full contract.
+**PoC / hackathon work?** Hackathon mode replaces this table with a natural-language entry point: describe what you need and the orchestrator infers the starting stage, with free mid-task movement and relaxed test/SDD/ADR ceremony. Enable it at project setup via `praxion-project apply --mode hackathon`. See [Architecture Guide §11](architecture.md#11-hackathon-mode) and [Project Onboarding](onboarding.md) for the full contract.
 
 ## Resuming Work
 

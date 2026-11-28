@@ -1,131 +1,172 @@
-"""Structural tests for Sub-step 5b.t (hackathon teardown) + stamp `mode` persistence.
+"""Promoting a hackathon project to full mode takes the hackathon artifacts out, and only those.
 
-`skills/onboard-project/references/phases-core.md` is a Claude Code skill
-reference body — it cannot be invoked from pytest. These tests validate the
-documented contract by parsing the file structurally, matching the precedent
-set by `tests/commands/test_onboard_ci_autofix_install.py`.
-
-`phases-core.md` documents Sub-step 5b.t (hackathon teardown) and Phase 9's
-additive-only stamp `mode` field.
+A project set up in hackathon mode holds six things a full project does not: the mode switch in the
+settings, the `## Hackathon Mode` block of `CLAUDE.md`, the rules preset, the launcher and its
+directive and session settings. These tests run `praxion-project` in-process over scratch
+repositories under `tmp_path` (the home directory and git configuration stood in for under
+`tmp_path` too), and read the tree back, so they hold whichever surface drives the contract.
 """
 
 from __future__ import annotations
 
-import re
+import io
+import json
+import os
+import sys
 from pathlib import Path
 
-PHASES_CORE_FILE = (
-    Path(__file__).parents[2] / "skills" / "onboard-project" / "references" / "phases-core.md"
+import pytest
+
+from tests.consumer_layout import contract as c
+
+sys.path.insert(0, str(c.REPO_ROOT / "scripts"))
+from _contract_hackathon import (  # noqa: E402
+    DIRECTIVE_PATH,
+    HACKATHON_FILES,
+    MODE_SWITCH,
+    SESSION_SETTINGS_PATH,
 )
+from _project_cli import main  # noqa: E402
 
-# The six hackathon artifacts, per §Phase 5b's own
-# install-side enumeration (phases-core.md §Phase 5b).
-SIX_HACKATHON_ARTIFACTS = (
-    "PRAXION_HACKATHON_MODE",
-    "Hackathon Mode",  # CLAUDE.md block
-    "praxion-rules.yaml",  # rules preset
-    "scripts/praxion-hackathon",
-    ".claude/hackathon-directive.md",
-    ".claude/hackathon-settings.json",
-)
+TOOL = c.REPO_ROOT / "scripts" / "praxion-project"
+HACKATHON_BLOCK_ID = "claude-md-hackathon-mode"
+INSTRUCTION_FILE = "CLAUDE.md"
+STAMP_PATH = ".ai-state/.praxion-onboard.json"
+HACKATHON_FILE_PATHS = tuple(path for _, path, _ in HACKATHON_FILES)
 
 
-def _phases_core_body() -> str:
-    """Return the full phases-core.md content (read lazily so collection succeeds)."""
-    return PHASES_CORE_FILE.read_text(encoding="utf-8")
+@pytest.fixture(autouse=True)
+def isolated_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No home directory or git configuration of the machine is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
-def _sub_step_5bt_section() -> str:
-    """Return the '### Sub-step 5b.t' section body, or '' if not yet documented."""
-    match = re.search(r"###\s+Sub-step 5b\.t.*?(?=\n##|\Z)", _phases_core_body(), re.DOTALL)
-    return match.group(0) if match else ""
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    return c.bare_repo(tmp_path / "project")
 
 
-def test_5bt_is_documented() -> None:
-    section = _sub_step_5bt_section()
-    assert section, (
-        "phases-core.md must document 'Sub-step 5b.t' (hackathon teardown) -- "
-        "not found. The implementer must add it."
+def run(repo: Path, *argv: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    status = main(
+        argv, tool_path=TOOL, cwd=repo, environ={"HOME": os.environ["HOME"]}, stdout=out, stderr=err
     )
-    assert re.search(r"teardown", section, re.IGNORECASE), (
-        "Sub-step 5b.t must be framed as a teardown (inverse of §Phase 5b's install)"
-    )
+    return status, out.getvalue(), err.getvalue()
 
 
-def test_5bt_enumerates_all_six_hackathon_artifacts_explicitly() -> None:
-    section = _sub_step_5bt_section()
-    assert section, "Sub-step 5b.t not documented yet"
-    for artifact in SIX_HACKATHON_ARTIFACTS:
-        assert artifact in section, (
-            f"Sub-step 5b.t must explicitly enumerate the hackathon artifact "
-            f"'{artifact}' -- an enumerate-before-remove teardown that silently "
-            f"drops one of the six install-side artifacts is a data-loss bug"
-        )
+def planned(repo: Path, *flags: str) -> dict:
+    return json.loads(run(repo, "plan", "--json", *flags)[1])
 
 
-def test_5bt_fires_only_when_mode_is_promote() -> None:
-    section = _sub_step_5bt_section()
-    assert section, "Sub-step 5b.t not documented yet"
-    assert re.search(r"\bpromote\b", section, re.IGNORECASE), (
-        "Sub-step 5b.t must document firing only when mode=promote "
-        "(the skill's Mode x Phase Matrix)"
-    )
+def holds_mode_switch(repo: Path) -> bool:
+    env = c.settings_of(repo).get("env", {})
+    return env.get(MODE_SWITCH.pointer.rsplit("/", 1)[1]) == MODE_SWITCH.value
 
 
-def test_5bt_compares_each_artifact_against_its_template_before_removing() -> None:
-    section = _sub_step_5bt_section()
-    assert section, "Sub-step 5b.t not documented yet"
-    assert re.search(r"template", section, re.IGNORECASE), (
-        "Sub-step 5b.t must compare each artifact against its installed "
-        "template before removal (diverged-artifact skip path)"
-    )
-    assert re.search(r"diverg", section, re.IGNORECASE), (
-        "Sub-step 5b.t must name the diverged-from-template case explicitly"
-    )
+def holds_hackathon_block(repo: Path) -> bool:
+    return c.carries_heading(c.row(HACKATHON_BLOCK_ID), repo)
 
 
-def test_5bt_skips_with_warning_on_a_diverged_artifact_never_rm_rf() -> None:
-    section = _sub_step_5bt_section()
-    assert section, "Sub-step 5b.t not documented yet"
-    assert re.search(r"skip", section, re.IGNORECASE), (
-        "A diverged (hand-edited) artifact must be skipped, not force-removed"
-    )
-    assert re.search(r"warn", section, re.IGNORECASE), (
-        "Sub-step 5b.t must warn the user when it skips a diverged artifact"
-    )
-    assert not re.search(r"rm\s+-rf", section), (
-        "Sub-step 5b.t must never use 'rm -rf' -- it is a one-way door "
-        "(deletes files in a user's repo) and must remove named artifacts "
-        "individually, never recursively"
-    )
+def holds_every_artifact(repo: Path) -> bool:
+    files = all((repo / path).is_file() for path in HACKATHON_FILE_PATHS)
+    return files and holds_mode_switch(repo) and holds_hackathon_block(repo)
 
 
-def test_phase_9_stamp_schema_gains_an_additive_mode_field() -> None:
-    body = _phases_core_body()
-    # Anchored on the bolded action phrase, not the bare "onboard manifest"
-    # substring -- that phrase also appears earlier, in Phase 3/4's
-    # cross-version-cleanup prose describing a *read* of a prior run's
-    # manifest, which is not the Phase 9 stamp-write section under test.
-    manifest_match = re.search(
-        r"\*\*Write the onboard manifest\*\*.*?(?=\n##\s*§Phase|\Z)", body, re.DOTALL
-    )
-    assert manifest_match, "phases-core.md §Phase 9 must document the onboard-manifest write"
-    manifest_section = manifest_match.group(0)
-    assert re.search(r'"mode"\s*:', manifest_section), (
-        'Phase 9\'s stamp write must add a "mode" field to .ai-state/.praxion-onboard.json'
-    )
-    assert re.search(r'"full"', manifest_section), 'Phase 9 must document the stamp value "full"'
-    assert re.search(r'"hackathon"', manifest_section), (
-        'Phase 9 must document the stamp value "hackathon"'
-    )
+def holds_no_artifact(repo: Path) -> bool:
+    files = not any((repo / path).exists() for path in HACKATHON_FILE_PATHS)
+    return files and not holds_mode_switch(repo) and not holds_hackathon_block(repo)
 
 
-def test_absent_mode_key_reads_as_full_for_back_compat() -> None:
-    body = _phases_core_body()
-    assert re.search(
-        r"absent.{0,60}\bfull\b|\bfull\b.{0,60}absent", body, re.IGNORECASE | re.DOTALL
-    ), (
-        "phases-core.md must document that an absent 'mode' key in "
-        '.ai-state/.praxion-onboard.json reads as "full" -- projects onboarded '
-        "before this field existed must not silently read as hackathon-managed"
-    )
+@pytest.fixture
+def hackathon_project(repo: Path) -> Path:
+    run(repo, "apply", "--mode", "hackathon")
+    assert holds_every_artifact(repo)
+    return repo
+
+
+def test_a_full_setup_installs_none_of_them(repo):
+    run(repo, "apply", "--mode", "full")
+
+    assert holds_no_artifact(repo)
+
+
+def test_the_promotion_takes_every_hackathon_artifact_out(hackathon_project):
+    status, _, _ = run(hackathon_project, "apply", "--mode", "full")
+
+    assert status == 0
+    assert holds_no_artifact(hackathon_project)
+
+
+def test_the_promotion_leaves_the_settings_the_project_otherwise_holds(hackathon_project):
+    run(hackathon_project, "apply", "--mode", "full")
+
+    assert c.settings_of(hackathon_project)["permissions"]["allow"] == ["Edit(.ai-work/**)"]
+
+
+def test_a_later_run_without_the_flag_keeps_the_artifacts(hackathon_project):
+    run(hackathon_project, "apply")
+
+    assert holds_every_artifact(hackathon_project)
+
+
+def test_the_promotion_plan_names_each_artifact_it_removes_and_writes_nothing(hackathon_project):
+    removed = {
+        action["surface"]
+        for action in planned(hackathon_project, "--mode", "full")["actions"]
+        if action["action"] == "remove"
+    }
+
+    assert removed == {
+        "hackathon-mode-switch",
+        HACKATHON_BLOCK_ID,
+        *(surface_id for surface_id, _, _ in HACKATHON_FILES),
+    }
+    assert holds_every_artifact(hackathon_project)
+
+
+def test_an_artifact_the_user_edited_is_kept_and_the_rest_still_go(hackathon_project):
+    directive = hackathon_project / DIRECTIVE_PATH
+    directive.write_text("the team's own directive\n", encoding="utf-8")
+
+    run(hackathon_project, "apply", "--mode", "full")
+
+    assert directive.read_text(encoding="utf-8") == "the team's own directive\n"
+    assert not (hackathon_project / SESSION_SETTINGS_PATH).exists()
+    assert not holds_mode_switch(hackathon_project)
+    assert not holds_hackathon_block(hackathon_project)
+
+
+def test_an_edited_artifact_is_reported_as_kept_in_the_plan(hackathon_project):
+    (hackathon_project / DIRECTIVE_PATH).write_text("the team's own directive\n", encoding="utf-8")
+
+    actions = planned(hackathon_project, "--mode", "full")["actions"]
+
+    kept = [action for action in actions if action["surface"] == "hackathon-directive"]
+    assert [action["action"] for action in kept] == ["keep"]
+
+
+def test_a_file_of_the_team_beside_the_artifacts_stays(hackathon_project):
+    notes = hackathon_project / ".claude" / "team-notes.md"
+    notes.write_text("ours\n", encoding="utf-8")
+
+    run(hackathon_project, "apply", "--mode", "full")
+
+    assert notes.read_text(encoding="utf-8") == "ours\n"
+
+
+def test_the_stamp_records_the_mode_a_project_was_set_up_in(hackathon_project):
+    stamp = json.loads((hackathon_project / STAMP_PATH).read_text(encoding="utf-8"))
+
+    assert stamp["answers"]["mode"] == "hackathon"
+
+
+def test_the_stamp_reads_full_after_the_promotion(hackathon_project):
+    run(hackathon_project, "apply", "--mode", "full")
+
+    stamp = json.loads((hackathon_project / STAMP_PATH).read_text(encoding="utf-8"))
+    assert stamp["answers"]["mode"] == "full"

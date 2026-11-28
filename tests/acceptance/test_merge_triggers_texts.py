@@ -110,29 +110,28 @@ def test_no_coverage_text_still_says_the_newly_covered_merges_are_uncovered(text
 # -- Documents that enumerate the finalize hooks --------------------------------------------
 
 
-def _phase_four_section() -> str:
-    text = _read("skills/onboard-project/references/phases-core.md")
-    start = text.index("## §Phase 4")
-    return text[start : text.index("\n## ", start + 1)]
+def _hook_chaining_section() -> str:
+    text = _read("docs/onboarding.md")
+    start = text.index("## Hook chaining")
+    end = text.find("\n## ", start + 1)
+    return text[start : end if end != -1 else len(text)]
 
 
-def _manifest_example_hooks() -> str:
-    text = _read("skills/onboard-project/references/phases-core.md")
-    return " ".join(line for line in text.splitlines() if '"hooks"' in line)
-
-
+# The onboarding phase references that described the hooks are gone: the lifecycle tool writes
+# the hooks, the onboarding guide says what they do, and the stamp no longer lists them.
 HOOK_ENUMERATIONS = {
-    "the onboarding Phase 4 section": _phase_four_section,
-    "the onboarding manifest example": _manifest_example_hooks,
     "docs/onboarding.md": lambda: _read("docs/onboarding.md"),
-    "skills/upgrade-project/SKILL.md": lambda: _read("skills/upgrade-project/SKILL.md"),
+    # skills/upgrade-project/SKILL.md no longer names the hooks: the decision loop hands every
+    # surface to `praxion-project`, whose hook writer is listed below.
     "README_DEV.md": lambda: _read("README_DEV.md"),
     "scripts/CLAUDE.md": lambda: _read("scripts/CLAUDE.md"),
     "docs/architecture.md": lambda: _read("docs/architecture.md"),
     "scripts/git-finalize-hook.sh": lambda: _read("scripts/git-finalize-hook.sh"),
-    "install_claude.sh": lambda: _read("install_claude.sh"),
+    # install_claude.sh no longer names the hooks: it hands Praxion's own checkout to
+    # `praxion-project apply --local-only`, whose hook writer is listed here.
     "scripts/install_git_hooks.py": lambda: _read("scripts/install_git_hooks.py"),
-    "scripts/upgrade_project_pins.sh": lambda: _read("scripts/upgrade_project_pins.sh"),
+    # scripts/upgrade_project_pins.sh is gone: `praxion-project upgrade` repairs a managed
+    # project's hooks through the same hook writer, which is listed above.
 }
 THREE_FINALIZE_HOOKS = re.compile(
     r"\b(three|3)\s+(finalize[- ]hooks?|finalize-hook symlinks|triggers|git hooks|symlinks"
@@ -155,12 +154,12 @@ def test_no_document_still_counts_three_finalize_hooks(document: str) -> None:
     assert THREE_FINALIZE_HOOKS.search(text) is None, THREE_FINALIZE_HOOKS.search(text)
 
 
-def test_the_onboarding_phase_four_text_says_what_the_rewrite_hook_does_for_merge_in() -> None:
-    section = _flat(_phase_four_section())
+def test_the_onboarding_hook_text_says_what_the_rewrite_hook_does_for_merge_in() -> None:
+    section = _flat(_hook_chaining_section())
 
     assert "post-rewrite" in section
     assert re.search(r"merge-in|merges? in", section, re.IGNORECASE), (
-        "Phase 4 says nothing of merge-in"
+        "the hook-chaining section says nothing of merge-in"
     )
     assert "rebase" in section
 

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Scaffold documentation for the **current project's own API surface** so both humans and AI agents can consume it. This skill operationalizes the `api-documentation` skill: it detects what kind of API the project exposes, confirms with you, then drops a Diátaxis doc skeleton, a Spectral ruleset, and a lint→diff→contract-test CI gate. It never invents the methodology — **load the `api-documentation` skill** when this skill runs; that skill governs content quality, this skill governs the scaffold.
 
-This is a scaffolding action, not an auto-wire. It is the deliberate counterpart to `/onboard-project` (whose Phase 8 only *points* here). Re-running is safe.
+This is a scaffolding action, not an auto-wire. It is the deliberate counterpart to `/onboard-project` (whose `arch` capability only *points* here). Re-running is safe.
 
 ## Inputs
 

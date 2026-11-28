@@ -28,7 +28,7 @@ import _state_repo
 # Fix strings are module constants, not scattered literals -- one place a
 # reader (or a future row) confirms the exact command against.
 _LINK_FIX = "praxion-sidecar link"
-_HOOKS_PATH_FIX = "scripts/upgrade_project_pins.sh"
+_HOOKS_PATH_FIX = "praxion-project upgrade"
 _SIDECAR_REPO_FIX = "praxion-sidecar commit"
 _REMOTE_POLICY_FIX = "praxion-sidecar remote --clear, or re-set"
 _MOUNT_ORPHANED_FIX = "praxion-sidecar link --prune"

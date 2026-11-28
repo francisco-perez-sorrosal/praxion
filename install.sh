@@ -5,7 +5,7 @@
 # install_cursor.sh (Cursor), or install_codex.sh (AGENTS.md-aware agents).
 # See --help for usage.
 #
-#   ./install.sh [code|desktop|cursor [path]|codex path] [--native|--compat-only] [--check] [--dry-run] [--uninstall] [--help]
+#   ./install.sh [code|desktop|cursor [path]|codex path] [--native|--compat-only] [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--help]
 
 set -eo pipefail
 
@@ -23,6 +23,10 @@ fail()  { printf "  ✗ %s\n" "$*" >&2; exit 1; }
 header() { printf "\n${B}%s${R}\n" "$*"; }
 step()  { printf "    %s\n" "$*"; }
 
+# confirm_removal: the one question every shared tool's removal passes through.
+# shellcheck source=lib/uninstall.sh
+source "${SCRIPT_DIR}/lib/uninstall.sh"
+
 # Prompt for a numbered choice. Sets REPLY to the chosen number.
 ask() {
     local default=$1 max=$2
@@ -33,130 +37,6 @@ ask() {
         fail "Invalid choice: $choice"
     fi
     REPLY="$choice"
-}
-
-# ============================================================================
-# LEGACY-CHUB-CLEANUP — transitional. Praxion no longer installs context-hub.
-# Detects and offers to remove state that earlier Praxion installers wrote.
-# Remove this function and every call site together; see the tech-debt row
-# td-285 in .ai-state/TECH_DEBT_LEDGER.md. Do not cite ADR ids here.
-# ============================================================================
-
-# Prints the manual removal command for each present kind (used by both
-# `report` mode and a non-TTY `offer`, so the two never drift apart).
-# Must always return 0: called as a bare statement under `set -e`, and a
-# `cond && cmd` tail whose cond is false would otherwise abort the caller.
-_legacy_chub_cleanup_manual_commands() {
-    local chub_home=$1 npm_global=$2
-    if $chub_home; then
-        step "rm -rf ~/.chub   # review first: may hold your annotations"
-    fi
-    if $npm_global; then
-        step "npm uninstall -g @aisuite/chub"
-    fi
-}
-
-_legacy_chub_cleanup_report() {
-    local chub_home=$1 npm_global=$2
-    printf "\n  ${B}Legacy context-hub (chub) state found:${R}\n"
-    $chub_home && warn "~/.chub is still present"
-    $npm_global && warn "@aisuite/chub is still installed globally (npm)"
-    _legacy_chub_cleanup_manual_commands "$chub_home" "$npm_global"
-}
-
-_legacy_chub_cleanup_offer_chub_home() {
-    $1 || return 0
-    local entries
-    entries="$(ls -1A "${HOME}/.chub" 2>/dev/null | tr '\n' ' ')"
-    cat <<EOF
-
-  ${B}Legacy context-hub data: ~/.chub${R}
-      ${D}Holds chub CLI config and any saved annotations.${R}
-      ${D}Contents: ${entries:-(empty)}${R}
-EOF
-    if [ -d "${HOME}/.chub/annotations" ]; then
-        warn "~/.chub/annotations/ present — holds your saved doc annotations"
-    fi
-    if [ -f "${HOME}/.chub/config.yaml" ] && grep -q '^sources:' "${HOME}/.chub/config.yaml" 2>/dev/null; then
-        warn "~/.chub/config.yaml configures custom sources beyond Praxion's default"
-    fi
-    printf "\n  ${B}[1] Keep${R}\n"
-    if command -v chub &>/dev/null; then
-        cat <<EOF
-      ${D}Leave ~/.chub in place. Export annotations first if you want${R}
-      ${D}them later: chub annotate --list > ~/chub-annotations.txt${R}
-EOF
-    else
-        printf "      ${D}Leave ~/.chub in place.${R}\n"
-    fi
-    cat <<EOF
-  ${B}[2] Remove${R}
-      ${D}Delete ~/.chub.${R}
-EOF
-    ask 1 2
-    if [ "$REPLY" -eq 2 ]; then
-        rm -rf "${HOME}/.chub" && info "~/.chub removed" || warn "~/.chub removal failed"
-    else
-        step "~/.chub kept"
-    fi
-}
-
-_legacy_chub_cleanup_offer_npm_global() {
-    $1 || return 0
-    cat <<EOF
-
-  ${B}Legacy context-hub CLI: @aisuite/chub (global npm package)${R}
-
-  ${B}[1] Remove${R}
-      ${D}npm uninstall -g @aisuite/chub${R}
-  ${B}[2] Keep${R}
-EOF
-    ask 1 2
-    if [ "$REPLY" -eq 1 ]; then
-        npm uninstall -g @aisuite/chub 2>/dev/null \
-            && info "chub CLI removed" \
-            || warn "chub CLI removal failed"
-    else
-        step "chub CLI kept"
-    fi
-}
-
-# Detects leftover context-hub state written by earlier Praxion installers
-# and either reports it (mode=report) or offers to remove it (mode=offer).
-# Kinds owned here: chub-home (~/.chub), npm-global (@aisuite/chub via npm).
-legacy_chub_cleanup() {
-    local mode=$1
-    case "$mode" in
-        report|offer) ;;
-        *) fail "legacy_chub_cleanup: invalid mode '$mode'" ;;
-    esac
-
-    local npm_global_present=false chub_home_present=false
-    if command -v npm &>/dev/null; then
-        npm ls -g --depth=0 @aisuite/chub &>/dev/null && npm_global_present=true
-    elif command -v chub &>/dev/null; then
-        warn "chub binary at $(command -v chub) not installed via npm; leaving it"
-    fi
-    [ -d "${HOME}/.chub" ] && chub_home_present=true
-
-    if ! $chub_home_present && ! $npm_global_present; then
-        return 0
-    fi
-
-    if [ "$mode" = "report" ]; then
-        _legacy_chub_cleanup_report "$chub_home_present" "$npm_global_present"
-        return 0
-    fi
-
-    if [ ! -t 0 ]; then
-        warn "Non-interactive — leaving legacy context-hub state in place"
-        _legacy_chub_cleanup_manual_commands "$chub_home_present" "$npm_global_present"
-        return 0
-    fi
-
-    header "Legacy context-hub cleanup"
-    _legacy_chub_cleanup_offer_chub_home "$chub_home_present"
-    _legacy_chub_cleanup_offer_npm_global "$npm_global_present"
 }
 
 # =============================================================================
@@ -224,20 +104,6 @@ check_scc_cli() {
         info "scc installed ($(scc --version 2>/dev/null | head -1 || echo '?'))"
     else
         warn "scc not installed (optional — /project-metrics degrades gracefully)"
-    fi
-}
-
-uninstall_scc_cli() {
-    if ! command -v scc &>/dev/null; then
-        return
-    fi
-    step "Removing scc..."
-    if command -v brew &>/dev/null && brew list scc &>/dev/null; then
-        brew uninstall scc 2>/dev/null \
-            && info "scc removed (brew)" \
-            || warn "scc removal via brew failed"
-    else
-        warn "scc was likely installed via 'go install'; remove manually from \$(go env GOPATH)/bin"
     fi
 }
 
@@ -342,19 +208,6 @@ check_python_tooling() {
     fi
 }
 
-uninstall_python_tooling() {
-    if [ -d "${SCRIPT_DIR}/.venv" ]; then
-        step "Removing Praxion .venv..."
-        rm -rf "${SCRIPT_DIR}/.venv" \
-            && info "Praxion .venv removed" \
-            || warn ".venv removal failed"
-    fi
-    if command -v uv &>/dev/null; then
-        step "uv is a user-wide tool (not auto-removing). Remove manually if desired:"
-        step "  rm -rf ~/.local/bin/uv ~/.local/share/uv ~/.cache/uv"
-    fi
-}
-
 # =============================================================================
 # Shared — Obsidian integration (kepano/obsidian-skills + soft-check)
 # =============================================================================
@@ -366,10 +219,6 @@ install_obsidian_deps() {
 
 check_obsidian_deps() {
     bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --check
-}
-
-uninstall_obsidian_deps() {
-    bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --uninstall
 }
 
 relink_obsidian_deps() {
@@ -384,10 +233,7 @@ show_overview() {
     local mode=$1
     printf "\n${B}Praxion Installer${R}\n"
 
-    # --complete-uninstall only removes the plugin symlinks; it never runs
-    # the shared installers, so the "Shared:" bullets below (which name
-    # those installers) would be misleading here.
-    if [ "$mode" != "codex" ] && ! $COMPLETE_UNINSTALL; then
+    if [ "$mode" != "codex" ]; then
         cat <<EOF
 
   Shared:
@@ -455,12 +301,12 @@ EOF
 # =============================================================================
 
 show_usage() {
-    # LEGACY-CHUB-CLEANUP: the --complete-install/--complete-uninstall
-    # bullets below describe the offer to remove leftover context-hub
-    # state. When the shim is deleted, drop those two "Also offers to
-    # remove leftover context-hub state" sentences from this heredoc too.
+    # LEGACY-CHUB-CLEANUP: the --complete-install bullet below describes
+    # the offer to remove leftover context-hub state. When the shim is
+    # deleted, drop its "Also offers to remove leftover context-hub
+    # state" sentence from this heredoc too.
     cat <<EOF
-Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall] [--help]
+Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--help]
 
   code         Install for Claude Code (default)
   desktop      Install for Claude Desktop
@@ -475,8 +321,14 @@ Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry
   --compat-only
                With 'codex', only install the AGENTS.md compatibility pointer
   --check      Verify installation health
-  --dry-run    Show what would be installed (no writes)
-  --uninstall  Remove installation
+  --dry-run    Show what would be installed (no writes); with --uninstall ('code'), what it
+               would remove, read from the home now
+  --uninstall  Remove installation: lists what goes and asks once before removing it
+  --yes        With --uninstall ('code' only), answer that one question; a foreign link is
+               kept and each shared tool (scc, Obsidian plugin, marketplace) is still asked
+  --purge      With --uninstall ('code' only), also delete the declared user data (sidecar
+               repositories, the project registry, Phoenix data, launcher recipes); kept
+               otherwise
   --relink     Re-symlink config, rules, and scripts (no prompts)
   --complete-install
                Marketplace-only users: finish a 'claude plugin install
@@ -491,12 +343,11 @@ Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry
                for you to run in your own terminal.
                Only valid with 'code'.
   --complete-uninstall
-               Reverse of --complete-install: remove the rule/script
-               symlinks that point at the plugin cache. Plugin body is
-               preserved — run 'claude plugin uninstall praxion'
-               separately to remove it. Also offers to remove leftover
-               context-hub state from earlier Praxion versions. Only
-               valid with 'code'.
+               --uninstall under the name marketplace instructions give it, with
+               the same options (--dry-run, --yes, --purge): the same list, the
+               same questions, the plugin removed last. Printed by
+               /praxion-complete-uninstall inside a Claude Code session for you
+               to run in your own terminal. Only valid with 'code'.
   --dev-link   Symlink the pinned plugin cache's hooks/, scripts/, and
                skills/ back to this working tree's own copies, so local
                edits take effect immediately without a manual cp between
@@ -517,6 +368,8 @@ MODE="code"
 CHECK=false
 DRY_RUN=false
 UNINSTALL=false
+UNINSTALL_ASSUME_YES=false
+UNINSTALL_PURGE=false
 RELINK=false
 COMPLETE_INSTALL=false
 COMPLETE_UNINSTALL=false
@@ -539,6 +392,8 @@ while [ $# -gt 0 ]; do
         --check)      CHECK=true ;;
         --dry-run)    DRY_RUN=true ;;
         --uninstall)  UNINSTALL=true ;;
+        --yes)        UNINSTALL_ASSUME_YES=true ;;
+        --purge)      UNINSTALL_PURGE=true ;;
         --relink)     RELINK=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;
         --complete-uninstall) COMPLETE_UNINSTALL=true ;;
@@ -550,7 +405,22 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-# At most one of --check, --dry-run, --uninstall, --relink (first wins)
+# The marketplace spelling of the uninstall is the uninstall: one flow, one set of options.
+if $COMPLETE_UNINSTALL; then
+    [ "$MODE" = "code" ] || fail "--complete-uninstall is only supported with 'code' mode."
+    UNINSTALL=true
+fi
+
+# --yes and --purge answer and widen the uninstall; alone they would be silently ignored.
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
+    fail "--yes and --purge go with --uninstall."
+fi
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && [ "$MODE" != "code" ]; then
+    fail "--yes and --purge are only supported with 'code' mode: the other targets ask no question and keep no user data."
+fi
+
+# At most one of --check, --dry-run, --uninstall, --relink (first wins); `--uninstall --dry-run`
+# is the uninstall's preview, which only the 'code' target has.
 if $RELINK && ( $CHECK || $DRY_RUN || $UNINSTALL ); then
     warn "Multiple actions requested; using --relink only."
     CHECK=false
@@ -560,9 +430,14 @@ elif $CHECK && ( $DRY_RUN || $UNINSTALL ); then
     warn "Multiple actions requested; using --check only."
     DRY_RUN=false
     UNINSTALL=false
-elif $DRY_RUN && $UNINSTALL; then
+elif $DRY_RUN && $UNINSTALL && [ "$MODE" != "code" ]; then
     warn "Multiple actions requested; using --dry-run only."
     UNINSTALL=false
+fi
+
+# Every uninstall deletes under HOME: refuse before anything is shown or run.
+if $UNINSTALL; then
+    require_usable_home
 fi
 
 show_overview "$MODE"
@@ -576,9 +451,10 @@ case "$MODE" in
         $CHECK              && delegate_args+=(--check)
         $DRY_RUN            && delegate_args+=(--dry-run)
         $UNINSTALL          && delegate_args+=(--uninstall)
+        $UNINSTALL_ASSUME_YES && delegate_args+=(--yes)
+        $UNINSTALL_PURGE    && delegate_args+=(--purge)
         $RELINK             && delegate_args+=(--relink)
         $COMPLETE_INSTALL   && delegate_args+=(--complete-install)
-        $COMPLETE_UNINSTALL && delegate_args+=(--complete-uninstall)
         $DEV_LINK           && delegate_args+=(--dev-link)
         $DEV_LINK_OFF       && delegate_args+=(--dev-link=off)
         ;;
@@ -630,29 +506,23 @@ elif $CHECK; then
     exit $delegate_rc
 elif $UNINSTALL; then
     delegate
-    legacy_chub_cleanup offer
-    uninstall_scc_cli
-    uninstall_python_tooling
-    uninstall_obsidian_deps
+    # The Claude Code uninstall asks for all of these itself, before it removes the plugin.
+    if [ "$MODE" != "code" ]; then
+        run_uninstall_parts \
+            "leftover context-hub state" offer_legacy_chub_home_and_package \
+            "scc" uninstall_scc_cli \
+            "the Python tooling" uninstall_python_tooling \
+            || exit 1
+    fi
 elif $DRY_RUN; then
     legacy_chub_cleanup report
     check_scc_cli
     check_python_tooling
     check_obsidian_deps
     delegate
-elif $COMPLETE_UNINSTALL; then
-    # Reverses --complete-install only; the shared installers must not run here.
-    # rc is captured (not a bare `delegate;`) so a non-zero exit from the
-    # delegate script can't short-circuit `legacy_chub_cleanup offer` under
-    # `set -e` — this branch always runs cleanup, then exits with the
-    # delegate's own rc (0 unless the delegate itself failed).
-    delegate_rc=0
-    delegate || delegate_rc=$?
-    legacy_chub_cleanup offer
-    exit $delegate_rc
 else
     # Install: shared CLIs first, then tool-specific
-    legacy_chub_cleanup offer
+    legacy_chub_cleanup offer || warn "Leftover context-hub cleanup could not finish"
     install_scc_cli
     install_python_tooling
     install_obsidian_deps

@@ -1,0 +1,559 @@
+"""The verbs that act on one project: `status`, `plan`, `apply` and `upgrade`.
+
+Each verb is gather -> compute -> render. The edge (`_project_cli`) reads the world once, as a
+`World`: the contract's templates, the repository as a `ProjectSnapshot`, a handful of git facts.
+The core classifies and plans from those values alone (`_project_classify`, `_project_plan`); the
+views turn the result into text or one JSON object (`_project_report`, `_project_render`,
+`_project_render_plan`). `apply` is `plan` followed by the one use stage: the committed files, then
+this clone's machinery. `upgrade` is `apply` for a project already set up, under the answers it
+recorded; `init` is `apply` on a repository it has just made. A run that writes ends by registering
+the project in the machine's registry (`_project_registry`).
+
+A verb that stops raises a `ContractError`; the one `except` in `_project_cli.main` maps its exit
+status, so no verb here invents its own code.
+
+Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shlex
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import IO, Any
+
+from _contract_fills import filled_templates, read_template_facts
+from _exit_contract import (
+    EXIT_ACTIONABLE,
+    EXIT_OK,
+    EnvironmentProblem,
+)
+from _project_answers import (
+    AnswerFlags,
+    Answers,
+    NotSetUp,
+)
+from _project_apply import TemplateText, apply_committed
+from _project_apply_local import apply_local, refuse_held_shim
+from _project_args import (
+    ANSWER_FLAGS,
+    SURFACE_FLAGS,
+    UsageProblem,
+)
+from _project_contract import Contract
+from _project_detect import (
+    clone_pieces,
+    describe_project,
+    hooks_warnings,
+)
+from _project_plan import (
+    Action,
+    ActionVerb,
+    Command,
+    Plan,
+    PlanOptions,
+    build,
+    status,
+    surface_path,
+)
+from _project_registry import RegistryUnreadable, add, registry_file
+from _project_render import (
+    AnswersSource,
+    StatusReport,
+    Style,
+    ToolInfo,
+    outcome_of,
+    terminal_columns,
+    use_color,
+)
+from _project_render_plan import (
+    PlanReport,
+    plan_json,
+    render_plan,
+)
+from _project_render_status import render_status, status_json
+from _project_renders import build_renders, read_past_digests
+from _project_report import (
+    count_current,
+    external_rows,
+    kept_rows,
+    new_capabilities,
+    performed_text,
+    plan_diff,
+    plan_rows,
+    status_rows,
+)
+from _project_sidecar import (
+    SidecarChoices,
+    not_installed_rows,
+    place_in_sidecar,
+    refuse_unplaceable,
+    sidecar_id_for,
+    sidecar_options,
+)
+from _project_snapshot import (
+    ProjectSnapshot,
+)
+from _project_stamp import (
+    NOT_RECORDED,
+    Ahead,
+    FirstOnboarding,
+    LegacyStamp,
+    Profile,
+    Stamp,
+)
+from _project_surface import (
+    Capability,
+    External,
+    Mode,
+    Placement,
+    Remote,
+    SurfaceState,
+)
+
+# --- What a verb reads and says: the world, the terminal, the outcome ---------------------------
+
+
+class NotYetAvailable(EnvironmentProblem):
+    """Part of the interface that this build does not carry out yet."""
+
+    code = "not-yet-available"
+    fixes: tuple[str, ...] = ()
+
+    def __init__(self, what: str) -> None:
+        super().__init__(f"{what} is not available in this build yet.")
+        self.cause = str(self)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What a verb that ran has to say: the text view, the JSON object, the exit status."""
+
+    text: str
+    document: dict[str, Any]
+    status: int
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Terminal:
+    """What the process was started with, read once by `main` and handed down. `started_at` is
+    the one clock reading a run may record, as an ISO-8601 UTC instant."""
+
+    start: Path
+    environ: Mapping[str, str]
+    is_terminal: bool
+    started_at: str
+    stdin: IO[str]
+    stdout: IO[str]
+    stderr: IO[str]
+
+    @property
+    def can_ask(self) -> bool:
+        """Questions go to a person only when both ends are a terminal."""
+        return self.is_terminal and bool(getattr(self.stdin, "isatty", lambda: False)())
+
+    def ask(self, prompt: str) -> str:
+        """The prompt goes to stderr, so a `--json` run keeps its document alone on stdout."""
+        self.stderr.write(prompt)
+        self.stderr.flush()
+        return self.stdin.readline().strip()
+
+    def style(self, *, verbose: bool) -> Style:
+        return Style(
+            use_color(self.is_terminal, self.environ), terminal_columns(self.environ), verbose
+        )
+
+
+@dataclass(frozen=True)
+class World:
+    tool: ToolInfo
+    plugin_root: Path
+    contract: Contract
+    snapshot: ProjectSnapshot
+    start: Path
+    terminal: Terminal
+    command: str
+
+
+# --- The verbs ----------------------------------------------------------------------------------
+
+
+def _status(args: argparse.Namespace, world: World) -> Outcome:
+    report = status_report(world, committed_only=args.committed_only)
+    style = world.terminal.style(verbose=args.verbose)
+    return Outcome(
+        render_status(report, world.tool, style),
+        status_json(report, world.tool),
+        report.exit_status,
+        # A Praxion checkout is a development checkout: its hooks running one is the design.
+        ()
+        if world.snapshot.profile is Profile.PLUGIN_SOURCE
+        else hooks_warnings(report.project.hooks),
+    )
+
+
+def status_report(world: World, *, committed_only: bool) -> StatusReport:
+    snapshot = world.snapshot
+    answers, source = _recorded_answers(snapshot)
+    renders = build_renders(world.contract, world.plugin_root, snapshot.hooks.directory)
+    states: Mapping[str, SurfaceState] = {}
+    if answers is not None:
+        states = status(snapshot, answers, world.contract, renders, committed_only=committed_only)
+    project = describe_project(
+        snapshot,
+        world.start,
+        world.contract,
+        answers,
+        source,
+        states,
+        committed_only=committed_only,
+    )
+    return StatusReport(
+        project,
+        answers,
+        _recorded_contract(snapshot),
+        world.contract.version,
+        status_rows(world.contract, snapshot, states),
+        None if committed_only else clone_pieces(states),
+        world.terminal.environ.get("HOME", ""),
+        world.command,
+        () if answers is None else external_rows(world.contract, answers, snapshot),
+    )
+
+
+def _plan(args: argparse.Namespace, world: World) -> Outcome:
+    return _preview(args, world, Command.APPLY)
+
+
+def _apply(args: argparse.Namespace, world: World) -> Outcome:
+    return converge(args, world, Command.APPLY)
+
+
+def _upgrade(args: argparse.Namespace, world: World) -> Outcome:
+    return converge(args, world, Command.UPGRADE)
+
+
+def converge(args: argparse.Namespace, world: World, command: Command) -> Outcome:
+    if args.dry_run:
+        return _preview(args, world, command)
+    first_onboarding = _first_onboarding(world.tool.version, world.terminal.started_at)
+    planned = _planned(args, world, command, first_onboarding, allow_dirty=args.allow_dirty)
+    _carry_out_plan(args, world, planned)
+    return replace(_performed(args, world, planned), warnings=_register(world))
+
+
+def _register(world: World) -> tuple[str, ...]:
+    """Add the project to this machine's registry; the warning to print when that cannot be done.
+    A Praxion checkout is the plugin's source, not a project it manages, so it never joins. A
+    registry that cannot be used must not fail a setup that has already been carried out."""
+    if world.snapshot.profile is Profile.PLUGIN_SOURCE:
+        return ()
+    try:
+        add(registry_of(world.terminal), world.snapshot.root, world.terminal.started_at)
+    except RegistryUnreadable as error:
+        return (f"warning: {error.cause} This project was not added to it.",)
+    return ()
+
+
+def registry_of(terminal: Terminal) -> Path:
+    """This machine's registry: under the `HOME` the run was given, so a sandbox has its own."""
+    return registry_file(Path(terminal.environ.get("HOME") or Path.home()))
+
+
+def _preview(args: argparse.Namespace, world: World, command: Command) -> Outcome:
+    """What the plan would change, printed the same for `plan` and for `--dry-run`. A preview
+    only reports: the dirty-file refusal belongs to the run that would write."""
+    first = _first_onboarding(world.tool.version, None)
+    planned = _planned(args, world, command, first, allow_dirty=True)
+    report = _plan_report(args, world, planned, planned.plan.actions, dry_run=True)
+    style = world.terminal.style(verbose=args.verbose)
+    return Outcome(render_plan(report, style), plan_json(report, world.tool), report.exit_status)
+
+
+ONE_PROJECT_VERBS = {"status": _status, "plan": _plan, "apply": _apply, "upgrade": _upgrade}
+
+
+# The options of the interface that this build does not carry out, by the name argparse gives them.
+_NOT_YET_AVAILABLE = {
+    "diff": "--diff",
+    "restore_record": "--restore-record",
+    "brief": "--brief",
+}
+
+
+def refuse_unbuilt_options(args: argparse.Namespace) -> None:
+    for dest, flag in _NOT_YET_AVAILABLE.items():
+        if getattr(args, dest, None) not in (None, [], False):
+            raise NotYetAvailable(f"{flag} of praxion-project {args.verb}")
+
+
+# --- A run that plans: the answers it chose and the plan that reaches them -------------------
+
+
+@dataclass(frozen=True)
+class Planned:
+    """What `plan` and `apply` work from: the answers chosen and where they came from, the state
+    of every surface they call for, and the plan that brings the project to them."""
+
+    answers: Answers
+    source: AnswersSource
+    states: Mapping[str, SurfaceState]
+    plan: Plan
+
+
+def _planned(
+    args: argparse.Namespace,
+    world: World,
+    command: Command,
+    first_onboarding: FirstOnboarding,
+    *,
+    allow_dirty: bool,
+) -> Planned:
+    refuse_unbuilt_options(args)
+    snapshot, contract = world.snapshot, world.contract
+    flags = AnswerFlags(
+        args.mode, args.placement, tuple(args.with_ids), tuple(args.without_ids), args.profile
+    )
+    answers, source = _answers_to_apply(snapshot, flags)
+    refuse_unplaceable(answers)
+    renders = build_renders(contract, world.plugin_root, snapshot.hooks.directory)
+    plan = build(
+        command,
+        snapshot,
+        answers,
+        contract,
+        renders,
+        _plan_options(args, world, allow_dirty=allow_dirty),
+        first_onboarding=first_onboarding,
+    )
+    return Planned(answers, source, status(snapshot, answers, contract, renders), plan)
+
+
+def _plan_report(
+    args: argparse.Namespace,
+    world: World,
+    planned: Planned,
+    actions: Sequence[Action],
+    *,
+    dry_run: bool,
+    with_kept: bool = True,
+) -> PlanReport:
+    """The report of `actions`: all the plan's for a preview, those performed for a real run.
+    `with_kept` adds the surfaces the user changed that Praxion has nothing new to say about."""
+    snapshot, contract, answers = world.snapshot, world.contract, planned.answers
+    project = describe_project(
+        snapshot,
+        world.start,
+        contract,
+        answers,
+        planned.source,
+        planned.states,
+        committed_only=False,
+    )
+    added, removed = _capability_change(snapshot, answers)
+    return PlanReport(
+        project,
+        answers,
+        _recorded_contract(snapshot),
+        contract.version,
+        (
+            *plan_rows(contract, actions),
+            *(
+                kept_rows(contract, snapshot, planned.plan.actions, planned.states)
+                if with_kept
+                else ()
+            ),
+        ),
+        count_current(contract, planned.states, local_only=_local_only(args)),
+        f"sha256:{planned.plan.digest}",
+        args.verb,
+        _carry_out(args),
+        snapshot.stamp is None,
+        added,
+        removed,
+        dry_run,
+        world.command,
+        new_capabilities(contract, _recorded_contract(snapshot), answers),
+        external_rows(contract, answers, snapshot),
+        not_installed_rows(contract, answers, snapshot.profile),
+    )
+
+
+# --- Use: write the plan, committed files first and this clone's machinery after -------------
+
+
+def _carry_out_plan(args: argparse.Namespace, world: World, planned: Planned) -> None:
+    """Write what `planned.plan` calls for. The `--expect` digest is judged before the first
+    write. The stamp lands with the committed files: it records baselines for those alone, so a
+    run that stops before the local machinery claims nothing it did not reach. A sidecar comes
+    first, since the committed files land through its links."""
+    root = world.snapshot.root
+    rows = world.contract.select(planned.answers, world.snapshot.profile)
+    refuse_held_shim(planned.plan, rows)
+    place_in_sidecar(
+        planned.plan,
+        world.contract,
+        rows,
+        root,
+        world.plugin_root,
+        expect=args.expect,
+        first_setup=world.snapshot.stamp is None,
+        options=sidecar_options(planned.answers, SidecarChoices.of(args)),
+        environ=world.terminal.environ,
+    )
+    apply_committed(
+        planned.plan,
+        world.contract,
+        root,
+        _template_text(world, planned.answers.placement),
+        expect=args.expect,
+        past_templates=read_past_digests(world.plugin_root).templates,
+    )
+    apply_local(planned.plan, rows, root, world.plugin_root, world.contract.gate_blocks)
+
+
+def _template_text(world: World, placement: Placement) -> TemplateText:
+    """The writer's reader of templates, each row's placeholders filled from the project as this
+    run found it. The facts are read here, by a run that writes, and never for a preview."""
+    snapshot = world.snapshot
+    new_project = snapshot.signals is not None and snapshot.signals.new_project
+    facts = read_template_facts(
+        snapshot.root,
+        world.contract.stacks,
+        new_project=new_project,
+        sidecar_id=sidecar_id_for(snapshot.root, placement),
+    )
+    return filled_templates(world.plugin_root, facts)
+
+
+def _performed(args: argparse.Namespace, world: World, planned: Planned) -> Outcome:
+    """What a real run reports: the actions it performed and the digest of the plan it carried
+    out. Its exit status is 1 only while a decision of the user's is still pending."""
+    changes = planned.plan.changes
+    pending = tuple(
+        action
+        for action in planned.plan.actions
+        if action.verb is ActionVerb.KEEP and not action.writes
+    )
+    performed = _plan_report(args, world, planned, changes, dry_run=False, with_kept=False)
+    listing = _plan_report(args, world, planned, planned.plan.actions, dry_run=False)
+    status_code = EXIT_ACTIONABLE if pending else EXIT_OK
+    document = plan_json(performed, world.tool)
+    document["outcome"] = outcome_of(status_code)
+    document["next"] = [plan_diff(performed, pending[0])] if pending else []
+    style = world.terminal.style(verbose=args.verbose)
+    text = performed_text(listing, changes, pending, style, local_only=_local_only(args))
+    return Outcome(text, document, status_code)
+
+
+# --- Compute: answers, rows and the values the views take ------------------------------------
+
+
+def _recorded_answers(snapshot: ProjectSnapshot) -> tuple[Answers | None, AnswersSource]:
+    """The answers `status` judges against: the stamp's, or the defaults of a project set up
+    before stamps recorded any. A project never set up, or set up by a newer Praxion, has none."""
+    stamp = snapshot.stamp
+    if isinstance(stamp, Stamp):
+        return stamp.answers, AnswersSource.STAMP
+    if isinstance(stamp, LegacyStamp) and snapshot.signals is not None:
+        return Answers.parse(AnswerFlags(), NotSetUp(snapshot.signals)), AnswersSource.DEFAULTS
+    return None, AnswersSource.NONE
+
+
+def _answers_to_apply(
+    snapshot: ProjectSnapshot, flags: AnswerFlags
+) -> tuple[Answers, AnswersSource]:
+    stamp = snapshot.stamp
+    if isinstance(stamp, Stamp):
+        return Answers.parse(flags, stamp.answers, signals=snapshot.signals), AnswersSource.STAMP
+    if snapshot.signals is None:
+        # A project set up by a newer Praxion: `build` refuses it before these answers are read.
+        return Answers(
+            Mode.FULL, Placement.IN_REPO, frozenset({Capability.CORE})
+        ), AnswersSource.NONE
+    return Answers.parse(flags, NotSetUp(snapshot.signals)), AnswersSource.DEFAULTS
+
+
+def _recorded_contract(snapshot: ProjectSnapshot) -> str | None:
+    """The contract the project was last brought current with: a legacy stamp recorded only the
+    release that first onboarded it, which is that contract; a v0 record recorded none."""
+    stamp = snapshot.stamp
+    if isinstance(stamp, LegacyStamp):
+        return stamp.first.version
+    return stamp.contract if isinstance(stamp, (Stamp, Ahead)) else None
+
+
+def _plan_options(args: argparse.Namespace, world: World, *, allow_dirty: bool) -> PlanOptions:
+    take = _resolve_surfaces(args.take, world)
+    keep = _resolve_surfaces(args.keep, world)
+    if take & keep:
+        raise UsageProblem("illegal-combination", "--take and --keep cannot name the same surface.")
+    return PlanOptions(take, keep, local_only=_local_only(args), allow_dirty=allow_dirty)
+
+
+def _resolve_surfaces(names: Sequence[str], world: World) -> frozenset[str]:
+    return frozenset(_resolve_surface(name, world) for name in names)
+
+
+def _resolve_surface(name: str, world: World) -> str:
+    """The id a person named by id or by path; a path holding several surfaces is ambiguous."""
+    specs = world.contract.surfaces
+    if any(spec.id == name for spec in specs):
+        return name
+    # A surface another installer or a remote service holds has no path to be named by.
+    placed = [spec for spec in specs if not isinstance(spec.policy, (External, Remote))]
+    named = [spec.id for spec in placed if surface_path(spec, world.snapshot) == name]
+    if len(named) == 1:
+        return named[0]
+    if not named:
+        raise UsageProblem(
+            "unknown-surface",
+            f"no surface named '{name}'.",
+            f"{world.command} status --json",
+            why="That command lists every surface id.",
+        )
+    raise UsageProblem(
+        "ambiguous-surface", f"{name} holds {len(named)} surfaces; name one: {', '.join(named)}."
+    )
+
+
+def _first_onboarding(plugin_version: str, at: str | None) -> FirstOnboarding:
+    """What a first stamp records of this run. A preview passes no instant: the digest it prints
+    must equal the one the real run computes later, and the stamp's sha leaves the instant out."""
+    try:
+        return FirstOnboarding(plugin_version, at)
+    except ValueError:
+        return NOT_RECORDED
+
+
+def _capability_change(
+    snapshot: ProjectSnapshot, answers: Answers
+) -> tuple[tuple[Capability, ...], tuple[Capability, ...]]:
+    if not isinstance(snapshot.stamp, Stamp):
+        return (), ()
+    before = snapshot.stamp.answers.capabilities
+    order = list(Capability)
+    added = sorted(answers.capabilities - before, key=order.index)
+    removed = sorted(before - answers.capabilities, key=order.index)
+    return tuple(added), tuple(removed)
+
+
+def _local_only(args: argparse.Namespace) -> bool:
+    return bool(getattr(args, "local_only", False))  # `upgrade` has no such option
+
+
+def _carry_out(args: argparse.Namespace) -> str:
+    """The command that does what this plan shows: the same answers, choices and scope. A plan
+    is carried out by `apply`, and an `upgrade` preview by `upgrade`."""
+    words = ["upgrade" if args.verb == "upgrade" else "apply"]
+    for dest, flag in {**ANSWER_FLAGS, **SURFACE_FLAGS}.items():
+        value = getattr(args, dest)
+        for each in value if isinstance(value, list) else [value]:
+            if each:
+                words += [flag, each]
+    if _local_only(args):
+        words.append("--local-only")
+    return " ".join(shlex.quote(word) for word in words)

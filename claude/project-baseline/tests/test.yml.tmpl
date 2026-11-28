@@ -1,8 +1,9 @@
+# -- template-doc (stripped at install) ------------------------------------
 # Canonical Praxion baseline test workflow — the full parallel suite on every
 # push and pull request, with a ratchet coverage floor.
 #
-# Single source of truth for the installable test workflow. The /onboard-project
-# `tests` capability (sub-step 8e.13) installs this as `.github/workflows/test.yml`
+# Single source of truth for the installable test workflow. The `tests`
+# capability of `praxion-project` installs this as `.github/workflows/test.yml`
 # when that file does not already exist — never overwriting an existing one.
 # It KEEPS the PYTHON job only when Python is detected, the JS/TS job only when
 # package.json is present, and the RUST job only when Cargo.toml is detected,
@@ -18,6 +19,7 @@
 # locally, and this workflow runs everything. Coverage is measured here, not in
 # the local default run. Actions are SHA-pinned. Delete this comment after
 # tailoring.
+# ---------------------------------------------------------------------------
 
 name: Test
 

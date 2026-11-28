@@ -1,0 +1,2 @@
+# Praxion semantic merge drivers — see rules/swe/agent-intermediate-documents.md
+.ai-state/observations_summary.jsonl merge=observations-jsonl

@@ -240,7 +240,7 @@ The Mermaid diagram below represents this loop. It is authored prose today and c
 
 ## Adopting It
 
-**Any project** — run `onboard-project` (any mode: `new`, `existing`, `hackathon`, `promote`). The `aac`
+**Any project** — run `/onboard-project` (any mode: `new`, `existing`, `hackathon`, `promote`). The `aac`
 capability defaults OFF in every mode; the capability Profile gate (G3) opts it in, or pass `--with aac`
 (or `--profile all`) directly. The default is OFF — retrofitting fence regions into established documents
 requires deliberate author review.

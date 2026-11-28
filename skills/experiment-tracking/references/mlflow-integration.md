@@ -52,7 +52,7 @@ export MLFLOW_TRACKING_URI="http://your-mlflow-server:5000"
 
 Praxion recommends `.ai-state/mlflow/` for local projects so the tracking store is
 co-located with other `.ai-state/` artifacts. Add `mlruns/` to `.gitignore` (the
-checkpoint gitignore block in Phase 8c covers this).
+checkpoint gitignore block of the `ml` capability covers this).
 
 ## Core Training Loop Pattern
 

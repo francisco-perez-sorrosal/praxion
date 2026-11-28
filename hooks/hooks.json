@@ -106,6 +106,17 @@
             "async": false
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/gate_project_check.sh",
+            "timeout": 10,
+            "async": false
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

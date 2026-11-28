@@ -45,7 +45,7 @@ focused on guiding an autonomous experiment loop rather than a session.
   so `/run-experiment` knows where to stream metrics; absence defaults to MLflow
 - **Not a**: rule, skill, ADR, behavioral spec, or project documentation
 
-Template scaffold is written by `/onboard-project` Phase 8c if `program.md` does not exist.
+Template scaffold is written by the `ml` capability of `/onboard-project` if `program.md` does not exist.
 
 ## Operational Modes (summary)
 

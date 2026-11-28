@@ -1,3 +1,131 @@
+## v0.70.0 (2026-11-28)
+
+### Feat
+
+- Remove the Codex and Cursor surfaces a project removal finds
+- Share the install backups and back up the Desktop config
+- Uninstall the Cursor and Claude Desktop targets and the project-level Codex and Cursor surfaces
+- Dispatch the complete uninstall to the one sequence
+- Point the marketplace uninstall at the same sequence and pair it with the install
+- Sweep the retired terminal command's link on a relink
+- Leave the home as it was: `--yes`, `--purge`, `HOME` and the run-time inventory
+- Remove the plugin last and stop, naming the part, when an earlier part failed
+- List registered projects and remove only this machine's machinery from each
+- Filter the machine uninstall by ownership and ask separately for shared tools
+- Back up every file the machine install replaces
+- Scrub the last retired names and pin shipped-prose hygiene
+- Delete the block-refresh skill, the demonstration and the phase prose
+- Restore the AaC workflow namespace repair on upgrade
+- Add the labels block reader the retirement left out
+- Delete the retired terminal command, its placement helper, the pins reconciler and the block-refresh script
+- Add `/offboard-project`
+- Rewrite `/upgrade-project` as the per-surface decision loop
+- Thin `/onboard-project` to the judgment layer
+- Land the block edits, the contract version, the block history and the embedding deletion together
+- Migrate the remaining tests that cite onboarding reference files
+- Migrate the third group of onboarding command tests off skill prose
+- Migrate the second group of onboarding command tests off skill prose
+- Migrate the first group of onboarding command tests off skill prose
+- Migrate the consumer-layout harness from skill prose to the contract module
+- Print the one user line and the one model line that name the fix
+- Register the gated session-start check and its no-output paths
+- Return every entry state to where it started after a removal
+- Bring back a removed record from git history on a later setup
+- List what a removal leaves for the person to decide
+- Archive the record to git history, guard the unfinished pipeline and the dirty files
+- Remove the hooks and git settings and restore a replaced hook byte-identical
+- Remove the committed surfaces Praxion added and keep what is the user's
+- Upgrade every registered project in one command
+- Add `list`, `--behind` and `--scan`
+- Keep the machine's registry of managed projects and register on setup
+- Pin the entry points an older project's hooks call
+- Fail the suite when a contract literal is copied outside its home
+- Check Praxion's committed surfaces in CI on every push
+- Set up Praxion's own checkout through `praxion-project apply --local-only`
+- Make `praxion-claude-dev` load the checkout it starts in
+- Add the hand-off to another checkout's own command
+- Run the checkout's own copy of the command when started inside another Praxion checkout
+- Add the plugin-source profile and manage Praxion's own checkout
+- Delegate sidecar placement to `praxion-sidecar`
+- Keep hackathon mode through every verb and promote it to full
+- Declare the Codex and Cursor project rows as `External` installers
+- Declare the `obsidian` and `observability` capability rows
+- Declare the `ml` capability rows
+- Declare the `aac` capability rows
+- Declare the `ci` capability rows with the hub SHA pinned in the contract
+- Declare the `quality` capability rows
+- Add `init` for a brand-new project
+- Declare the `tests` capability rows
+- Upgrade a past-release project to equal a fresh setup
+- Migrate a v1 stamp or a v0 record by evidence
+- Generate the contract history from the release tags
+- Add the `arch` capability and keep its commit check on every re-run
+- Give a fresh clone only its local machinery
+- Add `upgrade`, the ahead refusal and the per-surface keep
+- Adopt existing repositories: pre-existing hooks keep running beside Praxion's
+- Adopt existing repositories: every file the user owns survives byte-for-byte
+- Wire `apply` into the CLI with the default answers named
+- Apply the local-machinery actions through the hook writer
+- Apply the committed-file actions of a plan atomically
+- Make the hook writer take the full block list and install the shim
+- Add the `praxion-project` entry with `status` and `plan`
+- Compose the pre-commit hook whole from the answers
+- Render the tool's text and JSON from a plan or a report
+- Build the deterministic `Plan`: actions, ordering, refusals and the digest
+- Classify each surface into its state: the baseline-first rule per policy
+- Gather the repository once into an immutable `ProjectSnapshot`
+- Assemble the contract: aggregate, profiles, digest and the version-bump invariant
+- Declare the `CLAUDE.md` managed-block rows from the canonical blocks
+- Declare the local machinery rows and the runtime `praxion-run` shim
+- Declare the core file surfaces: record skeleton, gitignore, attributes and settings rows
+- Move the core file templates out of skill prose into `claude/project-contract/templates/`
+- Define the v2 stamp: parse, render, evolution and the ahead check
+- Define `Answers` with the mode x placement legality matrix and the capability vocabulary
+- Define the surface values: `SurfaceSpec`, its policy sum type and `SurfaceState`
+
+### Fix
+
+- Keep the empty observation-log templates
+- Report lifecycle refusals and prompts on the right streams
+- Tidy the installer and the uninstall's reports
+- Remove the record's own logs, and keep unsaved mount edits
+- Hold a project short of current while a place stays undecided
+- List the registered projects before the uninstall asks
+- Ask only what the onboarding record does not answer
+- Count a place held by the person's file as a pending decision
+- Keep an edited AGENTS.md on a Codex uninstall
+- Refuse an uninstall whose home or config path holds a separator
+- Keep the labels file's final newline on a refresh
+- Plan a hook slot the way the writer repairs it
+- Drop a removed test from the declared dependencies
+- Exempt the seeded metrics stub from the HTML gate
+- Shadow program.md and accept repeated choices
+- Exclude a directory shadow without a trailing slash
+- Read an unreadable coverage encoding as no floor
+- Strip a template's maintainer header before installing it
+- Narrow the wrapper slot path before reading its chain
+- Keep the hook heal working on a damaged history
+- Reuse an imported git runner in its own tests
+- Make the hook shim name every refusal it can reach
+- Allow the hook shim and its test the pre-rename plugin key
+- Allow the core contract rows to name the retired log attribute
+- Read a legacy stamp's unknown version as not recorded
+- Allow the stamp reader test's pre-rename plugin id
+- Treat the frozen past-release fixtures as history
+- Allow the commit-gate test's pre-rename registry key
+- Match the calibration skeleton to the ledger schema
+- Grant subagent writes to .ai-work with an Edit rule
+- Name the cause and fix of every commit-gate refusal
+- Read report retention as no squash
+- Cite fitness contracts in a field 2.16 accepts
+
+### Refactor
+
+- Split the lifecycle modules past the size ceilings
+- Extract the uninstall functions from `install_claude.sh` into `lib/uninstall.sh`
+- Split hook composition out of `scripts/install_git_hooks.py` into `scripts/_hook_composition.py`
+- Extract the exit-code contract from the sidecar CLI into `scripts/_exit_contract.py`
+
 ## v0.69.0 (2026-11-25)
 
 ### Feat

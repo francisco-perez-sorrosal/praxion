@@ -1,7 +1,8 @@
+# -- template-doc (stripped at install) ------------------------------------
 # Canonical Praxion pytest baseline — a parallel, coverage-off test runner.
 #
-# Single source of truth for the Python test-runner baseline. /onboard-project
-# Phase 8e appends this [tool.pytest.ini_options] block to a project's
+# Single source of truth for the Python test-runner baseline. The `tests` capability of
+# `/onboard-project` appends this [tool.pytest.ini_options] block to a project's
 # pyproject.toml when no pytest configuration exists yet (no
 # [tool.pytest.ini_options], pytest.ini, or [pytest] in tox.ini/setup.cfg) —
 # never overwriting an existing config. Needs the `pytest` and `pytest-xdist`
@@ -19,6 +20,7 @@
 #
 # `large` tests need live external services (daemons, network) and are
 # deselected by default; run them with `-m large` (the last `-m` wins).
+# ------------------------------------------------------------------------
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers -n auto --dist load -m 'not large'"

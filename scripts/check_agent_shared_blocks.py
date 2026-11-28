@@ -24,7 +24,7 @@ projects'* ``CLAUDE.md``, embedded into consumer commands behind
 ``<!-- canonical-source: ... -->`` fences, and governed end-to-end by the
 ``BLOCKS`` registry in ``sync_canonical_blocks.py`` -- which
 ``check_architecture_projection.py`` parses, ``canonical_block_identity``
-subsets into ``REFRESHABLE_SLUGS``, and ``refresh_claude_blocks.py`` consumes at
+subsets into ``REFRESHABLE_SLUGS``, and the contract's block rows (`_contract_blocks.py`) consume at
 runtime. Every one of those keys off the registry, never off a directory
 listing, so a file dropped in there without a registry entry is a stowaway that
 no mechanism governing the directory can see. Registering it properly is not

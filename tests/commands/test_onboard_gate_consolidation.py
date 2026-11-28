@@ -1,158 +1,90 @@
-"""Structural tests for the onboarding gate consolidation (25 fires -> 3 gates).
+"""A setup is decided once, up front, and asks nothing while it is planned.
 
-`skills/onboard-project/SKILL.md` is a Claude Code skill body (Markdown,
-`disable-model-invocation` eventually true) — it cannot be invoked from
-pytest. These tests validate the documented contract by parsing the skill
-file structurally, matching the precedent set by
-`tests/commands/test_onboard_ci_autofix_install.py`.
-
-`SKILL.md` publishes the 3-gate policy (G1 mode-confirm / G2 build-intent /
-G3 profile) per dec-345; the old 25-gate-fire surface
-(one `AskUserQuestion` pause per phase plus the one-way `Run all rest`
-escape hatch) is retired.
+Onboarding once paused at every phase and then at three gates (mode, build intent, profile). The
+decisions now are the three `answers` a plan prints: mode, placement and capabilities. They come
+from flags, what the project already recorded, or what detection finds, and `plan` writes nothing
+and asks nothing. These tests run `praxion-project` in-process over scratch repositories under
+`tmp_path`, with the home directory and git configuration stood in for under `tmp_path` too.
 """
 
 from __future__ import annotations
 
-import re
+import io
+import json
+import os
+import sys
 from pathlib import Path
 
-SKILL_FILE = Path(__file__).parents[2] / "skills" / "onboard-project" / "SKILL.md"
-PHASES_FILES = (
-    Path(__file__).parents[2] / "skills" / "onboard-project" / "references" / "phases-core.md",
-    Path(__file__).parents[2] / "skills" / "onboard-project" / "references" / "phases-optional.md",
-)
+import pytest
 
-# The three surviving gates, per dec-345.
-_GATE_NAMES = ("mode confirm", "build intent", "profile")
+from tests.consumer_layout import contract as c
 
-# Interaction machinery that belongs only to the driver (SKILL.md) and
-# detection.md -- a phase body that fires its own AskUserQuestion, checks a
-# no-more-gates flag, or offers "Run all rest" contradicts the 3-gate policy
-# even when SKILL.md itself is correct (the two-textual-sites anti-pattern).
-_INTERACTION_MACHINERY = ("AskUserQuestion", "no-more-gates", "Run all rest")
+sys.path.insert(0, str(c.REPO_ROOT / "scripts"))
+from _project_cli import main  # noqa: E402
+
+TOOL = c.REPO_ROOT / "scripts" / "praxion-project"
+EXIT_ACTIONABLE = 1
+EXIT_USAGE = 2
+THE_THREE_ANSWERS = {"mode", "placement", "capabilities"}
+HACKATHON_CAPABILITIES = ["core", "observability"]
 
 
-def _skill_body() -> str:
-    """Return the full SKILL.md content (read lazily so collection succeeds)."""
-    return SKILL_FILE.read_text(encoding="utf-8")
+@pytest.fixture(autouse=True)
+def isolated_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No home directory, git configuration or Obsidian install of the machine is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
-def _gates_section() -> str:
-    """Return the gate-policy section body (whatever heading the skill gives it).
-
-    Anchored loosely on 'Gate' so this survives the implementer choosing
-    '## §Gates' vs '## §Phase Gates' vs a renamed heading — the behavioral
-    contract under test is the gate *count* and *names*, not the heading text.
-    """
-    # Two-step extraction rather than one combined regex: MULTILINE's `^`/`$`
-    # anchors and DOTALL's newline-matching `.` are mutually defeating in a
-    # single pattern -- a DOTALL `.*` before "Gate" greedily walks past the
-    # first heading match and re-anchors on whichever heading contains the
-    # *last* "Gate" occurrence in the whole document, not the first one.
-    body = _skill_body()
-    heading = re.search(r"^##\s*.*Gate.*$", body, re.MULTILINE)
-    if not heading:
-        return ""
-    rest = body[heading.start() :]
-    next_heading = re.search(r"\n##\s", rest)
-    return rest[: next_heading.start()] if next_heading else rest
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    return c.bare_repo(tmp_path / "project")
 
 
-def test_gate_table_collapses_to_exactly_three_gates() -> None:
-    section = _gates_section()
-    assert section, "SKILL.md must carry a gate-policy section"
-    gate_ids = set(re.findall(r"\bG[123]\b", section))
-    assert gate_ids == {"G1", "G2", "G3"}, (
-        f"Expected exactly the three surviving gates G1/G2/G3, found {gate_ids or 'none'} "
-        "-- the old per-phase gate table (Gates 0.5, 1-8e) must be retired"
+def run(repo: Path, *argv: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    status = main(
+        argv, tool_path=TOOL, cwd=repo, environ={"HOME": os.environ["HOME"]}, stdout=out, stderr=err
     )
-    for name in _GATE_NAMES:
-        assert re.search(name, section, re.IGNORECASE), (
-            f"Gate policy section must name the '{name}' gate (dec-345)"
-        )
+    return status, out.getvalue(), err.getvalue()
 
 
-def test_run_all_rest_escape_hatch_is_retired() -> None:
-    section = _gates_section()
-    assert section, "SKILL.md must carry a gate-policy section"
-    assert not re.search(r"run all rest", section, re.IGNORECASE), (
-        "The one-way 'Run all rest' escape hatch must be retired -- with three "
-        "gates there is nothing left to escape (dec-345)"
-    )
+def planned_answers(repo: Path, *flags: str) -> dict:
+    return json.loads(run(repo, "plan", "--json", *flags)[1])["answers"]
 
 
-def test_per_phase_gates_no_longer_pause_between_every_phase() -> None:
-    """Regression guard: the old per-phase-1-through-8e AskUserQuestion table."""
-    section = _gates_section()
-    assert section, "SKILL.md must carry a gate-policy section"
-    old_per_phase_headline_count = len(re.findall(r"Phase\s+\d+(?:\.\d+)?[a-z]?\s+of\s+9", section))
-    assert old_per_phase_headline_count == 0, (
-        "Gate section must not retain the old 'Phase N of 9' per-phase gate "
-        f"headlines ({old_per_phase_headline_count} found) -- 25 fires collapse to 3"
-    )
+def test_a_plan_names_the_three_answers_a_setup_turns_on(repo):
+    assert set(planned_answers(repo)) == THE_THREE_ANSWERS
 
 
-def test_g1_mode_confirm_fires_only_on_ambiguous_or_hackathon_detection() -> None:
-    section = _gates_section()
-    assert section, "SKILL.md must carry a gate-policy section"
-    g1_match = re.search(r"\bG1\b.*?(?=\bG2\b|\Z)", section, re.DOTALL)
-    assert g1_match, "Gate policy section must document G1"
-    g1 = g1_match.group(0)
-    assert re.search(r"ambiguous", g1, re.IGNORECASE), (
-        "G1 (Mode confirm) must fire only when detection is ambiguous (dec-345)"
-    )
-    assert re.search(r"hackathon", g1, re.IGNORECASE), (
-        "G1 (Mode confirm) must also fire when a hackathon/promote state is "
-        "detected with no mode flag"
-    )
+def test_planning_asks_nothing_and_writes_nothing(repo):
+    status, out, _ = run(repo, "plan")
+
+    assert status == EXIT_ACTIONABLE
+    assert out.endswith("Run: praxion-project apply\n")
+    assert [entry.name for entry in repo.iterdir()] == [".git"]
 
 
-def test_g2_build_intent_fires_only_in_new_mode() -> None:
-    section = _gates_section()
-    assert section, "SKILL.md must carry a gate-policy section"
-    g2_match = re.search(r"\bG2\b.*?(?=\bG3\b|\Z)", section, re.DOTALL)
-    assert g2_match, "Gate policy section must document G2"
-    g2 = g2_match.group(0)
-    assert re.search(r"\bnew\b", g2, re.IGNORECASE), (
-        "G2 (Build intent) must be scoped to `new` mode only"
-    )
-    assert re.search(r"brief|--yes", g2, re.IGNORECASE), (
-        "G2 (Build intent) must document its bypass via --brief or --yes"
-    )
+def test_a_mode_given_as_a_flag_settles_the_capabilities_with_no_question(repo):
+    answers = planned_answers(repo, "--mode", "hackathon")
+
+    assert (answers["mode"], answers["capabilities"]) == ("hackathon", HACKATHON_CAPABILITIES)
 
 
-def test_phase_bodies_carry_no_interaction_machinery_of_their_own() -> None:
-    """Regression guard: gate consolidation must not stop at the driver.
+def test_a_recorded_hackathon_project_stays_one_until_told_to_promote(repo):
+    run(repo, "apply", "--mode", "hackathon")
 
-    `SKILL.md` can correctly declare a 3-gate policy while the phase bodies
-    in phases-core.md/phases-optional.md still fire their own
-    `AskUserQuestion`, check a `no-more-gates` flag, or offer a `Run all
-    rest` escape hatch -- contradicting the driver from underneath it (two
-    textual sites disagreeing about who owns interaction). The driver +
-    detection.md are the only interaction sites; a phase body declares only
-    its selection binding (a capability row or a mode/flag) and keeps its
-    write-set semantics.
-    """
-    for phases_file in PHASES_FILES:
-        body = phases_file.read_text(encoding="utf-8")
-        for marker in _INTERACTION_MACHINERY:
-            assert marker not in body, (
-                f"{phases_file.name} must not contain {marker!r} -- phase bodies "
-                "declare a selection binding only; all interaction is owned by "
-                "SKILL.md's 3-gate policy (and detection.md's guards)"
-            )
+    assert planned_answers(repo)["mode"] == "hackathon"
+    assert planned_answers(repo, "--mode", "full")["mode"] == "full"
 
 
-def test_g3_profile_fires_once_before_any_write() -> None:
-    section = _gates_section()
-    assert section, "SKILL.md must carry a gate-policy section"
-    g3_match = re.search(r"\bG3\b.*", section, re.DOTALL)
-    assert g3_match, "Gate policy section must document G3"
-    g3 = g3_match.group(0)
-    assert re.search(r"multi.?select", g3, re.IGNORECASE), (
-        "G3 (Profile) must be a multiSelect AskUserQuestion, pre-checked from detection"
-    )
-    assert re.search(r"before any write|before.{0,20}write", g3, re.IGNORECASE), (
-        "G3 (Profile) must fire once, before any write"
-    )
+def test_hackathon_mode_with_sidecar_placement_is_refused_before_anything_is_written(repo):
+    status, _, err = run(repo, "plan", "--mode", "hackathon", "--placement", "sidecar")
+
+    assert status == EXIT_USAGE
+    assert "--mode hackathon cannot be used with --placement sidecar" in err
+    assert [entry.name for entry in repo.iterdir()] == [".git"]

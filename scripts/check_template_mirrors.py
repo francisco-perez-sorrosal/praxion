@@ -93,7 +93,7 @@ MIRRORS: tuple[Mirror, ...] = (
     Mirror(
         source="fitness/tests/conftest.py",
         template="claude/aac-templates/fitness-conftest.py.tmpl",
-        installed_by="/onboard-project Phase 8b.2",
+        installed_by="praxion-project, the `aac` capability",
     ),
 )
 

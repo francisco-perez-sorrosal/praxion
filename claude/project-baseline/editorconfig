@@ -1,12 +1,14 @@
+# -- template-doc (stripped at install) ------------------------------------
 # Canonical Praxion baseline .editorconfig — universal, stack-agnostic.
 #
-# Single source of truth for the project editor baseline. /onboard-project
-# Phase 8e (and /new-project) install this as `.editorconfig` at the repo root
+# Single source of truth for the project editor baseline. `praxion-project`
+# (the `quality` capability) installs this as `.editorconfig` at the repo root
 # for every managed project when none exists — never overwriting an existing
 # one. Satisfies the agent-readiness style criterion: .editorconfig present.
 #
 # Encodes whitespace, charset, and newline rules every editor honors, so humans
 # and agents emit byte-consistent files regardless of local settings.
+# ---------------------------------------------------------------------------
 
 root = true
 

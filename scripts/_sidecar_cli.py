@@ -1,12 +1,10 @@
-"""`praxion-sidecar`'s shared spine: the exit-code contract, and the checkout.
+"""`praxion-sidecar`'s shared spine: the checkout, and the two gates over it.
 
-The exit-code contract (D1) is **one mapping, expressed as three exception
-types**, so that every refusal in the CLI reaches the same `except` clause and
-no verb can invent its own code. They live here rather than in the entry point
-because `_sidecar_init` and `_sidecar_inputs` raise them too, and a contract
-one caller can bypass is not a contract.
+The exit-code contract lives in `_exit_contract`. It is re-exported below so
+the sibling modules and the entry point keep importing it from here; the
+contract's home is `_exit_contract`, and a new importer should use that one.
 
-`Context` is the second shared thing: which checkout a verb runs in, and where
+`Context` is the shared thing: which checkout a verb runs in, and where
 sidecars live on this machine. Both `require_*` gates below refuse with a
 three-part message rather than returning a sentinel, so a verb body never
 holds an unresolved checkout or an unvalidated manifest.
@@ -22,37 +20,19 @@ from pathlib import Path
 import _sidecar_manifest as manifests
 import _sidecar_render as render
 import _state_repo
+from _exit_contract import EXIT_ACTIONABLE as EXIT_ACTIONABLE
+from _exit_contract import EXIT_ENVIRONMENT as EXIT_ENVIRONMENT
+from _exit_contract import EXIT_OK as EXIT_OK
+from _exit_contract import EXIT_REFUSED as EXIT_REFUSED
+from _exit_contract import EXIT_USAGE as EXIT_USAGE
+from _exit_contract import EnvironmentProblem as EnvironmentProblem
+from _exit_contract import Refused as Refused
+from _exit_contract import UsageError as UsageError
+from _exit_contract import refusal as refusal
 from _git_runner import run_git
-
-EXIT_OK = 0
-EXIT_ACTIONABLE = 1
-EXIT_USAGE = 2
-EXIT_REFUSED = 3
-EXIT_ENVIRONMENT = 4
 
 DEFAULT_SIDECAR_ROOT = Path("~/.praxion/sidecars")
 SIDECAR_ROOT_ENV = "PRAXION_SIDECAR_ROOT"
-
-
-class UsageError(Exception):
-    """Wrong arguments, wrong usage -- exit 2."""
-
-
-class Refused(Exception):  # noqa: N818 - a refusal to act, not a failure mid-operation
-    """Understood and deliberately declined on safety grounds -- exit 3.
-
-    Constructed only through `refusal()`, so every message is three-part
-    (what / why / how) and ends with a command the operator can run.
-    """
-
-
-class EnvironmentProblem(Exception):  # noqa: N818 - see Refused
-    """Praxion is not set up here, or the environment is broken -- exit 4."""
-
-
-def refusal(what: str, why: str, *fixes: str) -> Refused:
-    """Assemble the three-part refusal the error contract (sec. 4) mandates."""
-    return Refused("\n".join([what, why, *fixes]))
 
 
 def require_confirmation(verb: str, *, yes: bool, prompt: str) -> None:

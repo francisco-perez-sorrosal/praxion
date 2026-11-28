@@ -306,10 +306,13 @@ def exclude_lines(manifest: _sidecar_manifest.Manifest) -> list[str]:
     first, then one anchored entry per ``shadow`` path (``share`` and
     ``untouched`` are never excluded), then the manifest's own
     ``excludes:`` verbatim.
+
+    A shadow path is excluded with no trailing slash: it is a link in the checkout, and git
+    reads a link as a file, so ``/fitness/`` would never match the ``fitness`` link.
     """
     lines = [f"/{_sidecar_mount.MOUNT_DIRNAME}/"]
     lines.extend(
-        f"/{relpath}"
+        f"/{relpath.rstrip('/')}"
         for relpath, entry in manifest.paths.items()
         if isinstance(entry, _sidecar_manifest.ShadowEntry)
     )

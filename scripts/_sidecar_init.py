@@ -276,7 +276,7 @@ def merge_driver_command() -> str:
     (`.../praxion/<version>/scripts/`) and a self-hosted repository. `resolve()`
     follows the installer's symlinks, so a `~/.claude/scripts/` entry point
     still records the real plugin path -- the same live-path property
-    onboarding Phase 3 gets from its pre-flight `${PLUGIN_INSTALL_PATH}`, and
+    the project tool gets from the plugin it runs from, and
     the reason a version upgrade re-registers rather than skips.
     """
     driver = Path(__file__).resolve().parent / MERGE_DRIVER_SCRIPT

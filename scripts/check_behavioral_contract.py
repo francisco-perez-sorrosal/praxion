@@ -170,7 +170,6 @@ _HEADING_BOUNDARY = re.compile(r"^#{1,3}\s")
 _BC05_CONSUMERS: frozenset[str] = frozenset(
     {
         "claude/canonical-blocks/behavioral-contract.md",
-        "skills/onboard-project/references/claude-md-blocks.md",
         "README.md",
         "codex/config/AGENTS.md.tmpl",
         "AGENTS.md",
@@ -205,6 +204,7 @@ _BC05_OUT_OF_SCOPE: tuple[str, ...] = (
     ".ai-work/",
     "eval/",
     "tests/acceptance/fixtures/project_gating/",
+    "tests/acceptance/fixtures/past_releases/",
     "docs/context-prj-comparison-",
     "docs/independent-analysis/",
     "tmp/",

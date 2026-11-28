@@ -20,10 +20,15 @@ CLAUDE_CONFIG_DIR="${SCRIPT_DIR}/claude/config"
 # Shared linking helpers (rules linking used by both Claude and Cursor installers)
 # shellcheck source=lib/install_shared.sh
 source "${SCRIPT_DIR}/lib/install_shared.sh"
+# The backups the install keeps and the uninstall path that puts them back (--uninstall, which
+# --complete-uninstall spells too)
+# shellcheck source=lib/uninstall.sh
+source "${SCRIPT_DIR}/lib/uninstall.sh"
 PLUGIN_NAME="praxion"
 MARKETPLACE_NAME="bit-agora"
 MARKETPLACE_SOURCE="francisco-perez-sorrosal/bit-agora"
 PLUGIN_CACHE_DIR="${HOME}/.claude/plugins/cache/${MARKETPLACE_NAME}/${PLUGIN_NAME}"
+PRAXION_BACKUP_SUFFIX=".pre-praxion"
 
 # Personal identifiers rendered into claude/config/CLAUDE.md (the Personal Info
 # section). The defaults are derived from the machine running the installer
@@ -113,33 +118,28 @@ script_is_user_facing() {
     return 0
 }
 
-# Sweep ~/.local/bin/ for symlinks pointing into this repo's scripts/
-# directory that no longer pass the install filter (dec-042). Covers the
-# upgrade path from older installers that linked CLAUDE.md, merge drivers,
-# test files, or scripts that have since been renamed/removed.
+# Sweep ~/.local/bin/ for links into a Praxion tree (this checkout or a cached plugin version)
+# whose name no longer ships as a user-facing script here (dec-042). Covers the upgrade path from
+# older installers that linked CLAUDE.md, merge drivers, test files, or scripts that have since
+# been renamed or retired. The name decides, not the target: a cached copy of a script that still
+# ships is relinked to this checkout by relink_all, so it is not removed here.
 sweep_stale_script_symlinks() {
     local scripts_src="${SCRIPT_DIR}/scripts"
     local bin_dir="${HOME}/.local/bin"
     [ -d "$bin_dir" ] && [ -d "$scripts_src" ] || return 0
     for link in "$bin_dir"/*; do
-        [ -L "$link" ] || continue
-        local target
-        target="$(readlink "$link")"
-        case "$target" in
-            "$scripts_src"/*) ;;
-            *) continue ;;
-        esac
-        if ! script_is_user_facing "$target"; then
-            step "Removing stale symlink: ${link}"
-            rm "$link"
-        fi
+        is_praxion_link "$link" || continue
+        script_is_user_facing "${scripts_src}/$(basename "$link")" && continue
+        step "Removing stale symlink: ${link}"
+        rm "$link"
     done
 }
 
 # Remove the legacy `new-project` entry (pre-rename installs linked this at
-# repo root, not scripts/, so sweep_stale_script_symlinks() never sees it).
-# Fires when the symlink either still points at the old new_project.sh
-# location or is now dangling (the file was renamed to scripts/onboard-project).
+# repo root, not scripts/; a dangling link into an older checkout is in no tree
+# sweep_stale_script_symlinks() covers). Fires when the symlink either still
+# points at the old new_project.sh
+# location or is now dangling (the file it pointed at no longer exists).
 # Shared by relink_all(), check_claude_code(), and uninstall_claude_code() so
 # the predicate lives in exactly one place.
 remove_stale_new_project_symlink() {
@@ -180,7 +180,6 @@ clean_stale_symlinks() {
             rmdir "$dest_subdir" 2>/dev/null || true
         fi
     done
-    sweep_stale_script_symlinks
 }
 
 # =============================================================================
@@ -280,6 +279,36 @@ render_claude_md() {
     fi
 }
 
+# Links this checkout's user-facing scripts into ~/.local/bin, replacing what is there after a
+# backup. The install-from-plugin path uses link_user_scripts instead, which leaves a person's
+# own entry alone.
+relink_cli_scripts() {
+    local scripts_src="${SCRIPT_DIR}/scripts"
+    local bin_dir="${HOME}/.local/bin"
+
+    # Runs on every relink, not only the full install: a retired command's link must not outlive
+    # the update that removed its script.
+    sweep_stale_script_symlinks
+
+    if [ -d "$scripts_src" ] && [ -n "$(ls -A "$scripts_src" 2>/dev/null)" ]; then
+        mkdir -p "$bin_dir"
+        local scripts_count=0
+        for script in "$scripts_src"/*; do
+            # Combined predicate (dec-042): user-facing scripts are regular
+            # files with the executable bit set. Internal helpers invoked by
+            # git (merge drivers, git-* hooks) must stay out of $PATH even
+            # though they are executable.
+            script_is_user_facing "$script" || continue
+            local name
+            name="$(basename "$script")"
+            back_up_before_replacing "${bin_dir}/${name}" "$name"
+            ln -sf "$script" "${bin_dir}/${name}"
+            scripts_count=$((scripts_count + 1))
+        done
+        info "Scripts: ${scripts_count} files linked"
+    fi
+}
+
 relink_all() {
     # 1. Personal config
     local src_dir="$CLAUDE_CONFIG_DIR"
@@ -294,6 +323,7 @@ relink_all() {
     while IFS= read -r item || [ -n "$item" ]; do
         [ -z "$item" ] && continue
         if [ -e "$src_dir/$item" ]; then
+            back_up_before_replacing "$dest_dir/$item" "$item"
             ln -sf "$src_dir/$item" "$dest_dir/$item"
             config_count=$((config_count + 1))
         fi
@@ -301,38 +331,13 @@ relink_all() {
     info "Config: ${config_count} items linked"
 
     # 2. Rules (shared logic — see lib/install_shared.sh)
-    link_rules "${SCRIPT_DIR}/rules" "${HOME}/.claude/rules"
+    link_rules_keeping_originals "${SCRIPT_DIR}/rules" "${HOME}/.claude/rules"
     info "Rules: ${LINK_RULES_COUNT} files linked"
 
     # 3. CLI scripts
-    local scripts_src="${SCRIPT_DIR}/scripts"
-    local bin_dir="${HOME}/.local/bin"
+    relink_cli_scripts
 
-    if [ -d "$scripts_src" ] && [ -n "$(ls -A "$scripts_src" 2>/dev/null)" ]; then
-        mkdir -p "$bin_dir"
-        local scripts_count=0
-        for script in "$scripts_src"/*; do
-            # Combined predicate (dec-042): user-facing scripts are regular
-            # files with the executable bit set. Internal helpers invoked by
-            # git (merge drivers, git-* hooks) must stay out of $PATH even
-            # though they are executable.
-            script_is_user_facing "$script" || continue
-            local name
-            name="$(basename "$script")"
-            ln -sf "$script" "${bin_dir}/${name}"
-            scripts_count=$((scripts_count + 1))
-        done
-        info "Scripts: ${scripts_count} files linked"
-    fi
-
-    # 4. onboard-project entry (also linked by the generic scripts/ loop above;
-    # kept explicit for clarity since it is the single onboarding entry point)
-    if [ -f "${SCRIPT_DIR}/scripts/onboard-project" ] && [ -x "${SCRIPT_DIR}/scripts/onboard-project" ]; then
-        mkdir -p "$bin_dir"
-        link_item "${SCRIPT_DIR}/scripts/onboard-project" "${bin_dir}/onboard-project" "onboard-project (project onboarding entry)"
-    fi
-
-    # 5. Remove the legacy new-project symlink, if any (runs on every
+    # 4. Remove the legacy new-project symlink, if any (runs on every
     # relink/upgrade, not just uninstall — see remove_stale_new_project_symlink).
     remove_stale_new_project_symlink
 
@@ -344,106 +349,45 @@ relink_all() {
 }
 
 # =============================================================================
-# Git merge drivers and hooks for .ai-state/ reconciliation
+# This checkout's git hooks and merge driver
 # =============================================================================
 
-# Install one finalize git hook as a symlink to the multiplexed dispatcher.
-# Idempotent: a correctly-pointing symlink is a no-op. Legacy Praxion copies
-# (pre-refactor cp-installed hooks containing finalize_adrs / reconcile_ai_state)
-# are replaced silently. Non-Praxion hooks are backed up to <name>.pre-praxion.
-#
-# Args: <repo-root> <dispatcher-target> <hook-name>
-install_finalize_hook() {
-    local repo_root="$1"
-    local target="$2"
-    local hook_name="$3"
-    local dst="${repo_root}/.git/hooks/${hook_name}"
-
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$target" ]; then
-        info "${hook_name} hook: already linked"
-        return 0
-    fi
-
-    if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-        if grep -qE "finalize_adrs|reconcile_ai_state|finalize_chain" "$dst" 2>/dev/null; then
-            : # Legacy Praxion-managed hook — safe to replace.
-        else
-            warn "Existing ${hook_name} hook is non-Praxion — backing up to ${hook_name}.pre-praxion"
-            mv "$dst" "${dst}.pre-praxion"
-        fi
-    fi
-
-    ln -sf "$target" "$dst"
-    info "${hook_name} hook → scripts/git-finalize-hook.sh"
-}
-
-install_git_merge_infra() {
-    # Custom merge drivers for structured .ai-state/ files.
-    # These are invoked by git during merge when .gitattributes routes files
-    # to them, preventing line-based merge from corrupting JSON/JSONL data.
-    # Drivers are per-repo config (not global) — safe for multi-repo setups.
-
+# Praxion's own checkout is set up by the contract it ships, under its plugin-source profile:
+# `praxion-project apply --local-only` writes the praxion-run shim, the four finalize hooks and
+# the observations merge driver exactly as it does for any project, so `praxion-project status`
+# then reads them current. That profile leaves the pre-commit slot to the pre-commit framework,
+# which keeps this checkout's commit gate (.pre-commit-config.yaml).
+set_up_own_checkout() {
     header "Step 2 — Git merge infrastructure"
 
     local repo_root
-    repo_root="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)"
+    repo_root="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel 2>/dev/null)" || repo_root=""
     if [ -z "$repo_root" ]; then
-        warn "Not a git repository — skipping merge drivers"
-        return
-    fi
-
-    # Register merge drivers (references scripts/ in the repo)
-    git -C "$repo_root" config merge.observations-jsonl.name "Observations JSONL merge"
-    git -C "$repo_root" config merge.observations-jsonl.driver "python3 scripts/merge_driver_observations.py %O %A %B"
-
-    info "Merge driver: observations-jsonl"
-
-    # Install the four finalize git hooks (post-merge, post-commit,
-    # post-checkout, post-rewrite) as symlinks pointing at the multiplexed
-    # dispatcher scripts/git-finalize-hook.sh. The names mirror
-    # scripts/install_git_hooks.py FINALIZE_HOOK_NAMES
-    # (scripts/test_finalize_hook_names.py keeps them equal).
-    # State-driven finalization: any path landing drafts on main (ff merge,
-    # direct commit, rebase, fresh clone, branch reset) eventually triggers
-    # one of these and finalizes; post-merge, post-commit and post-rewrite
-    # also merge in the worktree logs a merge, a merge finished by a commit,
-    # or a rebase brought in. The dispatcher reads basename($0) to determine
-    # which trigger fired; gate logic lives in finalize_chain.sh.
-    local finalize_hook_target="${SCRIPT_DIR}/scripts/git-finalize-hook.sh"
-
-    if [ -f "$finalize_hook_target" ]; then
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-merge
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-commit
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-checkout
-        install_finalize_hook "$repo_root" "$finalize_hook_target" post-rewrite
-    fi
-
-    # Activate Praxion's commit gate via the pre-commit framework. The five
-    # author gates (shipped-artifact isolation, canonical-block sync, diagram
-    # regen, AaC golden-rule, rules-manifest drift) plus ruff + gitleaks live in
-    # .pre-commit-config.yaml (repo:local + standard hooks); `pre-commit install`
-    # writes the framework dispatcher into .git/hooks/pre-commit. This is
-    # Praxion's own author repo — user projects get a tailored inline hook from
-    # /onboard-project Phase 4 instead. Rationale: rules/swe/coding-style.md
-    # (Baseline Configuration) + rules/swe/shipped-artifact-isolation.md.
-    install_praxion_pre_commit "$repo_root"
-}
-
-install_praxion_pre_commit() {
-    local repo_root="$1"
-    local config="${repo_root}/.pre-commit-config.yaml"
-    local precommit_dst="${repo_root}/.git/hooks/pre-commit"
-
-    [ -f "$config" ] || return 0
-
-    if $CHECK || $DRY_RUN; then
-        if [ -f "$precommit_dst" ] && grep -q "pre-commit" "$precommit_dst" 2>/dev/null; then
-            info "Pre-commit hook: pre-commit framework dispatcher present"
-        else
-            info "Pre-commit hook: would run 'pre-commit install' to activate the commit gate"
-        fi
+        warn "Not a git repository — skipping git hooks and merge driver"
         return 0
     fi
+
+    # Run from the checkout: started in another directory, the command sets up that one.
+    if ( cd "$repo_root" && python3 scripts/praxion-project apply --local-only ); then
+        info "Git hooks and merge driver: set up by praxion-project apply --local-only"
+    else
+        warn "praxion-project apply --local-only failed — run it from ${repo_root} to retry"
+    fi
+    activate_pre_commit_framework "$repo_root"
+}
+
+# `pre-commit install` writes the framework's dispatcher into .git/hooks/pre-commit. The gate's
+# rationale: rules/swe/coding-style.md (Baseline Configuration) and
+# rules/swe/shipped-artifact-isolation.md.
+activate_pre_commit_framework() {
+    local repo_root="$1"
+    local config="${repo_root}/.pre-commit-config.yaml"
+    # `.git` is a file in a linked worktree, so ask git where the hook lives.
+    local precommit_dst
+    precommit_dst="$(git -C "$repo_root" rev-parse --path-format=absolute --git-path hooks/pre-commit 2>/dev/null)" \
+        || precommit_dst="${repo_root}/.git/hooks/pre-commit"
+
+    [ -f "$config" ] || return 0
 
     # Resolve the pre-commit CLI — direct, else via the repo's uv dev env.
     local pc=""
@@ -653,7 +597,7 @@ complete_install_rules_step() {
 complete_install_scripts_step() {
     printf "\n  ${B}[1] Symlink CLI scripts to ~/.local/bin/?${R}\n"
     printf "      ${D}check_id_citation_discipline.py, praxion-parallel (multi-session launcher),\n"
-    printf "      chronograph-ctl, phoenix-ctl, onboard-project — runnable from any\n"
+    printf "      chronograph-ctl, phoenix-ctl, praxion-project — runnable from any\n"
     printf "      shell. Filters internal helpers (merge drivers, git hooks).${R}\n"
     printf "  ${B}[2] Skip scripts${R}\n"
     ask 1 2
@@ -743,7 +687,7 @@ run_fail_soft() {
 }
 
 link_rules_and_count() {
-    link_rules "$1" "$2"
+    link_rules_keeping_originals "$1" "$2"
     printf '%s' "$LINK_RULES_COUNT"
 }
 
@@ -782,70 +726,6 @@ link_user_scripts() {
     printf '%s' "$scripts_count"
 }
 
-complete_uninstall_from_plugin() {
-    header "Praxion Complete Uninstall (symlinks only)"
-
-    printf "\n  This removes the rules and script symlinks installed by\n"
-    printf "  '--complete-install'. The plugin body stays installed — use\n"
-    printf "  'claude plugin uninstall praxion' to remove it separately.\n\n"
-    printf "  You will be prompted before each removal.\n\n"
-
-    # ---- Rules symlinks ----
-    local rules_dir="${HOME}/.claude/rules"
-    if [ -d "$rules_dir" ]; then
-        printf "  ${B}[1] Remove Praxion rule symlinks from ~/.claude/rules/?${R}\n"
-        printf "      ${D}Only removes links that target the plugin cache —\n"
-        printf "      rules from other sources are left alone.${R}\n"
-        printf "  ${B}[2] Skip${R}\n"
-        ask 1 2
-        if [ "$REPLY" -eq 1 ]; then
-            local removed=0
-            while IFS= read -r link; do
-                local target
-                target="$(readlink "$link" 2>/dev/null)" || continue
-                if [[ "$target" == "${SCRIPT_DIR}"* ]]; then
-                    rm "$link"
-                    removed=$((removed + 1))
-                fi
-            done < <(find "$rules_dir" -type l 2>/dev/null)
-            info "Rules: ${removed} symlink(s) removed"
-            find "$rules_dir" -type d -empty -delete 2>/dev/null || true
-        else
-            step "Rules skipped"
-        fi
-    fi
-
-    # ---- Script symlinks ----
-    local bin_dir="${HOME}/.local/bin"
-    if [ -d "$bin_dir" ]; then
-        printf "\n  ${B}[1] Remove Praxion CLI script symlinks from ~/.local/bin/?${R}\n"
-        printf "      ${D}Only removes links that target the plugin cache.${R}\n"
-        printf "  ${B}[2] Skip${R}\n"
-        ask 1 2
-        if [ "$REPLY" -eq 1 ]; then
-            local removed=0
-            while IFS= read -r link; do
-                local target
-                target="$(readlink "$link" 2>/dev/null)" || continue
-                if [[ "$target" == "${SCRIPT_DIR}"* ]]; then
-                    rm "$link"
-                    removed=$((removed + 1))
-                fi
-            done < <(find "$bin_dir" -maxdepth 1 -type l 2>/dev/null)
-            info "Scripts: ${removed} symlink(s) removed"
-        else
-            step "Scripts skipped"
-        fi
-    fi
-
-    # ---- LEGACY-CHUB-CLEANUP: offer to remove any leftover context-hub state ----
-    legacy_chub_cleanup_claude offer
-
-    printf "\n"
-    info "Praxion complete uninstall done"
-    step "Plugin body still installed — run 'claude plugin uninstall praxion' to remove it"
-}
-
 # =============================================================================
 # Dev-Link mode — symlink the installed plugin cache back to this working tree
 # =============================================================================
@@ -877,10 +757,10 @@ DEV_LINK_SOURCE_DIR="${PRAXION_DEV_LINK_SOURCE_DIR:-$SCRIPT_DIR}"
 DEV_LINK_SURFACES=(hooks scripts skills)
 
 # Resolves the pinned praxion install path + version from the plugin registry —
-# same registry and lookup shape as scripts/upgrade_project_pins.sh's
-# resolve_plugin() (prefers a user-scope entry, falls back to the first
-# match). Sets DEV_LINK_INSTALL_PATH and DEV_LINK_VERSION, or fail()s with an
-# actionable message. Also refuses (fail()s) if the resolved path escapes
+# same registry and lookup shape as the project tool's plugin lookup
+# (prefers a user-scope entry, falls back to the first match). Sets
+# DEV_LINK_INSTALL_PATH and DEV_LINK_VERSION, or fail()s with an actionable
+# message. Also refuses (fail()s) if the resolved path escapes
 # this plugin's own cache tree — never touch another plugin's cache.
 dev_link_resolve_target() {
     local reg="${HOME}/.claude/plugins/installed_plugins.json"
@@ -1219,6 +1099,10 @@ install_claude_desktop_link() {
         return 1
     fi
 
+    # The link this install made earlier is ours; anything else standing there is kept beside it.
+    if [ "$(readlink "$target" 2>/dev/null)" != "$source" ]; then
+        back_up_before_replacing "$target" "claude_desktop_config.json"
+    fi
     link_item "$source" "$target" "claude_desktop_config.json → Desktop"
 }
 
@@ -1340,17 +1224,6 @@ check_claude_code() {
         fi
     done
 
-    # onboard-project entry (also covered by the generic scripts/ loop above;
-    # kept explicit since it is the single onboarding entry point)
-    if [ -f "${SCRIPT_DIR}/scripts/onboard-project" ] && [ -x "${SCRIPT_DIR}/scripts/onboard-project" ]; then
-        if [ -L "${bin_dir}/onboard-project" ] && [ "$(readlink "${bin_dir}/onboard-project")" = "${SCRIPT_DIR}/scripts/onboard-project" ]; then
-            info "onboard-project linked"
-        else
-            warn "onboard-project not linked to ~/.local/bin/"
-            healthy=false
-        fi
-    fi
-
     # Legacy new-project entry — should have been removed by relink_all()
     # (see remove_stale_new_project_symlink); a survivor here means an
     # upgrade path missed it.
@@ -1443,112 +1316,9 @@ check_claude_desktop() {
     $healthy
 }
 
-# =============================================================================
-# Uninstall
-# =============================================================================
-
-uninstall_claude_code() {
-    header "Uninstalling Claude Code config"
-
-    local dest_dir="${HOME}/.claude"
-
-    # Remove config symlinks (same list as config_items.txt)
-    local list_file="${CLAUDE_CONFIG_DIR}/config_items.txt"
-    if [ -f "$list_file" ]; then
-        while IFS= read -r item || [ -n "$item" ]; do
-            [ -z "$item" ] && continue
-            local target="$dest_dir/$item"
-            if [ -L "$target" ]; then
-                rm "$target"
-                info "Removed $item"
-            fi
-        done < "$list_file"
-    fi
-
-    # Remove rendered CLAUDE.md + saved personal info (both gitignored —
-    # regenerated cleanly on next install).
-    if [ -f "$CLAUDE_MD_RENDERED" ]; then
-        rm "$CLAUDE_MD_RENDERED"
-        info "Removed rendered CLAUDE.md"
-    fi
-    if [ -f "$PERSONAL_INFO_ENV" ]; then
-        rm "$PERSONAL_INFO_ENV"
-        info "Removed $(basename "$PERSONAL_INFO_ENV")"
-    fi
-
-    # Remove rule symlinks
-    local rules_dir="${dest_dir}/rules"
-    if [ -d "$rules_dir" ]; then
-        find "$rules_dir" -type l -delete 2>/dev/null
-        find "$rules_dir" -type d -empty -delete 2>/dev/null
-        info "Removed rule symlinks"
-    fi
-
-    # Uninstall plugin
-    if command -v claude &>/dev/null && plugin_is_installed; then
-        step "Uninstalling plugin..."
-        claude plugin uninstall "$PLUGIN_NAME" 2>/dev/null \
-            && info "Plugin removed" \
-            || warn "Plugin removal failed"
-    fi
-
-    # Remove every link into scripts/, whatever the filter says today: a link an
-    # earlier installer made under an older filter (dec-042) is still ours.
-    local bin_dir="${HOME}/.local/bin"
-    for script in "${SCRIPT_DIR}/scripts"/*; do
-        local name
-        name="$(basename "$script")"
-        if [ -L "${bin_dir}/${name}" ] && [ "$(readlink "${bin_dir}/${name}")" = "$script" ]; then
-            rm "${bin_dir}/${name}"
-            info "Removed ${name} from ~/.local/bin/"
-        fi
-    done
-
-    # Remove new-project entry (lives at repo root, not scripts/)
-    remove_stale_new_project_symlink
-
-    # Remove only the hooks earlier Praxion versions registered in
-    # settings.json; the user's own and other tools' hooks there stay.
-    local settings_file="${HOME}/.claude/settings.json"
-    if [ -f "$settings_file" ]; then
-        local hooks_result
-        if hooks_result="$(python3 "${SCRIPT_DIR}/lib/settings_hooks.py" remove "$settings_file" 2>/dev/null)"; then
-            info "settings.json: ${hooks_result}"
-        fi
-    fi
-
-    # LEGACY-CHUB-CLEANUP: offer to remove any leftover context-hub state
-    # from ~/.claude.json and the legacy ~/.claude/settings.json location.
-    legacy_chub_cleanup_claude offer
-
-    # Uninstall Phoenix daemon
-    if [ -f "${HOME}/Library/LaunchAgents/com.praxion.phoenix.plist" ]; then
-        "${SCRIPT_DIR}/scripts/phoenix-ctl" uninstall 2>/dev/null || true
-    fi
-
-    printf "\n"
-    info "Uninstall complete"
-}
-
 uninstall_claude_desktop() {
     header "Uninstalling Claude Desktop config"
-
-    local desktop_config_dir
-    desktop_config_dir="$(get_claude_desktop_config_dir)"
-    local target="${desktop_config_dir}/claude_desktop_config.json"
-
-    if [ -L "$target" ]; then
-        rm "$target"
-        info "Removed Desktop config symlink"
-    elif [ -f "$target" ]; then
-        warn "${target} is a regular file (not managed by installer)"
-        step "Remove manually if desired"
-    else
-        step "Nothing to remove"
-    fi
-
-    printf "\n"
-    info "Uninstall complete"
+    release_desktop_link
 }
 
 # =============================================================================
@@ -1563,7 +1333,7 @@ install_claude_code() {
     clean_stale_symlinks
     relink_all
 
-    install_git_merge_infra
+    set_up_own_checkout
 
     prompt_plugin_install
 
@@ -1632,13 +1402,18 @@ dry_run_claude_desktop() {
 
 show_usage() {
     cat <<EOF
-Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall] [--relink] [--reconfigure] [--complete-install] [--complete-uninstall] [--dev-link] [--dev-link=off] [--help]
+Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--relink] [--reconfigure] [--complete-install] [--complete-uninstall] [--dev-link] [--dev-link=off] [--help]
 
   code           Install for Claude Code
   desktop        Install for Claude Desktop
   --check        Verify installation health
-  --dry-run      Show what would be installed (no writes)
-  --uninstall    Remove installation
+  --dry-run      Show what would be installed (no writes); with --uninstall, what it
+                 would remove, read from the home now
+  --uninstall    Remove installation: lists what goes and asks once before removing it
+  --yes          With --uninstall (code only), answer that one question; a foreign link is
+                 kept and each shared tool (scc, Obsidian plugin, marketplace) is still asked
+  --purge        With --uninstall (code only), also delete the declared user data (sidecar repositories,
+                 the project registry, Phoenix data, launcher recipes); kept otherwise
   --relink       Re-symlink config, rules, and scripts (no prompts)
   --reconfigure  Re-prompt for personal identifiers (username/email/github)
                  even if saved values exist in .personal_info.env
@@ -1658,6 +1433,8 @@ MODE=""
 CHECK=false
 DRY_RUN=false
 UNINSTALL=false
+UNINSTALL_ASSUME_YES=false
+UNINSTALL_PURGE=false
 RELINK=false
 RECONFIGURE=false
 COMPLETE_INSTALL=false
@@ -1671,10 +1448,12 @@ while [ $# -gt 0 ]; do
         --check)              CHECK=true ;;
         --dry-run)            DRY_RUN=true ;;
         --uninstall)          UNINSTALL=true ;;
+        --yes)                UNINSTALL_ASSUME_YES=true ;;
+        --purge)              UNINSTALL_PURGE=true ;;
         --relink)             RELINK=true ;;
         --reconfigure)        RECONFIGURE=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;
-        --complete-uninstall) COMPLETE_UNINSTALL=true ;;
+        --complete-uninstall) COMPLETE_UNINSTALL=true; UNINSTALL=true ;;
         --dev-link)           DEV_LINK=true ;;
         --dev-link=off)       DEV_LINK_OFF=true ;;
         -h|--help)            show_usage ;;
@@ -1682,6 +1461,14 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# --yes and --purge answer and widen the uninstall; alone they would be silently ignored.
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
+    fail "--yes and --purge go with --uninstall."
+fi
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && [ "$MODE" = "desktop" ]; then
+    fail "--yes and --purge are only supported with 'code' mode: desktop asks no question and keeps no user data."
+fi
 
 # --complete-install / --complete-uninstall are 'code' mode only.
 if ( $COMPLETE_INSTALL || $COMPLETE_UNINSTALL ) && [ "$MODE" != "code" ]; then
@@ -1696,16 +1483,12 @@ if ( $DEV_LINK || $DEV_LINK_OFF ) && [ "$MODE" != "code" ]; then
     fail "--dev-link is only supported with 'code' mode."
 fi
 
-# Dispatch the complete-install/uninstall/dev-link actions before the
-# generic flow so they exit cleanly without triggering the full interactive
-# install.
+# Dispatch the complete-install/dev-link actions before the generic flow so they exit
+# cleanly without triggering the full interactive install. --complete-uninstall is
+# --uninstall under the name marketplace instructions give it, so it takes the generic flow.
 if $COMPLETE_INSTALL; then
     # Returns 1 when a step failed, after its report: errexit ends the run with that status.
     complete_install_from_plugin
-    exit 0
-fi
-if $COMPLETE_UNINSTALL; then
-    complete_uninstall_from_plugin
     exit 0
 fi
 if $DEV_LINK; then
@@ -1746,6 +1529,11 @@ if $CHECK; then
     exit $?
 fi
 
+if $UNINSTALL && $DRY_RUN && [ "$MODE" = "code" ]; then
+    preview_uninstall_claude_code
+    exit 0
+fi
+
 if $DRY_RUN; then
     case "$MODE" in
         code)    dry_run_claude_code ;;
@@ -1757,7 +1545,7 @@ fi
 if $UNINSTALL; then
     case "$MODE" in
         code)    uninstall_claude_code ;;
-        desktop) uninstall_claude_desktop ;;
+        desktop) require_usable_home; uninstall_claude_desktop ;;
     esac
     exit 0
 fi

@@ -136,10 +136,14 @@ def isolated_env(scratch: Path, **extra: str) -> dict[str, str]:
             # base interpreter, so the venv's site-packages (PyYAML) would be lost.
             shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
             shim.chmod(0o755)
+    # XDG_CONFIG_HOME goes too: a host that sets it would point a sandboxed run's
+    # configuration (Praxion's launcher recipes, the purge) at the machine's real directory,
+    # outside the scratch home. The cache and data directories stay, so `uv` keeps its cache
+    # and managed interpreters.
     env = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("CLAUDE", "PRAXION_", "GIT_", "ANTHROPIC_"))
+        if not k.startswith(("CLAUDE", "PRAXION_", "GIT_", "ANTHROPIC_")) and k != "XDG_CONFIG_HOME"
     }
     env.update(
         HOME=str(home),

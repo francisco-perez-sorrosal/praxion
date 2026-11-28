@@ -62,7 +62,7 @@ The underlying operations are idempotent — running the printed command a secon
 
 ## Reversal
 
-To undo the rule and script links the printed command sets up, run `/praxion-complete-uninstall` (or equivalently `install.sh code --complete-uninstall`, in your own terminal). It leaves `~/.claude/CLAUDE.md` as it is. The plugin body itself is preserved; remove it separately with `claude plugin uninstall praxion`.
+To undo it, run `/praxion-complete-uninstall`, or `install.sh code --complete-uninstall` in your own terminal. It runs the same sequence as `./install.sh --uninstall`: it lists what it removes, asks before removing, and takes the plugin out last, so no separate `claude plugin uninstall praxion` follows.
 
 ## When to use this vs. `./install.sh code`
 

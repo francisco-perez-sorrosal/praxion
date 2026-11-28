@@ -1,9 +1,10 @@
+# -- template-doc (stripped at install) ------------------------------------
 # Canonical Praxion baseline scheduled test-health workflow — the weekly loop
 # that watches the suite itself: flaky tests, `large` tests, selection misses,
 # and the slowest tests.
 #
 # Single source of truth for the installable scheduled workflow. The
-# /onboard-project `tests` capability (sub-step 8e.13) installs this as
+# `tests` capability of `praxion-project` installs this as
 # `.github/workflows/test-scheduled.yml` when that file does not already exist —
 # never overwriting an existing one. It KEEPS the PYTHON job only when Python is
 # detected and the JS/TS job only when package.json is present, stripping each
@@ -23,6 +24,7 @@
 # a selection miss, or a flaky test (one that failed, then passed on rerun) —
 # the audit exits non-zero on the last two.
 # Delete this comment after tailoring.
+# ---------------------------------------------------------------------------
 
 name: Test (scheduled)
 

@@ -55,8 +55,8 @@ WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "architecture.yml"
 GATE_JOB = "dsl-validate"
 GATE_STEP_NAME = "Render verdict and gate on structural drift"
 
-# The 9-test tests/consumer_layout/ suite carries the same guard; the `test-root`
-# CI job asserts `command -v jq` so neither can silently stop running there.
+# The `test-root` CI job asserts `command -v jq`, so these tests cannot silently
+# stop running there.
 needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="jq is not installed")
 
 

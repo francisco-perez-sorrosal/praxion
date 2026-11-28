@@ -229,8 +229,8 @@ CRITERIA: tuple[Criterion, ...] = (
         remediation=(
             "Add a linter config for your stack — a `[tool.ruff]` block in "
             "`pyproject.toml` for Python, or `biome.json` / `eslint.config.mjs` "
-            "for JS/TS — and commit it. Praxion's `/onboard-project` scaffolds "
-            "this automatically (Phase 8e)."
+            "for JS/TS — and commit it. Praxion's `praxion-project` scaffolds "
+            "this automatically (the `quality` capability)."
         ),
     ),
     _mechanical(
@@ -247,7 +247,7 @@ CRITERIA: tuple[Criterion, ...] = (
         remediation=(
             "Configure a formatter — `[tool.ruff.format]` / black for Python or "
             "Biome / Prettier for JS/TS — and pin its settings in the project "
-            "config. Praxion's `/onboard-project` scaffolds this (Phase 8e)."
+            "config. Praxion's `praxion-project` scaffolds this (the `quality` capability)."
         ),
     ),
     _mechanical(
@@ -264,7 +264,7 @@ CRITERIA: tuple[Criterion, ...] = (
         remediation=(
             "Add an `.editorconfig` at the repo root declaring `indent_style`, "
             "`indent_size`, `end_of_line`, and `charset` for your file types. "
-            "Praxion's `/onboard-project` installs a universal one (Phase 8e)."
+            "Praxion's `praxion-project` installs a universal one (the `quality` capability)."
         ),
     ),
     _mechanical(
@@ -665,7 +665,7 @@ CRITERIA: tuple[Criterion, ...] = (
         ),
         remediation=(
             "Install the project's git hooks — for Praxion-managed repos, run "
-            "`/onboard-project` Phase 4 to symlink them."
+            "`praxion-project apply` to install them."
         ),
     ),
     _mechanical(

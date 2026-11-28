@@ -108,7 +108,7 @@ The pipeline is shared, but the artifacts and rules it activates depend on the p
 - **Agentic-AI apps** — agents-as-products. Activated when the codebase imports an agent SDK or builds MCP servers. Adds the `agentic-sdks`, `agent-evals`, `mcp-crafting`, and `communicating-agents` skills to the active set.
 - **ML/AI training** — pre-training projects with compute budgets, eval thresholds, and iterative experiment loops. Activated when `train.py`, `prepare.py`, an ML framework dependency, or a `program.md` is detected. Adds the `ml-training`, `llm-training-eval`, `neo-cloud-abstraction`, and `experiment-tracking` skills, the three `rules/ml/` rules, and two slash commands (`/run-experiment`, `/check-experiment`). The `karpathy/autoresearch` project — which sits at the intersection of agentic-AI and ML training — is the canonical proof target. The full guide is [ML/AI Training Onramp](ml-training-onramp.md).
 
-The `/onboard-project` skill's Phase 8c detects ML signals and scaffolds the conventions automatically; non-ML projects skip Phase 8c silently. The architecture is open: a fourth archetype with its own skill cluster, rules, and onboarding scaffold is a future-compatible extension, not a special case.
+`praxion-project` detects ML signals and scaffolds the conventions automatically; non-ML projects skip Phase 8c silently. The architecture is open: a fourth archetype with its own skill cluster, rules, and onboarding scaffold is a future-compatible extension, not a special case.
 
 ## Architecture-as-Code and Documentation-as-Code
 

@@ -191,6 +191,7 @@ def test_shadowable_paths_allowlist_matches_the_interface_designers_allowlist() 
             "docs/architecture.md",
             "architecture/",
             "fitness/",
+            "program.md",
         }
     )
 

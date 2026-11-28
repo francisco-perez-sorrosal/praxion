@@ -357,15 +357,24 @@ def test_no_gate_hook_or_pre_commit_pattern_names_the_retired_directory():
 _BEFORE = json.loads((FIXTURES / "selection_before.json").read_text(encoding="utf-8"))["selected"]
 
 
-# The one recorded test the change deletes on purpose: the Codex command-wrapper exporter goes
-# with its tests. The frozen record keeps the path as history; it is compared only while it exists.
-DELETED_ON_PURPOSE = {"scripts/test_export_codex_command_skills.py"}
+# Recorded tests deleted on purpose with the code they tested: the Codex command-wrapper exporter,
+# and the block-refresh script the lifecycle tool's block rows replaced. The frozen record keeps
+# each path as history; it is compared only while it exists.
+DELETED_ON_PURPOSE = {
+    "scripts/test_export_codex_command_skills.py",
+    "scripts/test_refresh_claude_blocks.py",
+}
 
 # A recorded test a later change stops reaching on purpose, with its reason. The git-runner
 # migration test was selected by a skill edit only through `check_id_citation_discipline.py`,
 # whose exempt `skills/` prefix is a path literal; once that gate's git calls moved to
 # `_commit_scope.py` the migration test names that module instead, and the edge went with it.
-UNREACHED_ON_PURPOSE = {"scripts/test__git_runner.py"}
+# The placement-matrix test read the onboarding skill's prose; it now asserts through the project
+# contract module, so a skill edit no longer reaches it.
+UNREACHED_ON_PURPOSE = {
+    "scripts/test__git_runner.py",
+    "tests/commands/test_onboard_placement_phase_matrix.py",
+}
 
 
 def _selected(changed: str) -> set[str] | None:

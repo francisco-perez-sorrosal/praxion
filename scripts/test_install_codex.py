@@ -319,6 +319,38 @@ def test_install_codex_reinstall_prunes_unexpected_generated_wrappers(tmp_path: 
     assert not fake_command.exists()
 
 
+def test_install_codex_uninstall_deletes_the_compiled_agents_file_left_as_written(
+    tmp_path: Path,
+):
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    env, _home_dir = make_home(tmp_path)
+    write_claude_md(project_dir)
+    assert run_install(str(project_dir), env=env).returncode == 0
+
+    uninstall = run_install(str(project_dir), "--uninstall", env=env)
+
+    assert uninstall.returncode == 0, uninstall.stderr or uninstall.stdout
+    assert not (project_dir / "AGENTS.md").exists()
+
+
+def test_install_codex_uninstall_keeps_and_names_an_edited_agents_file(tmp_path: Path):
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+    env, _home_dir = make_home(tmp_path)
+    write_claude_md(project_dir)
+    assert run_install(str(project_dir), env=env).returncode == 0
+    agents_file = project_dir / "AGENTS.md"
+    edited = agents_file.read_text(encoding="utf-8") + "\nA note the person added.\n"
+    agents_file.write_text(edited, encoding="utf-8")
+
+    uninstall = run_install(str(project_dir), "--uninstall", env=env)
+
+    assert uninstall.returncode == 0, uninstall.stderr or uninstall.stdout
+    assert agents_file.read_text(encoding="utf-8") == edited
+    assert f"Kept {agents_file}" in uninstall.stdout
+
+
 def test_install_codex_uninstall_preserves_user_codex_config_and_hooks(tmp_path: Path):
     project_dir = tmp_path / "project"
     project_dir.mkdir()

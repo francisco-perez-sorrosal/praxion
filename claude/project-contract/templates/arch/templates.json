@@ -1,0 +1,19 @@
+{
+  "commit-gate-block": [
+    "# A staged change to the architecture model or its documents must leave them in agreement.",
+    "# Nothing architectural staged: nothing to check.",
+    "if printf '%s\\n' \"$STAGED\" | grep -E '^(\\.ai-state/DESIGN\\.md|docs/architecture\\.md|.*\\.c4)$' >/dev/null; then",
+    "  ARCH_CHECK=\"${REPO_ROOT}/scripts/check_architecture_projection.py\"",
+    "  [ ! -f \"$ARCH_CHECK\" ] && ARCH_CHECK=\"${PLUGIN_ROOT}/scripts/check_architecture_projection.py\"",
+    "  if [ ! -f \"$ARCH_CHECK\" ]; then",
+    "    gate_did_not_run \"its architecture checker was not found (no scripts/ copy in this repository and no Praxion plugin registered in ~/.claude/plugins/installed_plugins.json)\"",
+    "  fi",
+    "  if ! python3 \"$ARCH_CHECK\" --repo-root \"$REPO_ROOT\"; then",
+    "    echo \"pre-commit: the architecture model and its documents disagree (see above).\" >&2",
+    "    echo \"  Fix: make DESIGN.md and docs/architecture.md match the model, then commit again.\" >&2",
+    "    echo \"  To commit once without the gate: git commit --no-verify\" >&2",
+    "    exit 1",
+    "  fi",
+    "fi"
+  ]
+}

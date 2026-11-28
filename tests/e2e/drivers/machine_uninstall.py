@@ -6,7 +6,8 @@ into the checkout it runs from, so it never runs from this one), as `bash instal
 `project_lifecycle` (scratch `HOME`, no inherited `CLAUDE*`/`PRAXION_*`/`GIT_*`). `claude` is a
 stand-in that records every call; when asked to uninstall or remove the plugin it also records
 which Praxion rule links were still in the home at that moment, so the journey can tell whether
-the plugin went last.
+the plugin went last. `brew` is a stand-in too, so no journey installs or removes a tool on the
+machine running it.
 """
 
 from __future__ import annotations
@@ -51,6 +52,11 @@ def machine(tmp_path: Path) -> Machine:
         "esac\nexit 1\n"
     )
     stand_in.chmod(0o755)
+    # The installers reach the machine's package manager for shared tools (scc); a journey runs
+    # on the host's `PATH`, so a stand-in records every call and installs or removes nothing.
+    brew = bin_dir / "brew"
+    brew.write_text(f'#!/bin/sh\necho "$@" >> "{sb.scratch}/brew-calls.log"\nexit 1\n')
+    brew.chmod(0o755)
     return Machine(sb.with_env(PATH=f"{bin_dir}{os.pathsep}{sb.env['PATH']}"), checkout)
 
 

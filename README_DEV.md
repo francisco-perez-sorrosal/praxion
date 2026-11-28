@@ -565,9 +565,11 @@ When you change a hook or an agent, no session can exercise that change in the c
 
 Before a step whose purpose is to spawn the thing you just built, diff the installed copy against the checkout (`diff -q ~/.claude/plugins/cache/bit-agora/praxion/<version>/agents/<name>.md agents/<name>.md`): a new agent can appear in the session roster from the working tree while the cache the spawn resolves satellite files through is stale. The cache is nested by version, and older versions stay on disk after an update. `--dev-link` does not help here: it links `hooks/`, `scripts/` and `skills/` only, never `agents/`. The marketplace repository's own `version` field is advisory; `claude plugin update` fetches the source repository's HEAD. Verified 2026-07-30 under the earlier plugin name; the chain is unchanged in shape.
 
-### Uninstall ordering
+### Uninstall
 
-Always run the `install.sh code --complete-uninstall` command that `/praxion-complete-uninstall` prints — in your own terminal — **before** `claude plugin uninstall praxion`. Reversing the order deletes the cache, including that `install.sh`, and leaves dangling symlinks pointing at the deleted directory. The complete-uninstall logic would still remove them (it filters by `target begins with ${CLAUDE_PLUGIN_ROOT}`; an absent target doesn't matter), but only a clone-based `./install.sh` is left to run it, so the right-order path is the one to document.
+The clone entry, `./install.sh --uninstall`, releases each registered project, then this machine's links and settings, then Phoenix and the dashboard. It asks separately about each shared tool and removes the plugin last; when an earlier part fails, it stops and names that part. The list of what it removes is `./install.sh --uninstall --dry-run`.
+
+The marketplace entry, `/praxion-complete-uninstall`, prints `install.sh code --complete-uninstall` for the person to run in their own terminal. That command runs from the plugin cache, so `claude plugin uninstall praxion` follows it, not the reverse.
 
 ## Quality Evals
 

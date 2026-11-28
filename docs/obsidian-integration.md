@@ -14,7 +14,7 @@ Git and GitHub remain the version-control and collaboration layer. Obsidian inte
 The integration activates in two ways:
 
 - **Detection-gated default** in `/onboard-project` — the `obsidian` capability is pre-checked in the Profile question when both the `obsidian` CLI and the `obsidian@obsidian-skills` marketplace plugin are detected (asking and then silently skipping is worse than an honest default); toggle it in the Profile, or pass `--with obsidian` / `--without obsidian`.
-- **Retrofit existing projects** via `praxion-project apply --with obsidian` — the engine is idempotent and re-enters Phase 8d to apply any missing sub-steps.
+- **Retrofit existing projects** via `praxion-project apply --with obsidian` — the engine is idempotent and re-runs the Obsidian step to apply any missing parts.
 
 ## Installation (machine-level)
 
@@ -48,21 +48,21 @@ Run inside an active Claude Code session in the project root:
 /onboard-project
 ```
 
-When the session reaches Gate 8d, pick `Install Obsidian integration (recommended)`. Sub-steps 8d.1–8d.6 run in order; each is independently idempotent.
+When the session reaches the Obsidian question, pick `Install Obsidian integration (recommended)`. The steps below run in order; each is independently idempotent.
 
-| Sub-step | What it does |
+| Step | What it does |
 |----------|-------------|
-| 8d.1 | Appends the Obsidian per-user-state block to `.gitignore` (workspace files, cache, appearance, hotkeys) |
-| 8d.2 | Verifies `claude` CLI is present on PATH |
-| 8d.3 | Verifies `obsidian@obsidian-skills` marketplace plugin is installed at user scope |
-| 8d.4 | Pins link-safety keys in `.obsidian/app.json` (`useMarkdownLinks: true`, `alwaysUpdateLinks: false`), merged non-destructively |
-| 8d.5 | Appends `## Obsidian Integration` block to project `CLAUDE.md` |
-| 8d.5b | Writes ten `permissions.deny` entries to `.claude/settings.json` |
-| 8d.6 | Prints install summary |
+| Gitignore block | Appends the Obsidian per-user-state block to `.gitignore` (workspace files, cache, appearance, hotkeys) |
+| `claude` CLI check | Verifies `claude` CLI is present on PATH |
+| Plugin check | Verifies `obsidian@obsidian-skills` marketplace plugin is installed at user scope |
+| Link-safety keys | Pins link-safety keys in `.obsidian/app.json` (`useMarkdownLinks: true`, `alwaysUpdateLinks: false`), merged non-destructively |
+| `CLAUDE.md` block | Appends `## Obsidian Integration` block to project `CLAUDE.md` |
+| Deny rules | Writes ten `permissions.deny` entries to `.claude/settings.json` |
+| Install summary | Prints install summary |
 
-**Idempotency.** Re-running `/onboard-project` on a project that already has Phase 8d applied produces zero `git diff` — each sub-step's predicate detects the prior install and skips silently.
+**Idempotency.** Re-running `/onboard-project` on a project that already has the Obsidian step applied produces zero `git diff` — each step's predicate detects the prior install and skips silently.
 
-**Retrofit existing projects.** If you picked `Skip` at Gate 8d, re-run `/onboard-project` — it is idempotent and will enter Phase 8d to apply any missing sub-steps.
+**Retrofit existing projects.** If you picked `Skip` at the Obsidian question, re-run `/onboard-project` — it is idempotent and applies any missing parts of the integration.
 
 ## Opt-out
 
@@ -85,7 +85,7 @@ To remove the machine-level plugin as well:
 ./install.sh code --uninstall
 ```
 
-This runs `claude plugin uninstall obsidian@obsidian-skills`. See `rules/swe/plugin-install-conventions.md` for the general plugin lifecycle convention.
+The uninstall lists the plugin and asks before it removes anything; `--yes` does not answer this question. It runs `claude plugin uninstall obsidian@obsidian-skills`. See `rules/swe/plugin-install-conventions.md` for the general plugin lifecycle convention.
 
 ## CLI agent allowlist
 
@@ -114,7 +114,7 @@ File CRUD (`read`, `create`, `append`, `prepend`, `delete` without `--permanent`
 
 The plugin-lifecycle risk is not theoretical. The [PhantomPulse RAT](https://www.elastic.co/security-labs/phantom-in-the-vault) is a publicly documented instance of malware distributed as an Obsidian plugin — an illustration of why `plugin:install` and `plugin:enable` are blocked at the harness level rather than left to agent discretion.
 
-The in-context rationale for agents (shorter form of this table) lives in the `## Obsidian Integration` block appended to your project's `CLAUDE.md` by Phase 8d.5.
+The in-context rationale for agents (shorter form of this table) lives in the `## Obsidian Integration` block appended to your project's `CLAUDE.md` by the Obsidian step.
 
 ## Querying ADRs with Bases
 
@@ -146,10 +146,10 @@ Because the repository doubles as a vault, Obsidian's default link behavior woul
 1. **New-link format.** Obsidian's default (`useMarkdownLinks: false`) makes any link it authors a `[[wikilink]]` — a form Praxion does not use and its validators do not resolve.
 2. **Auto link-rewrite.** With "Automatically update internal links" enabled, renaming or moving a file makes Obsidian rewrite link bodies across other files.
 
-Phase 8d closes both, on two layers:
+The Obsidian step closes both, on two layers:
 
-- **`.obsidian/app.json` (sub-step 8d.4)** pins `useMarkdownLinks: true` and `alwaysUpdateLinks: false`, merged non-destructively and committed so every clone inherits them. New links are Markdown-form; Obsidian never auto-rewrites links on rename.
-- **`permissions.deny` (sub-step 8d.5b)** blocks `obsidian move` and `obsidian rename`, so file renames go through `git mv` — git tracks the rename and no link bodies are silently rewritten. This is a backstop independent of the `app.json` setting (a clone whose `app.json` was altered is still protected at the tool-permission layer).
+- **`.obsidian/app.json` (the link-safety step)** pins `useMarkdownLinks: true` and `alwaysUpdateLinks: false`, merged non-destructively and committed so every clone inherits them. New links are Markdown-form; Obsidian never auto-rewrites links on rename.
+- **`permissions.deny` (the deny-rules step)** blocks `obsidian move` and `obsidian rename`, so file renames go through `git mv` — git tracks the rename and no link bodies are silently rewritten. This is a backstop independent of the `app.json` setting (a clone whose `app.json` was altered is still protected at the tool-permission layer).
 
 Registering the repository as a vault is otherwise passive — Obsidian does not modify files merely by having the folder in its registry. These two layers constrain the *write path* (link authoring and rename) that is the only way vault tooling could change link bodies.
 
@@ -158,8 +158,8 @@ Registering the repository as a vault is otherwise passive — Obsidian does not
 | Symptom | Fix |
 |---------|-----|
 | "Obsidian not found" warning during `./install.sh code` | Plugin still installs; install [Obsidian Desktop 1.12+](https://obsidian.md), then `./install.sh code --relink` (runs `claude plugin update obsidian@obsidian-skills`) |
-| Plugin not installed when `/onboard-project` reaches Gate 8d | `./install.sh code` first, then re-run `/onboard-project` |
-| `.obsidian/workspace.json` in `git status` | `.gitignore` block missing — re-run `/onboard-project` (sub-step 8d.1 is idempotent) |
+| Plugin not installed when `/onboard-project` reaches the Obsidian question | `./install.sh code` first, then re-run `/onboard-project` |
+| `.obsidian/workspace.json` in `git status` | `.gitignore` block missing — re-run `/onboard-project` (the gitignore step is idempotent) |
 | Permission error on `obsidian eval`, plugin lifecycle, `theme:set`, or `delete --permanent` | Intentional — see [CLI agent allowlist](#cli-agent-allowlist). Use an allowed alternative or perform the action manually. |
 | Plugin out of date | `./install.sh code --relink` (runs `claude plugin update obsidian@obsidian-skills`) |
 
@@ -169,6 +169,6 @@ Registering the repository as a vault is otherwise passive — Obsidian does not
 |-----------|---------|
 | Show plugin status + Obsidian presence | `claude plugin list` |
 | Update plugin to latest | `./install.sh code --relink` (runs `claude plugin update obsidian@obsidian-skills`) |
-| Uninstall plugin | `./install.sh code --uninstall` (runs `claude plugin uninstall obsidian@obsidian-skills`) |
+| Uninstall plugin | `./install.sh code --uninstall` (asks first; then runs `claude plugin uninstall obsidian@obsidian-skills`) |
 
-Uninstall removes the marketplace plugin from user scope. It does not touch per-project surfaces (`.gitignore` block, `CLAUDE.md` block, `settings.json` entries) — remove those manually if needed (see [Opt-out](#opt-out)).
+Uninstall removes the marketplace plugin from user scope, after asking. It does not touch per-project surfaces (`.gitignore` block, `CLAUDE.md` block, `settings.json` entries) — remove those manually if needed (see [Opt-out](#opt-out)).

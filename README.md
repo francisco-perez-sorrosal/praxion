@@ -46,15 +46,19 @@ Other targets: `./install.sh desktop` (Claude Desktop), `./install.sh cursor` (C
 
 ### Onboard a Project
 
-One command, `praxion-project`, sets Praxion up in a project, keeps it current and removes it. In a session, `/onboard-project` asks the few questions only a person can answer and calls it.
+`praxion-project` sets Praxion up in a project, keeps it current and removes it. In a session, `/onboard-project` asks the questions only a person can answer, then calls it.
 
 ```bash
-praxion-project init <dir>   # a new or empty directory — creates the repository, then applies
-praxion-project apply        # an existing project — sets Praxion up in this directory
+praxion-project init <dir>   # create a project in <dir> and set Praxion up in it
 praxion-project status       # is this project current?
+praxion-project plan         # what apply would change; changes nothing
+praxion-project apply        # bring this project to the current contract
+praxion-project upgrade      # apply for a project already set up, keeping its answers
+praxion-project remove       # remove Praxion's machinery; archive .ai-state/ to git history
+praxion-project list         # projects registered on this machine and their state
 ```
 
-See [Project Onboarding](docs/onboarding.md) for the full contract, including the opt-in architecture baseline that produces `.ai-state/DESIGN.md` + `docs/architecture.md` from the existing codebase. For a pipeline walkthrough from ideation through verification, see [Getting Started](docs/getting-started.md).
+See [Project Onboarding](docs/onboarding.md) for the journeys and the contract.
 
 ## Core Concepts
 
@@ -188,7 +192,7 @@ The main entry point is `install.sh`, which routes to `install_claude.sh` (Claud
 ./install.sh cursor /path/repo  # Cursor (per-project at /path/repo/.cursor/)
 ./install.sh codex /path/repo   # Codex / AGENTS.md-aware agents
 ./install.sh --check            # Verify installation health
-./install.sh --uninstall        # Remove installation
+./install.sh --uninstall        # Remove installation (lists what goes, asks once)
 ./install.sh code --dry-run     # Show what would be installed
 ```
 
@@ -222,7 +226,10 @@ Praxion auto-completes setup on the first Claude Code session — rules are syml
 
 **After plugin updates** — run `claude plugin update praxion@bit-agora` and restart Claude Code. The first session of the new version re-points the script and rule links at it, removes links to scripts and rules the new version dropped, and re-renders `~/.claude/CLAUDE.md` from the new template with your existing personal values. For a clone install, run `bash install.sh --relink` instead: a clone's links, a regular-file `~/.claude/CLAUDE.md` and links outside the plugin cache are never touched. If the first session reports that it could not finish, run `/praxion-complete-install` and then, in your own terminal, the command it prints: it links the rules and scripts and also finishes `~/.claude/CLAUDE.md`, carrying your values forward or asking for each one when it cannot read them back. `bash install.sh --check` names every stale or missing rule link.
 
-**Uninstall order** — run `/praxion-complete-uninstall` and then, in your own terminal, the `install.sh … --complete-uninstall` command it prints — **before** `claude plugin uninstall praxion`. The reverse order deletes that cached `install.sh` along with the plugin and leaves dangling symlinks in `~/.claude/rules/` and `~/.local/bin/` to remove by hand.
+**Uninstall** — two entries, one per install path:
+
+- **Clone install:** `./install.sh --uninstall` from the checkout. `./install.sh --uninstall --dry-run` lists what it would remove and changes nothing. A plain run asks once; `--yes` answers that question. `--purge` also deletes the declared user data, which is kept otherwise.
+- **Marketplace install:** `/praxion-complete-uninstall` checks the links Praxion created and prints the `install.sh` command to run in your own terminal. Then run `claude plugin uninstall praxion` to remove the plugin.
 
 To reconfigure personal settings or recover from corruption, `/praxion-complete-install` checks the current state, then hands you the exact command to run in your own terminal — where the underlying `install.sh --complete-install` is idempotent and prompts before each system-level change.
 

@@ -3,7 +3,8 @@
 #
 # Sourced by install_claude.sh and install.sh; must not be executed directly. Runs in the
 # caller's scope and relies on what install_claude.sh defines (install.sh uses only
-# confirm_removal, which needs just the output helpers): SCRIPT_DIR,
+# confirm_removal and the two shared-tool parts, which need just the output helpers and
+# SCRIPT_DIR): SCRIPT_DIR,
 # CLAUDE_CONFIG_DIR, PLUGIN_NAME, MARKETPLACE_NAME, PRAXION_BACKUP_SUFFIX,
 # CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the output helpers (info, warn, step,
 # header, ask, B, D, R), and the helpers shared with the install and check
@@ -30,36 +31,52 @@ OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 # Uninstall
 # =============================================================================
 
+# The whole uninstall, in the one order it must run. The registered projects go first, while
+# the plugin their commit gate needs is still installed; the plugin goes last, so it is never
+# removed over a home that is half removed. A part that fails stops the run there, named, and
+# every part is safe to run again after the cause is fixed.
 uninstall_claude_code() {
     header "Uninstalling Claude Code config"
 
-    # First, while the plugin's tools still work: a project's commit gate needs the plugin.
-    release_registered_projects
-
-    # What the install linked into the home goes only when it is Praxion's: a
-    # link is Praxion's when it points into a Praxion tree, and whatever else
-    # stands at those paths is the person's and stays (release_praxion_link).
-    release_config_links
-    remove_rendered_config
-
-    release_rule_links "${HOME}/.claude/rules"
+    run_uninstall_parts \
+        "registered projects" release_registered_projects \
+        "config links in ~/.claude" release_config_links \
+        "the rendered CLAUDE.md" remove_rendered_config \
+        "rule links in ~/.claude/rules" release_rule_links \
+        "script links in ~/.local/bin" release_script_links \
+        "the old new-project link" remove_stale_new_project_symlink \
+        "Praxion's entries in settings.json" remove_praxion_settings_entries \
+        "Phoenix and the dashboard" uninstall_phoenix_and_dashboard \
+        "leftover context-hub state" offer_legacy_chub_removal \
+        "the Obsidian plugin and the marketplace" offer_shared_tool_removals \
+        "scc" uninstall_scc_cli \
+        "the Python tooling" uninstall_python_tooling \
+        || return 1
 
     uninstall_plugin
 
-    release_script_links
-    remove_stale_new_project_symlink
-
-    remove_praxion_settings_entries "${HOME}/.claude/settings.json"
-
-    # LEGACY-CHUB-CLEANUP: offer to remove any leftover context-hub state
-    # from ~/.claude.json and the legacy ~/.claude/settings.json location.
-    legacy_chub_cleanup_claude offer
-
-    uninstall_phoenix_and_dashboard
-    offer_shared_tool_removals
-
     printf "\n"
     info "Uninstall complete"
+}
+
+# Runs each part, given as label and function pairs, in a subshell under `set -e` so a part
+# that fails midway stops there instead of carrying on. The first failure ends the run, names the
+# part and returns 1; the parts after it do not run.
+run_uninstall_parts() {
+    local label part status
+    while [ $# -gt 0 ]; do
+        label="$1" part="$2"
+        shift 2
+        set +e
+        ( set -e; "$part" )
+        status=$?
+        set -e
+        if [ "$status" -ne 0 ]; then
+            warn "The uninstall stopped at: ${label}"
+            step "Nothing after it ran and the plugin is still installed. Fix the cause and run the uninstall again."
+            return 1
+        fi
+    done
 }
 
 # =============================================================================
@@ -69,9 +86,10 @@ uninstall_claude_code() {
 # Lists every project in the registry and what happens to it, then runs
 # `praxion-project remove --local-only --yes` in each. A path is acted on only when it can be
 # confirmed (confirm_project_removal); one that cannot is listed, skipped and left exactly as it
-# is. A removal that fails is named and does not stop the others.
+# is. A removal that fails is named and does not stop the others, but it fails the part, so the
+# uninstall stops before the plugin.
 release_registered_projects() {
-    local tool="${SCRIPT_DIR}/scripts/praxion-project" roots root reason confirmed=""
+    local tool="${SCRIPT_DIR}/scripts/praxion-project" roots root reason confirmed="" failed=0
     step "Registered projects"
     if ! roots="$(registered_project_roots)"; then
         warn "The project registry is not readable, so no project is touched"
@@ -94,8 +112,9 @@ release_registered_projects() {
     while IFS= read -r root; do
         [ -z "$root" ] && continue
         "$tool" remove -C "$root" --local-only --yes \
-            || warn "Could not remove Praxion's local machinery from ${root}"
+            || { warn "Could not remove Praxion's local machinery from ${root}"; failed=1; }
     done <<< "$confirmed"
+    return "$failed"
 }
 
 # Prints the registered roots, one per line; nothing for a machine without a registry. Reads
@@ -192,17 +211,22 @@ remove_rendered_config() {
     fi
 }
 
-# Arguments:
-#   $1 — rules_dir: absolute path of the rules directory in the home
 release_rule_links() {
-    local rules_dir="$1" link
+    local rules_dir="${HOME}/.claude/rules" link
     [ -d "$rules_dir" ] || return 0
     while IFS= read -r link; do
         # A backup of a link is itself a link: it comes back by its original's restore.
         case "$link" in *"$PRAXION_BACKUP_SUFFIX") continue ;; esac
         release_praxion_link "$link" "rules/${link#"${rules_dir}"/}"
     done < <(find "$rules_dir" -type l)
-    find "$rules_dir" -type d -empty -delete
+    remove_empty_folders "$rules_dir" || { warn "Could not remove the empty folders under rules/"; return 1; }
+}
+
+# Removes every empty folder under $1, itself included when it ends up empty. Succeeds only when
+# none is left: `find -delete` reports a folder it could not remove differently on BSD and GNU.
+remove_empty_folders() {
+    find "$1" -type d -empty -delete 2>/dev/null || true
+    [ -z "$(find "$1" -type d -empty 2>/dev/null)" ]
 }
 
 # Every link into scripts/, whatever the filter says today: a link an earlier installer made
@@ -215,12 +239,19 @@ release_script_links() {
     done
 }
 
+# The last part of the uninstall (see uninstall_claude_code). It asks `claude` whether or not the
+# install left a record of the plugin, because the plugin may have been installed by hand; a
+# refusal then means it was not there, which is not a failure.
 uninstall_plugin() {
-    if command -v claude &>/dev/null && plugin_is_installed; then
-        step "Uninstalling plugin..."
-        claude plugin uninstall "$PLUGIN_NAME" 2>/dev/null \
-            && info "Plugin removed" \
-            || warn "Plugin removal failed"
+    command -v claude &>/dev/null || { step "claude is not installed, so there is no plugin to remove"; return 0; }
+    step "Uninstalling plugin..."
+    if claude plugin uninstall "$PLUGIN_NAME" 2>/dev/null; then
+        info "Plugin removed"
+    elif plugin_is_installed; then
+        warn "Plugin removal failed"
+        return 1
+    else
+        step "The plugin was not installed"
     fi
 }
 
@@ -232,10 +263,8 @@ uninstall_plugin() {
 # user's own and other tools' entries stay, and containers left empty are dropped. Unreadable
 # JSON is left untouched.
 #
-# Arguments:
-#   $1 — settings_file: absolute path of settings.json
 remove_praxion_settings_entries() {
-    local settings_file="$1" result
+    local settings_file="${HOME}/.claude/settings.json" result
     [ -f "$settings_file" ] || return 0
     if result="$(python3 "${SCRIPT_DIR}/lib/settings_hooks.py" remove "$settings_file" 2>/dev/null)"; then
         info "settings.json: ${result}"
@@ -294,6 +323,12 @@ uninstall_phoenix_and_dashboard() {
 # Shared tools the install may have added: each asked separately, kept without a yes
 # =============================================================================
 
+# An earlier Praxion wrote context-hub entries into the home's JSON files; asked for here so it
+# sits with the other questions, before the plugin goes.
+offer_legacy_chub_removal() {
+    legacy_chub_cleanup_claude offer
+}
+
 # Asks once about $1. Only a typed yes removes: `--yes` never answers for a tool the person may
 # use outside Praxion, and a closed stdin or anything else is no. Nothing in this section, nor in
 # install.sh's scc removal, removes a shared tool without passing through here.
@@ -328,6 +363,35 @@ offer_shared_tool_removals() {
                 && info "Marketplace ${MARKETPLACE_NAME} removed" \
                 || warn "Marketplace removal failed"
         fi
+    fi
+}
+
+uninstall_scc_cli() {
+    if ! command -v scc &>/dev/null; then
+        return
+    fi
+    confirm_removal "scc (the metrics tool)" \
+        "Praxion's installer adds it; other tools of yours may use it." || return 0
+    step "Removing scc..."
+    if command -v brew &>/dev/null && brew list scc &>/dev/null; then
+        brew uninstall scc 2>/dev/null \
+            && info "scc removed (brew)" \
+            || warn "scc removal via brew failed"
+    else
+        warn "scc was likely installed via 'go install'; remove manually from \$(go env GOPATH)/bin"
+    fi
+}
+
+uninstall_python_tooling() {
+    if [ -d "${SCRIPT_DIR}/.venv" ]; then
+        step "Removing Praxion .venv..."
+        rm -rf "${SCRIPT_DIR}/.venv" \
+            && info "Praxion .venv removed" \
+            || warn ".venv removal failed"
+    fi
+    if command -v uv &>/dev/null; then
+        step "uv is a user-wide tool (not auto-removing). Remove manually if desired:"
+        step "  rm -rf ~/.local/bin/uv ~/.local/share/uv ~/.cache/uv"
     fi
 }
 

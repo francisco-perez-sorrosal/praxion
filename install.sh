@@ -231,22 +231,6 @@ check_scc_cli() {
     fi
 }
 
-uninstall_scc_cli() {
-    if ! command -v scc &>/dev/null; then
-        return
-    fi
-    confirm_removal "scc (the metrics tool)" \
-        "Praxion's installer adds it; other tools of yours may use it." || return 0
-    step "Removing scc..."
-    if command -v brew &>/dev/null && brew list scc &>/dev/null; then
-        brew uninstall scc 2>/dev/null \
-            && info "scc removed (brew)" \
-            || warn "scc removal via brew failed"
-    else
-        warn "scc was likely installed via 'go install'; remove manually from \$(go env GOPATH)/bin"
-    fi
-}
-
 # =============================================================================
 # Shared — Python Tooling for Praxion (uv + PEP 735 dev group)
 # =============================================================================
@@ -345,19 +329,6 @@ check_python_tooling() {
         info "Agent Readiness engine importable (scripts.project_metrics.collectors.readiness)"
     else
         warn "Agent Readiness engine not importable — ensure scripts/project_metrics/collectors/readiness/ exists"
-    fi
-}
-
-uninstall_python_tooling() {
-    if [ -d "${SCRIPT_DIR}/.venv" ]; then
-        step "Removing Praxion .venv..."
-        rm -rf "${SCRIPT_DIR}/.venv" \
-            && info "Praxion .venv removed" \
-            || warn ".venv removal failed"
-    fi
-    if command -v uv &>/dev/null; then
-        step "uv is a user-wide tool (not auto-removing). Remove manually if desired:"
-        step "  rm -rf ~/.local/bin/uv ~/.local/share/uv ~/.cache/uv"
     fi
 }
 
@@ -638,8 +609,11 @@ elif $CHECK; then
 elif $UNINSTALL; then
     delegate
     legacy_chub_cleanup offer
-    uninstall_scc_cli
-    uninstall_python_tooling
+    # The Claude Code uninstall asks for these itself, before it removes the plugin.
+    if [ "$MODE" != "code" ]; then
+        uninstall_scc_cli
+        uninstall_python_tooling
+    fi
 elif $DRY_RUN; then
     legacy_chub_cleanup report
     check_scc_cli

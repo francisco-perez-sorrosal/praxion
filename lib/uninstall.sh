@@ -3,8 +3,8 @@
 #
 # Sourced by install_claude.sh and install.sh; must not be executed directly. Runs in the
 # caller's scope and relies on what install_claude.sh defines (install.sh uses only
-# confirm_removal and the two shared-tool parts, which need just the output helpers and
-# SCRIPT_DIR): SCRIPT_DIR,
+# confirm_removal, the two shared-tool parts and the legacy context-hub cleanup, which need just
+# the output helpers, `ask` and SCRIPT_DIR): SCRIPT_DIR,
 # CLAUDE_CONFIG_DIR, PLUGIN_NAME, MARKETPLACE_NAME, PRAXION_BACKUP_SUFFIX,
 # CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the output helpers (info, warn, step,
 # header, ask, B, D, R), and the helpers shared with the install and check
@@ -33,8 +33,10 @@ OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 
 # The whole uninstall, in the one order it must run. The registered projects go first, while
 # the plugin their commit gate needs is still installed; the plugin goes last, so it is never
-# removed over a home that is half removed. A part that fails stops the run there, named, and
-# every part is safe to run again after the cause is fixed.
+# removed over a home that is half removed. A part fails when it could not remove what Praxion
+# installed, or a shared tool the person agreed to remove; it stops the run there, named, and every
+# part is safe to run again after the cause is fixed. A question the person declined, and a tool
+# that is already gone, are not failures.
 uninstall_claude_code() {
     header "Uninstalling Claude Code config"
 
@@ -262,7 +264,6 @@ uninstall_plugin() {
 # Removes the hooks earlier Praxion versions registered and the plugin-directory grant; the
 # user's own and other tools' entries stay, and containers left empty are dropped. Unreadable
 # JSON is left untouched.
-#
 remove_praxion_settings_entries() {
     local settings_file="${HOME}/.claude/settings.json" result
     [ -f "$settings_file" ] || return 0
@@ -311,11 +312,12 @@ PYEOF
 
 uninstall_phoenix_and_dashboard() {
     if [ -f "${HOME}/Library/LaunchAgents/com.praxion.phoenix.plist" ]; then
-        "${SCRIPT_DIR}/scripts/phoenix-ctl" uninstall 2>/dev/null || warn "Phoenix removal failed"
+        "${SCRIPT_DIR}/scripts/phoenix-ctl" uninstall 2>/dev/null \
+            || { warn "Phoenix removal failed"; return 1; }
     fi
     if [ -d "${HOME}/.praxion-dashboard" ]; then
         "${SCRIPT_DIR}/scripts/praxion-dashboard" uninstall --yes 2>/dev/null \
-            || warn "Dashboard removal failed"
+            || { warn "Dashboard removal failed"; return 1; }
     fi
 }
 
@@ -323,10 +325,11 @@ uninstall_phoenix_and_dashboard() {
 # Shared tools the install may have added: each asked separately, kept without a yes
 # =============================================================================
 
-# An earlier Praxion wrote context-hub entries into the home's JSON files; asked for here so it
-# sits with the other questions, before the plugin goes.
+# An earlier Praxion left context-hub entries in the home's JSON files, ~/.chub and an npm package;
+# asked for here so they sit with the other questions, before the plugin goes.
 offer_legacy_chub_removal() {
     legacy_chub_cleanup_claude offer
+    legacy_chub_cleanup offer
 }
 
 # Asks once about $1. Only a typed yes removes: `--yes` never answers for a tool the person may
@@ -361,7 +364,7 @@ offer_shared_tool_removals() {
             "Praxion is published from it; other plugins of yours may come from it too."; then
             claude plugin marketplace remove "$MARKETPLACE_NAME" \
                 && info "Marketplace ${MARKETPLACE_NAME} removed" \
-                || warn "Marketplace removal failed"
+                || { warn "Marketplace removal failed"; return 1; }
         fi
     fi
 }
@@ -376,9 +379,10 @@ uninstall_scc_cli() {
     if command -v brew &>/dev/null && brew list scc &>/dev/null; then
         brew uninstall scc 2>/dev/null \
             && info "scc removed (brew)" \
-            || warn "scc removal via brew failed"
+            || { warn "scc removal via brew failed"; return 1; }
     else
         warn "scc was likely installed via 'go install'; remove manually from \$(go env GOPATH)/bin"
+        return 1
     fi
 }
 
@@ -387,12 +391,139 @@ uninstall_python_tooling() {
         step "Removing Praxion .venv..."
         rm -rf "${SCRIPT_DIR}/.venv" \
             && info "Praxion .venv removed" \
-            || warn ".venv removal failed"
+            || { warn ".venv removal failed"; return 1; }
     fi
     if command -v uv &>/dev/null; then
         step "uv is a user-wide tool (not auto-removing). Remove manually if desired:"
         step "  rm -rf ~/.local/bin/uv ~/.local/share/uv ~/.cache/uv"
     fi
+}
+
+# ============================================================================
+# LEGACY-CHUB-CLEANUP — transitional. Praxion no longer installs context-hub.
+# Detects and offers to remove state that earlier Praxion installers wrote.
+# Remove this function and every call site together; see the tech-debt row
+# td-285 in .ai-state/TECH_DEBT_LEDGER.md. Do not cite ADR ids here.
+# ============================================================================
+
+# Prints the manual removal command for each present kind (used by both
+# `report` mode and a non-TTY `offer`, so the two never drift apart).
+# Must always return 0: called as a bare statement under `set -e`, and a
+# `cond && cmd` tail whose cond is false would otherwise abort the caller.
+_legacy_chub_cleanup_manual_commands() {
+    local chub_home=$1 npm_global=$2
+    if $chub_home; then
+        step "rm -rf ~/.chub   # review first: may hold your annotations"
+    fi
+    if $npm_global; then
+        step "npm uninstall -g @aisuite/chub"
+    fi
+}
+
+_legacy_chub_cleanup_report() {
+    local chub_home=$1 npm_global=$2
+    printf "\n  ${B}Legacy context-hub (chub) state found:${R}\n"
+    $chub_home && warn "~/.chub is still present"
+    $npm_global && warn "@aisuite/chub is still installed globally (npm)"
+    _legacy_chub_cleanup_manual_commands "$chub_home" "$npm_global"
+}
+
+_legacy_chub_cleanup_offer_chub_home() {
+    $1 || return 0
+    local entries
+    entries="$(ls -1A "${HOME}/.chub" 2>/dev/null | tr '\n' ' ')"
+    cat <<EOF
+
+  ${B}Legacy context-hub data: ~/.chub${R}
+      ${D}Holds chub CLI config and any saved annotations.${R}
+      ${D}Contents: ${entries:-(empty)}${R}
+EOF
+    if [ -d "${HOME}/.chub/annotations" ]; then
+        warn "~/.chub/annotations/ present — holds your saved doc annotations"
+    fi
+    if [ -f "${HOME}/.chub/config.yaml" ] && grep -q '^sources:' "${HOME}/.chub/config.yaml" 2>/dev/null; then
+        warn "~/.chub/config.yaml configures custom sources beyond Praxion's default"
+    fi
+    printf "\n  ${B}[1] Keep${R}\n"
+    if command -v chub &>/dev/null; then
+        cat <<EOF
+      ${D}Leave ~/.chub in place. Export annotations first if you want${R}
+      ${D}them later: chub annotate --list > ~/chub-annotations.txt${R}
+EOF
+    else
+        printf "      ${D}Leave ~/.chub in place.${R}\n"
+    fi
+    cat <<EOF
+  ${B}[2] Remove${R}
+      ${D}Delete ~/.chub.${R}
+EOF
+    ask 1 2
+    if [ "$REPLY" -eq 2 ]; then
+        rm -rf "${HOME}/.chub" && info "~/.chub removed" || { warn "~/.chub removal failed"; return 1; }
+    else
+        step "~/.chub kept"
+    fi
+}
+
+_legacy_chub_cleanup_offer_npm_global() {
+    $1 || return 0
+    cat <<EOF
+
+  ${B}Legacy context-hub CLI: @aisuite/chub (global npm package)${R}
+
+  ${B}[1] Remove${R}
+      ${D}npm uninstall -g @aisuite/chub${R}
+  ${B}[2] Keep${R}
+EOF
+    ask 1 2
+    if [ "$REPLY" -eq 1 ]; then
+        npm uninstall -g @aisuite/chub 2>/dev/null \
+            && info "chub CLI removed" \
+            || { warn "chub CLI removal failed"; return 1; }
+    else
+        step "chub CLI kept"
+    fi
+}
+
+# Detects leftover context-hub state written by earlier Praxion installers
+# and either reports it (mode=report) or offers to remove it (mode=offer).
+# Kinds owned here: chub-home (~/.chub), npm-global (@aisuite/chub via npm).
+# Fails only when a removal the person asked for failed; the install paths report that and go on.
+legacy_chub_cleanup() {
+    local mode=$1
+    case "$mode" in
+        report|offer) ;;
+        *) fail "legacy_chub_cleanup: invalid mode '$mode'" ;;
+    esac
+
+    local npm_global_present=false chub_home_present=false
+    if command -v npm &>/dev/null; then
+        npm ls -g --depth=0 @aisuite/chub &>/dev/null && npm_global_present=true
+    elif command -v chub &>/dev/null; then
+        warn "chub binary at $(command -v chub) not installed via npm; leaving it"
+    fi
+    [ -d "${HOME}/.chub" ] && chub_home_present=true
+
+    if ! $chub_home_present && ! $npm_global_present; then
+        return 0
+    fi
+
+    if [ "$mode" = "report" ]; then
+        _legacy_chub_cleanup_report "$chub_home_present" "$npm_global_present"
+        return 0
+    fi
+
+    if [ ! -t 0 ]; then
+        warn "Non-interactive — leaving legacy context-hub state in place"
+        _legacy_chub_cleanup_manual_commands "$chub_home_present" "$npm_global_present"
+        return 0
+    fi
+
+    header "Legacy context-hub cleanup"
+    local failed=0
+    _legacy_chub_cleanup_offer_chub_home "$chub_home_present" || failed=1
+    _legacy_chub_cleanup_offer_npm_global "$npm_global_present" || failed=1
+    return "$failed"
 }
 
 complete_uninstall_from_plugin() {

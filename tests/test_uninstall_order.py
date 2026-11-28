@@ -24,19 +24,38 @@ PLUGIN_RECORD = "installed_plugins.json"
 REFUSING_TOOL = '#!/bin/sh\ncase "$*" in *--dry-run*) exec "$(dirname "$0")/praxion-project.real" "$@";; esac\necho "removal refused" >&2\nexit 3\n'
 
 
-def _shell(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]:
-    """A bash that has only the library's functions and stub output helpers, on a scratch home."""
+def _shell(
+    tmp_path: Path, script: str, *, stand_ins: Path | None = None, answer: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """A bash that has only the library's functions and stub output helpers, on a scratch home.
+
+    `stand_ins` is a directory of recording executables put first on PATH, ahead of system
+    directories that hold no brew, npm or claude; `answer` is stdin.
+    """
     prelude = (
         'warn() { echo "WARN $*"; }; step() { echo "STEP $*"; }; info() { echo "INFO $*"; }\n'
         f'set -eo pipefail; source "{REPO_ROOT}/lib/uninstall.sh"\n'
     )
+    path = "/usr/bin:/bin" if stand_ins is None else f"{stand_ins}:/usr/bin:/bin"
     return subprocess.run(
         ["bash", "-c", prelude + script],
-        env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        env={"HOME": str(tmp_path), "PATH": path},
+        input=answer,
         capture_output=True,
         text=True,
         timeout=60,
     )
+
+
+def _stand_in(directory: Path, name: str, body: str) -> None:
+    directory.mkdir(exist_ok=True)
+    tool = directory / name
+    tool.write_text(f"#!/bin/sh\n{body}\n")
+    tool.chmod(0o755)
+
+
+def _brew_that_lists_scc_and_cannot_remove_it(directory: Path) -> None:
+    _stand_in(directory, "brew", 'case "$1" in list) exit 0;; *) exit 1;; esac')
 
 
 def test_the_parts_run_in_the_order_given(tmp_path):
@@ -71,6 +90,70 @@ def test_a_part_that_fails_midway_stops_at_that_command(tmp_path):
 
     assert result.returncode == 1
     assert "reached-after-the-failure" not in result.stdout
+
+
+def test_empty_folders_are_removed_however_deeply_they_nest(tmp_path):
+    (tmp_path / "rules" / "common" / "deep").mkdir(parents=True)
+    kept = tmp_path / "rules" / "mine" / "note.md"
+    kept.parent.mkdir()
+    kept.write_text("mine")
+
+    result = _shell(tmp_path, f'remove_empty_folders "{tmp_path}/rules"')
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (tmp_path / "rules" / "common").exists()
+    assert kept.read_text() == "mine"
+
+
+def test_an_empty_folder_that_cannot_be_removed_fails_the_part(tmp_path):
+    parent = tmp_path / "rules" / "locked"
+    (parent / "stuck").mkdir(parents=True)
+    parent.chmod(0o555)
+    try:
+        result = _shell(tmp_path, f'remove_empty_folders "{tmp_path}/rules"')
+    finally:
+        parent.chmod(0o755)
+
+    assert result.returncode == 1
+    assert (parent / "stuck").is_dir()
+
+
+def test_a_service_that_will_not_uninstall_fails_the_part_and_names_it(tmp_path):
+    agents = tmp_path / "Library" / "LaunchAgents"
+    agents.mkdir(parents=True)
+    (agents / "com.praxion.phoenix.plist").write_text("")
+    checkout = tmp_path / "checkout"
+    (checkout / "scripts").mkdir(parents=True)
+    ctl = checkout / "scripts" / "phoenix-ctl"
+    ctl.write_text("#!/bin/sh\nexit 1\n")
+    ctl.chmod(0o755)
+
+    result = _shell(tmp_path, f'SCRIPT_DIR="{checkout}"; uninstall_phoenix_and_dashboard')
+
+    assert result.returncode == 1
+    assert "Phoenix removal failed" in result.stdout
+
+
+def test_a_shared_tool_the_person_keeps_is_not_a_failure(tmp_path):
+    stand_ins = tmp_path / "stand-ins"
+    _stand_in(stand_ins, "scc", "exit 0")
+    _brew_that_lists_scc_and_cannot_remove_it(stand_ins)
+
+    result = _shell(tmp_path, "uninstall_scc_cli", stand_ins=stand_ins, answer="n\n")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Kept scc" in result.stdout
+
+
+def test_a_shared_tool_the_person_agreed_to_remove_and_that_stays_fails_the_part(tmp_path):
+    stand_ins = tmp_path / "stand-ins"
+    _stand_in(stand_ins, "scc", "exit 0")
+    _brew_that_lists_scc_and_cannot_remove_it(stand_ins)
+
+    result = _shell(tmp_path, "uninstall_scc_cli", stand_ins=stand_ins, answer="y\n")
+
+    assert result.returncode == 1
+    assert "scc removal via brew failed" in result.stdout
 
 
 @pytest.fixture

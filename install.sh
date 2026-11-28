@@ -39,130 +39,6 @@ ask() {
     REPLY="$choice"
 }
 
-# ============================================================================
-# LEGACY-CHUB-CLEANUP — transitional. Praxion no longer installs context-hub.
-# Detects and offers to remove state that earlier Praxion installers wrote.
-# Remove this function and every call site together; see the tech-debt row
-# td-285 in .ai-state/TECH_DEBT_LEDGER.md. Do not cite ADR ids here.
-# ============================================================================
-
-# Prints the manual removal command for each present kind (used by both
-# `report` mode and a non-TTY `offer`, so the two never drift apart).
-# Must always return 0: called as a bare statement under `set -e`, and a
-# `cond && cmd` tail whose cond is false would otherwise abort the caller.
-_legacy_chub_cleanup_manual_commands() {
-    local chub_home=$1 npm_global=$2
-    if $chub_home; then
-        step "rm -rf ~/.chub   # review first: may hold your annotations"
-    fi
-    if $npm_global; then
-        step "npm uninstall -g @aisuite/chub"
-    fi
-}
-
-_legacy_chub_cleanup_report() {
-    local chub_home=$1 npm_global=$2
-    printf "\n  ${B}Legacy context-hub (chub) state found:${R}\n"
-    $chub_home && warn "~/.chub is still present"
-    $npm_global && warn "@aisuite/chub is still installed globally (npm)"
-    _legacy_chub_cleanup_manual_commands "$chub_home" "$npm_global"
-}
-
-_legacy_chub_cleanup_offer_chub_home() {
-    $1 || return 0
-    local entries
-    entries="$(ls -1A "${HOME}/.chub" 2>/dev/null | tr '\n' ' ')"
-    cat <<EOF
-
-  ${B}Legacy context-hub data: ~/.chub${R}
-      ${D}Holds chub CLI config and any saved annotations.${R}
-      ${D}Contents: ${entries:-(empty)}${R}
-EOF
-    if [ -d "${HOME}/.chub/annotations" ]; then
-        warn "~/.chub/annotations/ present — holds your saved doc annotations"
-    fi
-    if [ -f "${HOME}/.chub/config.yaml" ] && grep -q '^sources:' "${HOME}/.chub/config.yaml" 2>/dev/null; then
-        warn "~/.chub/config.yaml configures custom sources beyond Praxion's default"
-    fi
-    printf "\n  ${B}[1] Keep${R}\n"
-    if command -v chub &>/dev/null; then
-        cat <<EOF
-      ${D}Leave ~/.chub in place. Export annotations first if you want${R}
-      ${D}them later: chub annotate --list > ~/chub-annotations.txt${R}
-EOF
-    else
-        printf "      ${D}Leave ~/.chub in place.${R}\n"
-    fi
-    cat <<EOF
-  ${B}[2] Remove${R}
-      ${D}Delete ~/.chub.${R}
-EOF
-    ask 1 2
-    if [ "$REPLY" -eq 2 ]; then
-        rm -rf "${HOME}/.chub" && info "~/.chub removed" || warn "~/.chub removal failed"
-    else
-        step "~/.chub kept"
-    fi
-}
-
-_legacy_chub_cleanup_offer_npm_global() {
-    $1 || return 0
-    cat <<EOF
-
-  ${B}Legacy context-hub CLI: @aisuite/chub (global npm package)${R}
-
-  ${B}[1] Remove${R}
-      ${D}npm uninstall -g @aisuite/chub${R}
-  ${B}[2] Keep${R}
-EOF
-    ask 1 2
-    if [ "$REPLY" -eq 1 ]; then
-        npm uninstall -g @aisuite/chub 2>/dev/null \
-            && info "chub CLI removed" \
-            || warn "chub CLI removal failed"
-    else
-        step "chub CLI kept"
-    fi
-}
-
-# Detects leftover context-hub state written by earlier Praxion installers
-# and either reports it (mode=report) or offers to remove it (mode=offer).
-# Kinds owned here: chub-home (~/.chub), npm-global (@aisuite/chub via npm).
-legacy_chub_cleanup() {
-    local mode=$1
-    case "$mode" in
-        report|offer) ;;
-        *) fail "legacy_chub_cleanup: invalid mode '$mode'" ;;
-    esac
-
-    local npm_global_present=false chub_home_present=false
-    if command -v npm &>/dev/null; then
-        npm ls -g --depth=0 @aisuite/chub &>/dev/null && npm_global_present=true
-    elif command -v chub &>/dev/null; then
-        warn "chub binary at $(command -v chub) not installed via npm; leaving it"
-    fi
-    [ -d "${HOME}/.chub" ] && chub_home_present=true
-
-    if ! $chub_home_present && ! $npm_global_present; then
-        return 0
-    fi
-
-    if [ "$mode" = "report" ]; then
-        _legacy_chub_cleanup_report "$chub_home_present" "$npm_global_present"
-        return 0
-    fi
-
-    if [ ! -t 0 ]; then
-        warn "Non-interactive — leaving legacy context-hub state in place"
-        _legacy_chub_cleanup_manual_commands "$chub_home_present" "$npm_global_present"
-        return 0
-    fi
-
-    header "Legacy context-hub cleanup"
-    _legacy_chub_cleanup_offer_chub_home "$chub_home_present"
-    _legacy_chub_cleanup_offer_npm_global "$npm_global_present"
-}
-
 # =============================================================================
 # Shared — Optional Metrics Tool (scc for /project-metrics SLOC counts)
 # =============================================================================
@@ -608,9 +484,9 @@ elif $CHECK; then
     exit $delegate_rc
 elif $UNINSTALL; then
     delegate
-    legacy_chub_cleanup offer
-    # The Claude Code uninstall asks for these itself, before it removes the plugin.
+    # The Claude Code uninstall asks for all of these itself, before it removes the plugin.
     if [ "$MODE" != "code" ]; then
+        legacy_chub_cleanup offer
         uninstall_scc_cli
         uninstall_python_tooling
     fi
@@ -628,11 +504,11 @@ elif $COMPLETE_UNINSTALL; then
     # delegate's own rc (0 unless the delegate itself failed).
     delegate_rc=0
     delegate || delegate_rc=$?
-    legacy_chub_cleanup offer
+    legacy_chub_cleanup offer || warn "Leftover context-hub cleanup could not finish"
     exit $delegate_rc
 else
     # Install: shared CLIs first, then tool-specific
-    legacy_chub_cleanup offer
+    legacy_chub_cleanup offer || warn "Leftover context-hub cleanup could not finish"
     install_scc_cli
     install_python_tooling
     install_obsidian_deps

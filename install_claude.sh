@@ -117,32 +117,27 @@ script_is_user_facing() {
     return 0
 }
 
-# Sweep ~/.local/bin/ for symlinks pointing into this repo's scripts/
-# directory that no longer pass the install filter (dec-042). Covers the
-# upgrade path from older installers that linked CLAUDE.md, merge drivers,
-# test files, or scripts that have since been renamed/removed.
+# Sweep ~/.local/bin/ for links into a Praxion tree (this checkout or a cached plugin version)
+# whose name no longer ships as a user-facing script here (dec-042). Covers the upgrade path from
+# older installers that linked CLAUDE.md, merge drivers, test files, or scripts that have since
+# been renamed or retired. The name decides, not the target: a cached copy of a script that still
+# ships is relinked to this checkout by relink_all, so it is not removed here.
 sweep_stale_script_symlinks() {
     local scripts_src="${SCRIPT_DIR}/scripts"
     local bin_dir="${HOME}/.local/bin"
     [ -d "$bin_dir" ] && [ -d "$scripts_src" ] || return 0
     for link in "$bin_dir"/*; do
-        [ -L "$link" ] || continue
-        local target
-        target="$(readlink "$link")"
-        case "$target" in
-            "$scripts_src"/*) ;;
-            *) continue ;;
-        esac
-        if ! script_is_user_facing "$target"; then
-            step "Removing stale symlink: ${link}"
-            rm "$link"
-        fi
+        is_praxion_link "$link" || continue
+        script_is_user_facing "${scripts_src}/$(basename "$link")" && continue
+        step "Removing stale symlink: ${link}"
+        rm "$link"
     done
 }
 
 # Remove the legacy `new-project` entry (pre-rename installs linked this at
-# repo root, not scripts/, so sweep_stale_script_symlinks() never sees it).
-# Fires when the symlink either still points at the old new_project.sh
+# repo root, not scripts/; a dangling link into an older checkout is in no tree
+# sweep_stale_script_symlinks() covers). Fires when the symlink either still
+# points at the old new_project.sh
 # location or is now dangling (the file it pointed at no longer exists).
 # Shared by relink_all(), check_claude_code(), and uninstall_claude_code() so
 # the predicate lives in exactly one place.
@@ -237,7 +232,6 @@ clean_stale_symlinks() {
             rmdir "$dest_subdir" 2>/dev/null || true
         fi
     done
-    sweep_stale_script_symlinks
 }
 
 # =============================================================================
@@ -365,6 +359,10 @@ relink_all() {
     # 3. CLI scripts
     local scripts_src="${SCRIPT_DIR}/scripts"
     local bin_dir="${HOME}/.local/bin"
+
+    # Runs on every relink, not only the full install: a retired command's link must not outlive
+    # the update that removed its script.
+    sweep_stale_script_symlinks
 
     if [ -d "$scripts_src" ] && [ -n "$(ls -A "$scripts_src" 2>/dev/null)" ]; then
         mkdir -p "$bin_dir"

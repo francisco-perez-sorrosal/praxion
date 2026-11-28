@@ -776,6 +776,36 @@ def test_the_plan_lists_external_surfaces_as_yours_to_do():
     assert "Yours to do — outside this repo (1)" in text
 
 
+CODEX_REMOVAL = ExternalRow(
+    "codex",
+    Capability.CODEX,
+    "install.sh codex /work/proj",
+    uninstaller="install.sh codex /work/proj --uninstall",
+)
+
+
+def test_a_removal_plan_lists_each_uninstaller_with_its_command():
+    text = render_plan(plan_report(uninstalls=(CODEX_REMOVAL,)))
+
+    assert "Uninstalled by their own installers (1)" in text
+    assert f"run: {CODEX_REMOVAL.uninstaller}" in text
+    assert "1 to uninstall" in text
+
+
+def test_a_plan_with_only_an_uninstaller_to_run_is_actionable():
+    assert plan_report(uninstalls=(CODEX_REMOVAL,)).exit_status == EXIT_ACTIONABLE
+    assert plan_report().exit_status == EXIT_OK
+
+
+def test_the_plan_document_carries_each_uninstaller_and_leaves_the_external_list_alone():
+    document = plan_json(plan_report(uninstalls=(CODEX_REMOVAL,)), TOOL)
+
+    assert document["uninstall"] == [
+        {"id": "codex", "capability": "codex", "uninstaller": CODEX_REMOVAL.uninstaller}
+    ]
+    assert "external" not in document
+
+
 WITHHELD = NotInstalledRow("quality-editorconfig", Capability.QUALITY, ".editorconfig")
 
 

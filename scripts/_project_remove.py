@@ -18,6 +18,11 @@ the recorded answers select, judged under the baseline rule, becomes an action.
   `--purge` overrides). The two directories' facts and refusals are in `_project_remove_record`;
 - the project leaves the machine's registry.
 
+A row another installer owns that names an uninstaller (the Codex and Cursor rows) is taken out
+by running that command in the project root (`_project_remove_external`), before anything else is
+written: a failed one stops the run naming the row with the project as it was, and a second
+`remove` runs it again. Those rows are committed, so `--local-only` runs none of them.
+
 What a removal leaves for the person (`plan_leftovers`) is listed after the run, each with the
 command that deletes it: the pipeline worktrees, the project's launcher recipes, the GitHub labels
 its baseline names, and under sidecar placement the sidecar repository. Praxion runs none of them.
@@ -44,7 +49,7 @@ import argparse
 import re
 import shlex
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -52,7 +57,13 @@ from typing import Any
 from _contract_fills import filled_templates, read_template_facts
 from _exit_contract import EXIT_OK
 from _project_answers import Answers
-from _project_apply import TemplateText, WriteFailed, apply_committed, template_reader
+from _project_apply import (
+    TemplateText,
+    WriteFailed,
+    apply_committed,
+    refuse_unapproved,
+    template_reader,
+)
 from _project_apply_local import remove_local
 from _project_args import UsageProblem
 from _project_contract import Contract
@@ -72,6 +83,7 @@ from _project_plan import (
     surface_path,
 )
 from _project_registry import RegistryUnreadable, drop
+from _project_remove_external import planned_uninstalls, run_uninstalls
 from _project_remove_record import (
     WORKING_DIRECTORY,
     CommittedRecord,
@@ -88,6 +100,7 @@ from _project_remove_record import (
     restore_command,
 )
 from _project_render import (
+    ExternalRow,
     Leftover,
     ProjectInfo,
     SurfaceRow,
@@ -390,11 +403,15 @@ def carry_out(
     expect: str | None,
     environ: Mapping[str, str] | None = None,
     praxions_own_in_mount: Mapping[str, bytes | None] | None = None,
+    uninstalls: Sequence[ExternalRow] = (),
 ) -> None:
-    """Edit and delete what `plan` says: the committed edits, this clone's machinery, then the
-    whole deletions. `apply_committed` judges `expect` first and takes Praxion's part out of each
-    file it edits; the record is the plan's last action, so a run that stops half way still finds
-    the stamp."""
+    """Edit and delete what `plan` says: the uninstallers of the rows another installer owns,
+    the committed edits, this clone's machinery, then the whole deletions. `expect` is judged
+    before the first of them runs, so an uninstaller that fails leaves the project as it was;
+    `apply_committed` takes Praxion's part out of each file it edits; the record is the plan's
+    last action, so a run that stops half way still finds the stamp."""
+    refuse_unapproved(plan, expect)
+    run_uninstalls(uninstalls, root, plugin_root, environ)
     written = len(
         apply_committed(plan, contract, root, template_reader(plugin_root), expect=expect)
     )
@@ -494,12 +511,16 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
         ),
     )
     refuse_dirty(Command.REMOVE, plan, snapshot, args.dry_run)
-    report = _report(args, world, status.project, status.answers, status.recorded, plan, record)
+    uninstalls = planned_uninstalls(contract, status.answers, snapshot, local_only=args.local_only)
+    report = replace(
+        _report(args, world, status.project, status.answers, status.recorded, plan, record),
+        uninstalls=uninstalls,
+    )
     style = world.terminal.style(verbose=args.verbose)
     if args.dry_run:
         document = _with_record(plan_json(report, world.tool), args, record)
         return Outcome(render_plan(report, style), document, report.exit_status)
-    if not plan.changes:
+    if not plan.changes and not uninstalls:
         return _nothing_to_remove(world, f"nothing of Praxion's is left in {snapshot.root.name}.")
     shown = _confirm(args, world, report, render_plan(report, style))
     leftovers = _leftovers(world, status.answers, local_only=args.local_only)
@@ -511,6 +532,7 @@ def remove(args: argparse.Namespace, world: World) -> Outcome:
         args.expect,
         world.terminal.environ,
         _praxions_own_in_mount(world),
+        uninstalls,
     )
     warnings = () if args.local_only else _leave_registry(world)
     performed = _performed(args, world, report, record, shown, leftovers)

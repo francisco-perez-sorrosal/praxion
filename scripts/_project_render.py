@@ -242,13 +242,15 @@ class StatusRow:
 @dataclass(frozen=True)
 class ExternalRow:
     """A surface another installer owns, listed under the capability that selects it: the
-    command that sets it up and the one that checks it (`None` when its owner has none), each
-    run from the plugin root. Praxion never runs either; the onboarding skill runs the first."""
+    command that sets it up, the one that checks it and the one that takes it out (each `None`
+    when its owner has none), run from the plugin root. Praxion runs only the last, and only in
+    a confirmed `remove`; the onboarding skill runs the first."""
 
     id: str
     capability: Capability
     installer: str
     check: str | None = None
+    uninstaller: str | None = None
 
 
 EXTERNAL_LABEL = "Yours to do — outside this repo"
@@ -274,6 +276,28 @@ def external_json(rows: Sequence[ExternalRow]) -> list[dict[str, Any]]:
             "installer": row.installer,
             "check": row.check,
         }
+        for row in rows
+    ]
+
+
+UNINSTALL_LABEL = "Uninstalled by their own installers"
+
+
+def uninstall_lines(rows: Sequence[ExternalRow]) -> list[str]:
+    """One line per external surface a removal takes out by running its uninstaller."""
+    if not rows:
+        return []
+    width = max(len(row.capability.value) for row in rows)
+    lines = [f"{UNINSTALL_LABEL} ({len(rows)})"]
+    lines.extend(
+        f"{INDENT}{row.capability.value:<{width}}{GAP}run: {row.uninstaller}" for row in rows
+    )
+    return lines
+
+
+def uninstall_json(rows: Sequence[ExternalRow]) -> list[dict[str, Any]]:
+    return [
+        {"id": row.id, "capability": row.capability.value, "uninstaller": row.uninstaller}
         for row in rows
     ]
 

@@ -38,6 +38,8 @@ from _project_render import (
     path_column,
     plural,
     project_block,
+    uninstall_json,
+    uninstall_lines,
 )
 from _project_surface import Capability, Scope
 
@@ -116,6 +118,7 @@ class PlanReport:
     new_capabilities: tuple[NewCapability, ...] = ()
     external: tuple[ExternalRow, ...] = ()
     not_installed: tuple[NotInstalledRow, ...] = ()
+    uninstalls: tuple[ExternalRow, ...] = ()
 
     def rows_of(self, verb: ActionVerb) -> tuple[PlanRow, ...]:
         return tuple(row for row in self.rows if row.verb is verb)
@@ -129,8 +132,13 @@ class PlanReport:
         return tuple(row for row in self.rows_of(ActionVerb.KEEP) if not row.settled)
 
     @property
+    def has_work(self) -> bool:
+        """A run would write something or run an uninstaller."""
+        return bool(self.acting or self.uninstalls)
+
+    @property
     def exit_status(self) -> int:
-        return EXIT_ACTIONABLE if self.acting else EXIT_OK
+        return EXIT_ACTIONABLE if self.has_work else EXIT_OK
 
 
 # Rows a plan lists without writing for them: the user's choices and what is left alone.
@@ -214,6 +222,7 @@ def _plan_groups(report: PlanReport, style: Style) -> list[str]:
             detail = fit_detail(lead, _plan_detail(row, report), style)
             lines.append(f"{INDENT}{shown:<{width}}{GAP}{detail}".rstrip())
     lines.extend(external_lines(report.external))
+    lines.extend(uninstall_lines(report.uninstalls))
     lines.extend(_not_installed_lines(report.not_installed))
     if report.ok_count:
         lines.append(f"Up to date: {plural(report.ok_count, 'surface')}.")
@@ -296,11 +305,14 @@ def _plan_detail(row: PlanRow, report: PlanReport) -> str:
 
 def _plan_trailer(report: PlanReport) -> list[str]:
     run = f"{report.tool} {report.run_next}"
-    if report.acting:
-        counts = SEPARATOR.join(
-            f"{len(group)} {phrase}" for _, phrase, group in _listed_groups(report) if phrase
-        )
-        return [f"{counts}{SEPARATOR}nothing is committed or staged.", f"Run: {run}"]
+    if report.has_work:
+        counts = [f"{len(group)} {phrase}" for _, phrase, group in _listed_groups(report) if phrase]
+        if report.uninstalls:
+            counts.append(f"{len(report.uninstalls)} to uninstall")
+        return [
+            f"{SEPARATOR.join(counts)}{SEPARATOR}nothing is committed or staged.",
+            f"Run: {run}",
+        ]
     if report.decisions:
         count = plural(len(report.decisions), "decision")
         first = report.decisions[0].surface.path
@@ -314,7 +326,7 @@ def _plan_trailer(report: PlanReport) -> list[str]:
 def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
     """The single JSON object of `plan --json` (and of a `--dry-run`)."""
     run = f"{report.tool} {report.run_next}"
-    document = envelope(tool, report.verb, report.exit_status, [run] if report.acting else [])
+    document = envelope(tool, report.verb, report.exit_status, [run] if report.has_work else [])
     document.update(
         project_block(report.project, report.answers, report.recorded, report.current, tool)
     )
@@ -333,6 +345,8 @@ def plan_json(report: PlanReport, tool: ToolInfo) -> dict[str, Any]:
     document["counts"] = counts
     if report.external:
         document["external"] = external_json(report.external)
+    if report.uninstalls:
+        document["uninstall"] = uninstall_json(report.uninstalls)
     if report.not_installed:
         document["not_installed"] = [
             {"id": row.id, "capability": row.capability.value, "path": row.path}

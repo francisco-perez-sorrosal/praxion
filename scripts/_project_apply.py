@@ -135,7 +135,7 @@ def apply_committed(
     """Write the committed-file actions of `plan` under `root`, in the plan's order; the paths
     written, in that order. Local machinery is not touched. `past_templates` are what earlier
     releases seeded, so a ledger still holding one whole is replaced rather than repaired."""
-    _refuse_unapproved(plan, expect)
+    refuse_unapproved(plan, expect)
     specs = {spec.id: spec for spec in contract.surfaces}
     written: list[str] = []
     for action in plan.actions:
@@ -151,7 +151,7 @@ def apply_committed(
     return tuple(written)
 
 
-def _refuse_unapproved(plan: Plan, expect: str | None) -> None:
+def refuse_unapproved(plan: Plan, expect: str | None) -> None:
     if expect is not None and expect.removeprefix(DIGEST_PREFIX) != plan.digest:
         raise PlanRefused(
             "plan-changed",

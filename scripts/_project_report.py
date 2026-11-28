@@ -146,9 +146,17 @@ def external_rows(
     )
 
 
-def _commands(policy: External, root: str) -> tuple[str, str | None]:
-    check = None if policy.check is None else policy.check.replace(PROJECT, root)
-    return policy.installer.replace(PROJECT, root), check
+def _commands(policy: External, root: str) -> tuple[str, str | None, str | None]:
+    """The installer, the check and the uninstaller, each naming `root`."""
+
+    def naming_root(command: str | None) -> str | None:
+        return None if command is None else command.replace(PROJECT, root)
+
+    return (
+        policy.installer.replace(PROJECT, root),
+        naming_root(policy.check),
+        naming_root(policy.uninstaller),
+    )
 
 
 def plan_rows(contract: Contract, actions: Sequence[Action]) -> tuple[PlanRow, ...]:

@@ -276,12 +276,22 @@ check_agents_file() {
     return 0
 }
 
+# Puts back the AGENTS.md the install replaced, else deletes the compiled one only while it is
+# exactly what Praxion would write now: a file someone wrote or edited is kept and named, as a
+# project removal keeps every edited Praxion file.
 uninstall_agents_file() {
     if [ -f "$AGENTS_BACKUP_FILE" ]; then
         mv "$AGENTS_BACKUP_FILE" "$AGENTS_FILE"
+        info "AGENTS.md restored to what it was before Praxion: $AGENTS_FILE"
         return 0
     fi
-    rm -f "$AGENTS_FILE"
+    [ -f "$AGENTS_FILE" ] || return 0
+    if [ -f "$PROJECT_AGENTS_TEMPLATE" ] && cmp -s <(render_agents_file) "$AGENTS_FILE"; then
+        rm -f "$AGENTS_FILE"
+        info "Compiled Praxion AGENTS.md removed from $AGENTS_FILE"
+        return 0
+    fi
+    warn "Kept $AGENTS_FILE: it is not the compiled Praxion output (edited, or someone else's)"
 }
 
 praxion_agent_names() {
@@ -677,7 +687,6 @@ if $DO_UNINSTALL; then
         info "Codex project config updated in $CODEX_DIR/config.toml"
     fi
     uninstall_agents_file
-    info "Compiled Praxion AGENTS.md removed from $AGENTS_FILE"
     exit 0
 fi
 

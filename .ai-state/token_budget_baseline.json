@@ -10,27 +10,6 @@
   },
   "samples": [
     {
-      "date": "2026-10-20",
-      "governed_tokens": 24800,
-      "governed_bytes": 66711,
-      "basis": "tokenizer",
-      "ruler": "claude-sonnet-5-5"
-    },
-    {
-      "date": "2026-10-21",
-      "governed_tokens": 24800,
-      "governed_bytes": 66711,
-      "basis": "tokenizer",
-      "ruler": "claude-sonnet-5-5"
-    },
-    {
-      "date": "2026-10-22",
-      "governed_tokens": 24800,
-      "governed_bytes": 66711,
-      "basis": "tokenizer",
-      "ruler": "claude-sonnet-5-5"
-    },
-    {
       "date": "2026-10-26",
       "governed_tokens": 23652,
       "governed_bytes": 63575,
@@ -235,6 +214,20 @@
     },
     {
       "date": "2026-11-24",
+      "governed_tokens": 20310,
+      "governed_bytes": 55881,
+      "basis": "tokenizer",
+      "ruler": "claude-sonnet-5-5"
+    },
+    {
+      "date": "2026-11-25",
+      "governed_tokens": 20310,
+      "governed_bytes": 55881,
+      "basis": "tokenizer",
+      "ruler": "claude-sonnet-5-5"
+    },
+    {
+      "date": "2026-11-27",
       "governed_tokens": 20310,
       "governed_bytes": 55881,
       "basis": "tokenizer",

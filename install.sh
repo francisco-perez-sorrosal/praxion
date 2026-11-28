@@ -5,7 +5,7 @@
 # install_cursor.sh (Cursor), or install_codex.sh (AGENTS.md-aware agents).
 # See --help for usage.
 #
-#   ./install.sh [code|desktop|cursor [path]|codex path] [--native|--compat-only] [--check] [--dry-run] [--uninstall] [--help]
+#   ./install.sh [code|desktop|cursor [path]|codex path] [--native|--compat-only] [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--help]
 
 set -eo pipefail
 
@@ -309,7 +309,7 @@ show_usage() {
     # state. When the shim is deleted, drop those two "Also offers to
     # remove leftover context-hub state" sentences from this heredoc too.
     cat <<EOF
-Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall [--yes]] [--help]
+Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--help]
 
   code         Install for Claude Code (default)
   desktop      Install for Claude Desktop
@@ -324,10 +324,14 @@ Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry
   --compat-only
                With 'codex', only install the AGENTS.md compatibility pointer
   --check      Verify installation health
-  --dry-run    Show what would be installed (no writes)
-  --uninstall  Remove installation
-  --yes        With --uninstall, accept the removals of what Praxion owns; a foreign link and
-               each shared tool (scc, Obsidian plugin, marketplace) are still asked
+  --dry-run    Show what would be installed (no writes); with --uninstall ('code'), what it
+               would remove, read from the home now
+  --uninstall  Remove installation: lists what goes and asks once before removing it
+  --yes        With --uninstall, answer that one question; a foreign link is kept and each
+               shared tool (scc, Obsidian plugin, marketplace) is still asked
+  --purge      With --uninstall ('code'), also delete the declared user data (sidecar
+               repositories, the project registry, Phoenix data, launcher recipes); kept
+               otherwise
   --relink     Re-symlink config, rules, and scripts (no prompts)
   --complete-install
                Marketplace-only users: finish a 'claude plugin install
@@ -369,6 +373,7 @@ CHECK=false
 DRY_RUN=false
 UNINSTALL=false
 UNINSTALL_ASSUME_YES=false
+UNINSTALL_PURGE=false
 RELINK=false
 COMPLETE_INSTALL=false
 COMPLETE_UNINSTALL=false
@@ -392,6 +397,7 @@ while [ $# -gt 0 ]; do
         --dry-run)    DRY_RUN=true ;;
         --uninstall)  UNINSTALL=true ;;
         --yes)        UNINSTALL_ASSUME_YES=true ;;
+        --purge)      UNINSTALL_PURGE=true ;;
         --relink)     RELINK=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;
         --complete-uninstall) COMPLETE_UNINSTALL=true ;;
@@ -403,7 +409,16 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-# At most one of --check, --dry-run, --uninstall, --relink (first wins)
+# --yes and --purge answer and widen the uninstall; alone they would be silently ignored.
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
+    fail "--yes and --purge go with --uninstall."
+fi
+if $UNINSTALL_PURGE && [ "$MODE" != "code" ]; then
+    fail "--purge is only supported with 'code' mode."
+fi
+
+# At most one of --check, --dry-run, --uninstall, --relink (first wins); `--uninstall --dry-run`
+# is the uninstall's preview, which only the 'code' target has.
 if $RELINK && ( $CHECK || $DRY_RUN || $UNINSTALL ); then
     warn "Multiple actions requested; using --relink only."
     CHECK=false
@@ -413,7 +428,7 @@ elif $CHECK && ( $DRY_RUN || $UNINSTALL ); then
     warn "Multiple actions requested; using --check only."
     DRY_RUN=false
     UNINSTALL=false
-elif $DRY_RUN && $UNINSTALL; then
+elif $DRY_RUN && $UNINSTALL && [ "$MODE" != "code" ]; then
     warn "Multiple actions requested; using --dry-run only."
     UNINSTALL=false
 fi
@@ -430,6 +445,7 @@ case "$MODE" in
         $DRY_RUN            && delegate_args+=(--dry-run)
         $UNINSTALL          && delegate_args+=(--uninstall)
         $UNINSTALL_ASSUME_YES && delegate_args+=(--yes)
+        $UNINSTALL_PURGE    && delegate_args+=(--purge)
         $RELINK             && delegate_args+=(--relink)
         $COMPLETE_INSTALL   && delegate_args+=(--complete-install)
         $COMPLETE_UNINSTALL && delegate_args+=(--complete-uninstall)
@@ -486,9 +502,11 @@ elif $UNINSTALL; then
     delegate
     # The Claude Code uninstall asks for all of these itself, before it removes the plugin.
     if [ "$MODE" != "code" ]; then
-        legacy_chub_cleanup offer
-        uninstall_scc_cli
-        uninstall_python_tooling
+        run_uninstall_parts \
+            "leftover context-hub state" offer_legacy_chub_home_and_package \
+            "scc" uninstall_scc_cli \
+            "the Python tooling" uninstall_python_tooling \
+            || exit 1
     fi
 elif $DRY_RUN; then
     legacy_chub_cleanup report

@@ -1458,15 +1458,18 @@ dry_run_claude_desktop() {
 
 show_usage() {
     cat <<EOF
-Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall [--yes]] [--relink] [--reconfigure] [--complete-install] [--complete-uninstall] [--dev-link] [--dev-link=off] [--help]
+Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--relink] [--reconfigure] [--complete-install] [--complete-uninstall] [--dev-link] [--dev-link=off] [--help]
 
   code           Install for Claude Code
   desktop        Install for Claude Desktop
   --check        Verify installation health
-  --dry-run      Show what would be installed (no writes)
-  --uninstall    Remove installation
-  --yes          With --uninstall, accept the removals of what Praxion owns; a foreign link
-                 and each shared tool (scc, Obsidian plugin, marketplace) are still asked
+  --dry-run      Show what would be installed (no writes); with --uninstall, what it
+                 would remove, read from the home now
+  --uninstall    Remove installation: lists what goes and asks once before removing it
+  --yes          With --uninstall, answer that one question; a foreign link is kept and
+                 each shared tool (scc, Obsidian plugin, marketplace) is still asked
+  --purge        With --uninstall, also delete the declared user data (sidecar repositories,
+                 the project registry, Phoenix data, launcher recipes); kept otherwise
   --relink       Re-symlink config, rules, and scripts (no prompts)
   --reconfigure  Re-prompt for personal identifiers (username/email/github)
                  even if saved values exist in .personal_info.env
@@ -1487,6 +1490,7 @@ CHECK=false
 DRY_RUN=false
 UNINSTALL=false
 UNINSTALL_ASSUME_YES=false
+UNINSTALL_PURGE=false
 RELINK=false
 RECONFIGURE=false
 COMPLETE_INSTALL=false
@@ -1501,6 +1505,7 @@ while [ $# -gt 0 ]; do
         --dry-run)            DRY_RUN=true ;;
         --uninstall)          UNINSTALL=true ;;
         --yes)                UNINSTALL_ASSUME_YES=true ;;
+        --purge)              UNINSTALL_PURGE=true ;;
         --relink)             RELINK=true ;;
         --reconfigure)        RECONFIGURE=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;
@@ -1512,6 +1517,14 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# --yes and --purge answer and widen the uninstall; alone they would be silently ignored.
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
+    fail "--yes and --purge go with --uninstall."
+fi
+if $UNINSTALL_PURGE && [ "$MODE" = "desktop" ]; then
+    fail "--purge is only supported with 'code' mode."
+fi
 
 # --complete-install / --complete-uninstall are 'code' mode only.
 if ( $COMPLETE_INSTALL || $COMPLETE_UNINSTALL ) && [ "$MODE" != "code" ]; then
@@ -1574,6 +1587,11 @@ if $CHECK; then
         desktop) check_claude_desktop ;;
     esac
     exit $?
+fi
+
+if $UNINSTALL && $DRY_RUN && [ "$MODE" = "code" ]; then
+    preview_uninstall_claude_code
+    exit 0
 fi
 
 if $DRY_RUN; then

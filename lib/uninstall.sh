@@ -9,10 +9,12 @@
 # CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the output helpers (info, warn, step,
 # header, ask, B, D, R), and the helpers shared with the install and check
 # paths (is_praxion_link, remove_stale_new_project_symlink, plugin_is_installed,
-# marketplace_is_registered, legacy_chub_cleanup_claude). The parsers of `--yes` set
-# UNINSTALL_ASSUME_YES=true: it accepts the removal of what Praxion installed and owns, and
-# no function here reads it for a shared tool. Every function runs only after the whole
-# script is parsed, so the sourcing line sits with the constants, ahead of those definitions.
+# marketplace_is_registered, legacy_chub_cleanup_claude). The parsers of `--yes` and `--purge`
+# set UNINSTALL_ASSUME_YES and UNINSTALL_PURGE to true: the first answers the one question about
+# what Praxion installed and owns (see confirm_owned_removals) and never one about a shared tool,
+# the second makes the uninstall delete the declared user data instead of keeping it. Every
+# function runs only after the whole script is parsed, so the sourcing line sits with the
+# constants, ahead of those definitions.
 
 # Guard against direct execution
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
@@ -31,7 +33,8 @@ OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 # Uninstall
 # =============================================================================
 
-# The whole uninstall, in the one order it must run. The registered projects go first, while
+# The whole uninstall, in the one order it must run. It shows what it would remove, read from
+# the home now, and asks once before anything goes. The registered projects go first, while
 # the plugin their commit gate needs is still installed; the plugin goes last, so it is never
 # removed over a home that is half removed. A part fails when it could not remove what Praxion
 # installed, or a shared tool the person agreed to remove; it stops the run there, named, and every
@@ -39,6 +42,9 @@ OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 # that is already gone, are not failures.
 uninstall_claude_code() {
     header "Uninstalling Claude Code config"
+
+    print_uninstall_inventory
+    confirm_owned_removals || { step "Nothing was removed"; return 0; }
 
     run_uninstall_parts \
         "registered projects" release_registered_projects \
@@ -53,12 +59,119 @@ uninstall_claude_code() {
         "the Obsidian plugin and the marketplace" offer_shared_tool_removals \
         "scc" uninstall_scc_cli \
         "the Python tooling" uninstall_python_tooling \
+        "the declared user data" release_user_data \
         || return 1
 
     uninstall_plugin
 
     printf "\n"
     info "Uninstall complete"
+}
+
+# What `--uninstall --dry-run` runs: the inventory the real run starts with, and nothing else.
+preview_uninstall_claude_code() {
+    header "Uninstall preview: nothing is removed"
+    print_uninstall_inventory
+}
+
+# The one question about everything Praxion installed and owns, answered by `--yes`. A closed
+# stdin is a no, as for every question here; a shared tool or a link that is not Praxion's is
+# never covered by it.
+confirm_owned_removals() {
+    [ "${UNINSTALL_ASSUME_YES:-false}" = true ] && return 0
+    confirm_removal "everything listed above" \
+        "Shared tools are asked separately afterwards, and a link that is not Praxion's stays."
+}
+
+# =============================================================================
+# The inventory: what is there to remove, read from the home each time it runs
+# =============================================================================
+
+print_uninstall_inventory() {
+    local settings_file="${HOME}/.claude/settings.json" roots
+    step "Removed, as found in ${HOME} now:"
+    print_count_line "$(config_link_candidates | count_praxion_links)" "config links in ~/.claude"
+    print_count_line "$(rule_link_candidates | count_praxion_links)" "rule links in ~/.claude/rules"
+    print_count_line "$(script_link_candidates | count_praxion_links)" "script links in ~/.local/bin"
+    print_if_present "$CLAUDE_MD_RENDERED" "the rendered CLAUDE.md"
+    print_if_present "$PERSONAL_INFO_ENV" "the saved personal identifiers"
+    print_if_present "$settings_file" "Praxion's entries in ~/.claude/settings.json, if it holds any"
+    print_if_present "${HOME}/Library/LaunchAgents/com.praxion.phoenix.plist" "the Phoenix launch agent"
+    print_if_present "${HOME}/.praxion-dashboard" "the dashboard"
+    print_if_present "${SCRIPT_DIR}/.venv" "Praxion's Python environment"
+    roots="$(registered_project_roots 2>/dev/null || true)"
+    print_count_line "$(printf '%s' "$roots" | grep -c .)" "registered projects, each losing only this machine's machinery"
+    step "- the plugin, after everything else"
+    print_user_data_inventory
+}
+
+print_count_line() {
+    [ "$1" -gt 0 ] || return 0
+    step "- $1 $2"
+}
+
+print_if_present() {
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    step "- $2"
+}
+
+# Reads candidate paths on stdin and prints how many are Praxion's own links.
+count_praxion_links() {
+    local count=0 link
+    while IFS= read -r link; do
+        if is_praxion_link "$link"; then count=$((count + 1)); fi
+    done
+    printf '%s\n' "$count"
+}
+
+# The declared user data, which only `--purge` deletes: said for each that exists, with what
+# happens to it.
+print_user_data_inventory() {
+    local path label fate="kept; --purge deletes it" listed=false
+    [ "${UNINSTALL_PURGE:-false}" = true ] && fate="deleted for good"
+    while IFS=$'\t' read -r path label; do
+        $listed || step "User data:"
+        listed=true
+        step "- ${label}: ${path}, ${fate}"
+    done < <(existing_user_data)
+    if [ -n "${PRAXION_SIDECAR_ROOT:-}" ]; then
+        step "- sidecars under PRAXION_SIDECAR_ROOT (${PRAXION_SIDECAR_ROOT}) are never touched"
+    fi
+}
+
+# Prints "<path><tab><label>" for each declared user data that exists in this home, nothing
+# else. Every path lies inside HOME: it derives from HOME, or from XDG_CONFIG_HOME, which the
+# code that writes the launcher recipes honors, only while that points inside HOME. A purge
+# never deletes outside the home it was asked to leave.
+# Checklist: change this list together with where the data is written (_project_registry.py,
+# _sidecar_cli.py, phoenix-ctl, praxion-parallel-ui).
+existing_user_data() {
+    local config_home="${XDG_CONFIG_HOME:-}" path label
+    case "$config_home" in "${HOME}"/*) ;; *) config_home="${HOME}/.config" ;; esac
+    {
+        printf '%s\t%s\n' "${HOME}/.praxion" "the sidecar repositories and the project registry"
+        printf '%s\t%s\n' "${HOME}/.phoenix" "the Phoenix data"
+        printf '%s\t%s\n' "${config_home}/praxion-parallel" "the launcher recipes"
+    } | while IFS=$'\t' read -r path label; do
+        if [ -e "$path" ] || [ -L "$path" ]; then printf '%s\t%s\n' "$path" "$label"; fi
+    done
+}
+
+# Deletes the declared user data when `--purge` was given and says what stays otherwise. A link
+# at one of the paths is removed, never followed.
+release_user_data() {
+    local path label
+    if [ "${UNINSTALL_PURGE:-false}" = true ]; then
+        case "${HOME:-}" in /?*) ;; *) warn "HOME is not a usable folder, so nothing is deleted"; return 1 ;; esac
+    fi
+    while IFS=$'\t' read -r path label; do
+        if [ "${UNINSTALL_PURGE:-false}" = true ]; then
+            rm -rf "$path" || { warn "Could not delete ${label}: ${path}"; return 1; }
+            info "Deleted ${label}: ${path}"
+        else
+            step "Kept ${label}: ${path} (--purge deletes it)"
+        fi
+    done < <(existing_user_data)
 }
 
 # Runs each part, given as label and function pairs, in a subshell under `set -e` so a part
@@ -192,13 +305,40 @@ release_praxion_link() {
     fi
 }
 
-release_config_links() {
+# The places the install links into, one candidate path per line. The releases below and the
+# inventory both read these, so what is listed is what is removed.
+config_link_candidates() {
     local list_file="${CLAUDE_CONFIG_DIR}/config_items.txt" item
     [ -f "$list_file" ] || return 0
     while IFS= read -r item || [ -n "$item" ]; do
-        [ -z "$item" ] && continue
-        release_praxion_link "${HOME}/.claude/${item}" "$item"
+        [ -z "$item" ] || printf '%s\n' "${HOME}/.claude/${item}"
     done < "$list_file"
+}
+
+rule_link_candidates() {
+    local rules_dir="${HOME}/.claude/rules" link
+    [ -d "$rules_dir" ] || return 0
+    while IFS= read -r link; do
+        # A backup of a link is itself a link: it comes back by its original's restore.
+        case "$link" in *"$PRAXION_BACKUP_SUFFIX") continue ;; esac
+        printf '%s\n' "$link"
+    done < <(find "$rules_dir" -type l)
+}
+
+# Every link into scripts/, whatever the filter says today: a link an earlier installer made
+# under an older filter is still ours.
+script_link_candidates() {
+    local script
+    for script in "${SCRIPT_DIR}/scripts"/*; do
+        printf '%s\n' "${HOME}/.local/bin/$(basename "$script")"
+    done
+}
+
+release_config_links() {
+    local link
+    while IFS= read -r link; do
+        release_praxion_link "$link" "${link#"${HOME}"/.claude/}"
+    done < <(config_link_candidates)
 }
 
 # Gitignored output of the install, regenerated cleanly on the next one.
@@ -217,10 +357,8 @@ release_rule_links() {
     local rules_dir="${HOME}/.claude/rules" link
     [ -d "$rules_dir" ] || return 0
     while IFS= read -r link; do
-        # A backup of a link is itself a link: it comes back by its original's restore.
-        case "$link" in *"$PRAXION_BACKUP_SUFFIX") continue ;; esac
         release_praxion_link "$link" "rules/${link#"${rules_dir}"/}"
-    done < <(find "$rules_dir" -type l)
+    done < <(rule_link_candidates)
     remove_empty_folders "$rules_dir" || { warn "Could not remove the empty folders under rules/"; return 1; }
 }
 
@@ -231,14 +369,11 @@ remove_empty_folders() {
     [ -z "$(find "$1" -type d -empty 2>/dev/null)" ]
 }
 
-# Every link into scripts/, whatever the filter says today: a link an earlier installer made
-# under an older filter is still ours.
 release_script_links() {
-    local bin_dir="${HOME}/.local/bin" script name
-    for script in "${SCRIPT_DIR}/scripts"/*; do
-        name="$(basename "$script")"
-        release_praxion_link "${bin_dir}/${name}" "${name} in ~/.local/bin/"
-    done
+    local link
+    while IFS= read -r link; do
+        release_praxion_link "$link" "$(basename "$link") in ~/.local/bin/"
+    done < <(script_link_candidates)
 }
 
 # The last part of the uninstall (see uninstall_claude_code). It asks `claude` whether or not the
@@ -329,6 +464,11 @@ uninstall_phoenix_and_dashboard() {
 # asked for here so they sit with the other questions, before the plugin goes.
 offer_legacy_chub_removal() {
     legacy_chub_cleanup_claude offer
+    offer_legacy_chub_home_and_package
+}
+
+# The part of that offer every target shares, for install.sh's non-Claude-Code uninstalls.
+offer_legacy_chub_home_and_package() {
     legacy_chub_cleanup offer
 }
 

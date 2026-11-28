@@ -15,7 +15,8 @@
 # what Praxion installed and owns (see confirm_owned_removals) and never one about a shared tool,
 # the second makes the uninstall delete the declared user data instead of keeping it. Every
 # function runs only after the whole script is parsed, so the sourcing line sits with the
-# constants, ahead of those definitions.
+# constants, ahead of those definitions. The questions about shared tools and the leftover
+# context-hub cleanup live in uninstall_tools.sh, which this file sources, so every caller gets both.
 
 # Guard against direct execution
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
@@ -23,12 +24,14 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     exit 1
 fi
 
+# shellcheck source=lib/uninstall_tools.sh disable=SC1091  # followed with shellcheck -x
+source "$(dirname "${BASH_SOURCE[0]}")/uninstall_tools.sh"
+
 # The one grant the install adds to settings.json (install_plugin_permissions in
-# install_claude.sh), and the plugin id install-obsidian-deps.sh manages.
-# Checklist: change each together with its twin.
+# install_claude.sh).
+# Checklist: change it together with its twin.
 # shellcheck disable=SC2088  # the entry is the literal text, tilde included
 PLUGIN_PERMISSION_ENTRY="~/.claude/plugins/**"
-OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 
 # =============================================================================
 # Uninstall
@@ -92,7 +95,7 @@ confirm_owned_removals() {
 # =============================================================================
 
 print_uninstall_inventory() {
-    local settings_file="${HOME}/.claude/settings.json" roots
+    local settings_file="${HOME}/.claude/settings.json"
     step "Removed, as found in ${HOME} now:"
     print_count_line "$(config_link_candidates | count_praxion_links)" "config links in ~/.claude"
     print_count_line "$(rule_link_candidates | count_praxion_links)" "rule links in ~/.claude/rules"
@@ -104,11 +107,7 @@ print_uninstall_inventory() {
     print_if_present "${HOME}/Library/LaunchAgents/com.praxion.phoenix.plist" "the Phoenix launch agent"
     print_if_present "${HOME}/.praxion-dashboard" "the dashboard"
     print_if_present "${SCRIPT_DIR}/.venv" "Praxion's Python environment"
-    if roots="$(registered_project_roots 2>/dev/null)"; then
-        print_count_line "$(printf '%s' "$roots" | grep -c .)" "registered projects, each losing only this machine's machinery"
-    else
-        step "- registered projects: the registry is not readable, so the run touches none"
-    fi
+    print_registered_projects_inventory
     step "- the plugin, after everything else"
     print_user_data_inventory
 }
@@ -261,37 +260,50 @@ run_uninstall_parts() {
 # Registered projects: this machine's machinery goes, the project's own files stay
 # =============================================================================
 
-# Lists every project in the registry and what happens to it, then runs
-# `praxion-project remove --local-only --yes` in each. A path is acted on only when it can be
-# confirmed (confirm_project_removal); one that cannot is listed, skipped and left exactly as it
-# is. A removal that fails is named and does not stop the others, but it fails the part, so the
-# uninstall stops before the plugin.
+# What the inventory says about the registered projects, before the one question: each project
+# and what happens to it, then what an unregistered project keeps and how to register it. A
+# path is acted on only when it can be confirmed (confirm_project_removal); one that cannot is
+# listed with its reason, and the run leaves it exactly as it is.
+print_registered_projects_inventory() {
+    local tool="${SCRIPT_DIR}/scripts/praxion-project" roots root reason
+    if roots="$(registered_project_roots 2>/dev/null)"; then
+        [ -z "$roots" ] || step "- registered projects, each losing only this machine's machinery (its hooks and git settings go, a replaced hook comes back byte-identical, its committed files are never touched; a full removal is 'praxion-project remove', run in that project):"
+        while IFS= read -r root; do
+            [ -z "$root" ] && continue
+            if reason="$(confirm_project_removal "$tool" "$root")"; then
+                step "    ${root}: local machinery will be removed"
+            else
+                warn "${root}: skipped, ${reason}"
+            fi
+        done <<< "$roots"
+    else
+        step "- registered projects: the registry is not readable, so the run touches none"
+    fi
+    step "- a project that is not registered keeps its local machinery, and its commit gate refuses with a message naming the missing plugin"
+    step "  'praxion-project list --scan <folder>' registers such projects: run it before the uninstall"
+}
+
+# Runs `praxion-project remove --local-only --yes` in each registered project the inventory
+# listed as confirmed, confirming it again first, and reports what it did for each. A project
+# that cannot be confirmed is left exactly as it is. A removal that fails is named and does not
+# stop the others, but it fails the part, so the uninstall stops before the plugin.
 release_registered_projects() {
-    local tool="${SCRIPT_DIR}/scripts/praxion-project" roots root reason confirmed="" failed=0
-    step "Registered projects"
+    local tool="${SCRIPT_DIR}/scripts/praxion-project" roots root reason failed=0
     if ! roots="$(registered_project_roots)"; then
         warn "The project registry is not readable, so no project is touched"
-        roots=""
-    fi
-    if [ -n "$roots" ]; then
-        step "Each loses only this machine's machinery: its hooks and git settings go, a replaced hook comes back byte-identical, and its committed files are never touched. A full removal is 'praxion-project remove', run in that project."
+        return 0
     fi
     while IFS= read -r root; do
         [ -z "$root" ] && continue
-        if reason="$(confirm_project_removal "$tool" "$root")"; then
-            step "${root}: local machinery will be removed"
-            confirmed="${confirmed}${root}"$'\n'
+        if ! reason="$(confirm_project_removal "$tool" "$root")"; then
+            warn "${root}: left as it is, ${reason}"
+        elif "$tool" remove -C "$root" --local-only --yes; then
+            info "${root}: local machinery removed"
         else
-            warn "${root}: skipped, ${reason}"
+            warn "Could not remove Praxion's local machinery from ${root}"
+            failed=1
         fi
     done <<< "$roots"
-    step "A project that is not registered keeps its local machinery, and its commit gate refuses with a message naming the missing plugin"
-    step "'praxion-project list --scan <folder>' registers such projects: run it before the uninstall"
-    while IFS= read -r root; do
-        [ -z "$root" ] && continue
-        "$tool" remove -C "$root" --local-only --yes \
-            || { warn "Could not remove Praxion's local machinery from ${root}"; failed=1; }
-    done <<< "$confirmed"
     return "$failed"
 }
 
@@ -611,76 +623,6 @@ uninstall_phoenix_and_dashboard() {
     fi
 }
 
-# =============================================================================
-# Shared tools the install may have added: each asked separately, kept without a yes
-# =============================================================================
-
-# An earlier Praxion left context-hub entries in the home's JSON files, ~/.chub and an npm package;
-# asked for here so they sit with the other questions, before the plugin goes.
-offer_legacy_chub_removal() {
-    legacy_chub_cleanup_claude offer
-    offer_legacy_chub_home_and_package
-}
-
-# The part of that offer every target shares, for install.sh's non-Claude-Code uninstalls.
-offer_legacy_chub_home_and_package() {
-    legacy_chub_cleanup offer
-}
-
-# Asks once about $1. Only a typed yes removes: `--yes` never answers for a tool the person may
-# use outside Praxion, and a closed stdin or anything else is no. Nothing in this section, nor in
-# install.sh's scc removal, removes a shared tool without passing through here.
-#
-# Arguments:
-#   $1 — what: the thing that would be removed
-#   $2 — why: one line on why the person may want it kept
-confirm_removal() {
-    local what="$1" why="$2" answer=""
-    printf "\n  ${B}Remove %s?${R}\n      ${D}%s${R}\n" "$what" "$why"
-    printf "      [y/N]: "
-    read -r answer || true
-    case "$answer" in
-        y|Y|yes|YES) return 0 ;;
-        *) printf "\n"; step "Kept ${what}"; return 1 ;;
-    esac
-}
-
-# Obsidian plugin and the marketplace; scc is asked by install.sh, which owns it, and uv is a notice.
-offer_shared_tool_removals() {
-    command -v claude &>/dev/null || return 0
-    if claude plugin list 2>/dev/null | grep -q "${OBSIDIAN_PLUGIN_ID}"; then
-        if confirm_removal "the Obsidian plugin (${OBSIDIAN_PLUGIN_ID})" \
-            "Praxion's installer adds it; your notes outside Praxion may use it."; then
-            bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --uninstall
-        fi
-    fi
-    if marketplace_is_registered; then
-        if confirm_removal "the ${MARKETPLACE_NAME} plugin marketplace" \
-            "Praxion is published from it; other plugins of yours may come from it too."; then
-            claude plugin marketplace remove "$MARKETPLACE_NAME" \
-                && info "Marketplace ${MARKETPLACE_NAME} removed" \
-                || { warn "Marketplace removal failed"; return 1; }
-        fi
-    fi
-}
-
-uninstall_scc_cli() {
-    if ! command -v scc &>/dev/null; then
-        return
-    fi
-    confirm_removal "scc (the metrics tool)" \
-        "Praxion's installer adds it; other tools of yours may use it." || return 0
-    step "Removing scc..."
-    if command -v brew &>/dev/null && brew list scc &>/dev/null; then
-        brew uninstall scc 2>/dev/null \
-            && info "scc removed (brew)" \
-            || { warn "scc removal via brew failed"; return 1; }
-    else
-        warn "scc was likely installed via 'go install'; remove manually from \$(go env GOPATH)/bin"
-        return 1
-    fi
-}
-
 uninstall_python_tooling() {
     if [ -d "${SCRIPT_DIR}/.venv" ]; then
         step "Removing Praxion .venv..."
@@ -692,131 +634,4 @@ uninstall_python_tooling() {
         step "uv is a user-wide tool (not auto-removing). Remove manually if desired:"
         step "  rm -rf ~/.local/bin/uv ~/.local/share/uv ~/.cache/uv"
     fi
-}
-
-# ============================================================================
-# LEGACY-CHUB-CLEANUP — transitional. Praxion no longer installs context-hub.
-# Detects and offers to remove state that earlier Praxion installers wrote.
-# Remove this function and every call site together; see the tech-debt row
-# td-285 in .ai-state/TECH_DEBT_LEDGER.md. Do not cite ADR ids here.
-# ============================================================================
-
-# Prints the manual removal command for each present kind (used by both
-# `report` mode and a non-TTY `offer`, so the two never drift apart).
-# Must always return 0: called as a bare statement under `set -e`, and a
-# `cond && cmd` tail whose cond is false would otherwise abort the caller.
-_legacy_chub_cleanup_manual_commands() {
-    local chub_home=$1 npm_global=$2
-    if $chub_home; then
-        step "rm -rf ~/.chub   # review first: may hold your annotations"
-    fi
-    if $npm_global; then
-        step "npm uninstall -g @aisuite/chub"
-    fi
-}
-
-_legacy_chub_cleanup_report() {
-    local chub_home=$1 npm_global=$2
-    printf "\n  ${B}Legacy context-hub (chub) state found:${R}\n"
-    $chub_home && warn "~/.chub is still present"
-    $npm_global && warn "@aisuite/chub is still installed globally (npm)"
-    _legacy_chub_cleanup_manual_commands "$chub_home" "$npm_global"
-}
-
-_legacy_chub_cleanup_offer_chub_home() {
-    $1 || return 0
-    local entries
-    entries="$(ls -1A "${HOME}/.chub" 2>/dev/null | tr '\n' ' ')"
-    cat <<EOF
-
-  ${B}Legacy context-hub data: ~/.chub${R}
-      ${D}Holds chub CLI config and any saved annotations.${R}
-      ${D}Contents: ${entries:-(empty)}${R}
-EOF
-    if [ -d "${HOME}/.chub/annotations" ]; then
-        warn "~/.chub/annotations/ present — holds your saved doc annotations"
-    fi
-    if [ -f "${HOME}/.chub/config.yaml" ] && grep -q '^sources:' "${HOME}/.chub/config.yaml" 2>/dev/null; then
-        warn "~/.chub/config.yaml configures custom sources beyond Praxion's default"
-    fi
-    printf "\n  ${B}[1] Keep${R}\n"
-    if command -v chub &>/dev/null; then
-        cat <<EOF
-      ${D}Leave ~/.chub in place. Export annotations first if you want${R}
-      ${D}them later: chub annotate --list > ~/chub-annotations.txt${R}
-EOF
-    else
-        printf "      ${D}Leave ~/.chub in place.${R}\n"
-    fi
-    cat <<EOF
-  ${B}[2] Remove${R}
-      ${D}Delete ~/.chub.${R}
-EOF
-    ask 1 2
-    if [ "$REPLY" -eq 2 ]; then
-        rm -rf "${HOME}/.chub" && info "~/.chub removed" || { warn "~/.chub removal failed"; return 1; }
-    else
-        step "~/.chub kept"
-    fi
-}
-
-_legacy_chub_cleanup_offer_npm_global() {
-    $1 || return 0
-    cat <<EOF
-
-  ${B}Legacy context-hub CLI: @aisuite/chub (global npm package)${R}
-
-  ${B}[1] Remove${R}
-      ${D}npm uninstall -g @aisuite/chub${R}
-  ${B}[2] Keep${R}
-EOF
-    ask 1 2
-    if [ "$REPLY" -eq 1 ]; then
-        npm uninstall -g @aisuite/chub 2>/dev/null \
-            && info "chub CLI removed" \
-            || { warn "chub CLI removal failed"; return 1; }
-    else
-        step "chub CLI kept"
-    fi
-}
-
-# Detects leftover context-hub state written by earlier Praxion installers
-# and either reports it (mode=report) or offers to remove it (mode=offer).
-# Kinds owned here: chub-home (~/.chub), npm-global (@aisuite/chub via npm).
-# Fails only when a removal the person asked for failed; the install paths report that and go on.
-legacy_chub_cleanup() {
-    local mode=$1
-    case "$mode" in
-        report|offer) ;;
-        *) fail "legacy_chub_cleanup: invalid mode '$mode'" ;;
-    esac
-
-    local npm_global_present=false chub_home_present=false
-    if command -v npm &>/dev/null; then
-        npm ls -g --depth=0 @aisuite/chub &>/dev/null && npm_global_present=true
-    elif command -v chub &>/dev/null; then
-        warn "chub binary at $(command -v chub) not installed via npm; leaving it"
-    fi
-    [ -d "${HOME}/.chub" ] && chub_home_present=true
-
-    if ! $chub_home_present && ! $npm_global_present; then
-        return 0
-    fi
-
-    if [ "$mode" = "report" ]; then
-        _legacy_chub_cleanup_report "$chub_home_present" "$npm_global_present"
-        return 0
-    fi
-
-    if [ ! -t 0 ]; then
-        warn "Non-interactive — leaving legacy context-hub state in place"
-        _legacy_chub_cleanup_manual_commands "$chub_home_present" "$npm_global_present"
-        return 0
-    fi
-
-    header "Legacy context-hub cleanup"
-    local failed=0
-    _legacy_chub_cleanup_offer_chub_home "$chub_home_present" || failed=1
-    _legacy_chub_cleanup_offer_npm_global "$npm_global_present" || failed=1
-    return "$failed"
 }

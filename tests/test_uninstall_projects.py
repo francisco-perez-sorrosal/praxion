@@ -26,6 +26,7 @@ from tests.e2e.drivers import machine_uninstall as mu
 HAND_WRITTEN_HOOK = "#!/bin/sh\necho 'my own pre-commit'\n"
 REGISTRY = Path(".praxion") / "projects.json"
 LISTING_MARK = "local machinery will be removed"
+OWNED_QUESTION = "Remove everything listed above?"
 
 
 @pytest.fixture
@@ -66,18 +67,30 @@ def _registered_roots(m: mu.Machine) -> list[str]:
         return []
 
 
-def _uninstall(m: mu.Machine, tmp_path: Path) -> subprocess.CompletedProcess[str]:
-    for root in _registered_roots(m):
-        assert Path(root).is_relative_to(tmp_path.resolve()), "only scratch repositories"
-    result = subprocess.run(
-        ["bash", str(m.checkout / "install_claude.sh"), "code", "--uninstall", "--yes"],
-        input="",
+def _run_installer(
+    m: mu.Machine, *flags: str, answer: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """The scratch installer's uninstall with `flags`; `scc` is a recording stand-in on PATH."""
+    assert m.home.is_relative_to(m.sb.scratch.parent), "the uninstall must get a scratch home"
+    bin_dir = m.sb.scratch / "recording-claude"
+    scc = bin_dir / "scc"
+    scc.write_text(f'#!/bin/sh\necho "$@" >> "{m.sb.scratch}/scc-calls.log"\nexit 1\n')
+    scc.chmod(0o755)
+    return subprocess.run(
+        ["bash", str(m.checkout / "install_claude.sh"), "code", "--uninstall", *flags],
+        input=answer,
         cwd=m.sb.scratch,
         env=m.sb.env,
         capture_output=True,
         text=True,
         timeout=300,
     )
+
+
+def _uninstall(m: mu.Machine, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    for root in _registered_roots(m):
+        assert Path(root).is_relative_to(tmp_path.resolve()), "only scratch repositories"
+    result = _run_installer(m, "--yes")
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
     return result
 
@@ -178,3 +191,42 @@ def test_a_project_missing_from_the_registry_keeps_its_machinery_and_the_uninsta
     assert lc.repo_state(m.sb, repo).hooks == hooks_with_praxion
     assert "praxion-project list --scan" in result
     assert "missing plugin" in result
+
+
+def test_the_projects_and_the_scan_advice_come_before_the_one_question(m, tmp_path):
+    repo = _set_up_project(m, tmp_path, "asked-about")
+    hooks_with_praxion = lc.repo_state(m.sb, repo).hooks
+
+    result = _run_installer(m, answer="")
+
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
+    out = result.stdout
+    question = out.index(OWNED_QUESTION)
+    assert out.index(f"{repo}: {LISTING_MARK}") < question, out[-2500:]
+    assert out.index("praxion-project list --scan") < question, out[-2500:]
+    assert out.index("missing plugin") < question, out[-2500:]
+    assert lc.repo_state(m.sb, repo).hooks == hooks_with_praxion, "a no leaves the project as it is"
+
+
+def test_a_skipped_project_is_listed_before_the_question_with_its_reason(m, tmp_path):
+    gone = tmp_path / "gone-project"
+    _register_only(m, gone)
+
+    result = _run_installer(m, answer="").stdout
+
+    assert result.index(f"{gone}: skipped, the folder no longer exists") < result.index(
+        OWNED_QUESTION
+    )
+
+
+def test_the_dry_run_lists_the_projects_and_gives_the_scan_advice(m, tmp_path):
+    repo = _set_up_project(m, tmp_path, "previewed")
+    hooks_with_praxion = lc.repo_state(m.sb, repo).hooks
+
+    result = _run_installer(m, "--dry-run")
+
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
+    assert f"{repo}: {LISTING_MARK}" in result.stdout
+    assert "praxion-project list --scan" in result.stdout
+    assert "missing plugin" in result.stdout
+    assert lc.repo_state(m.sb, repo).hooks == hooks_with_praxion

@@ -27,6 +27,7 @@ PLUGIN_NAME="praxion"
 MARKETPLACE_NAME="bit-agora"
 MARKETPLACE_SOURCE="francisco-perez-sorrosal/bit-agora"
 PLUGIN_CACHE_DIR="${HOME}/.claude/plugins/cache/${MARKETPLACE_NAME}/${PLUGIN_NAME}"
+PRAXION_BACKUP_SUFFIX=".pre-praxion"
 
 # Personal identifiers rendered into claude/config/CLAUDE.md (the Personal Info
 # section). The defaults are derived from the machine running the installer
@@ -155,6 +156,59 @@ remove_stale_new_project_symlink() {
         rm "$legacy_link"
         info "Removed stale new-project symlink from ~/.local/bin/"
     fi
+}
+
+# =============================================================================
+# Backups — what the install replaces is kept beside it
+# =============================================================================
+
+# True for a link into this checkout or into any cached version of the plugin: the install's
+# own, which it may replace without keeping anything.
+is_praxion_link() {
+    local destination
+    [ -L "$1" ] || return 1
+    destination="$(readlink "$1")"
+    case "$destination" in
+        "${SCRIPT_DIR}"/*|"${PLUGIN_CACHE_DIR}"/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Moves whatever stands at $1 that is not Praxion's own link to "$1.pre-praxion", before a
+# `ln -sf` would replace it. A file, directory or link comes back byte-identical (or as the same
+# link). The sibling is the whole record: the uninstall restores from it, and a home installed
+# by a release before this one has none, which the uninstall reports. An earlier backup is the
+# person's original and is never overwritten, so a second one stops the install instead.
+# Notes go to stderr: link_rules_and_count's standard output carries the count alone.
+#
+# Arguments:
+#   $1 — target: absolute path about to be linked
+#   $2 — label: short name for the note
+back_up_before_replacing() {
+    local target="$1" label="$2"
+    local backup="${target}${PRAXION_BACKUP_SUFFIX}"
+    { [ -e "$target" ] || [ -L "$target" ]; } || return 0
+    if is_praxion_link "$target"; then
+        return 0
+    fi
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        fail "${label}: ${backup} already holds an earlier original — move one of the two aside and run the install again"
+    fi
+    mv "$target" "$backup"
+    step "${label}: your ${target} kept as ${backup}" >&2
+}
+
+# Backs up the person's own file at each place the manifest's `install: symlink` rules are
+# linked to. link_rules (lib/install_shared.sh, shared with the Cursor installer) replaces a
+# regular file there without asking, so this runs first; a manifest it cannot read backs
+# nothing up, as link_rules then links every rule file.
+link_rules_keeping_originals() {
+    local rules_source_dir="$1" rules_target_dir="$2" rel_path
+    while IFS= read -r rel_path; do
+        [ -n "$rel_path" ] || continue
+        back_up_before_replacing "${rules_target_dir}/${rel_path}" "rules/${rel_path}"
+    done < <(manifest_rule_paths "${rules_source_dir}/_manifest.yaml" symlink || true)
+    link_rules "$rules_source_dir" "$rules_target_dir"
 }
 
 clean_stale_symlinks() {
@@ -297,6 +351,7 @@ relink_all() {
     while IFS= read -r item || [ -n "$item" ]; do
         [ -z "$item" ] && continue
         if [ -e "$src_dir/$item" ]; then
+            back_up_before_replacing "$dest_dir/$item" "$item"
             ln -sf "$src_dir/$item" "$dest_dir/$item"
             config_count=$((config_count + 1))
         fi
@@ -304,7 +359,7 @@ relink_all() {
     info "Config: ${config_count} items linked"
 
     # 2. Rules (shared logic — see lib/install_shared.sh)
-    link_rules "${SCRIPT_DIR}/rules" "${HOME}/.claude/rules"
+    link_rules_keeping_originals "${SCRIPT_DIR}/rules" "${HOME}/.claude/rules"
     info "Rules: ${LINK_RULES_COUNT} files linked"
 
     # 3. CLI scripts
@@ -322,6 +377,7 @@ relink_all() {
             script_is_user_facing "$script" || continue
             local name
             name="$(basename "$script")"
+            back_up_before_replacing "${bin_dir}/${name}" "$name"
             ln -sf "$script" "${bin_dir}/${name}"
             scripts_count=$((scripts_count + 1))
         done
@@ -675,7 +731,7 @@ run_fail_soft() {
 }
 
 link_rules_and_count() {
-    link_rules "$1" "$2"
+    link_rules_keeping_originals "$1" "$2"
     printf '%s' "$LINK_RULES_COUNT"
 }
 

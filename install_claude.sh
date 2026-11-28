@@ -20,7 +20,7 @@ CLAUDE_CONFIG_DIR="${SCRIPT_DIR}/claude/config"
 # Shared linking helpers (rules linking used by both Claude and Cursor installers)
 # shellcheck source=lib/install_shared.sh
 source "${SCRIPT_DIR}/lib/install_shared.sh"
-# The uninstall paths (--uninstall, --complete-uninstall)
+# The uninstall path (--uninstall, which --complete-uninstall spells too)
 # shellcheck source=lib/uninstall.sh
 source "${SCRIPT_DIR}/lib/uninstall.sh"
 PLUGIN_NAME="praxion"
@@ -1507,7 +1507,7 @@ while [ $# -gt 0 ]; do
         --relink)             RELINK=true ;;
         --reconfigure)        RECONFIGURE=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;
-        --complete-uninstall) COMPLETE_UNINSTALL=true ;;
+        --complete-uninstall) COMPLETE_UNINSTALL=true; UNINSTALL=true ;;
         --dev-link)           DEV_LINK=true ;;
         --dev-link=off)       DEV_LINK_OFF=true ;;
         -h|--help)            show_usage ;;
@@ -1537,16 +1537,12 @@ if ( $DEV_LINK || $DEV_LINK_OFF ) && [ "$MODE" != "code" ]; then
     fail "--dev-link is only supported with 'code' mode."
 fi
 
-# Dispatch the complete-install/uninstall/dev-link actions before the
-# generic flow so they exit cleanly without triggering the full interactive
-# install.
+# Dispatch the complete-install/dev-link actions before the generic flow so they exit
+# cleanly without triggering the full interactive install. --complete-uninstall is
+# --uninstall under the name marketplace instructions give it, so it takes the generic flow.
 if $COMPLETE_INSTALL; then
     # Returns 1 when a step failed, after its report: errexit ends the run with that status.
     complete_install_from_plugin
-    exit 0
-fi
-if $COMPLETE_UNINSTALL; then
-    complete_uninstall_from_plugin
     exit 0
 fi
 if $DEV_LINK; then

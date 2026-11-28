@@ -80,7 +80,6 @@ LEGACY_WORKFLOW_EXPORTS=(
     praxion-complete-uninstall
     project-coverage
     project-metrics
-    refresh-claude-blocks
     refresh-skill
     release
     report-praxion-issue

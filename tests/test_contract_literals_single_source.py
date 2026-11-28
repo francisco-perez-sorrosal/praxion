@@ -65,14 +65,7 @@ HOME_PREFIXES = (
 
 # The writers being replaced by the contract engine, each still carrying its own copy. Every
 # deletion removes its entries; the table is empty once the last of them is gone.
-_PHASE_PROSE = "phase prose whose content moved into the contract"
-_JUDGMENT_LAYER = "a skill thinned to the judgment layer, with no literal of its own"
 RETIRING: Mapping[str, str] = {
-    "skills/onboard-project/references/phases-core.md": _PHASE_PROSE,
-    "skills/onboard-project/references/phases-optional.md": _PHASE_PROSE,
-    "skills/onboard-project/SKILL.md": _JUDGMENT_LAYER,
-    "skills/upgrade-project/SKILL.md": _JUDGMENT_LAYER,
-    "tests/commands/test_onboard_permissions_allow_install.py": "reads the retired phase prose",
     "scripts/CLAUDE.md": "catalog prose about the retired writers",
 }
 
@@ -115,6 +108,7 @@ KNOWN_COPIES: Mapping[str, str] = {
     "tests/test_contract_history.py": _ASSERTS,
     "tests/test_install_own_repo_setup.py": _ASSERTS,
     "tests/commands/test_onboard_hackathon_teardown.py": _ASSERTS,
+    "tests/commands/test_onboard_permissions_allow_install.py": _ASSERTS,
     "tests/test_project_contract_templates.py": _ASSERTS,
 }
 

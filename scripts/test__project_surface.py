@@ -256,7 +256,7 @@ def test_an_unknown_policy_variant_is_unreachable() -> None:
         surface.legal_states(object())  # type: ignore[arg-type]
 
 
-def test_the_six_states_have_their_wire_values_and_only_modified_carries_a_decision() -> None:
+def test_the_six_states_have_their_wire_values_and_a_decision_only_where_one_is_asked() -> None:
     assert [surface.state_to_wire(state) for state in _every_state()] == [
         {"state": "ok"},
         {"state": "absent"},
@@ -268,6 +268,12 @@ def test_the_six_states_have_their_wire_values_and_only_modified_carries_a_decis
     ]
 
 
+def test_a_place_held_by_the_persons_own_file_is_foreign_with_its_decision_on_the_wire() -> None:
+    held = surface.Foreign("Praxion has no record of writing it", surface.Decision.PENDING)
+
+    assert surface.state_to_wire(held) == {"state": "foreign", "decision": "pending"}
+
+
 def test_an_unknown_state_variant_is_unreachable() -> None:
     with pytest.raises(AssertionError, match="unhandled"):
         surface.state_to_wire(object())  # type: ignore[arg-type]
@@ -276,6 +282,11 @@ def test_an_unknown_state_variant_is_unreachable() -> None:
 def test_modified_takes_only_a_decision_value() -> None:
     with pytest.raises(TypeError, match="Decision"):
         surface.Modified("pending")  # type: ignore[arg-type]
+
+
+def test_foreign_takes_a_decision_value_or_none() -> None:
+    with pytest.raises(TypeError, match="Decision"):
+        surface.Foreign("a file", "pending")  # type: ignore[arg-type]
 
 
 def test_foreign_needs_its_evidence_and_unchecked_its_reason() -> None:

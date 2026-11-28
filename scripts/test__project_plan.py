@@ -331,18 +331,46 @@ def test_a_foreign_hook_file_is_chained_and_a_foreign_slot_that_is_no_file_left_
     assert not left.writes
 
 
-def test_a_foreign_file_is_left_untouched_and_writes_nothing():
-    snapshot = snapshot_of(stamp=stamp_of({HEADER.id: CURRENT, BLOCK.id: CURRENT}))
-    snapshot = replace(snapshot, surfaces={**snapshot.surfaces, FILE.id: Content(EDITED)})
-    action = by_id(plan_of(snapshot))[FILE.id]
-    assert (action.verb, action.before_sha, action.after_sha) == (
-        ActionVerb.UNTOUCHED,
-        EDITED,
-        EDITED,
-    )
+def held_snapshot(stamp=None) -> ProjectSnapshot:
+    """The person's own file at the place `FILE` goes, which no baseline says Praxion wrote."""
+    stamp = stamp_of({HEADER.id: CURRENT, BLOCK.id: CURRENT}) if stamp is None else stamp
+    return snapshot_of(surfaces={FILE.id: Content(EDITED)}, stamp=stamp)
+
+
+def test_a_held_place_is_left_as_it_is_and_unrecorded_until_decided():
+    plan = plan_of(held_snapshot())
+    action = by_id(plan)[FILE.id]
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.KEEP, None, None)
     assert not action.writes
-    occupied = snapshot_of(surfaces={FILE.id: Occupied("a directory")})
-    assert by_id(plan_of(occupied))[FILE.id].before_sha is None
+    assert plan.stamp is None
+
+
+def test_keeping_a_held_place_records_praxions_current_render_as_its_baseline():
+    plan = plan_of(held_snapshot(), options=PlanOptions(keep=frozenset({FILE.id})))
+    action = by_id(plan)[FILE.id]
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.KEEP, None, CURRENT)
+    assert plan.stamp.surfaces[FILE.id].baseline == CURRENT
+
+
+def test_taking_a_held_place_writes_praxions_file_over_the_persons():
+    plan = plan_of(held_snapshot(), options=PlanOptions(take=frozenset({FILE.id})))
+    action = by_id(plan)[FILE.id]
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.TAKE, EDITED, CURRENT)
+    assert plan.stamp.surfaces[FILE.id].baseline == CURRENT
+
+
+def test_a_first_setup_keeps_each_held_place_and_records_the_keep():
+    snapshot = snapshot_of(surfaces={FILE.id: Content(EDITED)}, stamp=None)
+    plan = plan_of(snapshot)
+    action = by_id(plan)[FILE.id]
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.KEEP, None, CURRENT)
+    assert plan.stamp.surfaces[FILE.id].baseline == CURRENT
+
+
+def test_a_place_holding_a_directory_is_left_untouched_and_asks_nothing():
+    occupied = by_id(plan_of(snapshot_of(surfaces={FILE.id: Occupied("a directory")})))[FILE.id]
+    assert (occupied.verb, occupied.before_sha) == (ActionVerb.UNTOUCHED, None)
+    assert not occupied.writes
 
 
 def test_an_unchecked_surface_is_never_acted_on():

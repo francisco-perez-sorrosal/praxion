@@ -1,7 +1,3 @@
-# Praxion baseline .editorconfig — universal, stack-agnostic.
-# Source of truth: claude/project-baseline/editorconfig (installed by
-# `praxion-project`, the `quality` capability). Praxion dogfoods its own setup.
-
 root = true
 
 [*]

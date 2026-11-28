@@ -161,7 +161,7 @@ def test_a_project_of_a_stack_holding_every_baseline_reads_every_row_ok(project,
     )
 
 
-def test_a_project_config_in_the_place_reads_foreign_and_is_left_untouched(project):
+def test_a_first_setup_keeps_a_project_config_in_the_place_and_records_the_keep(project):
     contract = contract_of(Stack.JS_TS)
     own = project / "biome.json"
     own.write_text('{"linter": {"enabled": false}}\n')
@@ -171,9 +171,9 @@ def test_a_project_config_in_the_place_reads_foreign_and_is_left_untouched(proje
     plan = build(Command.APPLY, snapshot_of(project, contract), WITH_QUALITY, contract, renders)
     apply_committed(plan, contract, project, template_reader(PLUGIN_ROOT))
 
-    assert classified(project, contract)["quality-biome"] == "Foreign"
+    assert classified(project, contract)["quality-biome"] == "Modified"
     assert {action.surface_id: action.verb for action in plan.actions}["quality-biome"] is (
-        ActionVerb.UNTOUCHED
+        ActionVerb.KEEP
     )
     assert own.read_bytes() == before
     assert (project / ".editorconfig").is_file()

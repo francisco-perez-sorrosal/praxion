@@ -308,6 +308,24 @@ def test_status_json_of_a_current_project_is_ok_and_has_nothing_next():
     assert (document["outcome"], document["verdict"], document["next"]) == ("ok", "current", [])
 
 
+HELD = Foreign("Praxion has no record of writing it", Decision.PENDING)
+
+
+def test_a_place_held_by_the_persons_own_file_is_never_current_until_a_keep_is_recorded():
+    held = report(status_row(EDITORCONFIG, HELD))
+
+    text = render_status(held, TOOL)
+
+    assert (held.verdict, held.exit_status) == (Verdict.DECISION_PENDING, EXIT_ACTIONABLE)
+    assert ".editorconfig" in text
+    assert "Decision pending: you have your own file at 1 place Praxion writes to." in text
+    assert "praxion-project plan --diff editorconfig" in text
+
+
+def test_a_foreign_place_with_nothing_to_decide_leaves_the_project_current():
+    assert report(status_row(EDITORCONFIG, Foreign("a directory"))).verdict is Verdict.CURRENT
+
+
 def test_status_json_omits_answers_for_a_project_that_is_not_set_up():
     document = status_json(report(answers=None, recorded=None), TOOL)
 
@@ -362,7 +380,7 @@ def test_plan_lists_each_group_with_its_count_and_ends_with_the_command_to_run()
         "Update (1)\n"
         '  CLAUDE.md "Praxion Process" block  replaced with the 0.70.0 text\n'
         "You changed it — kept (1)\n"
-        "  .github/workflows/ci-autofix.yml   Praxion's changed too — see: "
+        "  .github/workflows/ci-autofix.yml   yours; Praxion's differs — see: "
         "praxion-project plan --diff .github/workflows/ci-autofix.yml\n"
         "Not Praxion's — untouched (1)\n"
         "  .editorconfig                      yours; Praxion's baseline is not installed "

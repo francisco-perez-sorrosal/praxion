@@ -8,16 +8,16 @@ disable-model-invocation: true
 
 # Upgrade this project to the installed Praxion
 
-This skill is the judgment layer over `praxion-project`. The tool compares the project with the contract of the installed plugin, plans every change and writes it; this skill asks, for each file the person edited, what to do with it, then hands the answers back.
+This skill is the judgment layer over `praxion-project`. The tool compares the project with the contract of the installed plugin, plans every change and writes it; this skill asks, for each file the person edited and each place their own file holds, what to do with it, then hands the answers back.
 
 Invocation arguments: $ARGUMENTS
 
-Read the arguments from that line. `check` shows the state and the plan and stops, writing nothing. `yes` takes every default (every edited file stays as it is, no capability is added) and asks nothing. Empty means ask. Run the tool as `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/praxion-project`; below it is written `praxion-project`.
+Read the arguments from that line. `check` shows the state and the plan and stops, writing nothing. `yes` takes every default (every edited file and held place stays as it is, no capability is added) and asks nothing. Empty means ask. Run the tool as `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/praxion-project`; below it is written `praxion-project`.
 
 ## Gotchas
 
 - **The tool is the only writer of contract surfaces.** Never write, edit or delete a hook, ignore line, settings entry, ledger or instruction-file block yourself, and never describe one by hand. Name surfaces by the ids `status --json` returns.
-- **An edited surface is never replaced unasked.** Praxion's copy goes in only where the person chose `Take Praxion's`; the tool leaves every other changed file as it is and says so.
+- **An edited surface or a held place is never replaced unasked.** Praxion's copy goes in only where the person chose `Take Praxion's`; the tool leaves every other such file as it is and says so.
 - **Apply only with `--expect <digest>`**, the `digest` of the plan the person saw, built with the same `--take`, `--keep` and `--with` flags as the apply. A `plan-changed` refusal means plan again, show it again and confirm again.
 - **Nothing is added that the person did not choose.** A capability Praxion gained since the project's version is named, never turned on unless the person says yes.
 - **Read `$ARGUMENTS`, not an `arguments:` map.** Declaring one stops the harness from passing the input at all.
@@ -42,9 +42,9 @@ Run `praxion-project status --json`. When `status` fails with `not-a-repo`, or `
 
 Run `praxion-project plan --json`, show the tool's text form of the plan, and keep its `digest`. The project keeps the mode, placement and capabilities it was set up with; nothing in the plan changes them. With `check`, stop here.
 
-## 3. Decide each edited surface
+## 3. Decide each edited surface and each held place
 
-For every surface `status --json` returns as `state` `modified` with `decision` `pending`, ask in one `AskUserQuestion` form where possible. Name it by its `label` and `path`:
+For every surface `status --json` returns with `decision` `pending`, ask in one `AskUserQuestion` form where possible. That is a `modified` surface (the person edited Praxion's copy) or a `foreign` one (a held place: the person's own file sits where Praxion writes one). Name it by its `label` and `path`, and say which of the two it is:
 
 - `Show the difference`: run `praxion-project plan --diff <id>`, show it verbatim, then ask this question again without this option.
 - `Keep yours`: collect `--keep <id>`. Praxion stops asking until its own copy of that surface changes again.

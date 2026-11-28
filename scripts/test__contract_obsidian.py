@@ -229,7 +229,7 @@ def test_applying_adds_the_missing_key_to_a_configured_vault_and_keeps_the_users
     assert (project / ".obsidian/app.json").read_text() == (
         '{"theme": "obsidian", "useMarkdownLinks": false, "alwaysUpdateLinks": false}\n'
     )
-    assert obsidian_states(project)[MARKDOWN_LINKS_ROW] == "Foreign"
+    assert obsidian_states(project)[MARKDOWN_LINKS_ROW] == "Modified"  # kept at first setup
 
 
 def test_applying_without_observability_writes_the_opt_out_beside_the_users_settings(project):

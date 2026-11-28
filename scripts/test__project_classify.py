@@ -79,6 +79,8 @@ CORE_SIDECAR = Answers(Mode.FULL, Placement.SIDECAR, frozenset({Capability.CORE}
 CURRENT = text_digest("what this release writes")
 OLDER = text_digest("what an earlier release wrote")
 EDITED = text_digest("what the user wrote")
+# The person's own file where Praxion writes one: theirs to keep, or to hand to Praxion.
+HELD = Foreign(NOT_PRAXIONS, Decision.PENDING)
 
 
 def row(surface_id: str, policy, scope: Scope = Scope.COMMITTED, **fields) -> SurfaceSpec:
@@ -218,8 +220,8 @@ def test_with_a_baseline_past_renders_are_never_read(spec):
 @pytest.mark.parametrize(
     ("stamp", "unmatched"),
     [
-        (stamp_with(), Foreign(NOT_PRAXIONS)),
-        (None, Foreign(NOT_PRAXIONS)),
+        (stamp_with(), HELD),
+        (None, HELD),
         (LegacyStamp(NOT_RECORDED), Modified(Decision.PENDING)),
         (Ahead("9.0.0"), Modified(Decision.PENDING)),
     ],
@@ -273,7 +275,7 @@ def test_a_block_or_a_key_missing_from_a_shared_file_is_absent(spec):
     [
         (CURRENT, Modified(Decision.KEPT)),
         (OLDER, Modified(Decision.PENDING)),
-        (None, Foreign(NOT_PRAXIONS)),
+        (None, HELD),
     ],
 )
 def test_a_header_gone_from_its_file_is_a_change_to_it(baseline, expected):
@@ -296,6 +298,13 @@ def test_a_surface_filled_in_per_project_is_judged_by_presence(spec):
 
 
 DENIED = "CLAUDE.md cannot be read: Permission denied"
+
+
+def test_a_place_held_by_the_persons_own_file_awaits_their_decision_and_a_directory_none():
+    held = state_of(FILE, reading=Content(EDITED), stamp=stamp_with(), render=Render(CURRENT))
+    occupied = state_of(FILE, reading=Occupied("a directory"), render=Render(CURRENT))
+
+    assert (held.decision, occupied.decision) == (Decision.PENDING, None)
 
 
 @pytest.mark.parametrize("spec", [*BASELINE_ROWS, IGNORE, SETTINGS], ids=lambda spec: spec.id)

@@ -282,7 +282,7 @@ _PLAN_DETAILS: Mapping[ActionVerb, str] = {
     ActionVerb.CHAIN: "your hook keeps running first; restored by remove",
     ActionVerb.TAKE: "yours is replaced with the {current} text",
     ActionVerb.REMOVE: "no longer selected; unchanged since Praxion wrote it",
-    ActionVerb.KEEP: "Praxion's changed too — see: {tool} plan --diff {path}",
+    ActionVerb.KEEP: "yours; Praxion's differs — see: {tool} plan --diff {path}",
     ActionVerb.UNTOUCHED: "yours; Praxion's baseline is not installed over it",
 }
 _SETTLED_KEEP_DETAIL = "yours; Praxion's text has not changed since"

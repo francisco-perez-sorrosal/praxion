@@ -2,8 +2,10 @@
 
 `build(command, snapshot, answers, contract, renders)` classifies each surface the answers call
 for and turns its state into an `Action`: an absent surface is added, a stale one updated, a
-foreign hook slot chained, a surface the user changed kept (or taken with `--take`), a foreign
-file left untouched; an `ok` or `unchecked` surface gets none. The stamp is the last action, and
+foreign hook slot chained, a surface the user changed or a place their own file holds kept (or
+taken with `--take`), and anything else foreign left untouched; an `ok` or `unchecked` surface
+gets none. A keep is recorded only on `--keep`, or at a first setup, which asks nothing and so
+keeps each held place by default. The stamp is the last action, and
 only when its bytes would change, so a run on a current project plans nothing. `status` is the
 same classification, reported rather than acted on.
 
@@ -404,12 +406,12 @@ def _intent(
         return ActionVerb.ADD, None, _render_sha(spec, renders)
     if isinstance(state, Stale):
         return ActionVerb.UPDATE, live, _render_sha(spec, renders)
+    if isinstance(state, (Modified, Foreign)) and state.decision is not None:
+        return _decide(spec, state.decision, live, snapshot.stamp, renders, options)
     if isinstance(state, Foreign):
         if _is_hook_file(spec, snapshot):
             return ActionVerb.CHAIN, live, _render_sha(spec, renders)
         return ActionVerb.UNTOUCHED, live, live
-    if isinstance(state, Modified):
-        return _decide(spec, state.decision, live, snapshot.stamp, renders, options)
     if isinstance(state, (Ok, Unchecked)):
         return None  # current, or not inspected: never acted on
     raise AssertionError(f"unhandled state: {state!r}")
@@ -423,15 +425,17 @@ def _decide(
     renders: Mapping[str, Expected],
     options: PlanOptions,
 ) -> _Intent | None:
-    """A surface the user changed: taken on `--take`, else kept. A keep's hashes are the
-    stamp's baselines, which `--keep` advances to Praxion's current render."""
+    """A surface the user changed, or a place their own file holds: taken on `--take`, else
+    kept. A keep's hashes are the stamp's baselines, which `--keep` advances to Praxion's current
+    render. A first setup asks nothing, so it records the keep itself: the default answer."""
     current = _render_sha(spec, renders)
     if spec.id in options.take:
         return ActionVerb.TAKE, live, current
     if decision is Decision.KEPT:
         return None  # kept before, and Praxion has nothing new since
     baseline = _baseline(stamp, spec.id)
-    return ActionVerb.KEEP, baseline, current if spec.id in options.keep else baseline
+    recorded = spec.id in options.keep or stamp is None
+    return ActionVerb.KEEP, baseline, current if recorded else baseline
 
 
 def _withdrawn(

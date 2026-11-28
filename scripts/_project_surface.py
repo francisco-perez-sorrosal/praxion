@@ -12,8 +12,8 @@ A row applies when its capability is chosen; a row whose `when` is `Condition.NO
 applies exactly when its capability is not, which is how an opt-out is said.
 
 A `SurfaceState` is computed, never stored. Six wire values (`ok`, `absent`, `stale`,
-`modified`, `foreign`, `unchecked`); only `modified` carries a decision, only `unchecked` a
-reason on the wire.
+`modified`, `foreign`, `unchecked`); a decision is on the wire for `modified` and for a
+`foreign` place the person's own file holds, a reason only for `unchecked`.
 
 Every value is checked once, at construction, so the modules that classify, plan and apply never
 re-check a path or a scope. Stdlib only, and 3.9-safe: managed projects run this under a stock
@@ -424,12 +424,20 @@ class Modified:
 
 @dataclass(frozen=True)
 class Foreign:
-    """Its path or slot holds something Praxion did not install; `evidence` says what."""
+    """Its path or slot holds something Praxion did not install; `evidence` says what.
+
+    `decision` is set when the person's own file holds a place Praxion writes a file, block or
+    setting to: theirs to keep or to hand to Praxion, so it waits on them until a keep is
+    recorded. It is `None` for what Praxion only chains (a hook) or reports (a directory, a link
+    elsewhere, a workflow it cannot move): there is nothing to decide there."""
 
     evidence: str
+    decision: Decision | None = None
 
     def __post_init__(self) -> None:
         _require_text("evidence", self.evidence)
+        if self.decision is not None and not isinstance(self.decision, Decision):
+            raise TypeError(f"decision must be a Decision or None, got {self.decision!r}")
 
 
 @dataclass(frozen=True)
@@ -469,7 +477,8 @@ def legal_states(policy: Policy) -> frozenset[type]:
 
 
 def state_to_wire(state: SurfaceState) -> dict[str, str]:
-    """The JSON row fields of a state: `decision` only on modified, `reason` only on unchecked."""
+    """The JSON row fields of a state: `decision` on modified and on a held foreign place,
+    `reason` only on unchecked."""
     if isinstance(state, Ok):
         return {"state": "ok"}
     if isinstance(state, Absent):
@@ -479,10 +488,17 @@ def state_to_wire(state: SurfaceState) -> dict[str, str]:
     if isinstance(state, Modified):
         return {"state": "modified", "decision": state.decision.value}
     if isinstance(state, Foreign):
-        return {"state": "foreign"}
+        if state.decision is None:
+            return {"state": "foreign"}
+        return {"state": "foreign", "decision": state.decision.value}
     if isinstance(state, Unchecked):
         return {"state": "unchecked", "reason": state.reason}
     _unreachable(state)
+
+
+def awaits_decision(state: SurfaceState) -> bool:
+    """The person's own text where Praxion has something to offer, with no keep recorded."""
+    return isinstance(state, (Modified, Foreign)) and state.decision is Decision.PENDING
 
 
 # --- Construction checks -------------------------------------------------------------------

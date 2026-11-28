@@ -52,6 +52,7 @@ from _project_surface import (
     SurfaceState,
     Unchecked,
     _version_key,
+    awaits_decision,
     state_to_wire,
 )
 
@@ -391,11 +392,8 @@ class StatusReport:
 
     @property
     def pending(self) -> tuple[StatusRow, ...]:
-        return tuple(
-            row
-            for row in self.with_state(Modified)
-            if isinstance(row.state, Modified) and row.state.decision is Decision.PENDING
-        )
+        """The edits and the held places that wait on the person's keep or take."""
+        return tuple(row for row in self.rows if awaits_decision(row.state))
 
     @property
     def kept(self) -> tuple[StatusRow, ...]:
@@ -545,7 +543,8 @@ def _state_note(row: StatusRow) -> str:
             else "kept by you"
         )
     if isinstance(state, Foreign):
-        return "yours, left as is"
+        decide = awaits_decision(state)
+        return "yours, where Praxion's goes — decide" if decide else "yours, left as is"
     if isinstance(state, Unchecked):
         return state.reason
     return ""
@@ -591,8 +590,7 @@ def _verdict_text(report: StatusReport) -> str:
     if verdict is Verdict.LOCAL_MISSING:
         return f"This clone is missing Praxion's {_missing_pieces(report)}."
     if verdict is Verdict.DECISION_PENDING:
-        count = plural(len(report.pending), "surface")
-        return f"Decision pending: you changed {count} that Praxion has also changed."
+        return f"Decision pending: {_pending_text(report)}."
     if verdict is Verdict.UNCHECKED:
         unchecked = report.with_state(Unchecked)
         reason = unchecked[0].state.reason  # type: ignore[union-attr]
@@ -603,6 +601,16 @@ def _verdict_text(report: StatusReport) -> str:
         return "Current."
     verb = "is" if kept == 1 else "are"
     return f"Current. ({plural(kept, 'surface')} you changed {verb} kept.)"
+
+
+def _pending_text(report: StatusReport) -> str:
+    edited = sum(isinstance(row.state, Modified) for row in report.pending)
+    held = len(report.pending) - edited
+    terms = (
+        (edited, f"you changed {plural(edited, 'surface')} that Praxion has also changed"),
+        (held, f"you have your own file at {plural(held, 'place')} Praxion writes to"),
+    )
+    return "; ".join(text for count, text in terms if count)
 
 
 def _counts(report: StatusReport) -> str:

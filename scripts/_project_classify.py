@@ -11,7 +11,9 @@ each one by its policy, from nothing but its arguments:
   The decision is derived here every time, never stored. With no baseline a match to a past
   render is stale. Any other text is the user's, modified and pending, when a legacy or newer
   stamp says Praxion set the project up without recording baselines; it is foreign under a
-  current stamp, which records a baseline for everything Praxion writes, and under no stamp;
+  current stamp, which records a baseline for everything Praxion writes, and under no stamp,
+  and waits on the person's decision: a keep is recorded as a baseline, so from then on it reads
+  as modified and kept until Praxion's own text changes again;
 - a seeded workflow that runs a reusable workflow of the Praxion hub is judged by the commit its
   one `uses:` line pins: behind the contract's, it is stale; a file whose line is not one Praxion
   can move (a foreign hub, a branch or tag, a path in the repository, several pinned lines) is
@@ -87,6 +89,9 @@ from _project_surface import (
 NOT_PRAXIONS = "Praxion has no record of writing it"
 FOREIGN_HOOK = "a hook Praxion did not install"
 UNUSABLE_SLOT = "the hook slot holds a directory or a link that leads nowhere"
+# The person's own file where Praxion writes one: it waits on their keep or take, and a recorded
+# keep is a baseline, which turns it into a kept edit.
+_HELD = Foreign(NOT_PRAXIONS, Decision.PENDING)
 
 
 @dataclass(frozen=True)
@@ -142,12 +147,12 @@ class _Evidence:
             }
             # A current stamp records a baseline for everything Praxion writes, so a surface it
             # holds none for was written by someone else.
-            return cls(baselines, Foreign(NOT_PRAXIONS))
+            return cls(baselines, _HELD)
         if isinstance(stamp, (LegacyStamp, Ahead)):
             # Praxion set the project up but left no baseline this reader can use: the text may
             # be the user's edit, so it is never replaced without asking.
             return cls({}, Modified(Decision.PENDING))
-        return cls({}, Foreign(NOT_PRAXIONS))
+        return cls({}, _HELD)
 
 
 def _classify_row(

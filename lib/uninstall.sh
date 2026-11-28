@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Uninstall paths of the Claude Code installer.
+# The backups an install keeps and the uninstall paths that put them back.
 #
-# Sourced by install_claude.sh and install.sh; must not be executed directly. Runs in the
-# caller's scope and relies on what install_claude.sh defines (install.sh uses only
-# confirm_removal, require_usable_home, run_uninstall_parts, the two shared-tool parts and the
-# legacy context-hub cleanup, which need just the output helpers (`fail` included), `ask` and
-# SCRIPT_DIR): SCRIPT_DIR,
-# CLAUDE_CONFIG_DIR, PLUGIN_NAME, MARKETPLACE_NAME, PRAXION_BACKUP_SUFFIX,
-# CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the output helpers (info, warn, step,
-# header, ask, B, D, R), and the helpers shared with the install and check
-# paths (is_praxion_link, remove_stale_new_project_symlink, plugin_is_installed,
-# marketplace_is_registered, legacy_chub_cleanup_claude). The parsers of `--yes` and `--purge`
+# Sourced by install_claude.sh, install_cursor.sh and install.sh; must not be executed directly.
+# Runs in the caller's scope and relies on what the sourcing installer defines. The backup and
+# link-release functions need SCRIPT_DIR, PLUGIN_CACHE_DIR, PRAXION_BACKUP_SUFFIX and the output
+# helpers (info, warn, step, fail); install.sh uses only confirm_removal, require_usable_home,
+# run_uninstall_parts, the two shared-tool parts and the legacy context-hub cleanup, which need
+# just the output helpers, `ask` and SCRIPT_DIR. The Claude Code uninstall also needs
+# CLAUDE_CONFIG_DIR, PLUGIN_NAME, MARKETPLACE_NAME, CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the
+# formatting variables (B, D, R), and the helpers shared with the install and check paths
+# (remove_stale_new_project_symlink, plugin_is_installed, marketplace_is_registered,
+# get_claude_desktop_config_dir, legacy_chub_cleanup_claude). The parsers of `--yes` and `--purge`
 # set UNINSTALL_ASSUME_YES and UNINSTALL_PURGE to true: the first answers the one question about
 # what Praxion installed and owns (see confirm_owned_removals) and never one about a shared tool,
 # the second makes the uninstall delete the declared user data instead of keeping it. Every
@@ -54,6 +54,7 @@ uninstall_claude_code() {
         "the rendered CLAUDE.md" remove_rendered_config \
         "rule links in ~/.claude/rules" release_rule_links \
         "script links in ~/.local/bin" release_script_links \
+        "the Claude Desktop config link" release_desktop_link \
         "the old new-project link" remove_stale_new_project_symlink \
         "Praxion's entries in settings.json" remove_praxion_settings_entries \
         "Phoenix and the dashboard" uninstall_phoenix_and_dashboard \
@@ -96,6 +97,7 @@ print_uninstall_inventory() {
     print_count_line "$(config_link_candidates | count_praxion_links)" "config links in ~/.claude"
     print_count_line "$(rule_link_candidates | count_praxion_links)" "rule links in ~/.claude/rules"
     print_count_line "$(script_link_candidates | count_praxion_links)" "script links in ~/.local/bin"
+    desktop_link_is_praxions && step "- the Claude Desktop config link"
     print_if_present "$CLAUDE_MD_RENDERED" "the rendered CLAUDE.md"
     print_if_present "$PERSONAL_INFO_ENV" "the saved personal identifiers"
     print_if_present "$settings_file" "Praxion's entries in ~/.claude/settings.json, if it holds any"
@@ -339,6 +341,60 @@ confirm_project_removal() {
 }
 
 # =============================================================================
+# Backups — what an install replaces is kept beside it, and the uninstall puts it back
+# =============================================================================
+
+# True for a link into this checkout or into any cached version of the plugin: the install's
+# own, which it may replace without keeping anything.
+is_praxion_link() {
+    local destination
+    [ -L "$1" ] || return 1
+    destination="$(readlink "$1")"
+    case "$destination" in
+        "${SCRIPT_DIR}"/*|"${PLUGIN_CACHE_DIR}"/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Moves whatever stands at $1 that is not Praxion's own link to "$1.pre-praxion", before a
+# `ln -sf` would replace it. A file, directory or link comes back byte-identical (or as the same
+# link). The sibling is the whole record: the uninstall restores from it, and a home installed
+# by a release before this one has none, which the uninstall reports. An earlier backup is the
+# person's original and is never overwritten, so a second one stops the install instead.
+# Notes go to stderr: link_rules_and_count's standard output carries the count alone.
+#
+# Arguments:
+#   $1 — target: absolute path about to be linked
+#   $2 — label: short name for the note
+back_up_before_replacing() {
+    local target="$1" label="$2"
+    local backup="${target}${PRAXION_BACKUP_SUFFIX}"
+    { [ -e "$target" ] || [ -L "$target" ]; } || return 0
+    if is_praxion_link "$target"; then
+        return 0
+    fi
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        fail "${label}: ${backup} already holds an earlier original — move one of the two aside and run the install again"
+    fi
+    mv "$target" "$backup"
+    step "${label}: your ${target} kept as ${backup}" >&2
+}
+
+# Backs up the person's own file at each place the manifest's `install: symlink` rules are
+# linked to. link_rules (lib/install_shared.sh, shared by both installers) replaces a
+# regular file there without asking, so this runs first; a manifest it cannot read backs
+# nothing up, as link_rules then links every rule file.
+link_rules_keeping_originals() {
+    local rules_source_dir="$1" rules_target_dir="$2" rel_path
+    while IFS= read -r rel_path; do
+        [ -n "$rel_path" ] || continue
+        back_up_before_replacing "${rules_target_dir}/${rel_path}" "rules/${rel_path}"
+    done < <(manifest_rule_paths "${rules_source_dir}/_manifest.yaml" symlink || true)
+    link_rules "$rules_source_dir" "$rules_target_dir"
+}
+
+
+# =============================================================================
 # What the install linked into the home: removed by ownership, restored from backups
 # =============================================================================
 
@@ -352,12 +408,19 @@ confirm_project_removal() {
 #   $2 — label: short name for the notes
 release_praxion_link() {
     local link="$1" label="$2"
-    local backup="${link}${PRAXION_BACKUP_SUFFIX}"
     [ -L "$link" ] || return 0
     if ! is_praxion_link "$link"; then
         step "Kept ${label}: it points outside Praxion"
         return 0
     fi
+    take_out_link "$link" "$label"
+}
+
+# Removes the link at $1, which the caller has judged Praxion's, and puts back what the install
+# kept beside it.
+take_out_link() {
+    local link="$1" label="$2"
+    local backup="${link}${PRAXION_BACKUP_SUFFIX}"
     rm "$link" || { warn "Could not remove ${label}"; return 1; }
     info "Removed ${label}"
     if [ -e "$backup" ] || [ -L "$backup" ]; then
@@ -377,13 +440,18 @@ config_link_candidates() {
 }
 
 rule_link_candidates() {
-    local rules_dir="${HOME}/.claude/rules" link
-    [ -d "$rules_dir" ] || return 0
+    link_candidates_under "${HOME}/.claude/rules"
+}
+
+# Every link under $1, one path per line.
+link_candidates_under() {
+    local folder="$1" link
+    [ -d "$folder" ] || return 0
     while IFS= read -r link; do
         # A backup of a link is itself a link: it comes back by its original's restore.
         case "$link" in *"$PRAXION_BACKUP_SUFFIX") continue ;; esac
         printf '%s\n' "$link"
-    done < <(find "$rules_dir" -type l)
+    done < <(find "$folder" -type l)
 }
 
 # Every link into scripts/, whatever the filter says today: a link an earlier installer made
@@ -415,12 +483,18 @@ remove_rendered_config() {
 }
 
 release_rule_links() {
-    local rules_dir="${HOME}/.claude/rules" link
-    [ -d "$rules_dir" ] || return 0
+    release_links_under "${HOME}/.claude/rules" rules
+}
+
+# Releases each link under folder $1 that is Praxion's (named "$2/<its place>" in the notes), then
+# removes the folders that end up empty, $1 itself included.
+release_links_under() {
+    local folder="$1" label="$2" link
+    [ -d "$folder" ] || return 0
     while IFS= read -r link; do
-        release_praxion_link "$link" "rules/${link#"${rules_dir}"/}"
-    done < <(rule_link_candidates)
-    remove_empty_folders "$rules_dir" || { warn "Could not remove the empty folders under rules/"; return 1; }
+        release_praxion_link "$link" "${label}/${link#"${folder}"/}"
+    done < <(link_candidates_under "$folder")
+    remove_empty_folders "$folder" || { warn "Could not remove the empty folders under ${label}/"; return 1; }
 }
 
 # Removes every empty folder under $1, itself included when it ends up empty. Succeeds only when
@@ -435,6 +509,26 @@ release_script_links() {
     while IFS= read -r link; do
         release_praxion_link "$link" "$(basename "$link") in ~/.local/bin/"
     done < <(script_link_candidates)
+}
+
+# The Claude Desktop config link is Praxion's when it points at the personal config the install
+# linked into ~/.claude; one that points elsewhere, or a file, is the person's.
+desktop_link_is_praxions() {
+    local link
+    link="$(get_claude_desktop_config_dir)/claude_desktop_config.json"
+    [ -L "$link" ] && [ "$(readlink "$link")" = "${HOME}/.claude/claude_desktop_config.json" ]
+}
+
+release_desktop_link() {
+    local folder link
+    folder="$(get_claude_desktop_config_dir)"
+    link="${folder}/claude_desktop_config.json"
+    if desktop_link_is_praxions; then
+        take_out_link "$link" "the Claude Desktop config link" || return 1
+        rmdir "$folder" 2>/dev/null || true
+    elif [ -e "$link" ] || [ -L "$link" ]; then
+        step "Kept the Claude Desktop config: it is not Praxion's link"
+    fi
 }
 
 # The last part of the uninstall (see uninstall_claude_code). It asks `claude` whether or not the

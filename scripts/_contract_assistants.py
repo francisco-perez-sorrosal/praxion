@@ -10,8 +10,9 @@ its files together:
 - `codex`: `install_codex.sh` compiles `AGENTS.md` from the project's `AGENTS.md.tmpl` (which it
   seeds when absent) and lays the native adapter under `.codex/` and `.agents/`; its uninstall
   removes the adapter and the compiled `AGENTS.md`.
-- `cursor`: `install_cursor.sh` lays `.cursor/` (rules, skills, the MCP config). Its uninstall
-  only prints how to remove the directory until the machine-uninstall work implements it.
+- `cursor`: `install_cursor.sh` lays `.cursor/` (rules, skills, the MCP config); its uninstall
+  removes the links into Praxion and the `mcp.json` it wrote, and puts back any original the
+  install kept beside them.
 
 Both are reached through `install.sh`, the entry point a person already uses for them.
 

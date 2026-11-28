@@ -6,7 +6,7 @@
 #   ./install_cursor.sh [path]              # Install (user or path)
 #   ./install_cursor.sh [path] --dry-run   # Show what would be installed
 #   ./install_cursor.sh [path] --check     # Verify installation health
-#   ./install_cursor.sh [path] --uninstall # Message only (remove .cursor/ manually)
+#   ./install_cursor.sh [path] --uninstall # Remove what the install linked and wrote
 #   --dry-run and --status are equivalent (dry-run is canonical).
 #
 # MCP servers in mcp.json always point at this repo (task-chronograph, agents).
@@ -20,6 +20,14 @@ CURSOR_CONFIG_DIR="$REPO_ROOT/cursor/config"
 # Shared linking helpers (rules linking used by both Claude and Cursor installers)
 # shellcheck source=lib/install_shared.sh
 source "${SCRIPT_DIR}/lib/install_shared.sh"
+# The backups an install keeps and the uninstall that puts them back
+# shellcheck source=lib/uninstall.sh
+source "${SCRIPT_DIR}/lib/uninstall.sh"
+
+# What lib/uninstall.sh reads. Checklist: PLUGIN_CACHE_DIR and PRAXION_BACKUP_SUFFIX are the
+# values install_claude.sh sets; change each together with its twin.
+PLUGIN_CACHE_DIR="${HOME}/.claude/plugins/cache/bit-agora/praxion"
+PRAXION_BACKUP_SUFFIX=".pre-praxion"
 
 # Terminal formatting
 if [ -t 1 ]; then
@@ -29,6 +37,7 @@ else
 fi
 info() { printf "  ✓ %s\n" "$*"; }
 warn() { printf "  ⚠ %s\n" "$*"; }
+fail() { printf "  ✗ %s\n" "$*" >&2; exit 1; }
 header() { printf "\n${B}%s${R}\n" "$*"; }
 step() { printf "  %s\n" "$*"; }
 
@@ -151,6 +160,57 @@ sweep_legacy_command_exports() {
     info "Removed ${#stale[@]} stale Praxion command exports"
 }
 
+# True when mcp.json $1 is what this installer writes: the template rendered for some checkout.
+# The checkout is read from the file's own task-chronograph path, so a file written from another
+# checkout or by an earlier release still reads as Praxion's, while one the person edited, or
+# wrote themselves, does not.
+mcp_json_is_praxions() {
+    [ -f "$1" ] || return 1
+    python3 - "$1" "$CURSOR_CONFIG_DIR/mcp.json.template" <<'PY' 2>/dev/null
+import json, sys
+current_path, template_path = sys.argv[1:3]
+SUFFIX = "/task-chronograph-mcp"
+try:
+    args = json.load(open(current_path))["mcpServers"]["task-chronograph"]["args"]
+    root = next(a[: -len(SUFFIX)] for a in args if a.endswith(SUFFIX))
+    rendered = open(template_path).read()
+    rendered = rendered.replace("{{MCP_ROOT}}", root).replace("{{AGENTS_DIR_ABS}}", root + "/agents")
+    sys.exit(0 if json.load(open(current_path)) == json.loads(rendered) else 1)
+except Exception:
+    sys.exit(1)
+PY
+}
+
+# Takes out the mcp.json this installer wrote and puts back the one it kept; a file that is not
+# the installer's is the person's and stays.
+release_mcp_json() {
+    local file="$CURSOR_DIR/mcp.json" backup="$CURSOR_DIR/mcp.json${PRAXION_BACKUP_SUFFIX}"
+    [ -e "$file" ] || [ -e "$backup" ] || return 0
+    if [ -e "$file" ] && ! mcp_json_is_praxions "$file"; then
+        step "Kept mcp.json: it is not the one Praxion wrote"
+        return 0
+    fi
+    rm -f "$file"
+    info "Removed mcp.json"
+    if [ -e "$backup" ]; then
+        mv "$backup" "$file" || { warn "Could not restore mcp.json from ${backup}"; return 1; }
+        info "Restored mcp.json from ${backup}"
+    fi
+}
+
+# What the install made under $CURSOR_DIR, taken out by ownership: only links into Praxion and the
+# mcp.json it wrote, each followed by the original it replaced. The emptied folders go with them.
+uninstall_cursor() {
+    require_usable_home
+    header "Uninstalling Cursor config from $CURSOR_DIR"
+    [ -d "$CURSOR_DIR" ] || { step "Nothing to remove"; return 0; }
+    release_links_under "$CURSOR_DIR/skills" skills
+    release_links_under "$CURSOR_DIR/rules" rules
+    release_mcp_json
+    rmdir "$CURSOR_DIR" 2>/dev/null || true
+    info "Cursor uninstall complete"
+}
+
 show_usage() {
     cat <<EOF
 Usage: $(basename "$0") [path] [--check] [--dry-run] [--uninstall] [--help]
@@ -158,7 +218,7 @@ Usage: $(basename "$0") [path] [--check] [--dry-run] [--uninstall] [--help]
   path         Per-project install at path/.cursor/ (default: user profile ~/.cursor/)
   --check      Verify installation health
   --dry-run    Show what would be installed (no writes)
-  --uninstall  Print message; remove .cursor/ manually if desired
+  --uninstall  Remove the links and the mcp.json the install made, and put back what it kept
   --help       Show this help
 EOF
     exit 0
@@ -204,10 +264,8 @@ else
 fi
 REPO_ROOT_FOR_MCP="${CURSOR_REPO_ROOT:-$REPO_ROOT}"
 
-# --uninstall: no-op with message (symmetric with code/desktop)
 if $DO_UNINSTALL; then
-    warn "Cursor mode has no automated uninstall; remove the directory manually if desired:"
-    step "  rm -rf \"$CURSOR_DIR\""
+    uninstall_cursor
     exit 0
 fi
 
@@ -338,6 +396,7 @@ for d in skills/*/; do
     if [ -L "$target" ] && [ "$(readlink "$target")" = "$src" ]; then
         :
     else
+        back_up_before_replacing "$target" "skills/$name"
         ln -sf "$src" "$target"
     fi
 done
@@ -345,7 +404,7 @@ info "Skills linked ($(ls -1 "$CURSOR_DIR/skills" 2>/dev/null | wc -l | tr -d ' 
 
 # 2. Rules (shared logic — see lib/install_shared.sh)
 step "Linking rules..."
-link_rules "$REPO_ROOT/rules" "$CURSOR_DIR/rules"
+link_rules_keeping_originals "$REPO_ROOT/rules" "$CURSOR_DIR/rules"
 info "Rules linked ($LINK_RULES_COUNT rules)"
 
 # 3. Sweep the workflow copies earlier releases exported into TARGET/commands/
@@ -368,6 +427,11 @@ mkdir -p "$CURSOR_DIR"
 # Remove this block after >=1 minor release plus 90 days.
 if mcp_json_has_chub "$CURSOR_DIR/mcp.json"; then
     warn "Dropping legacy 'chub' MCP server entry from mcp.json (context-hub is retired)"
+fi
+
+# A file Praxion did not write is the person's: kept beside the new one, put back by the uninstall.
+if [ -e "$CURSOR_DIR/mcp.json" ] && ! mcp_json_is_praxions "$CURSOR_DIR/mcp.json"; then
+    back_up_before_replacing "$CURSOR_DIR/mcp.json" "mcp.json"
 fi
 
 sed -e "s|{{MCP_ROOT}}|$MCP_ROOT|g" \

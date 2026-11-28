@@ -47,7 +47,17 @@ def run(home: Path, *argv: str, cwd: Path | None = None) -> tuple[int, str, str]
 
 
 def commit_everything(repo: Path) -> None:
-    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    # The setup installed Praxion's commit gate, which finds the plugin through the machine's
+    # registry: on a machine with none (a fresh CI runner) it refuses, as it must. This commit only
+    # records the setup, so it runs no hook.
+    identity = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "core.hooksPath=/dev/null",
+    ]
     subprocess.run(["git", *identity, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run(["git", *identity, "-C", str(repo), "commit", "-q", "-m", "x"], check=True)
 

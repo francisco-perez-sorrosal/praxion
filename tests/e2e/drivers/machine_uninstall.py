@@ -6,8 +6,8 @@ into the checkout it runs from, so it never runs from this one), as `bash instal
 `project_lifecycle` (scratch `HOME`, no inherited `CLAUDE*`/`PRAXION_*`/`GIT_*`). `claude` is a
 stand-in that records every call; when asked to uninstall or remove the plugin it also records
 which Praxion rule links were still in the home at that moment, so the journey can tell whether
-the plugin went last. `brew` and `npm` are stand-ins too, so no journey installs or removes a
-tool on the machine running it.
+the plugin went last. `brew`, `npm` and `launchctl` are stand-ins too, so no journey installs or
+removes a tool, or stops an agent, on the machine running it.
 """
 
 from __future__ import annotations
@@ -62,6 +62,11 @@ def machine(tmp_path: Path) -> Machine:
     npm = bin_dir / "npm"
     npm.write_text(f'#!/bin/sh\necho "$@" >> "{sb.scratch}/npm-calls.log"\nexit 1\n')
     npm.chmod(0o755)
+    # The Phoenix agent is loaded and unloaded by its launchd label, which names the machine's
+    # running agent whatever HOME is; a stand-in records the call and touches no agent.
+    launchctl = bin_dir / "launchctl"
+    launchctl.write_text(f'#!/bin/sh\necho "$@" >> "{sb.scratch}/launchctl-calls.log"\nexit 0\n')
+    launchctl.chmod(0o755)
     return Machine(sb.with_env(PATH=f"{bin_dir}{os.pathsep}{sb.env['PATH']}"), checkout)
 
 

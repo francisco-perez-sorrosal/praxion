@@ -136,6 +136,15 @@ printf 'brew %s\n' "$*" >> "$STUB_LOG"
 exit 1
 STUBEOF
     chmod +x "${bindir}/brew"
+
+    # The Phoenix agent is unloaded by its launchd label, which names the
+    # machine's running agent whatever HOME is: never reach the real one.
+    cat > "${bindir}/launchctl" <<'STUBEOF'
+#!/bin/sh
+printf 'launchctl %s\n' "$*" >> "$STUB_LOG"
+exit 0
+STUBEOF
+    chmod +x "${bindir}/launchctl"
 }
 
 # Seed a HOME with all four legacy chub remnant kinds: claude-json-mcp,

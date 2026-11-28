@@ -1,7 +1,8 @@
 ---
-id: dec-draft-edce3074
+id: dec-535
+draft_id: dec-draft-edce3074
 title: "A place held by the person's own file is a pending decision, and a first setup records the keep"
-status: proposed
+status: accepted
 category: behavioral
 date: 2026-11-28
 made_by: agent

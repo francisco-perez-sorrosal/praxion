@@ -1,7 +1,8 @@
 ---
-id: dec-draft-99eaf644
+id: dec-533
+draft_id: dec-draft-99eaf644
 title: The praxion-project command's wire interface
-status: proposed
+status: accepted
 category: behavioral
 date: 2026-11-25
 summary: "praxion-project takes flags only, exits 0/1/2/3/4, writes reports to stdout and errors and prompts to stderr, prints one JSON envelope with closed error codes for every outcome, and prints the same bytes for plan and apply --dry-run"
@@ -19,7 +20,7 @@ affected_files:
 
 ## Context
 
-`dec-draft-a4e6eed6` decides the reconciler behind the command: the contract table, the
+`dec-529` decides the reconciler behind the command: the contract table, the
 surface states, the deterministic plan and the digest that binds `--expect`, and applying
 without staging or committing. This record covers only the interface three skills, CI and
 the machine uninstaller call. Today's surfaces disagree on exit codes and give no structured

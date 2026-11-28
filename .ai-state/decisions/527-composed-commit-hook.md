@@ -1,7 +1,8 @@
 ---
-id: dec-draft-771ebadb
+id: dec-527
+draft_id: dec-draft-771ebadb
 title: "The pre-commit hook is one composed file rendered from the answers, and no local surface pins a versioned plugin path"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-24
 made_by: agent

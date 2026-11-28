@@ -1,7 +1,8 @@
 ---
-id: dec-draft-a4e6eed6
+id: dec-529
+draft_id: dec-draft-a4e6eed6
 title: "One contract table and one stdlib reconciler (praxion-project) replace the onboarding phase engine and its four writers"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-24
 made_by: agent

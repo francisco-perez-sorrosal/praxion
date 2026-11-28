@@ -1,7 +1,8 @@
 ---
-id: dec-draft-8f7c6d65
+id: dec-536
+draft_id: dec-draft-8f7c6d65
 title: "Project removal deletes the record's own ignored logs, and refuses while a seeded mount file holds an unsaved edit"
-status: proposed
+status: accepted
 category: behavioral
 date: 2026-11-28
 made_by: user

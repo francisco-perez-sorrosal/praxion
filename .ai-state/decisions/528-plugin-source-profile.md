@@ -1,7 +1,8 @@
 ---
-id: dec-draft-f5cd3566
+id: dec-528
+draft_id: dec-draft-f5cd3566
 title: "Praxion's own checkout is managed by the same contract under a plugin-source profile"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-24
 made_by: agent

@@ -1,7 +1,8 @@
 ---
-id: dec-draft-9f057db0
+id: dec-534
+draft_id: dec-draft-9f057db0
 title: The wording and bounds of the session-start project lines
-status: proposed
+status: accepted
 category: behavioral
 date: 2026-11-25
 summary: "The session-start check's user line (systemMessage, at most 200 characters) and model line (additionalContext, at most 280) have fixed shapes naming one cause and one fix, and the session source decides which lines are emitted"
@@ -16,7 +17,7 @@ affected_files:
 
 ## Context
 
-`dec-draft-d2a7ef1a` decides the session-start check itself: a gated hook, the meaning of
+`dec-530` decides the session-start check itself: a gated hook, the meaning of
 "behind" as a contract-version comparison, the read-only probe, and silence in unmanaged and
 current sessions. This record covers only what the person and the model read. Per the user,
 the lines appear in every session until the cause is fixed, and the model must be able to

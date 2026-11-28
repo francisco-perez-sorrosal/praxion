@@ -1,7 +1,8 @@
 ---
-id: dec-draft-83f92814
+id: dec-532
+draft_id: dec-draft-83f92814
 title: "The stamp holds one baseline per committed surface, decisions are derived, and each surface policy has its own state space"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-24
 summary: "Stamp schema 2 keeps one baseline hash per committed-scope surface (install and take set it, keep advances it), derives kept or pending, freezes schema and contract as top-level keys, round-trips unknown keys and refuses a higher schema; Seed, ManagedHeader and set-inclusion policies give record files, ledger headers, gitignore lines and settings entries their own state spaces."
@@ -21,7 +22,7 @@ affected_reqs: [REQ-01, REQ-02, REQ-08, REQ-09, REQ-10, REQ-12, REQ-15, REQ-18]
 
 ## Context
 
-The stamp at `.ai-state/.praxion-onboard.json` is part of the published onboarding contract: every managed project commits it and every later release reads it, so its shape is a one-way door. A data-structure consult on the first design found seven defects: a stored `kept` field made an unchanged-upstream user edit read as pending; whole-file classification made every used ledger and every user line in the gitignore block an edit, recreating the header-gated defect; one history hash per version could not recognise a parameterised render as stale; readers ignoring unknown keys let an equal-contract writer drop a newer plugin's data; a stamp without a contract version was silently not behind; and local-scope entries in the stamp would be a committed claim about per-clone hooks. This refines `dec-draft-a4e6eed6` without superseding it.
+The stamp at `.ai-state/.praxion-onboard.json` is part of the published onboarding contract: every managed project commits it and every later release reads it, so its shape is a one-way door. A data-structure consult on the first design found seven defects: a stored `kept` field made an unchanged-upstream user edit read as pending; whole-file classification made every used ledger and every user line in the gitignore block an edit, recreating the header-gated defect; one history hash per version could not recognise a parameterised render as stale; readers ignoring unknown keys let an equal-contract writer drop a newer plugin's data; a stamp without a contract version was silently not behind; and local-scope entries in the stamp would be a committed claim about per-clone hooks. This refines `dec-529` without superseding it.
 
 ## Decision
 

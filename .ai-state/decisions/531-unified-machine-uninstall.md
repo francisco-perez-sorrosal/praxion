@@ -1,7 +1,8 @@
 ---
-id: dec-draft-e8ab8141
+id: dec-531
+draft_id: dec-draft-e8ab8141
 title: "One ordered machine uninstall behind both entries: local-only removal per registered project, ownership filter, plugin last"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-24
 made_by: agent

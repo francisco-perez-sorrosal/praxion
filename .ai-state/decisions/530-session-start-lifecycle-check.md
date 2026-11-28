@@ -1,7 +1,8 @@
 ---
-id: dec-draft-d2a7ef1a
+id: dec-530
+draft_id: dec-draft-d2a7ef1a
 title: "A gated session-start check compares contract versions and local machinery, shows one user line and one model line, and writes nothing"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-24
 made_by: agent
@@ -24,7 +25,7 @@ The user wants a fresh clone missing local machinery, or a project the installed
 
 ## Decision
 
-A new SessionStart entry: a shell gate exits silently unless the git top-level holds the onboarding stamp (directly or through the sidecar mount), or a record directory without one (a v0 project, which is behind), and the opt-out is unset, so no interpreter starts in an unmanaged directory; a parity test holds the gate equal to the project-scope locator; then a stdlib check reads the stamp's contract version against a leaf constant and reads the hook files and git config as files, and prints a user line and a model line, or nothing. A stamp with no contract version, or no stamp, is behind. The model line offers only the slash command when the project command is not on PATH. Matchers startup, resume, clear and fork give both lines; compact gives the model line only, best effort, since re-injection after compaction is undocumented. Behind means the recorded contract is older than the current one, never a plugin version comparison. The wording, length bounds and per-source emission of the two lines are decided in `dec-draft-9f057db0`; this record decides the check.
+A new SessionStart entry: a shell gate exits silently unless the git top-level holds the onboarding stamp (directly or through the sidecar mount), or a record directory without one (a v0 project, which is behind), and the opt-out is unset, so no interpreter starts in an unmanaged directory; a parity test holds the gate equal to the project-scope locator; then a stdlib check reads the stamp's contract version against a leaf constant and reads the hook files and git config as files, and prints a user line and a model line, or nothing. A stamp with no contract version, or no stamp, is behind. The model line offers only the slash command when the project command is not on PATH. Matchers startup, resume, clear and fork give both lines; compact gives the model line only, best effort, since re-injection after compaction is undocumented. Behind means the recorded contract is older than the current one, never a plugin version comparison. The wording, length bounds and per-source emission of the two lines are decided in `dec-534`; this record decides the check.
 
 ## Considered Options
 

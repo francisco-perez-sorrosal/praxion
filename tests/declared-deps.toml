@@ -106,7 +106,6 @@ tests = [
   "tests/commands/test_onboard_principles_install.py",
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
-  "tests/consumer_layout/**",
   "tests/test_architecture_gate_canary.py",
   "tests/test_ci_autofix_dogfooding_parity.py",
   "tests/test_ci_autofix_hub_contract.py",
@@ -166,7 +165,6 @@ paths = [
   ".github/workflows/cross-model-review.yml",
   ".github/workflows/labels-reconcile.yml",
   "claude/project-baseline/**",
-  "new_project.sh",
   "skills/onboard-project/SKILL.md",
   "skills/onboard-project/references/*.md",
   "skills/upgrade-project/SKILL.md",
@@ -406,7 +404,6 @@ why = "the installer scripts and the per-tool config trees `install_claude.sh`/`
 
 [[dep]]
 paths = [
-  "claude/config/CLAUDE.md",
   "claude/config/CLAUDE.md.tmpl",
   "docs/**/*.md",
   "scripts/skill_description_diet.yaml",
@@ -772,7 +769,6 @@ tests = [
   "tests/commands/test_onboard_principles_install.py",
   "tests/commands/test_upgrade_labels_baseline.py",
   "tests/commands/test_upgrade_project_command.py",
-  "tests/consumer_layout/**",
   "tests/test_retired_onboarding_surfaces.py",
 ]
 why = "the sidecar CLI managing a project's `.ai-state` mirror repo; the sidecar and onboarding tests drive it as a subprocess against scratch repos to check its commands' behavior"

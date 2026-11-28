@@ -75,7 +75,10 @@ _HOOK_NAMES_HELD_EQUAL = "names the hooks it dispatches; test_finalize_hook_name
 _CATALOG_ROW_NAMES_HOOKS = (
     "catalog row lists the four finalize hooks; test_merge_triggers_texts holds it"
 )
-_CHECK_HELD_EQUAL = "the session-start check imports no contract (it runs under `-S`); test_project_check holds it equal"
+_CHECK_HELD_EQUAL = (
+    "the session-start check imports no contract (it runs under `-S`); "
+    "test_project_check holds it equal"
+)
 KNOWN_COPIES: Mapping[str, str] = {
     "scripts/CLAUDE.md": _CATALOG_ROW_NAMES_HOOKS,
     "scripts/_sidecar_init.py": _PRE_CONTRACT_WRITER,

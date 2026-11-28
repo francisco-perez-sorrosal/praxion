@@ -144,12 +144,12 @@ jobs:
         run: uv sync --frozen
 
       - name: Assert jq is present
-        # tests/consumer_layout/ has 9 tests guarded by skipif(jq absent), and
         # tests/test_architecture_gate_canary.py executes the architecture
-        # workflow's real jq gate. GitHub runners ship jq today, so all of them
-        # run -- but a skip is silent, and a runner image that dropped jq would
-        # retire ten executable checks behind a green tick. Assert the
-        # precondition so the tier cannot stop running without saying so.
+        # workflow's real jq gate, and its tests are guarded by skipif(jq
+        # absent). GitHub runners ship jq today, so they run -- but a skip is
+        # silent, and a runner image that dropped jq would retire those checks
+        # behind a green tick. Assert the precondition so the tier cannot stop
+        # running without saying so.
         run: command -v jq
 
       - name: Pytest (this shard of tests/ + scripts/ + hooks/ + skills/)

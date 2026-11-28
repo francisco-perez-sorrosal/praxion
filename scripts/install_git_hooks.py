@@ -68,7 +68,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Union
+from typing import Any, Union
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -576,7 +576,7 @@ def _wrapper_slot_status(repo_root: Path) -> tuple[list[dict], list[str]]:
         slot_path = wrapper_dir / name if wrapper_dir is not None else None
         present = slot_path is not None and slot_path.is_file()
         chain_intact = present and slot_path is not None and _wrapper_chain_intact(slot_path, name)
-        slot: dict = {
+        slot: dict[str, Any] = {
             "name": name,
             "state": "wrapper-file" if present else "absent",
             "praxion_can_fire": chain_intact,
@@ -600,7 +600,11 @@ def _unset_slot_status(repo_root: Path) -> tuple[list[dict], list[str]]:
         can_fire = isinstance(slot_state, (PraxionSymlink, PraxionWrapperFile))
         if runs_through_shim(hooks_dir / name) and not shim_present:
             can_fire = False
-        slot = {"name": name, "state": type(slot_state).__name__, "praxion_can_fire": can_fire}
+        slot: dict[str, Any] = {
+            "name": name,
+            "state": type(slot_state).__name__,
+            "praxion_can_fire": can_fire,
+        }
         if isinstance(slot_state, PraxionWrapperFile):
             slot["chain_intact"] = _wrapper_chain_intact(hooks_dir / name, name)
             can_fire = slot["praxion_can_fire"] = slot["chain_intact"]

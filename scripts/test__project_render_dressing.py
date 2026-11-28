@@ -68,7 +68,7 @@ def test_color_dresses_only_the_group_labels_and_the_verdict_word():
     colored = render_status(mixed_report(), TOOL, Style(color=True))
 
     assert "\x1b[1mMissing\x1b[0m" in colored
-    assert "\x1b[33mIncomplete\x1b[0m: 1 missing." in colored
+    assert "\x1b[33mIncomplete\x1b[0m: 1 missing, 1 held by your own file." in colored
     assert ESCAPE.sub("", colored) == render_status(mixed_report(), TOOL)
 
 

@@ -289,6 +289,40 @@ def test_foreign_takes_a_decision_value_or_none() -> None:
         surface.Foreign("a file", "pending")  # type: ignore[arg-type]
 
 
+def test_a_chainable_place_is_not_the_persons_to_decide() -> None:
+    with pytest.raises(ValueError, match="chainable"):
+        surface.Foreign("a hook", surface.Decision.PENDING, chainable=True)
+
+
+@pytest.mark.parametrize(
+    ("state", "unmet"),
+    [
+        (surface.Ok(), False),
+        (surface.Absent(), True),
+        (surface.Stale(), True),
+        (surface.Modified(surface.Decision.PENDING), False),
+        (surface.Foreign("a directory"), True),
+        (surface.Foreign("a hook", chainable=True), True),
+        (surface.Foreign("a file", surface.Decision.PENDING), False),
+        (surface.Foreign("a file", surface.Decision.KEPT), False),
+        (surface.Unchecked("unreadable"), False),
+    ],
+    ids=[
+        "ok",
+        "absent",
+        "stale",
+        "an-edit-awaiting-a-decision",
+        "a-held-place-praxion-cannot-move",
+        "a-held-hook-slot",
+        "a-held-place-awaiting-a-decision",
+        "a-held-place-with-a-keep",
+        "unchecked",
+    ],
+)
+def test_a_place_held_without_a_keep_is_work_left_like_an_absent_surface(state, unmet) -> None:
+    assert surface.is_unmet(state) is unmet
+
+
 def test_foreign_needs_its_evidence_and_unchecked_its_reason() -> None:
     with pytest.raises(ValueError, match="evidence"):
         surface.Foreign("")

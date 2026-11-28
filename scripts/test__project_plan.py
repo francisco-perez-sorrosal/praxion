@@ -189,15 +189,18 @@ def test_a_link_is_hashed_by_its_target():
     assert added.after_sha == text_digest(".praxion-state/x")
 
 
-def test_a_foreign_hook_file_is_chained_and_a_foreign_slot_that_is_no_file_left_alone():
+def test_a_foreign_hook_file_is_chained_behind_praxions():
     chained = snapshot_of(slots={"praxion-run": HookSlotReading(SlotKind.FILE, digest=EDITED)})
     action = by_id(plan_of(chained))[SHIM.id]
     assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.CHAIN, EDITED, HOOK)
     assert action.writes
-    directory = snapshot_of(slots={"praxion-run": HookSlotReading(SlotKind.OTHER)})
-    left = by_id(plan_of(directory))[SHIM.id]
-    assert left.verb is ActionVerb.UNTOUCHED
-    assert not left.writes
+
+
+def test_a_slot_that_is_a_directory_or_a_dangling_link_is_chained_as_the_writer_does():
+    occupied = snapshot_of(slots={"praxion-run": HookSlotReading(SlotKind.OTHER)})
+    action = by_id(plan_of(occupied))[SHIM.id]
+    assert (action.verb, action.before_sha, action.after_sha) == (ActionVerb.CHAIN, None, HOOK)
+    assert action.writes
 
 
 def held_snapshot(stamp=None) -> ProjectSnapshot:
@@ -236,7 +239,7 @@ def test_a_first_setup_keeps_each_held_place_and_records_the_keep():
     assert plan.stamp.surfaces[FILE.id].baseline == CURRENT
 
 
-def test_a_place_holding_a_directory_is_left_untouched_and_asks_nothing():
+def test_a_place_praxion_cannot_chain_is_left_untouched_and_asks_nothing():
     occupied = by_id(plan_of(snapshot_of(surfaces={FILE.id: Occupied("a directory")})))[FILE.id]
     assert (occupied.verb, occupied.before_sha) == (ActionVerb.UNTOUCHED, None)
     assert not occupied.writes

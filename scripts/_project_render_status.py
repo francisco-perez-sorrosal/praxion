@@ -157,6 +157,16 @@ def _state_detail(row: StatusRow) -> str:
     return SEPARATOR.join(parts)
 
 
+def _foreign_note(state: Foreign) -> str:
+    if awaits_decision(state):
+        return "yours, where Praxion's goes — decide"
+    if state.chainable:
+        return "yours; apply chains it behind Praxion's"
+    if state.decision is None:
+        return "yours, in Praxion's way — move it aside, then apply"
+    return "yours, left as is"
+
+
 def _state_note(row: StatusRow) -> str:
     state = row.state
     if isinstance(state, Stale):
@@ -168,8 +178,7 @@ def _state_note(row: StatusRow) -> str:
             else "kept by you"
         )
     if isinstance(state, Foreign):
-        decide = awaits_decision(state)
-        return "yours, where Praxion's goes — decide" if decide else "yours, left as is"
+        return _foreign_note(state)
     if isinstance(state, Unchecked):
         return state.reason
     return ""
@@ -242,9 +251,11 @@ def _counts(report: StatusReport) -> str:
     missing = len(report.with_state(Absent))
     stale = len(report.with_state(Stale))
     pending = len(report.pending)
+    held = sum(isinstance(row.state, Foreign) for row in report.unmet())
     terms = (
         (missing, "missing"),
         (stale, "out of date"),
+        (held, "held by your own file"),
         (pending, f"{'decision' if pending == 1 else 'decisions'} pending"),
     )
     return ", ".join(f"{count} {word}" for count, word in terms if count)

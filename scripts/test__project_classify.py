@@ -381,7 +381,7 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
     ("slot", "expected"),
     [
         (HookSlotReading(SlotKind.ABSENT), Absent()),
-        (HookSlotReading(SlotKind.OTHER), Foreign(UNUSABLE_SLOT)),
+        (HookSlotReading(SlotKind.OTHER), Foreign(UNUSABLE_SLOT, chainable=True)),
         (hook(CURRENT), Ok()),
         (hook(OLDER), Stale()),
         (hook(symlink_target=f"{CACHE}/0.68.0/scripts/git-finalize-hook.sh"), Stale()),
@@ -392,10 +392,13 @@ def test_lines_and_entries_are_judged_by_set_inclusion(spec, present, expected):
             Stale(),
         ),
         (HookSlotReading(SlotKind.OTHER, symlink_target=SELF_HOSTED), Stale()),
-        (HookSlotReading(SlotKind.OTHER, symlink_target="/gone/lefthook"), Foreign(UNUSABLE_SLOT)),
+        (
+            HookSlotReading(SlotKind.OTHER, symlink_target="/gone/lefthook"),
+            Foreign(UNUSABLE_SLOT, chainable=True),
+        ),
         (hook(blocks=frozenset({"core"})), Stale()),
-        (hook(symlink_target="/usr/local/bin/lefthook"), Foreign(FOREIGN_HOOK)),
-        (hook(pre_praxion_sibling=True), Foreign(FOREIGN_HOOK)),
+        (hook(symlink_target="/usr/local/bin/lefthook"), Foreign(FOREIGN_HOOK, chainable=True)),
+        (hook(pre_praxion_sibling=True), Foreign(FOREIGN_HOOK, chainable=True)),
         (hook(wrapper=WrapperChain.INTACT), Ok()),
         (hook(wrapper=WrapperChain.BEHIND), Stale()),
         (hook(wrapper=WrapperChain.INTACT, pre_praxion_sibling=True), Ok()),
@@ -435,9 +438,9 @@ def test_a_hook_slot_is_judged_by_its_markers(slot, expected):
         (hook(blocks=frozenset({"core", "tests"})), Ok()),
         (hook(blocks=frozenset({"core"})), Absent()),
         (HookSlotReading(SlotKind.ABSENT), Absent()),
-        (HookSlotReading(SlotKind.OTHER), Foreign(UNUSABLE_SLOT)),
+        (HookSlotReading(SlotKind.OTHER), Absent()),
     ],
-    ids=["marked", "not-marked", "no-hook", "unusable"],
+    ids=["marked", "not-marked", "no-hook", "a-slot-that-is-no-file"],
 )
 def test_a_capability_block_is_judged_by_its_marker_in_the_composed_hook(slot, expected):
     assert state_of(TESTS_BLOCK, slot=slot) == expected

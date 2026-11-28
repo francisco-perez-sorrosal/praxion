@@ -51,7 +51,6 @@ from _project_snapshot import (
     LinkTarget,
     ProjectSnapshot,
     Reading,
-    SlotKind,
     bytes_digest,
     text_digest,
 )
@@ -409,7 +408,7 @@ def _intent(
     if isinstance(state, (Modified, Foreign)) and state.decision is not None:
         return _decide(spec, state.decision, live, snapshot.stamp, renders, options)
     if isinstance(state, Foreign):
-        if _is_hook_file(spec, snapshot):
+        if state.chainable:
             return ActionVerb.CHAIN, live, _render_sha(spec, renders)
         return ActionVerb.UNTOUCHED, live, live
     if isinstance(state, (Ok, Unchecked)):
@@ -483,12 +482,6 @@ def _withdrawal(spec: SurfaceSpec, state: SurfaceState, snapshot: ProjectSnapsho
         after_sha=None,
         scope=spec.scope,
     )
-
-
-def _is_hook_file(spec: SurfaceSpec, snapshot: ProjectSnapshot) -> bool:
-    """A foreign hook slot holding a file: Praxion chains it, running it first."""
-    policy = spec.policy
-    return isinstance(policy, HookSlot) and snapshot.hooks.slots[policy.name].kind is SlotKind.FILE
 
 
 # --- Paths and content hashes ----------------------------------------------------------------

@@ -428,16 +428,21 @@ class Foreign:
 
     `decision` is set when the person's own file holds a place Praxion writes a file, block or
     setting to: theirs to keep or to hand to Praxion, so it waits on them until a keep is
-    recorded. It is `None` for what Praxion only chains (a hook) or reports (a directory, a link
-    elsewhere, a workflow it cannot move): there is nothing to decide there."""
+    recorded. It is `None` where there is nothing to decide, and the place is still unresolved:
+    `chainable` marks a hook slot that `apply` resolves by chaining the occupant behind Praxion's
+    hook; any other (a directory, a link elsewhere, a workflow Praxion cannot move) is the
+    person's to move."""
 
     evidence: str
     decision: Decision | None = None
+    chainable: bool = False
 
     def __post_init__(self) -> None:
         _require_text("evidence", self.evidence)
         if self.decision is not None and not isinstance(self.decision, Decision):
             raise TypeError(f"decision must be a Decision or None, got {self.decision!r}")
+        if self.chainable and self.decision is not None:
+            raise ValueError("a chainable place is not the person's to decide")
 
 
 @dataclass(frozen=True)
@@ -499,6 +504,15 @@ def state_to_wire(state: SurfaceState) -> dict[str, str]:
 def awaits_decision(state: SurfaceState) -> bool:
     """The person's own text where Praxion has something to offer, with no keep recorded."""
     return isinstance(state, (Modified, Foreign)) and state.decision is Decision.PENDING
+
+
+def is_unmet(state: SurfaceState) -> bool:
+    """Praxion has work left here: a surface to add or bring up to date, or a place someone else's
+    file holds that no keep covers. Nothing counts as set up while a place is held and unresolved,
+    whether `apply` chains its occupant or the person has to move it."""
+    return isinstance(state, (Absent, Stale)) or (
+        isinstance(state, Foreign) and state.decision is None
+    )
 
 
 # --- Construction checks -------------------------------------------------------------------

@@ -301,7 +301,7 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
     if _link_verdict(slot) is LinkVerdict.REPAIR:
         return Stale()
     if slot.kind is SlotKind.OTHER:
-        return Foreign(UNUSABLE_SLOT)
+        return Foreign(UNUSABLE_SLOT, chainable=True)
     # A composed hook is Praxion's current text when its base is: each capability block is judged by
     # its own row, so the chosen capabilities never make the slot read as behind.
     if expected.current in (slot.digest, slot.base_digest):
@@ -310,7 +310,7 @@ def _hook_slot(slot: HookSlotReading, expected: Render) -> SurfaceState:
         # The chaining wrapper is Praxion's file whatever hook it chains to, so the user's hook
         # beside it never makes the slot foreign; the writer refreshes a wrapper that is behind.
         return Ok() if slot.wrapper is WrapperChain.INTACT else Stale()
-    return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK)
+    return Stale() if _is_praxions_hook(slot, expected) else Foreign(FOREIGN_HOOK, chainable=True)
 
 
 def _link_verdict(slot: HookSlotReading) -> LinkVerdict | None:
@@ -327,8 +327,7 @@ def _is_praxions_hook(slot: HookSlotReading, expected: Render) -> bool:
 
 
 def _hook_block(slot: HookSlotReading, block: str) -> SurfaceState:
-    if slot.kind is SlotKind.OTHER:
-        return Foreign(UNUSABLE_SLOT)
+    # A slot that is no file holds no block; the slot's own row says what becomes of the occupant.
     return Ok() if block in slot.blocks else Absent()
 
 

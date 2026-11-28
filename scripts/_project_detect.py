@@ -48,8 +48,8 @@ from _project_surface import (
     Mode,
     Ok,
     Scope,
-    Stale,
     SurfaceState,
+    is_unmet,
 )
 from _state_repo import normalize_origin, project_git_common_dir, remote_origin_url
 
@@ -161,7 +161,7 @@ def _committed(
     ]
     if answers is None or all(isinstance(state, Absent) for state in held):
         return Committed.NONE
-    if any(isinstance(state, (Absent, Stale)) for state in held):
+    if any(is_unmet(state) for state in held):
         return Committed.PARTIAL
     return Committed.HACKATHON if answers.mode is Mode.HACKATHON else Committed.FULL
 

@@ -106,6 +106,10 @@ def _teams_file(hooks: Path, world: Path) -> None:
     _executable(hooks / SLOT, TEAMS_HOOK)
 
 
+def _directory(hooks: Path, world: Path) -> None:
+    (hooks / SLOT).mkdir()
+
+
 # Each shape a finalize slot can hold, how to build it, and what the contract says becomes of it.
 SHAPES = {
     "absent": (_nothing, WRITTEN),
@@ -116,6 +120,8 @@ SHAPES = {
     "a-live-self-hosted-link": (_link_to(SELF_HOSTED, live=True), WRITTEN),
     "a-dangling-self-hosted-link": (_link_to(SELF_HOSTED, live=False), WRITTEN),
     "a-live-link-to-another-file": (_link_to(OTHER_FILE, live=True), CHAINED),
+    "a-dangling-link-to-another-file": (_link_to(OTHER_FILE, live=False), CHAINED),
+    "a-directory": (_directory, CHAINED),
 }
 
 

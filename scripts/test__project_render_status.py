@@ -72,10 +72,11 @@ def test_status_names_every_kind_of_work_in_its_group_and_ends_with_verdict_and_
         '  Out of date    CLAUDE.md "Praxion Process" block  core · changed in 0.68.0\n'
         "  Changed by you .github/workflows/ci-autofix.yml   "
         "ci · Praxion's changed too — decide\n"
-        "  Not Praxion's  .editorconfig                      quality · yours, left as is\n"
+        "  Not Praxion's  .editorconfig                      "
+        "quality · yours, in Praxion's way — move it aside, then apply\n"
         "  Current        1 surface\n"
         "\n"
-        "Behind: 2 missing, 1 out of date, 1 decision pending.\n"
+        "Behind: 2 missing, 1 out of date, 1 held by your own file, 1 decision pending.\n"
         "Fix: praxion-project upgrade   (in a session: /praxion:upgrade-project)\n"
     )
 
@@ -244,8 +245,37 @@ def test_a_place_held_by_the_persons_own_file_is_never_current_until_a_keep_is_r
     assert "praxion-project plan --diff editorconfig" in text
 
 
-def test_a_foreign_place_with_nothing_to_decide_leaves_the_project_current():
-    assert report(status_row(EDITORCONFIG, Foreign("a directory"))).verdict is Verdict.CURRENT
+def test_a_place_held_by_a_file_praxion_cannot_move_is_never_current_and_names_the_step():
+    held = report(status_row(EDITORCONFIG, Foreign("a directory")))
+
+    text = render_status(held, TOOL)
+
+    assert (held.verdict, held.exit_status) == (Verdict.INCOMPLETE, EXIT_ACTIONABLE)
+    assert "quality · yours, in Praxion's way — move it aside, then apply" in text
+    assert "Incomplete: 1 held by your own file." in text
+
+
+def test_a_place_held_by_a_hook_apply_chains_names_apply_as_the_step():
+    chained = Foreign("a hook Praxion did not install", chainable=True)
+    held = report(status_row(COMMIT_GATE, chained))
+
+    text = render_status(held, TOOL)
+
+    assert (held.verdict, held.exit_status) == (Verdict.LOCAL_MISSING, EXIT_ACTIONABLE)
+    assert "core · local · yours; apply chains it behind Praxion's" in text
+    assert "Fix: praxion-project apply --local-only" in text
+
+
+def test_a_held_place_with_a_recorded_keep_leaves_the_project_current():
+    kept = Foreign("Praxion has no record of writing it", Decision.KEPT)
+
+    assert report(status_row(EDITORCONFIG, kept)).verdict is Verdict.CURRENT
+
+
+def test_a_held_place_counts_toward_behind_when_the_recorded_contract_is_older():
+    behind = report(status_row(EDITORCONFIG, Foreign("a directory")), recorded="0.66.0")
+
+    assert behind.verdict is Verdict.BEHIND
 
 
 def test_status_json_omits_answers_for_a_project_that_is_not_set_up():

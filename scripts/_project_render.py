@@ -7,8 +7,8 @@ JSON-ready dict, so a rendering can never become a second, quietly-disagreeing s
 about the project (the discipline `_sidecar_render` applies to `praxion-sidecar`).
 
 A report derives its own verdict and exit status from its rows, and nothing else supplies them,
-so no caller can print `Current.` over a surface that is missing, behind or unchecked: the
-word is only reachable from a report whose rows allow it. A plan with nothing to write says
+so no caller can print `Current.` over a surface that is missing, behind, held by someone's
+file with no keep recorded, or unchecked: the word is only reachable from a report whose rows allow it. A plan with nothing to write says
 `Up to date` only when no decision is waiting on the user either.
 
 How a view is dressed (color, `$COLUMNS` cut, `--verbose`) is a `Style` the caller reads from
@@ -38,17 +38,16 @@ from _exit_contract import (
 )
 from _project_answers import Answers
 from _project_surface import (
-    Absent,
     Capability,
     Klass,
     Modified,
     Placement,
     Scope,
-    Stale,
     SurfaceState,
     Unchecked,
     _version_key,
     awaits_decision,
+    is_unmet,
 )
 
 SCHEMA = 1
@@ -385,6 +384,15 @@ class StatusReport:
             if isinstance(row.state, kinds) and (scope is None or row.surface.scope is scope)
         )
 
+    def unmet(self, scope: Scope | None = None) -> tuple[StatusRow, ...]:
+        """The rows with work left for Praxion or the person: not there, behind, or a place held
+        by someone's file with no keep recorded."""
+        return tuple(
+            row
+            for row in self.rows
+            if is_unmet(row.state) and (scope is None or row.surface.scope is scope)
+        )
+
     @property
     def pending(self) -> tuple[StatusRow, ...]:
         """The edits and the held places that wait on the person's keep or take."""
@@ -411,14 +419,10 @@ _HOLDS: Mapping[Verdict, Any] = {
     Verdict.NOT_SET_UP: lambda r: r.answers is None and r.recorded is None,
     Verdict.AHEAD: lambda r: r.recorded_is_newer,
     Verdict.BEHIND: lambda r: (
-        r.answers is not None
-        and r.recorded_is_older
-        and bool(r.with_state(Absent, Stale) or r.pending)
+        r.answers is not None and r.recorded_is_older and bool(r.unmet() or r.pending)
     ),
-    Verdict.INCOMPLETE: lambda r: (
-        r.recorded == r.current and bool(r.with_state(Absent, Stale, scope=Scope.COMMITTED))
-    ),
-    Verdict.LOCAL_MISSING: lambda r: bool(r.with_state(Absent, Stale, scope=Scope.LOCAL)),
+    Verdict.INCOMPLETE: lambda r: r.recorded == r.current and bool(r.unmet(Scope.COMMITTED)),
+    Verdict.LOCAL_MISSING: lambda r: bool(r.unmet(Scope.LOCAL)),
     Verdict.DECISION_PENDING: lambda r: bool(r.pending),
     Verdict.UNCHECKED: lambda r: bool(r.with_state(Unchecked)),
 }

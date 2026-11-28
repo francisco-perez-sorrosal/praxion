@@ -31,6 +31,7 @@ A_RULE = "swe/coding-style.md"
 A_SCRIPT = "praxion-project"
 PLUGIN_GRANT = "~/.claude/plugins/**"
 OBSIDIAN_PLUGIN = "obsidian@obsidian-skills"
+PLUGIN_REMOVAL = "plugin uninstall praxion"
 OBSIDIAN_REMOVAL = f"plugin uninstall {OBSIDIAN_PLUGIN} --yes"
 MARKETPLACE_REMOVAL = "plugin marketplace remove bit-agora"
 
@@ -94,6 +95,15 @@ def _with_shared_tools(m: mu.Machine) -> mu.Machine:
 
 def _removal_calls(m: mu.Machine, since: int) -> list[str]:
     return lc.claude_calls(m.sb)[since:]
+
+
+def _shared_tool_removals(m: mu.Machine, since: int) -> list[str]:
+    """Removal calls other than the plugin's own, which the uninstall always ends with."""
+    return [
+        c
+        for c in _removal_calls(m, since)
+        if ("uninstall" in c or "remove" in c) and c != PLUGIN_REMOVAL
+    ]
 
 
 def test_a_rule_link_pointing_outside_praxion_is_kept_and_praxions_own_go(installed, tmp_path):
@@ -198,9 +208,7 @@ def test_shared_tools_are_kept_without_a_yes(installed):
     result = _uninstall(machine)
 
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
-    assert [
-        c for c in _removal_calls(machine, calls_before) if "uninstall" in c or "remove" in c
-    ] == []
+    assert _shared_tool_removals(machine, calls_before) == []
 
 
 def test_each_shared_tool_is_asked_separately(installed):
@@ -234,9 +242,7 @@ def test_the_yes_flag_does_not_answer_for_a_shared_tool(installed):
     result = _uninstall(machine, "", "--yes")
 
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
-    assert [
-        c for c in _removal_calls(machine, calls_before) if "uninstall" in c or "remove" in c
-    ] == []
+    assert _shared_tool_removals(machine, calls_before) == []
 
 
 def _with_scc_in_brew(m: mu.Machine) -> tuple[mu.Machine, Path]:

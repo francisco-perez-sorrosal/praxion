@@ -20,7 +20,8 @@ CLAUDE_CONFIG_DIR="${SCRIPT_DIR}/claude/config"
 # Shared linking helpers (rules linking used by both Claude and Cursor installers)
 # shellcheck source=lib/install_shared.sh
 source "${SCRIPT_DIR}/lib/install_shared.sh"
-# The uninstall path (--uninstall, which --complete-uninstall spells too)
+# The backups the install keeps and the uninstall path that puts them back (--uninstall, which
+# --complete-uninstall spells too)
 # shellcheck source=lib/uninstall.sh
 source "${SCRIPT_DIR}/lib/uninstall.sh"
 PLUGIN_NAME="praxion"
@@ -151,59 +152,6 @@ remove_stale_new_project_symlink() {
         rm "$legacy_link"
         info "Removed stale new-project symlink from ~/.local/bin/"
     fi
-}
-
-# =============================================================================
-# Backups — what the install replaces is kept beside it
-# =============================================================================
-
-# True for a link into this checkout or into any cached version of the plugin: the install's
-# own, which it may replace without keeping anything.
-is_praxion_link() {
-    local destination
-    [ -L "$1" ] || return 1
-    destination="$(readlink "$1")"
-    case "$destination" in
-        "${SCRIPT_DIR}"/*|"${PLUGIN_CACHE_DIR}"/*) return 0 ;;
-        *) return 1 ;;
-    esac
-}
-
-# Moves whatever stands at $1 that is not Praxion's own link to "$1.pre-praxion", before a
-# `ln -sf` would replace it. A file, directory or link comes back byte-identical (or as the same
-# link). The sibling is the whole record: the uninstall restores from it, and a home installed
-# by a release before this one has none, which the uninstall reports. An earlier backup is the
-# person's original and is never overwritten, so a second one stops the install instead.
-# Notes go to stderr: link_rules_and_count's standard output carries the count alone.
-#
-# Arguments:
-#   $1 — target: absolute path about to be linked
-#   $2 — label: short name for the note
-back_up_before_replacing() {
-    local target="$1" label="$2"
-    local backup="${target}${PRAXION_BACKUP_SUFFIX}"
-    { [ -e "$target" ] || [ -L "$target" ]; } || return 0
-    if is_praxion_link "$target"; then
-        return 0
-    fi
-    if [ -e "$backup" ] || [ -L "$backup" ]; then
-        fail "${label}: ${backup} already holds an earlier original — move one of the two aside and run the install again"
-    fi
-    mv "$target" "$backup"
-    step "${label}: your ${target} kept as ${backup}" >&2
-}
-
-# Backs up the person's own file at each place the manifest's `install: symlink` rules are
-# linked to. link_rules (lib/install_shared.sh, shared with the Cursor installer) replaces a
-# regular file there without asking, so this runs first; a manifest it cannot read backs
-# nothing up, as link_rules then links every rule file.
-link_rules_keeping_originals() {
-    local rules_source_dir="$1" rules_target_dir="$2" rel_path
-    while IFS= read -r rel_path; do
-        [ -n "$rel_path" ] || continue
-        back_up_before_replacing "${rules_target_dir}/${rel_path}" "rules/${rel_path}"
-    done < <(manifest_rule_paths "${rules_source_dir}/_manifest.yaml" symlink || true)
-    link_rules "$rules_source_dir" "$rules_target_dir"
 }
 
 clean_stale_symlinks() {
@@ -1141,6 +1089,10 @@ install_claude_desktop_link() {
         return 1
     fi
 
+    # The link this install made earlier is ours; anything else standing there is kept beside it.
+    if [ "$(readlink "$target" 2>/dev/null)" != "$source" ]; then
+        back_up_before_replacing "$target" "claude_desktop_config.json"
+    fi
     link_item "$source" "$target" "claude_desktop_config.json → Desktop"
 }
 
@@ -1356,23 +1308,7 @@ check_claude_desktop() {
 
 uninstall_claude_desktop() {
     header "Uninstalling Claude Desktop config"
-
-    local desktop_config_dir
-    desktop_config_dir="$(get_claude_desktop_config_dir)"
-    local target="${desktop_config_dir}/claude_desktop_config.json"
-
-    if [ -L "$target" ]; then
-        rm "$target"
-        info "Removed Desktop config symlink"
-    elif [ -f "$target" ]; then
-        warn "${target} is a regular file (not managed by installer)"
-        step "Remove manually if desired"
-    else
-        step "Nothing to remove"
-    fi
-
-    printf "\n"
-    info "Uninstall complete"
+    release_desktop_link
 }
 
 # =============================================================================

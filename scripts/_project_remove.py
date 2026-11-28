@@ -413,7 +413,7 @@ def _confirm(args: argparse.Namespace, world: World, report: PlanReport, listing
             f"{world.command} remove --yes",
             why="In non-interactive mode, pass --yes.",
         )
-    terminal.stdout.write(listing + "\n")
+    terminal.stderr.write(listing + "\n")
     deleted = _what_a_purge_deletes(report) if args.purge else ""
     prompt = (
         f"This deletes {deleted}. Type '{CONFIRMATION}' to purge: "

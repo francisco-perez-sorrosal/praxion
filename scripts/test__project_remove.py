@@ -289,11 +289,11 @@ def test_removal_plans_nothing_for_the_rows_another_installer_owns(home):
 def test_the_purge_question_counts_the_files_it_deletes_and_says_nothing_about_git(home):
     repo = set_up(home, "--with", "quality")
 
-    status, out, _ = run(home, repo, "remove", "--purge", typed="no")
+    status, _, err = run(home, repo, "remove", "--purge", typed="no")
 
     assert status == EXIT_REFUSED
-    assert "This deletes 2 file(s) Praxion created. Type 'yes' to purge: " in out
-    assert "git" not in out.split("This deletes")[1].split("purge")[0]
+    assert "This deletes 2 file(s) Praxion created. Type 'yes' to purge: " in err
+    assert "git" not in err.split("This deletes")[1].split("purge")[0]
 
 
 def test_a_purge_keeps_a_baseline_the_user_changed(home):
@@ -337,10 +337,10 @@ def test_a_terminal_answer_other_than_yes_refuses_and_changes_nothing(home):
     repo = set_up(home)
     before = tree_of(repo)
 
-    status, out, err = run(home, repo, "remove", typed="no")
+    status, _, err = run(home, repo, "remove", typed="no")
 
     assert status == EXIT_REFUSED
-    assert "Type 'yes' to remove Praxion from app" in out
+    assert "Type 'yes' to remove Praxion from app" in err
     assert "not confirmed" in err
     assert tree_of(repo) == before
 
@@ -348,10 +348,10 @@ def test_a_terminal_answer_other_than_yes_refuses_and_changes_nothing(home):
 def test_a_terminal_yes_removes_and_does_not_print_the_plan_twice(home):
     repo = set_up(home)
 
-    status, out, _ = run(home, repo, "remove", typed="yes")
+    status, out, err = run(home, repo, "remove", typed="yes")
 
     assert status == EXIT_OK
-    assert out.count("Remove (") == 1
+    assert (out + err).count("Remove (") == 1
     assert (repo / "CLAUDE.md").read_text() == USERS_FILES["CLAUDE.md"]
 
 

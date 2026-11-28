@@ -25,8 +25,9 @@ performs no network I/O and mutates nothing (D2).
 Exit codes (D1, `INTERFACE_DESIGN.md` sec. 2.1): `0` ok · `1` actionable ·
 `2` usage · `3` refused on safety grounds · `4` environment. `3` and `4` are
 separate because a hook must distinguish "set up but blocked" (warn once) from
-"not set up here" (skip silently). The mapping exists exactly once, in
-`main()`.
+"not set up here" (skip silently). The contract exceptions carry their own code
+and `main()` reads it; the few foreign exception types are mapped in `main()`
+too, so no verb chooses an exit code.
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ import _sidecar_mount as mounts  # noqa: E402
 import _sidecar_publish as publishing  # noqa: E402
 import _sidecar_render as render  # noqa: E402
 import _state_repo  # noqa: E402
+from _exit_contract import ContractError  # noqa: E402
 from _git_runner import GitUnavailableError, run_git  # noqa: E402
 from _sidecar_cli import (  # noqa: E402
     EXIT_ACTIONABLE,
@@ -62,7 +64,6 @@ from _sidecar_cli import (  # noqa: E402
     EXIT_USAGE,
     Context,
     EnvironmentProblem,
-    Refused,
     UsageError,
     no_sidecar_message,
     refusal,
@@ -590,17 +591,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = _parse(arguments)
         return VERB_HANDLERS[args.verb](args, require_context(Path.cwd()))
-    except UsageError as error:
+    except ContractError as error:
         print(error, file=sys.stderr)
-        return EXIT_USAGE
-    except (Refused, linker.LinkRefused, mounts.SidecarMountError) as error:
+        return error.status
+    except (linker.LinkRefused, mounts.SidecarMountError) as error:
         print(error, file=sys.stderr)
         return EXIT_REFUSED
     except identity.InvalidProjectId as error:
         print(f"Usage error: {error}", file=sys.stderr)
         return EXIT_USAGE
     except (
-        EnvironmentProblem,
         GitUnavailableError,
         commits.GitCommandError,
         manifests.ManifestError,  # `init`/`absorb` write the manifest before any read maps it

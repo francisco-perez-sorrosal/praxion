@@ -187,6 +187,7 @@ def main(
         datetime.now(timezone.utc).strftime(INSTANT_FORMAT),
         stdin or sys.stdin,
         out,
+        err,
     )
     if "--help" in words or "-h" in words:
         out.write(HELP)

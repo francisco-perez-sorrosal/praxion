@@ -605,20 +605,20 @@ def test_the_purge_question_counts_files_apart_from_the_directories_it_deletes_w
     a_pipeline(repo, "open", UNFINISHED)
     (repo / STATE / "notes.md").write_text("not in git\n")
 
-    _, out, _ = run(home, repo, "remove", "--purge", typed="no")
+    _, _, err = run(home, repo, "remove", "--purge", typed="no")
 
-    assert "everything in .ai-work, .ai-state." in out
-    assert "Type 'yes' to purge: " in out
+    assert "everything in .ai-work, .ai-state." in err
+    assert "Type 'yes' to purge: " in err
 
 
 def test_a_confirmation_for_a_plain_removal_does_not_ask_for_a_purge(home):
     repo = set_up(home)
     a_pipeline(repo, "done", FINISHED)
 
-    _, out, _ = run(home, repo, "remove", typed="no")
+    _, _, err = run(home, repo, "remove", typed="no")
 
-    assert "to purge" not in out
-    assert "Type 'yes' to remove Praxion from app: " in out
+    assert "to purge" not in err
+    assert "Type 'yes' to remove Praxion from app: " in err
 
 
 # --- The verb: the registry and the clone-only form ----------------------------------------------

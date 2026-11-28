@@ -106,11 +106,11 @@ def announcement(fix: Fix, source: str, command_available: bool) -> dict:
     else:
         how = APPLY_WITH_COMMAND if command_available else APPLY_WITH_SKILL_ONLY
         user_line = (
-            f"Praxion: this clone has no local hooks yet, so its checks never run. "
+            f"Praxion: this clone's local hooks are incomplete, so some of its checks may not run. "
             f"Run {how} to install them."
         )
         model_line = (
-            f"{NOTICE_PREFIX} this clone has no local Praxion hooks. "
+            f"{NOTICE_PREFIX} this clone's local Praxion hooks are incomplete. "
             f"Tell the user to run {how} to install them."
         )
     document: dict = {

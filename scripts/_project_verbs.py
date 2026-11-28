@@ -148,6 +148,7 @@ class Terminal:
     started_at: str
     stdin: IO[str]
     stdout: IO[str]
+    stderr: IO[str]
 
     @property
     def can_ask(self) -> bool:
@@ -155,8 +156,9 @@ class Terminal:
         return self.is_terminal and bool(getattr(self.stdin, "isatty", lambda: False)())
 
     def ask(self, prompt: str) -> str:
-        self.stdout.write(prompt)
-        self.stdout.flush()
+        """The prompt goes to stderr, so a `--json` run keeps its document alone on stdout."""
+        self.stderr.write(prompt)
+        self.stderr.flush()
         return self.stdin.readline().strip()
 
     def style(self, *, verbose: bool) -> Style:

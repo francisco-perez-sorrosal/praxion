@@ -1,21 +1,21 @@
 """Driver for the inventory of the files onboarding ships, read the way an auditor would read it.
 
-The inventory lists every file under the five shipped template and baseline directories. Each
-entry says whether onboarding places the file in a project (renders it as a file, or appends it
-as a block into another file), which onboarding sub-step does so and where the file lands; and it
+The inventory lists every file under the six shipped template and baseline directories. Each
+entry says whether onboarding (`praxion-project`) writes the file into a project and, when it does,
+which capability writes it, for which stacks and where it lands; and it
 lists each tool that reads the file there, with one standing per reader: pinned (with where the
 pin is written and the version it holds), run by the shipped-template check, or not run (with a
 reason).
 
-Bound here, because the specification fixes them: the five directories, the three standings, the
-canonical tool names a scenario looks for, and where onboarding's instructions live. Unbound until
-the design names them: where the inventory is written and how its entries are read.
+Bound here, because the specification fixes them: the six directories, the three standings, the
+canonical tool names a scenario looks for. Unbound until the design names them: where the
+inventory is written, and how its entries are read and (in a scratch copy) rewritten.
 """
 
 from __future__ import annotations
 
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -24,11 +24,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SHIPPED_DIRS = (
     "claude/aac-templates",
     "claude/project-baseline",
+    "claude/project-contract/templates",
     "skills/python-development/assets",
     "skills/typescript-development/assets",
     "skills/rust-development/assets",
 )
-ONBOARDING_INSTRUCTIONS = "skills/onboard-project/references"
 
 Standing = Literal["pinned", "run", "not run"]
 STANDINGS: tuple[Standing, ...] = ("pinned", "run", "not run")
@@ -47,13 +47,14 @@ TOOL_NAMES = (
     "pre-commit",
     "rustfmt",
     "clippy",
+    "mypy",
     "likec4",
     "d2",
 )
 
 _UNBOUND = (
     "the inventory of shipped files is not yet bound: where it is written and how each entry "
-    "(the shipped file, how and where onboarding places it, and each reader with its standing) "
+    "(the shipped file, which capability writes it for which stacks and where, and each reader) "
     "is read is decided by the design and bound in a driver-binding step"
 )
 
@@ -71,17 +72,17 @@ class Reader:
 
 @dataclass(frozen=True)
 class Placement:
-    """How onboarding places a shipped file into a project."""
+    """How onboarding writes a shipped file into a project."""
 
-    action: Literal["renders", "appends"]
-    substep: str  # the onboarding sub-step, as its instructions number it (e.g. "8b.2")
-    destination: str  # project-relative path the file lands at, or is appended into
+    capability: str  # the `praxion-project` capability id that writes it (e.g. "aac")
+    stacks: tuple[str, ...]  # the stacks it is written for (e.g. "python", "typescript")
+    destination: str  # project-relative path the file lands at
 
 
 @dataclass(frozen=True)
 class Entry:
     shipped: str  # repository-relative path of the shipped file
-    placement: Placement | None  # None when onboarding never places the file in a project
+    placement: Placement | None  # None when onboarding writes the file into no project
     readers: tuple[Reader, ...]
 
 
@@ -92,6 +93,11 @@ def inventory_path(root: Path = REPO_ROOT) -> Path:
 
 def inventory_entries(root: Path = REPO_ROOT) -> list[Entry]:
     """Every entry of the inventory inside `root`, in the order it lists them."""
+    raise NotImplementedError(_UNBOUND)
+
+
+def write_inventory(root: Path, entries: list[Entry]) -> None:
+    """Rewrite the inventory inside `root` (a scratch copy) to hold exactly `entries`."""
     raise NotImplementedError(_UNBOUND)
 
 
@@ -127,6 +133,12 @@ def run_pairs(entries: list[Entry]) -> set[tuple[str, str]]:
         for r in e.readers
         if r.standing == "run"
     }
+
+
+def with_entry(entries: list[Entry], shipped: str, **changes) -> list[Entry]:
+    """`entries` with the entry for `shipped` changed; every other entry as it was."""
+    entry_for(entries, shipped)
+    return [replace(e, **changes) if e.shipped == shipped else e for e in entries]
 
 
 def entry_for(entries: list[Entry], shipped: str) -> Entry:

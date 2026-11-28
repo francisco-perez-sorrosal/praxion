@@ -3,7 +3,7 @@
 The shipped-template check runs at the root of a scratch copy of this tree, handed a directory of
 stand-in releases newer than any upstream one, so the tool it meets behaves in one known way: an
 import-linter that passes while warning of a deprecation and records how it was run, a ruff that
-passes only when told to fix, a mypy that cannot be installed, an import-linter that accepts even
+passes only when told to fix, a ruff that cannot be installed, an import-linter that accepts even
 the canary. The other readers come from the live registries, so these runs need the network.
 """
 
@@ -18,7 +18,6 @@ from tests.e2e.drivers import stand_in_releases as stand_in
 pytestmark = pytest.mark.large
 
 RENDERED_CONTRACT = "fitness/import-linter.cfg"
-MANIFEST = "pyproject.toml"
 # The arguments the shipped architecture workflow's fitness job gives import-linter.
 SHIPPED_FITNESS_ARGUMENTS = ["--config", "fitness/import-linter.cfg", "--no-cache"]
 NO_LONGER_BITES = ("no longer bites", "stopped biting", "does not bite", "did not bite")
@@ -78,9 +77,11 @@ def test_a_tool_that_passes_only_when_told_to_fix_fails_with_its_version_and_its
 
     run = run_check(make_copy(tmp_path), stand_ins=tmp_path / "packages")
 
-    pair = run.pair(MANIFEST, "ruff")
-    assert (pair.outcome, pair.version) == ("failed", stand_in.STAND_IN_VERSION), run.tail()
-    assert stand_in.RUFF_FAULT_WORDS in pair.message, pair
+    ruff = [p for p in run.report.pairs if p.tool == "ruff"]
+    unfailed = [p for p in ruff if (p.outcome, p.version) != ("failed", stand_in.STAND_IN_VERSION)]
+    assert ruff, f"the run reports no ruff pair:\n{run.tail()}"
+    assert unfailed == [], f"ruff pairs not failed at the stand-in version: {unfailed}"
+    assert all(stand_in.RUFF_FAULT_WORDS in p.message for p in ruff), ruff
     assert run.exit_code != 0, run.tail()
 
 
@@ -88,13 +89,13 @@ def test_a_tool_that_passes_only_when_told_to_fix_fails_with_its_version_and_its
 
 
 def test_a_tool_whose_latest_release_cannot_be_installed_is_not_run_with_a_reason(tmp_path):
-    stand_in.uninstallable(tmp_path / "packages", "mypy")
+    stand_in.uninstallable(tmp_path / "packages", "ruff")
 
     run = run_check(make_copy(tmp_path), stand_ins=tmp_path / "packages")
 
-    pair = run.pair(MANIFEST, "mypy")
-    assert pair.outcome == "not run", pair
-    assert pair.message.strip(), f"the pair gives no reason it was not run: {pair}"
+    ruff = [p for p in run.report.pairs if p.tool == "ruff"]
+    assert ruff, f"the run reports no ruff pair:\n{run.tail()}"
+    assert all(p.outcome == "not run" and p.message.strip() for p in ruff), ruff
     assert run.exit_code != 0, run.tail()
 
 

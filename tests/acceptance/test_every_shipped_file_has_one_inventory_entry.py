@@ -1,10 +1,11 @@
 """Every file onboarding ships has one inventory entry, and every reader in it has one standing.
 
 The inventory covers each file under the five shipped template and baseline directories. An entry
-says whether onboarding places its file and, when it does, the sub-step and the destination. Each
-tool that reads the placed file is a reader with exactly one standing: pinned (naming the file the
+says whether onboarding writes its file and, when it does, the capability, the stacks and the
+destination. Each tool that reads the written file is a reader with exactly one standing: pinned (naming the file the
 pin is written in, which holds that version), run by the shipped-template check, or not run with a
-stated reason. The readers the check must run, and the readers Praxion pins, carry those standings.
+stated reason (a reader of a file onboarding does not write is not run for that reason). The
+readers the check must run, and the readers Praxion pins, carry those standings.
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ PINNED_TOOLS = ("likec4", "d2")
 FULL_COMMIT_USE = re.compile(r"(?m)^\s*-?\s*uses:\s*\S+@[0-9a-f]{40}\b")
 STARTER_CONTRACT = "claude/aac-templates/fitness-import-linter.cfg.tmpl"
 PRE_COMMIT_CONFIG = "claude/project-baseline/pre-commit-config.yaml"
+NOT_WRITTEN = re.compile(
+    r"onboarding does not write|not written by onboarding|onboarding writes no", re.I
+)
 
 
 def _readers():
@@ -60,25 +64,47 @@ def test_every_entry_names_a_file_that_is_shipped():
     assert strays == [], f"entries naming no file under the shipped directories: {strays}"
 
 
-def test_a_placed_file_names_its_onboarding_substep_and_where_it_lands():
+def test_a_written_file_names_its_capability_stacks_and_destination():
     incomplete = [
         e.shipped
         for e in inventory_entries()
         if e.placement is not None
-        and not (e.placement.substep.strip() and e.placement.destination.strip())
+        and not (
+            e.placement.capability.strip()
+            and e.placement.stacks
+            and e.placement.destination.strip()
+        )
     ]
 
-    assert incomplete == [], f"placed files without a sub-step or a destination: {incomplete}"
+    assert incomplete == [], (
+        f"written files without a capability, stacks or destination: {incomplete}"
+    )
 
 
-def test_the_starter_contract_is_rendered_by_the_fitness_scaffold_into_the_fitness_directory():
+def test_the_starter_contract_is_written_into_the_fitness_directory():
     placement = entry_for(inventory_entries(), STARTER_CONTRACT).placement
 
-    assert placement is not None, f"{STARTER_CONTRACT} is not placed by onboarding"
-    assert (placement.action, placement.substep, placement.destination) == (
-        "renders",
-        "8b.2",
-        "fitness/import-linter.cfg",
+    assert placement is not None, f"{STARTER_CONTRACT} is said to be written into no project"
+    assert placement.destination == "fitness/import-linter.cfg", placement
+
+
+def test_the_shipped_pre_commit_config_is_written_into_no_project():
+    entry = entry_for(inventory_entries(), PRE_COMMIT_CONFIG)
+
+    assert entry.placement is None, f"{PRE_COMMIT_CONFIG} is said to be written: {entry.placement}"
+
+
+def test_every_reader_of_a_file_onboarding_does_not_write_is_not_run_for_that_reason():
+    misstated = [
+        (e.shipped, r.tool, r.standing, r.reason)
+        for e in inventory_entries()
+        if e.placement is None
+        for r in e.readers
+        if r.standing != "not run" or not NOT_WRITTEN.search(r.reason or "")
+    ]
+
+    assert misstated == [], (
+        f"readers of unwritten files not marked not run for that reason: {misstated}"
     )
 
 
@@ -122,36 +148,41 @@ def test_a_reader_not_run_states_a_reason_that_is_not_a_placeholder():
 
 # -- The readers the check must run, and the readers Praxion pins ---------------------------
 
+# (destination, tool); a destination ending in "/" stands for any file written under it.
 MUST_RUN = [
     ("fitness/import-linter.cfg", "import-linter"),
-    ("pyproject.toml", "ruff"),
-    ("pyproject.toml", "mypy"),
-    ("pyproject.toml", "pytest"),
+    ("fitness/tests/", "pytest"),
+    ("fitness/tests/", "ruff"),
     ("biome.json", "biome"),
-    ("eslint.config.mjs", "eslint"),
     ("tsconfig.json", "typescript"),
+    ("eslint.config.mjs", "eslint"),
     (".prettierrc.json", "prettier"),
-    (".pre-commit-config.yaml", "pre-commit"),
     ("rustfmt.toml", "rustfmt"),
-    ("Cargo.toml", "clippy"),
 ]
+
+
+def _at(destination: str, wanted: str) -> bool:
+    return destination.startswith(wanted) if wanted.endswith("/") else destination == wanted
 
 
 @pytest.mark.parametrize(("destination", "tool"), MUST_RUN)
 def test_the_inventory_marks_the_reader_run(destination, tool):
-    assert (destination, tool) in run_pairs(inventory_entries()), (
-        f"{tool} reading {destination} is not marked run"
-    )
+    marked = [d for d, t in run_pairs(inventory_entries()) if t == tool and _at(d, destination)]
+
+    assert marked, f"{tool} reading {destination} is not marked run"
 
 
-def test_pytest_running_the_rendered_fitness_tests_is_marked_run():
-    fitness_tests = [
-        dest
-        for dest, tool in run_pairs(inventory_entries())
-        if tool == "pytest" and dest.startswith("fitness/")
+@pytest.mark.parametrize(("destination", "tool"), MUST_RUN)
+def test_a_required_reader_is_never_marked_not_run(destination, tool):
+    skipped = [
+        e.shipped
+        for e in inventory_entries()
+        if e.placement is not None and _at(e.placement.destination, destination)
+        for r in e.readers
+        if r.tool == tool and r.standing == "not run"
     ]
 
-    assert fitness_tests, "no rendered fitness test is marked run by pytest"
+    assert skipped == [], f"{tool} reading {destination} is marked not run in {skipped}"
 
 
 @pytest.mark.parametrize("tool", PINNED_TOOLS)
@@ -169,7 +200,7 @@ def test_the_likec4_templates_are_read_by_a_pinned_likec4():
     assert pinned, "no shipped file is read by a pinned likec4"
 
 
-def test_every_shipped_workflow_using_actions_pinned_by_commit_has_a_pinned_reader():
+def test_every_written_workflow_using_actions_pinned_by_commit_has_a_pinned_reader():
     entries = inventory_entries()
     workflows = [
         f
@@ -180,38 +211,9 @@ def test_every_shipped_workflow_using_actions_pinned_by_commit_has_a_pinned_read
     without_pin = [
         f
         for f in workflows
-        if not any(r.standing == "pinned" for r in entry_for(entries, f).readers)
+        if entry_for(entries, f).placement is not None
+        and not any(r.standing == "pinned" for r in entry_for(entries, f).readers)
     ]
 
     assert workflows, "no shipped workflow uses an action pinned by full commit"
     assert without_pin == [], f"shipped workflows with no pinned reader: {without_pin}"
-
-
-def test_the_pre_commit_config_lists_pre_commit_itself_apart_from_its_pinned_hook_revisions():
-    readers = entry_for(inventory_entries(), PRE_COMMIT_CONFIG).readers
-
-    pinned = [r for r in readers if r.standing == "pinned"]
-    itself = [r for r in readers if r.tool == "pre-commit" and r.standing != "pinned"]
-
-    assert pinned, f"{PRE_COMMIT_CONFIG} has no pinned reader for its hook revisions"
-    assert itself, f"{PRE_COMMIT_CONFIG} does not list pre-commit itself as an unpinned reader"
-
-
-# These shipped files' readers are run, and none of them is marked not run to reach a green run.
-RUN_NEVER_SKIPPED = [
-    ("skills/typescript-development/assets/tsconfig.json", "typescript"),
-    ("skills/typescript-development/assets/prettierrc.json", "prettier"),
-    (PRE_COMMIT_CONFIG, "pre-commit"),
-    ("skills/rust-development/assets/rustfmt.toml", "rustfmt"),
-    ("skills/rust-development/assets/cargo-lints.toml", "clippy"),
-]
-
-
-@pytest.mark.parametrize(("shipped", "tool"), RUN_NEVER_SKIPPED)
-def test_a_required_reader_of_the_shipped_file_is_run_and_never_marked_not_run(shipped, tool):
-    standings = [
-        r.standing for r in entry_for(inventory_entries(), shipped).readers if r.tool == tool
-    ]
-
-    assert "run" in standings, f"{tool} reading {shipped} is not marked run: {standings}"
-    assert "not run" not in standings, f"{tool} reading {shipped} is also marked not run"

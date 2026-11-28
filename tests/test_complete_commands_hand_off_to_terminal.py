@@ -146,3 +146,15 @@ def test_readme_row_describes_the_terminal_hand_off(command_name: str) -> None:
         f"the README row for {command_name} does not mention the "
         f"{TERMINAL_HANDOFF_PHRASE!r} hand-off: {row!r}"
     )
+
+
+def test_the_uninstall_command_offers_the_data_removal_as_the_installers_purge_flag() -> None:
+    _, body = _split_frontmatter(UNINSTALL_COMMAND)
+    assert "--purge" in body, "the uninstall skill never names the flag that deletes user data"
+    assert not any("--purge" in block for block in _bash_blocks(body))
+
+
+def test_the_uninstall_command_tells_the_plugin_goes_last_without_a_second_command() -> None:
+    _, body = _split_frontmatter(UNINSTALL_COMMAND)
+    assert "last" in body.lower()
+    assert "no separate `claude plugin uninstall praxion` follows" in body

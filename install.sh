@@ -233,10 +233,7 @@ show_overview() {
     local mode=$1
     printf "\n${B}Praxion Installer${R}\n"
 
-    # --complete-uninstall only removes the plugin symlinks; it never runs
-    # the shared installers, so the "Shared:" bullets below (which name
-    # those installers) would be misleading here.
-    if [ "$mode" != "codex" ] && ! $COMPLETE_UNINSTALL; then
+    if [ "$mode" != "codex" ]; then
         cat <<EOF
 
   Shared:
@@ -304,10 +301,10 @@ EOF
 # =============================================================================
 
 show_usage() {
-    # LEGACY-CHUB-CLEANUP: the --complete-install/--complete-uninstall
-    # bullets below describe the offer to remove leftover context-hub
-    # state. When the shim is deleted, drop those two "Also offers to
-    # remove leftover context-hub state" sentences from this heredoc too.
+    # LEGACY-CHUB-CLEANUP: the --complete-install bullet below describes
+    # the offer to remove leftover context-hub state. When the shim is
+    # deleted, drop its "Also offers to remove leftover context-hub
+    # state" sentence from this heredoc too.
     cat <<EOF
 Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall [--yes] [--purge]] [--help]
 
@@ -346,12 +343,11 @@ Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry
                for you to run in your own terminal.
                Only valid with 'code'.
   --complete-uninstall
-               Reverse of --complete-install: remove the rule/script
-               symlinks that point at the plugin cache. Plugin body is
-               preserved — run 'claude plugin uninstall praxion'
-               separately to remove it. Also offers to remove leftover
-               context-hub state from earlier Praxion versions. Only
-               valid with 'code'.
+               --uninstall under the name marketplace instructions give it, with
+               the same options (--dry-run, --yes, --purge): the same list, the
+               same questions, the plugin removed last. Printed by
+               /praxion-complete-uninstall inside a Claude Code session for you
+               to run in your own terminal. Only valid with 'code'.
   --dev-link   Symlink the pinned plugin cache's hooks/, scripts/, and
                skills/ back to this working tree's own copies, so local
                edits take effect immediately without a manual cp between
@@ -409,6 +405,12 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+# The marketplace spelling of the uninstall is the uninstall: one flow, one set of options.
+if $COMPLETE_UNINSTALL; then
+    [ "$MODE" = "code" ] || fail "--complete-uninstall is only supported with 'code' mode."
+    UNINSTALL=true
+fi
+
 # --yes and --purge answer and widen the uninstall; alone they would be silently ignored.
 if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
     fail "--yes and --purge go with --uninstall."
@@ -453,7 +455,6 @@ case "$MODE" in
         $UNINSTALL_PURGE    && delegate_args+=(--purge)
         $RELINK             && delegate_args+=(--relink)
         $COMPLETE_INSTALL   && delegate_args+=(--complete-install)
-        $COMPLETE_UNINSTALL && delegate_args+=(--complete-uninstall)
         $DEV_LINK           && delegate_args+=(--dev-link)
         $DEV_LINK_OFF       && delegate_args+=(--dev-link=off)
         ;;
@@ -519,16 +520,6 @@ elif $DRY_RUN; then
     check_python_tooling
     check_obsidian_deps
     delegate
-elif $COMPLETE_UNINSTALL; then
-    # Reverses --complete-install only; the shared installers must not run here.
-    # rc is captured (not a bare `delegate;`) so a non-zero exit from the
-    # delegate script can't short-circuit `legacy_chub_cleanup offer` under
-    # `set -e` — this branch always runs cleanup, then exits with the
-    # delegate's own rc (0 unless the delegate itself failed).
-    delegate_rc=0
-    delegate || delegate_rc=$?
-    legacy_chub_cleanup offer || warn "Leftover context-hub cleanup could not finish"
-    exit $delegate_rc
 else
     # Install: shared CLIs first, then tool-specific
     legacy_chub_cleanup offer || warn "Leftover context-hub cleanup could not finish"

@@ -229,7 +229,7 @@ Praxion auto-completes setup on the first Claude Code session — rules are syml
 **Uninstall** — two entries, one per install path:
 
 - **Clone install:** `./install.sh --uninstall` from the checkout. `./install.sh --uninstall --dry-run` lists what it would remove and changes nothing. A plain run asks once; `--yes` answers that question. `--purge` also deletes the declared user data, which is kept otherwise.
-- **Marketplace install:** `/praxion-complete-uninstall` checks the links Praxion created and prints the `install.sh` command to run in your own terminal. Then run `claude plugin uninstall praxion` to remove the plugin.
+- **Marketplace install:** `/praxion-complete-uninstall` checks the install, asks whether your data goes too, and prints `install.sh code --complete-uninstall` (with `--purge` when it does) to run in your own terminal. That command runs the same sequence as `./install.sh --uninstall` and removes the plugin last, so no `claude plugin uninstall praxion` follows.
 
 To reconfigure personal settings or recover from corruption, `/praxion-complete-install` checks the current state, then hands you the exact command to run in your own terminal — where the underlying `install.sh --complete-install` is idempotent and prompts before each system-level change.
 

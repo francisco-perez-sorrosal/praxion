@@ -15,6 +15,7 @@ manager or plugin registry. A purge deletes user data, so every run asserts its 
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -212,8 +213,22 @@ def test_a_purge_leaves_a_neighbouring_home_and_stray_locations_untouched(instal
 
 @pytest.mark.parametrize(
     "arguments",
-    [("--purge",), ("--yes",), ("cursor", "--uninstall", "--purge")],
-    ids=["purge-alone", "yes-alone", "purge-for-another-target"],
+    [
+        ("--purge",),
+        ("--yes",),
+        ("cursor", "--uninstall", "--purge"),
+        ("cursor", "--uninstall", "--yes"),
+        ("codex", "--uninstall", "--yes"),
+        ("desktop", "--uninstall", "--yes"),
+    ],
+    ids=[
+        "purge-alone",
+        "yes-alone",
+        "purge-for-cursor",
+        "yes-for-cursor",
+        "yes-for-codex",
+        "yes-for-desktop",
+    ],
 )
 def test_a_flag_that_has_nothing_to_widen_is_refused_before_anything_runs(installed, arguments):
     _seed_user_data(installed.home)
@@ -224,6 +239,112 @@ def test_a_flag_that_has_nothing_to_widen_is_refused_before_anything_runs(instal
     assert result.returncode != 0
     assert "--purge" in _said(result) or "--yes" in _said(result)
     assert mu.home_state(installed) == before
+
+
+# -- a purge never deletes outside the home --------------------------------------------------
+
+
+def _outside_sentinel(tmp_path: Path, *parts: str) -> Path:
+    """A file in a folder beside the home that no uninstall of the home may touch."""
+    sentinel = tmp_path.joinpath("outside", *parts)
+    sentinel.parent.mkdir(parents=True)
+    sentinel.write_text("not the home's\n")
+    return sentinel
+
+
+def _purge(machine: mu.Machine, xdg_config_home: Path) -> subprocess.CompletedProcess[str]:
+    return _run(
+        machine, "--uninstall", "--yes", "--purge", env={"XDG_CONFIG_HOME": str(xdg_config_home)}
+    )
+
+
+def test_a_config_folder_that_leaves_the_home_by_dotdot_is_named_and_kept(installed, tmp_path):
+    sentinel = _outside_sentinel(tmp_path, "config", "praxion-parallel", "recipes.json")
+    _seed_user_data(installed.home)
+    config_folder = installed.home / ".config"
+    leaving = config_folder / os.path.relpath(sentinel.parents[1], config_folder)
+    assert ".." in leaving.parts
+    assert leaving.resolve() == sentinel.parents[1].resolve()
+
+    result = _purge(installed, leaving)
+
+    assert result.returncode == 0, _said(result)[-2000:]
+    assert sentinel.read_text() == "not the home's\n"
+    assert f"{leaving}/praxion-parallel, outside {installed.home}, never touched" in result.stdout
+    assert _user_data_in(installed.home) == {}
+
+
+@pytest.mark.parametrize("link_name", ["linked-config", ".config"])
+def test_a_config_folder_that_is_a_symlink_out_of_the_home_is_named_and_kept(
+    installed, tmp_path, link_name
+):
+    sentinel = _outside_sentinel(tmp_path, "config", "praxion-parallel", "recipes.json")
+    _seed_user_data(installed.home)
+    link = installed.home / link_name
+    shutil.rmtree(link, ignore_errors=True)
+    link.symlink_to(sentinel.parents[1])
+
+    result = _purge(installed, link)
+
+    assert result.returncode == 0, _said(result)[-2000:]
+    assert sentinel.read_text() == "not the home's\n"
+    assert f"{link}/praxion-parallel, outside {installed.home}, never touched" in result.stdout
+
+
+def test_a_config_folder_inside_the_home_is_purged(installed, tmp_path):
+    sentinel = _outside_sentinel(tmp_path, "config", "praxion-parallel", "recipes.json")
+    inside = installed.home / "custom-config"
+    recipes = inside / "praxion-parallel" / "recipes.json"
+    recipes.parent.mkdir(parents=True)
+    recipes.write_text("recipes\n")
+
+    result = _purge(installed, inside)
+
+    assert result.returncode == 0, _said(result)[-2000:]
+    assert not recipes.parent.exists()
+    assert sentinel.read_text() == "not the home's\n"
+
+
+@pytest.mark.parametrize("bad_home", ["", "/", "//", "///"], ids=["empty", "root", "two", "three"])
+def test_an_uninstall_with_a_home_that_is_empty_or_the_root_is_refused_whole(
+    installed, tmp_path, bad_home
+):
+    sentinel = _outside_sentinel(tmp_path, "sentinel.txt")
+    before = mu.home_state(installed)
+    removals_before = len(_plugin_removals(installed))
+
+    preview = _run_with_bad_home(installed, tmp_path, bad_home, "--uninstall", "--dry-run")
+
+    assert preview.returncode != 0
+    assert "nothing is uninstalled" in _said(preview)
+    assert "Removed, as found" not in preview.stdout
+    purge = _run_with_bad_home(installed, tmp_path, bad_home, "--uninstall", "--yes", "--purge")
+    assert purge.returncode != 0
+    assert "nothing is uninstalled" in _said(purge)
+    assert "Removed, as found" not in purge.stdout
+    assert sentinel.read_text() == "not the home's\n"
+    assert mu.home_state(installed) == before
+    assert len(_plugin_removals(installed)) == removals_before
+
+
+def test_a_preview_says_when_the_project_registry_is_not_readable(installed):
+    registry = installed.home / ".praxion" / "projects.json"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text("{ this is not json")
+
+    result = _run(installed, "--uninstall", "--dry-run")
+
+    assert result.returncode == 0, _said(result)[-2000:]
+    assert "registry is not readable" in result.stdout
+
+
+def _run_with_bad_home(
+    machine: mu.Machine, tmp_path: Path, bad_home: str, *args: str
+) -> subprocess.CompletedProcess[str]:
+    """Runs from the scratch folder with every other location inside the scratch home."""
+    assert machine.sb.scratch.is_relative_to(tmp_path), "the run must start in a scratch folder"
+    assert bad_home in ("", "/", "//", "///"), "only a home that must be refused comes here"
+    return _run(_confine(machine, tmp_path), *args, env={"HOME": bad_home})
 
 
 # -- the other targets run their parts through the same runner --------------------------------
@@ -247,7 +368,7 @@ def test_a_failed_part_of_another_target_is_named_and_stops_the_run(installed, t
         tmp_path,
     )
 
-    result = _run(machine, "cursor", "--uninstall", "--yes", stdin="y\n")
+    result = _run(machine, "cursor", "--uninstall", stdin="y\n")
 
     assert result.returncode != 0
     assert "The uninstall stopped at: scc" in _said(result)

@@ -1466,9 +1466,9 @@ Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall [--yes] 
   --dry-run      Show what would be installed (no writes); with --uninstall, what it
                  would remove, read from the home now
   --uninstall    Remove installation: lists what goes and asks once before removing it
-  --yes          With --uninstall, answer that one question; a foreign link is kept and
-                 each shared tool (scc, Obsidian plugin, marketplace) is still asked
-  --purge        With --uninstall, also delete the declared user data (sidecar repositories,
+  --yes          With --uninstall (code only), answer that one question; a foreign link is
+                 kept and each shared tool (scc, Obsidian plugin, marketplace) is still asked
+  --purge        With --uninstall (code only), also delete the declared user data (sidecar repositories,
                  the project registry, Phoenix data, launcher recipes); kept otherwise
   --relink       Re-symlink config, rules, and scripts (no prompts)
   --reconfigure  Re-prompt for personal identifiers (username/email/github)
@@ -1522,8 +1522,8 @@ done
 if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
     fail "--yes and --purge go with --uninstall."
 fi
-if $UNINSTALL_PURGE && [ "$MODE" = "desktop" ]; then
-    fail "--purge is only supported with 'code' mode."
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && [ "$MODE" = "desktop" ]; then
+    fail "--yes and --purge are only supported with 'code' mode: desktop asks no question and keeps no user data."
 fi
 
 # --complete-install / --complete-uninstall are 'code' mode only.
@@ -1605,7 +1605,7 @@ fi
 if $UNINSTALL; then
     case "$MODE" in
         code)    uninstall_claude_code ;;
-        desktop) uninstall_claude_desktop ;;
+        desktop) require_usable_home; uninstall_claude_desktop ;;
     esac
     exit 0
 fi

@@ -327,9 +327,9 @@ Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry
   --dry-run    Show what would be installed (no writes); with --uninstall ('code'), what it
                would remove, read from the home now
   --uninstall  Remove installation: lists what goes and asks once before removing it
-  --yes        With --uninstall, answer that one question; a foreign link is kept and each
-               shared tool (scc, Obsidian plugin, marketplace) is still asked
-  --purge      With --uninstall ('code'), also delete the declared user data (sidecar
+  --yes        With --uninstall ('code' only), answer that one question; a foreign link is
+               kept and each shared tool (scc, Obsidian plugin, marketplace) is still asked
+  --purge      With --uninstall ('code' only), also delete the declared user data (sidecar
                repositories, the project registry, Phoenix data, launcher recipes); kept
                otherwise
   --relink     Re-symlink config, rules, and scripts (no prompts)
@@ -413,8 +413,8 @@ done
 if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && ! $UNINSTALL; then
     fail "--yes and --purge go with --uninstall."
 fi
-if $UNINSTALL_PURGE && [ "$MODE" != "code" ]; then
-    fail "--purge is only supported with 'code' mode."
+if ( $UNINSTALL_ASSUME_YES || $UNINSTALL_PURGE ) && [ "$MODE" != "code" ]; then
+    fail "--yes and --purge are only supported with 'code' mode: the other targets ask no question and keep no user data."
 fi
 
 # At most one of --check, --dry-run, --uninstall, --relink (first wins); `--uninstall --dry-run`
@@ -431,6 +431,11 @@ elif $CHECK && ( $DRY_RUN || $UNINSTALL ); then
 elif $DRY_RUN && $UNINSTALL && [ "$MODE" != "code" ]; then
     warn "Multiple actions requested; using --dry-run only."
     UNINSTALL=false
+fi
+
+# Every uninstall deletes under HOME: refuse before anything is shown or run.
+if $UNINSTALL; then
+    require_usable_home
 fi
 
 show_overview "$MODE"

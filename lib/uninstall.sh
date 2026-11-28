@@ -3,8 +3,9 @@
 #
 # Sourced by install_claude.sh and install.sh; must not be executed directly. Runs in the
 # caller's scope and relies on what install_claude.sh defines (install.sh uses only
-# confirm_removal, the two shared-tool parts and the legacy context-hub cleanup, which need just
-# the output helpers, `ask` and SCRIPT_DIR): SCRIPT_DIR,
+# confirm_removal, require_usable_home, run_uninstall_parts, the two shared-tool parts and the
+# legacy context-hub cleanup, which need just the output helpers (`fail` included), `ask` and
+# SCRIPT_DIR): SCRIPT_DIR,
 # CLAUDE_CONFIG_DIR, PLUGIN_NAME, MARKETPLACE_NAME, PRAXION_BACKUP_SUFFIX,
 # CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the output helpers (info, warn, step,
 # header, ask, B, D, R), and the helpers shared with the install and check
@@ -41,6 +42,7 @@ OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 # part is safe to run again after the cause is fixed. A question the person declined, and a tool
 # that is already gone, are not failures.
 uninstall_claude_code() {
+    require_usable_home
     header "Uninstalling Claude Code config"
 
     print_uninstall_inventory
@@ -70,6 +72,7 @@ uninstall_claude_code() {
 
 # What `--uninstall --dry-run` runs: the inventory the real run starts with, and nothing else.
 preview_uninstall_claude_code() {
+    require_usable_home
     header "Uninstall preview: nothing is removed"
     print_uninstall_inventory
 }
@@ -99,8 +102,11 @@ print_uninstall_inventory() {
     print_if_present "${HOME}/Library/LaunchAgents/com.praxion.phoenix.plist" "the Phoenix launch agent"
     print_if_present "${HOME}/.praxion-dashboard" "the dashboard"
     print_if_present "${SCRIPT_DIR}/.venv" "Praxion's Python environment"
-    roots="$(registered_project_roots 2>/dev/null || true)"
-    print_count_line "$(printf '%s' "$roots" | grep -c .)" "registered projects, each losing only this machine's machinery"
+    if roots="$(registered_project_roots 2>/dev/null)"; then
+        print_count_line "$(printf '%s' "$roots" | grep -c .)" "registered projects, each losing only this machine's machinery"
+    else
+        step "- registered projects: the registry is not readable, so the run touches none"
+    fi
     step "- the plugin, after everything else"
     print_user_data_inventory
 }
@@ -125,47 +131,96 @@ count_praxion_links() {
 }
 
 # The declared user data, which only `--purge` deletes: said for each that exists, with what
-# happens to it.
+# happens to it. Data outside the home is named and never touched.
 print_user_data_inventory() {
-    local path label fate="kept; --purge deletes it" listed=false
+    local place path label fate="kept; --purge deletes it" listed=false
     [ "${UNINSTALL_PURGE:-false}" = true ] && fate="deleted for good"
-    while IFS=$'\t' read -r path label; do
+    while IFS=$'\t' read -r place path label; do
         $listed || step "User data:"
         listed=true
-        step "- ${label}: ${path}, ${fate}"
+        if [ "$place" = outside ]; then
+            step "- ${label}: ${path}, outside ${HOME}, never touched"
+        else
+            step "- ${label}: ${path}, ${fate}"
+        fi
     done < <(existing_user_data)
     if [ -n "${PRAXION_SIDECAR_ROOT:-}" ]; then
         step "- sidecars under PRAXION_SIDECAR_ROOT (${PRAXION_SIDECAR_ROOT}) are never touched"
     fi
 }
 
-# Prints "<path><tab><label>" for each declared user data that exists in this home, nothing
-# else. Every path lies inside HOME: it derives from HOME, or from XDG_CONFIG_HOME, which the
-# code that writes the launcher recipes honors, only while that points inside HOME. A purge
-# never deletes outside the home it was asked to leave.
+# Prints "<inside|outside><tab><path><tab><label>" for each declared user data that exists,
+# nothing else. The launcher recipes are looked for under XDG_CONFIG_HOME, which the code that
+# writes them honors, and under the home's own ~/.config. Each is judged by where it really is
+# (see place_of): one that leaves the home is `outside`, and no purge deletes it.
 # Checklist: change this list together with where the data is written (_project_registry.py,
 # _sidecar_cli.py, phoenix-ctl, praxion-parallel-ui).
 existing_user_data() {
-    local config_home="${XDG_CONFIG_HOME:-}" path label
-    case "$config_home" in "${HOME}"/*) ;; *) config_home="${HOME}/.config" ;; esac
+    local home path label
+    home="$(resolved_home)" || return 1
     {
         printf '%s\t%s\n' "${HOME}/.praxion" "the sidecar repositories and the project registry"
         printf '%s\t%s\n' "${HOME}/.phoenix" "the Phoenix data"
-        printf '%s\t%s\n' "${config_home}/praxion-parallel" "the launcher recipes"
-    } | while IFS=$'\t' read -r path label; do
-        if [ -e "$path" ] || [ -L "$path" ]; then printf '%s\t%s\n' "$path" "$label"; fi
+        printf '%s\t%s\n' "${HOME}/.config/praxion-parallel" "the launcher recipes"
+        [ -z "${XDG_CONFIG_HOME:-}" ] \
+            || printf '%s\t%s\n' "${XDG_CONFIG_HOME}/praxion-parallel" "the launcher recipes"
+    } | awk -F'\t' '!seen[$1]++' | while IFS=$'\t' read -r path label; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            printf '%s\t%s\t%s\n' "$(place_of "$path" "$home")" "$path" "$label"
+        fi
     done
 }
 
-# Deletes the declared user data when `--purge` was given and says what stays otherwise. A link
-# at one of the paths is removed, never followed.
-release_user_data() {
-    local path label
-    if [ "${UNINSTALL_PURGE:-false}" = true ]; then
-        case "${HOME:-}" in /?*) ;; *) warn "HOME is not a usable folder, so nothing is deleted"; return 1 ;; esac
+# An uninstall deletes under HOME, so it refuses at its start unless HOME is a real folder.
+require_usable_home() {
+    resolved_home >/dev/null \
+        || fail "HOME ('${HOME:-}') is empty, relative or the root of the machine, so nothing is uninstalled."
+}
+
+# Prints HOME as the filesystem has it, symlinks resolved; fails for a home that is empty,
+# relative, missing, or the root in any spelling (/, //, ///).
+resolved_home() {
+    local home
+    case "${HOME:-}" in /*) ;; *) return 1 ;; esac
+    home="$(cd -P -- "$HOME" 2>/dev/null && pwd -P)" || return 1
+    [ -n "${home//\//}" ] || return 1
+    printf '%s\n' "$home"
+}
+
+# Prints the absolute path $1 with its symlinks and `..` resolved. The part that does not exist
+# yet is kept as written, on the nearest existing ancestor; it fails when that part holds a `..`,
+# which no ancestor can resolve, or when $1 is relative.
+resolved_path() {
+    local path="$1" rest="" physical
+    case "$path" in /*) ;; *) return 1 ;; esac
+    until physical="$(cd -P -- "$path" 2>/dev/null && pwd -P)"; do
+        rest="/$(basename "$path")${rest}"
+        path="$(dirname "$path")"
+    done
+    case "$rest" in */..|*/../*) return 1 ;; esac
+    printf '%s%s\n' "${physical%/}" "$rest"
+}
+
+# Prints `inside` when the folder holding $1 is, once resolved, the resolved home $2 or below it,
+# and `outside` otherwise, also when that cannot be told. $1 itself may be a link: a deletion
+# removes the link and never follows it.
+place_of() {
+    local parent
+    if parent="$(resolved_path "$(dirname "$1")")" && { [ "$parent" = "$2" ] || [[ "$parent" == "$2"/* ]]; }; then
+        echo inside
+    else
+        echo outside
     fi
-    while IFS=$'\t' read -r path label; do
-        if [ "${UNINSTALL_PURGE:-false}" = true ]; then
+}
+
+# Deletes the declared user data inside the home when `--purge` was given and says what stays
+# otherwise.
+release_user_data() {
+    local place path label
+    while IFS=$'\t' read -r place path label; do
+        if [ "$place" = outside ]; then
+            step "Kept ${label}: ${path} is outside ${HOME}"
+        elif [ "${UNINSTALL_PURGE:-false}" = true ]; then
             rm -rf "$path" || { warn "Could not delete ${label}: ${path}"; return 1; }
             info "Deleted ${label}: ${path}"
         else

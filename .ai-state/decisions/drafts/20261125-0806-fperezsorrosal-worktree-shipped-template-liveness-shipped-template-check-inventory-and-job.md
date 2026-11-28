@@ -17,7 +17,11 @@ affected_files:
   - scripts/_shipped_render.py
   - scripts/_shipped_run.py
   - scripts/test_shipped_inventory.py
+  - scripts/test__shipped_inventory.py
+  - scripts/test__shipped_render.py
+  - scripts/test__shipped_run.py
   - scripts/test_check_shipped_templates.py
+  - tests/declared-deps.toml
   - .github/workflows/gate-liveness.yml
 affected_reqs: [REQ-01, REQ-02, REQ-03, REQ-04, REQ-05, REQ-06, REQ-07, REQ-08, REQ-09, REQ-10, REQ-11, REQ-12, REQ-14, REQ-15, REQ-16, REQ-17, REQ-18, REQ-19]
 ---

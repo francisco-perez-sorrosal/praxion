@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
 # Uninstall paths of the Claude Code installer.
 #
-# Sourced by install_claude.sh; must not be executed directly. Runs in the
-# caller's scope and relies on what install_claude.sh defines: SCRIPT_DIR,
-# CLAUDE_CONFIG_DIR, PLUGIN_NAME, CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the
-# output helpers (info, warn, step, header, ask), and the helpers shared with
-# the install and check paths (remove_stale_new_project_symlink,
-# plugin_is_installed, legacy_chub_cleanup_claude). Both functions run only
-# after the whole script is parsed, so the sourcing line sits with the
-# constants, ahead of those definitions.
+# Sourced by install_claude.sh and install.sh; must not be executed directly. Runs in the
+# caller's scope and relies on what install_claude.sh defines (install.sh uses only
+# confirm_removal, which needs just the output helpers): SCRIPT_DIR,
+# CLAUDE_CONFIG_DIR, PLUGIN_NAME, MARKETPLACE_NAME, PRAXION_BACKUP_SUFFIX,
+# CLAUDE_MD_RENDERED, PERSONAL_INFO_ENV, the output helpers (info, warn, step,
+# header, ask, B, D, R), and the helpers shared with the install and check
+# paths (is_praxion_link, remove_stale_new_project_symlink, plugin_is_installed,
+# marketplace_is_registered, legacy_chub_cleanup_claude). The parsers of `--yes` set
+# UNINSTALL_ASSUME_YES=true: it accepts the removal of what Praxion installed and owns, and
+# no function here reads it for a shared tool. Every function runs only after the whole
+# script is parsed, so the sourcing line sits with the constants, ahead of those definitions.
 
 # Guard against direct execution
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     echo "Error: this script must be sourced, not executed directly." >&2
     exit 1
 fi
+
+# The one grant the install adds to settings.json (install_plugin_permissions in
+# install_claude.sh), and the plugin id install-obsidian-deps.sh manages.
+# Checklist: change each together with its twin.
+# shellcheck disable=SC2088  # the entry is the literal text, tilde included
+PLUGIN_PERMISSION_ENTRY="~/.claude/plugins/**"
+OBSIDIAN_PLUGIN_ID="obsidian@obsidian-skills"
 
 # =============================================================================
 # Uninstall
@@ -23,23 +33,71 @@ fi
 uninstall_claude_code() {
     header "Uninstalling Claude Code config"
 
-    local dest_dir="${HOME}/.claude"
+    # What the install linked into the home goes only when it is Praxion's: a
+    # link is Praxion's when it points into a Praxion tree, and whatever else
+    # stands at those paths is the person's and stays (release_praxion_link).
+    release_config_links
+    remove_rendered_config
 
-    # Remove config symlinks (same list as config_items.txt)
-    local list_file="${CLAUDE_CONFIG_DIR}/config_items.txt"
-    if [ -f "$list_file" ]; then
-        while IFS= read -r item || [ -n "$item" ]; do
-            [ -z "$item" ] && continue
-            local target="$dest_dir/$item"
-            if [ -L "$target" ]; then
-                rm "$target"
-                info "Removed $item"
-            fi
-        done < "$list_file"
+    release_rule_links "${HOME}/.claude/rules"
+
+    uninstall_plugin
+
+    release_script_links
+    remove_stale_new_project_symlink
+
+    remove_praxion_settings_entries "${HOME}/.claude/settings.json"
+
+    # LEGACY-CHUB-CLEANUP: offer to remove any leftover context-hub state
+    # from ~/.claude.json and the legacy ~/.claude/settings.json location.
+    legacy_chub_cleanup_claude offer
+
+    uninstall_phoenix_and_dashboard
+    offer_shared_tool_removals
+
+    printf "\n"
+    info "Uninstall complete"
+}
+
+# =============================================================================
+# What the install linked into the home: removed by ownership, restored from backups
+# =============================================================================
+
+# Removes the link at $1 when it is Praxion's own, then puts back what the install kept
+# beside it ("$1.pre-praxion", see back_up_before_replacing). A link that points elsewhere, a
+# file and a directory are the person's: kept, and said so. A failed removal is named and ends
+# the script (set -e), so the plugin is never removed over a half-removed home.
+#
+# Arguments:
+#   $1 — link: absolute path of the candidate
+#   $2 — label: short name for the notes
+release_praxion_link() {
+    local link="$1" label="$2"
+    local backup="${link}${PRAXION_BACKUP_SUFFIX}"
+    [ -L "$link" ] || return 0
+    if ! is_praxion_link "$link"; then
+        step "Kept ${label}: it points outside Praxion"
+        return 0
     fi
+    rm "$link" || { warn "Could not remove ${label}"; return 1; }
+    info "Removed ${label}"
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        mv "$backup" "$link" || { warn "Could not restore ${label} from ${backup}"; return 1; }
+        info "Restored ${label} from ${backup}"
+    fi
+}
 
-    # Remove rendered CLAUDE.md + saved personal info (both gitignored —
-    # regenerated cleanly on next install).
+release_config_links() {
+    local list_file="${CLAUDE_CONFIG_DIR}/config_items.txt" item
+    [ -f "$list_file" ] || return 0
+    while IFS= read -r item || [ -n "$item" ]; do
+        [ -z "$item" ] && continue
+        release_praxion_link "${HOME}/.claude/${item}" "$item"
+    done < "$list_file"
+}
+
+# Gitignored output of the install, regenerated cleanly on the next one.
+remove_rendered_config() {
     if [ -f "$CLAUDE_MD_RENDERED" ]; then
         rm "$CLAUDE_MD_RENDERED"
         info "Removed rendered CLAUDE.md"
@@ -48,59 +106,145 @@ uninstall_claude_code() {
         rm "$PERSONAL_INFO_ENV"
         info "Removed $(basename "$PERSONAL_INFO_ENV")"
     fi
+}
 
-    # Remove rule symlinks
-    local rules_dir="${dest_dir}/rules"
-    if [ -d "$rules_dir" ]; then
-        find "$rules_dir" -type l -delete 2>/dev/null
-        find "$rules_dir" -type d -empty -delete 2>/dev/null
-        info "Removed rule symlinks"
-    fi
+# Arguments:
+#   $1 — rules_dir: absolute path of the rules directory in the home
+release_rule_links() {
+    local rules_dir="$1" link
+    [ -d "$rules_dir" ] || return 0
+    while IFS= read -r link; do
+        # A backup of a link is itself a link: it comes back by its original's restore.
+        case "$link" in *"$PRAXION_BACKUP_SUFFIX") continue ;; esac
+        release_praxion_link "$link" "rules/${link#"${rules_dir}"/}"
+    done < <(find "$rules_dir" -type l)
+    find "$rules_dir" -type d -empty -delete
+}
 
-    # Uninstall plugin
+# Every link into scripts/, whatever the filter says today: a link an earlier installer made
+# under an older filter is still ours.
+release_script_links() {
+    local bin_dir="${HOME}/.local/bin" script name
+    for script in "${SCRIPT_DIR}/scripts"/*; do
+        name="$(basename "$script")"
+        release_praxion_link "${bin_dir}/${name}" "${name} in ~/.local/bin/"
+    done
+}
+
+uninstall_plugin() {
     if command -v claude &>/dev/null && plugin_is_installed; then
         step "Uninstalling plugin..."
         claude plugin uninstall "$PLUGIN_NAME" 2>/dev/null \
             && info "Plugin removed" \
             || warn "Plugin removal failed"
     fi
+}
 
-    # Remove every link into scripts/, whatever the filter says today: a link an
-    # earlier installer made under an older filter (dec-042) is still ours.
-    local bin_dir="${HOME}/.local/bin"
-    for script in "${SCRIPT_DIR}/scripts"/*; do
-        local name
-        name="$(basename "$script")"
-        if [ -L "${bin_dir}/${name}" ] && [ "$(readlink "${bin_dir}/${name}")" = "$script" ]; then
-            rm "${bin_dir}/${name}"
-            info "Removed ${name} from ~/.local/bin/"
-        fi
-    done
+# =============================================================================
+# ~/.claude/settings.json: only the entries Praxion added
+# =============================================================================
 
-    # Remove new-project entry (lives at repo root, not scripts/)
-    remove_stale_new_project_symlink
-
-    # Remove only the hooks earlier Praxion versions registered in
-    # settings.json; the user's own and other tools' hooks there stay.
-    local settings_file="${HOME}/.claude/settings.json"
-    if [ -f "$settings_file" ]; then
-        local hooks_result
-        if hooks_result="$(python3 "${SCRIPT_DIR}/lib/settings_hooks.py" remove "$settings_file" 2>/dev/null)"; then
-            info "settings.json: ${hooks_result}"
-        fi
+# Removes the hooks earlier Praxion versions registered and the plugin-directory grant; the
+# user's own and other tools' entries stay, and containers left empty are dropped. Unreadable
+# JSON is left untouched.
+#
+# Arguments:
+#   $1 — settings_file: absolute path of settings.json
+remove_praxion_settings_entries() {
+    local settings_file="$1" result
+    [ -f "$settings_file" ] || return 0
+    if result="$(python3 "${SCRIPT_DIR}/lib/settings_hooks.py" remove "$settings_file" 2>/dev/null)"; then
+        info "settings.json: ${result}"
     fi
+    if result="$(remove_plugin_permission_grant "$settings_file" 2>/dev/null)"; then
+        [ "$result" -eq 0 ] || info "settings.json: removed the ${PLUGIN_PERMISSION_ENTRY} access grant"
+    else
+        warn "settings.json: not readable as JSON, so its permissions are left as they are"
+    fi
+}
 
-    # LEGACY-CHUB-CLEANUP: offer to remove any leftover context-hub state
-    # from ~/.claude.json and the legacy ~/.claude/settings.json location.
-    legacy_chub_cleanup_claude offer
+# Prints how many grants were removed (0 or 1); writes nothing when there is none.
+remove_plugin_permission_grant() {
+    python3 - "$1" "$PLUGIN_PERMISSION_ENTRY" <<'PYEOF'
+import json, sys
 
-    # Uninstall Phoenix daemon
+path, entry = sys.argv[1:3]
+with open(path) as handle:
+    settings = json.load(handle)
+if not isinstance(settings, dict):
+    sys.exit(1)
+
+permissions = settings.get("permissions")
+directories = permissions.get("additionalDirectories") if isinstance(permissions, dict) else None
+if not isinstance(directories, list) or entry not in directories:
+    print(0)
+    sys.exit(0)
+
+directories.remove(entry)
+if not directories:
+    del permissions["additionalDirectories"]
+if not permissions:
+    del settings["permissions"]
+with open(path, "w") as handle:
+    json.dump(settings, handle, indent=2)
+    handle.write("\n")
+print(1)
+PYEOF
+}
+
+# =============================================================================
+# Praxion's own services: each through its own uninstaller
+# =============================================================================
+
+uninstall_phoenix_and_dashboard() {
     if [ -f "${HOME}/Library/LaunchAgents/com.praxion.phoenix.plist" ]; then
-        "${SCRIPT_DIR}/scripts/phoenix-ctl" uninstall 2>/dev/null || true
+        "${SCRIPT_DIR}/scripts/phoenix-ctl" uninstall 2>/dev/null || warn "Phoenix removal failed"
     fi
+    if [ -d "${HOME}/.praxion-dashboard" ]; then
+        "${SCRIPT_DIR}/scripts/praxion-dashboard" uninstall --yes 2>/dev/null \
+            || warn "Dashboard removal failed"
+    fi
+}
 
-    printf "\n"
-    info "Uninstall complete"
+# =============================================================================
+# Shared tools the install may have added: each asked separately, kept without a yes
+# =============================================================================
+
+# Asks once about $1. Only a typed yes removes: `--yes` never answers for a tool the person may
+# use outside Praxion, and a closed stdin or anything else is no. Nothing in this section, nor in
+# install.sh's scc removal, removes a shared tool without passing through here.
+#
+# Arguments:
+#   $1 — what: the thing that would be removed
+#   $2 — why: one line on why the person may want it kept
+confirm_removal() {
+    local what="$1" why="$2" answer=""
+    printf "\n  ${B}Remove %s?${R}\n      ${D}%s${R}\n" "$what" "$why"
+    printf "      [y/N]: "
+    read -r answer || true
+    case "$answer" in
+        y|Y|yes|YES) return 0 ;;
+        *) printf "\n"; step "Kept ${what}"; return 1 ;;
+    esac
+}
+
+# Obsidian plugin and the marketplace; scc is asked by install.sh, which owns it, and uv is a notice.
+offer_shared_tool_removals() {
+    command -v claude &>/dev/null || return 0
+    if claude plugin list 2>/dev/null | grep -q "${OBSIDIAN_PLUGIN_ID}"; then
+        if confirm_removal "the Obsidian plugin (${OBSIDIAN_PLUGIN_ID})" \
+            "Praxion's installer adds it; your notes outside Praxion may use it."; then
+            bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --uninstall
+        fi
+    fi
+    if marketplace_is_registered; then
+        if confirm_removal "the ${MARKETPLACE_NAME} plugin marketplace" \
+            "Praxion is published from it; other plugins of yours may come from it too."; then
+            claude plugin marketplace remove "$MARKETPLACE_NAME" \
+                && info "Marketplace ${MARKETPLACE_NAME} removed" \
+                || warn "Marketplace removal failed"
+        fi
+    fi
 }
 
 complete_uninstall_from_plugin() {

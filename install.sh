@@ -23,6 +23,10 @@ fail()  { printf "  ✗ %s\n" "$*" >&2; exit 1; }
 header() { printf "\n${B}%s${R}\n" "$*"; }
 step()  { printf "    %s\n" "$*"; }
 
+# confirm_removal: the one question every shared tool's removal passes through.
+# shellcheck source=lib/uninstall.sh
+source "${SCRIPT_DIR}/lib/uninstall.sh"
+
 # Prompt for a numbered choice. Sets REPLY to the chosen number.
 ask() {
     local default=$1 max=$2
@@ -231,6 +235,8 @@ uninstall_scc_cli() {
     if ! command -v scc &>/dev/null; then
         return
     fi
+    confirm_removal "scc (the metrics tool)" \
+        "Praxion's installer adds it; other tools of yours may use it." || return 0
     step "Removing scc..."
     if command -v brew &>/dev/null && brew list scc &>/dev/null; then
         brew uninstall scc 2>/dev/null \
@@ -368,10 +374,6 @@ check_obsidian_deps() {
     bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --check
 }
 
-uninstall_obsidian_deps() {
-    bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --uninstall
-}
-
 relink_obsidian_deps() {
     bash "${SCRIPT_DIR}/scripts/install-obsidian-deps.sh" --relink
 }
@@ -460,7 +462,7 @@ show_usage() {
     # state. When the shim is deleted, drop those two "Also offers to
     # remove leftover context-hub state" sentences from this heredoc too.
     cat <<EOF
-Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall] [--help]
+Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry-run] [--uninstall [--yes]] [--help]
 
   code         Install for Claude Code (default)
   desktop      Install for Claude Desktop
@@ -477,6 +479,8 @@ Usage: $(basename "$0") [code|desktop|cursor [path]|codex path] [--check] [--dry
   --check      Verify installation health
   --dry-run    Show what would be installed (no writes)
   --uninstall  Remove installation
+  --yes        With --uninstall, accept the removals of what Praxion owns; a foreign link and
+               each shared tool (scc, Obsidian plugin, marketplace) are still asked
   --relink     Re-symlink config, rules, and scripts (no prompts)
   --complete-install
                Marketplace-only users: finish a 'claude plugin install
@@ -517,6 +521,7 @@ MODE="code"
 CHECK=false
 DRY_RUN=false
 UNINSTALL=false
+UNINSTALL_ASSUME_YES=false
 RELINK=false
 COMPLETE_INSTALL=false
 COMPLETE_UNINSTALL=false
@@ -539,6 +544,7 @@ while [ $# -gt 0 ]; do
         --check)      CHECK=true ;;
         --dry-run)    DRY_RUN=true ;;
         --uninstall)  UNINSTALL=true ;;
+        --yes)        UNINSTALL_ASSUME_YES=true ;;
         --relink)     RELINK=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;
         --complete-uninstall) COMPLETE_UNINSTALL=true ;;
@@ -576,6 +582,7 @@ case "$MODE" in
         $CHECK              && delegate_args+=(--check)
         $DRY_RUN            && delegate_args+=(--dry-run)
         $UNINSTALL          && delegate_args+=(--uninstall)
+        $UNINSTALL_ASSUME_YES && delegate_args+=(--yes)
         $RELINK             && delegate_args+=(--relink)
         $COMPLETE_INSTALL   && delegate_args+=(--complete-install)
         $COMPLETE_UNINSTALL && delegate_args+=(--complete-uninstall)
@@ -633,7 +640,6 @@ elif $UNINSTALL; then
     legacy_chub_cleanup offer
     uninstall_scc_cli
     uninstall_python_tooling
-    uninstall_obsidian_deps
 elif $DRY_RUN; then
     legacy_chub_cleanup report
     check_scc_cli

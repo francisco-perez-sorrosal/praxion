@@ -1458,13 +1458,15 @@ dry_run_claude_desktop() {
 
 show_usage() {
     cat <<EOF
-Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall] [--relink] [--reconfigure] [--complete-install] [--complete-uninstall] [--dev-link] [--dev-link=off] [--help]
+Usage: $(basename "$0") code|desktop [--check] [--dry-run] [--uninstall [--yes]] [--relink] [--reconfigure] [--complete-install] [--complete-uninstall] [--dev-link] [--dev-link=off] [--help]
 
   code           Install for Claude Code
   desktop        Install for Claude Desktop
   --check        Verify installation health
   --dry-run      Show what would be installed (no writes)
   --uninstall    Remove installation
+  --yes          With --uninstall, accept the removals of what Praxion owns; a foreign link
+                 and each shared tool (scc, Obsidian plugin, marketplace) are still asked
   --relink       Re-symlink config, rules, and scripts (no prompts)
   --reconfigure  Re-prompt for personal identifiers (username/email/github)
                  even if saved values exist in .personal_info.env
@@ -1484,6 +1486,7 @@ MODE=""
 CHECK=false
 DRY_RUN=false
 UNINSTALL=false
+UNINSTALL_ASSUME_YES=false
 RELINK=false
 RECONFIGURE=false
 COMPLETE_INSTALL=false
@@ -1497,6 +1500,7 @@ while [ $# -gt 0 ]; do
         --check)              CHECK=true ;;
         --dry-run)            DRY_RUN=true ;;
         --uninstall)          UNINSTALL=true ;;
+        --yes)                UNINSTALL_ASSUME_YES=true ;;
         --relink)             RELINK=true ;;
         --reconfigure)        RECONFIGURE=true ;;
         --complete-install)   COMPLETE_INSTALL=true ;;

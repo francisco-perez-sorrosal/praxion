@@ -34,7 +34,7 @@ The model-routing rule's session-start text is the resident file `rules/swe/agen
 ## Frequent operations
 
 - **Craft or modify a component** (skill / rule / agent / hook) — load the matching `*-crafting` skill first, then run that skill's validator.
-- **Update content shipped into managed projects** — edit `claude/canonical-blocks/<slug>.md`, run `python3 scripts/sync_canonical_blocks.py --write` (the sync-check is in *Build / test / lint* above; the sole embedding site is `skills/onboard-project/references/claude-md-blocks.md`).
+- **Update content shipped into managed projects** — edit `claude/canonical-blocks/<slug>.md`; the contract's block rows (`scripts/_contract_blocks.py`) read it directly, so run `python3 scripts/sync_canonical_blocks.py --write-history` to regenerate `block-history.json` (`--write` refreshes the copies embedded in skill prose; the sync-check is in *Build / test / lint* above).
 - **Run an audit or roadmap pass** — the `sentinel` agent (coherence; run `/skill-doctor` in the same session to see which loaded skills cost context unused), `/project-metrics` (health; also weekly via `.github/workflows/audits.yml`), `/eval-praxion` (single eval entrypoint: mechanical + LLM-as-judge quality checks; pass `--task-slug <slug>` to add the in-flight artifact-manifest scan; `--mechanical-only` for the free, auth-less structural surface), `/roadmap` (audit→roadmap; per `dec-092` Praxion does not carry a living `ROADMAP.md` instance — the cartographer regenerates on demand).
 - **Work on the dashboard** — `dashboard_app/` (Next.js runtime over `.ai-state/`); its test + build commands are in *Build / test / lint* above.
 - **Add or refine docs** — long-form Diátaxis-shaped docs under `docs/` (index: `docs/README.md`); component catalogs in `agents/README.md` / `skills/README.md` / `rules/README.md`.
@@ -63,6 +63,7 @@ The model-routing rule's session-start text is the resident file `rules/swe/agen
 
 - Run `pytest` over the relevant module(s) — behavior verification
 - `python3 scripts/sync_canonical_blocks.py --check` — shipped-block drift
+- `praxion-project status` — this checkout reports current under the onboarding contract (exit `0`)
 - The `sentinel` agent — ecosystem coherence audit
 - For doc changes: render-time check via the dashboard; for HTML companions, browser preview
 - Anthropic's "single highest-leverage" practice: pair every claim a doc makes with a verification path
@@ -73,10 +74,7 @@ The model-routing rule's session-start text is the resident file `rules/swe/agen
 
 **Worktrees**: Praxion's canonical worktree home is `.claude/worktrees/<name>/`. Follow the worktree workflows in `skills/create-worktree/SKILL.md` and `skills/merge-worktree/SKILL.md`. ADRs created in a pipeline land as fragments under `.ai-state/decisions/drafts/` and are promoted to `dec-NNN` at merge-to-main by `scripts/finalize_adrs.py`. PR-adjacent workflow conventions live in `rules/swe/vcs/pr-conventions.md` (path-scoped).
 
-**Onboarding artifacts dogfooding**: Praxion's own `.ai-state/`, `.gitattributes`, git hooks, and `CLAUDE.md` blocks are products of the patterns `onboard-project` applies to user projects. When updating `skills/onboard-project/` or `scripts/onboard-project`, verify the change still produces what Praxion has on disk — or, if evolving the contract, propose what Praxion's own state must change.
-
-**Onboarding contract**: Praxion ships **one path**, `onboard-project`, resolving one of four modes (`new`/`existing`/`hackathon`/`promote`) from detected repo state and converging every mode on the same end state (gitignore/`.ai-state`/gitattributes/hooks/settings/CLAUDE.md-block surfaces).
-Full mode table, phase engine, and gate detail: `docs/onboarding.md`. Canonical-block source-of-truth chain: `claude/canonical-blocks/<slug>.md` → `skills/onboard-project/references/claude-md-blocks.md`.
+**Onboarding**: `praxion-project` (`init status plan apply upgrade remove list`) is the one deterministic path that sets Praxion up in a project, keeps it current and removes it. The skills `/onboard-project`, `/upgrade-project` and `/offboard-project` only ask the judgment questions and call it. This checkout is managed by the same contract (plugin-source profile), so `praxion-project status` must report it current. The contract, surfaces and journeys are in `docs/onboarding.md`.
 
 **Behavioral Contract (applied)**: Praxion enforces the four behaviors — Surface Assumptions, Register Objection, Stay Surgical, Simplicity First — via per-agent self-tests and named failure-mode tags in verification reports. Canonical text: `rules/swe/agent-behavioral-contract.md` (always loaded); deep dive: `skills/software-planning/references/behavioral-contract.md`.
 

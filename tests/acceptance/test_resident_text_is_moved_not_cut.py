@@ -20,9 +20,16 @@ from tests.acceptance.drivers.kernel_sandbox import REPO_ROOT, frontmatter
 # or a table row to a list or table of three path-scoped rules; the block is one paragraph, so it
 # reads as reworded though every line it had is still there. The onboarding scrub names the
 # capability a coding-style paragraph and a shipped-artifact-isolation paragraph once cited as an
-# onboarding phase. Each index is the paragraph's position in the frozen fixture.
+# onboarding phase. The project lifecycle work merges the project file's two onboarding paragraphs
+# into one about the lifecycle tool, names where shipped blocks now come from in its frequent
+# operations, and adds the tool's status check to how to verify. Each index is the paragraph's
+# position in the frozen fixture.
 DECLARED_REWORDINGS = {
     ("CLAUDE.md", "## Agent reading order [1]", 0),
+    ("CLAUDE.md", "## Claude-Code-specific machinery [1]", 2),
+    ("CLAUDE.md", "## Claude-Code-specific machinery [1]", 3),
+    ("CLAUDE.md", "## Frequent operations [1]", 0),
+    ("CLAUDE.md", "## How to verify your work [1]", 0),
     ("rules/swe/agent-model-routing.md", "## Agent Model Routing [1]", 1),
     ("rules/swe/agent-model-routing.md", "## Agent Model Routing [1]", 2),
     ("rules/swe/agent-model-routing.md", "## Agent Model Routing [1]", 3),

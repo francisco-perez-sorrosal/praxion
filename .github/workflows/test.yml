@@ -108,6 +108,9 @@ jobs:
     # whole suite with no file list to keep in step, and the count is the
     # matrix's length alone. The coverage floor moves to the job below, which
     # combines the shards' data, so it measures the same set as before.
+    # FIVE shards since 2026-11-28: the project-lifecycle merge grew the suite,
+    # and four shards ran 12.6 to 15.3 min, the third cut at the 15-min limit
+    # (run 46183385687) with no test failed.
     name: Test root suite (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -115,7 +118,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     concurrency:
       group: test-root-${{ github.ref }}-${{ matrix.shard }}

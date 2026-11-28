@@ -108,9 +108,16 @@ jobs:
     # whole suite with no file list to keep in step, and the count is the
     # matrix's length alone. The coverage floor moves to the job below, which
     # combines the shards' data, so it measures the same set as before.
-    # FIVE shards since 2026-11-28: the project-lifecycle merge grew the suite,
-    # and four shards ran 12.6 to 15.3 min, the third cut at the 15-min limit
-    # (run 46183385687) with no test failed.
+    # SEVEN shards since 2026-11-28. A few tests each run a whole suite in a
+    # subprocess (the eval suite, the installer tests twice, a kit's fixtures,
+    # the adherence sessions), 3 to 9 min apiece, and a shard holding several
+    # cannot finish in 15 min. The project-lifecycle merge added installer
+    # tests, so four shards overran (run 46183385687); five put all five
+    # heavy tests in shard 3 (run 46185997502); seven puts each in a shard of
+    # its own. The hash is blind to duration: when a shard overruns again,
+    # check where the heavy tests land before raising the count.
+    # If you change this count, re-check that spread (CRC-32 of each heavy
+    # node id, modulo the count).
     name: Test root suite (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -118,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7]
 
     concurrency:
       group: test-root-${{ github.ref }}-${{ matrix.shard }}

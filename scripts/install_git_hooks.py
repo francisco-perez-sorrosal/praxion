@@ -551,23 +551,7 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
 
     if isinstance(hooks_state, PraxionWrapper):
         report["delegate"] = hooks_state.delegate.raw if hooks_state.delegate else None
-        wrapper_dir = wrapper_dir_path(repo_root)
-        for name in ALL_HOOK_NAMES:
-            slot_path = wrapper_dir / name if wrapper_dir is not None else None
-            present = slot_path is not None and slot_path.is_file()
-            chain_intact = (
-                present and slot_path is not None and _wrapper_chain_intact(slot_path, name)
-            )
-            slot: dict = {
-                "name": name,
-                "state": "wrapper-file" if present else "absent",
-                "praxion_can_fire": chain_intact,
-            }
-            if present:
-                slot["chain_intact"] = chain_intact
-            report["slots"].append(slot)
-            if not chain_intact:
-                report["cannot_fire"].append(name)
+        report["slots"], report["cannot_fire"] = _wrapper_slot_status(repo_root)
         return report
 
     if isinstance(hooks_state, Foreign):
@@ -579,22 +563,51 @@ def build_status(repo_root: Path, plugin_root: Path) -> dict:
         ]
         return report
 
-    # Unset
+    report["slots"], report["cannot_fire"] = _unset_slot_status(repo_root)
+    return report
+
+
+def _wrapper_slot_status(repo_root: Path) -> tuple[list[dict], list[str]]:
+    """Each hook's slot in Praxion's wrapper directory, and the hooks whose chain cannot fire."""
+    slots: list[dict] = []
+    cannot_fire: list[str] = []
+    wrapper_dir = wrapper_dir_path(repo_root)
+    for name in ALL_HOOK_NAMES:
+        slot_path = wrapper_dir / name if wrapper_dir is not None else None
+        present = slot_path is not None and slot_path.is_file()
+        chain_intact = present and slot_path is not None and _wrapper_chain_intact(slot_path, name)
+        slot: dict = {
+            "name": name,
+            "state": "wrapper-file" if present else "absent",
+            "praxion_can_fire": chain_intact,
+        }
+        if present:
+            slot["chain_intact"] = chain_intact
+        slots.append(slot)
+        if not chain_intact:
+            cannot_fire.append(name)
+    return slots, cannot_fire
+
+
+def _unset_slot_status(repo_root: Path) -> tuple[list[dict], list[str]]:
+    """Each hook's slot in git's own hooks directory, and the hooks that cannot fire from it."""
+    slots: list[dict] = []
+    cannot_fire: list[str] = []
     hooks_dir = hooks_dir_for(repo_root)
     shim_present = (hooks_dir / SHIM_NAME).is_file()
     for name in ALL_HOOK_NAMES:
         slot_state = classify_hook_slot(hooks_dir, name)
         can_fire = isinstance(slot_state, (PraxionSymlink, PraxionWrapperFile))
-        if runs_through_shim(hooks_dir / name) and not (shim_present):
+        if runs_through_shim(hooks_dir / name) and not shim_present:
             can_fire = False
         slot = {"name": name, "state": type(slot_state).__name__, "praxion_can_fire": can_fire}
         if isinstance(slot_state, PraxionWrapperFile):
             slot["chain_intact"] = _wrapper_chain_intact(hooks_dir / name, name)
             can_fire = slot["praxion_can_fire"] = slot["chain_intact"]
-        report["slots"].append(slot)
+        slots.append(slot)
         if not can_fire:
-            report["cannot_fire"].append(name)
-    return report
+            cannot_fire.append(name)
+    return slots, cannot_fire
 
 
 # ---- Uninstall ----------------------------------------------------------------

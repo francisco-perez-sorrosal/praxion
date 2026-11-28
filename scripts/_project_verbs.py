@@ -65,8 +65,6 @@ from _project_render import (
     Style,
     ToolInfo,
     outcome_of,
-    render_status,
-    status_json,
     terminal_columns,
     use_color,
 )
@@ -75,6 +73,7 @@ from _project_render_plan import (
     plan_json,
     render_plan,
 )
+from _project_render_status import render_status, status_json
 from _project_renders import build_renders, read_past_digests
 from _project_report import (
     count_current,

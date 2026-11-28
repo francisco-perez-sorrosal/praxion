@@ -21,13 +21,15 @@ digest helpers (`bytes_digest`, `block_digest`, `declared_region`, `text_digest`
 `setting_digest`) are public so
 the classifier hashes a template the way a live file was hashed here.
 
+The values a reading takes are in `_project_snapshot_readings` and the pure readings of text in
+`_project_snapshot_text`; both are re-exported here, so every name stays importable from this module.
+
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """
 
 from __future__ import annotations
 
 import enum
-import hashlib
 import json
 import os
 import re
@@ -37,14 +39,46 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import NoReturn, Union
+from typing import NoReturn
 
 from _exit_contract import EnvironmentProblem
 from _git_runner import GitUnavailableError, run_git
-from _hook_composition import COMPOSED_SLOT, chain_call_marker, is_chaining_wrapper
 from _hook_files import GATE_FILENAME
 from _project_answers import DetectedSignals
 from _project_contract import Contract
+from _project_snapshot_readings import (
+    ConfigValue,
+    Content,
+    Declined,
+    Elements,
+    HookDirectory,
+    HookSlotReading,
+    LinkTarget,
+    Missing,
+    Occupied,
+    Reading,
+    RegionAbsent,
+    SlotKind,
+    Unreadable,
+    WrapperChain,  # noqa: F401 -- re-exported: importers read it here
+)
+from _project_snapshot_text import (
+    block_digest,  # noqa: F401 -- re-exported: importers read it here
+    bytes_digest,
+    declared_region,
+    declared_value,
+    fenced_digest,
+    hub_pin_pattern,  # noqa: F401 -- re-exported: importers read it here
+    json_array_at,
+    json_lookup,
+    json_value_at,
+    parse_porcelain_z,
+    pinned_commits,
+    present_lines,
+    read_wrapper,
+    setting_digest,
+    text_digest,
+)
 from _project_stamp import (
     NOT_RECORDED,
     STAMP_PATH,
@@ -60,7 +94,6 @@ from _project_surface import (
     Declination,
     EnsureLines,
     External,
-    Fence,
     GitConfig,
     HookBlock,
     HookSlot,
@@ -78,8 +111,6 @@ from _project_surface import (
 )
 from _state_repo import Placement as StatePlacement
 from _state_repo import resolve_placement
-from _yaml_key_block import key_block
-from canonical_block_identity import extract_live_body, hash_block_body
 
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 PLUGIN_NAME = "praxion"
@@ -118,146 +149,6 @@ class Kind(enum.Enum):
     MANAGED = "managed"
     PLUGIN_SOURCE = "plugin-source"
     UNMANAGED = "unmanaged"
-
-
-# --- Readings: what a surface's place in the repository holds ------------------------------
-
-
-@dataclass(frozen=True)
-class Missing:
-    """Nothing at the path (or no setting)."""
-
-
-@dataclass(frozen=True)
-class RegionAbsent:
-    """The file is there but the fence or region the row declares is not in it."""
-
-
-@dataclass(frozen=True)
-class Content:
-    """The sha256 of the file's bytes, or of the row's declared region of it. A ledger's reading
-    also carries `file_digest`, the sha256 of the whole file, since only an untouched copy of an
-    earlier release's template can be told from the region alone being current."""
-
-    digest: str
-    file_digest: str | None = None
-
-
-@dataclass(frozen=True)
-class Declined:
-    """The file is not there, and the project's own policy says it is not wanted."""
-
-
-@dataclass(frozen=True)
-class Elements:
-    """Which of the row's own elements (required and retired) are present; elements Praxion
-    never shipped are not read."""
-
-    present: frozenset[str]
-
-
-@dataclass(frozen=True)
-class Occupied:
-    """The path holds something that is not a file of the kind the row expects."""
-
-    evidence: str
-
-
-@dataclass(frozen=True)
-class Unreadable:
-    """The reading itself failed; the only source of an `unchecked` state."""
-
-    reason: str
-
-
-@dataclass(frozen=True)
-class LinkTarget:
-    """A symbolic link, and where it points as written."""
-
-    target: str
-
-
-@dataclass(frozen=True)
-class ConfigValue:
-    """This clone's value of a git config key, `None` when unset."""
-
-    value: str | None
-
-
-Reading = Union[  # noqa: UP007 -- runtime value, 3.9 floor
-    Missing,
-    Declined,
-    RegionAbsent,
-    Content,
-    Elements,
-    Occupied,
-    Unreadable,
-    LinkTarget,
-    ConfigValue,
-]
-
-
-# --- Hooks ----------------------------------------------------------------------------------
-
-
-class SlotKind(enum.Enum):
-    ABSENT = "absent"
-    FILE = "file"  # a regular file, or a link to one
-    OTHER = "other"  # a directory, or a link that leads nowhere
-
-
-class WrapperChain(enum.Enum):
-    """Whether a Praxion chaining wrapper still runs Praxion's own step, in the form the writer
-    composes now. The delegate it also runs is the user's, and never the reason it is behind."""
-
-    INTACT = "intact"
-    BEHIND = "behind"  # an earlier release's chain call, or one that is gone or leads nowhere
-
-
-@dataclass(frozen=True)
-class HookSlotReading:
-    """What one hook slot holds. `digest`, `blocks`, `base_digest` and `wrapper` describe a file;
-    a slot Praxion installed before the shim was a link to the finalize dispatcher, and `wrapper`
-    is set only for a file that carries the chaining wrapper's marker. `symlink_target` is set for
-    a link whether or not it leads anywhere: a link that leads nowhere is `OTHER` and still names
-    where it was meant to go, which is what tells a Praxion link from somebody else's.
-
-    `blocks` are the capability blocks the commit gate carries: marked in the slot's own file, or,
-    behind a chaining wrapper, in the gate file beside it. `base_digest` is the digest of the
-    slot's file up to its first marked block, set only when the file holds one: the part of a
-    composed hook that does not depend on the capabilities a project chose."""
-
-    kind: SlotKind
-    digest: str | None = None
-    blocks: frozenset[str] = frozenset()
-    symlink_target: str | None = None
-    pre_praxion_sibling: bool = False
-    wrapper: WrapperChain | None = None
-    base_digest: str | None = None
-
-    def __post_init__(self) -> None:
-        is_file = self.kind is SlotKind.FILE
-        if is_file != (self.digest is not None):
-            raise ValueError("a hook slot has a digest exactly when it holds a file")
-        if self.blocks and not is_file:
-            raise ValueError("only a file can carry marked blocks")
-        if self.base_digest is not None and not is_file:
-            raise ValueError("only a file has a base before its marked blocks")
-        if self.wrapper is not None and not is_file:
-            raise ValueError("only a file can be a chaining wrapper")
-
-
-@dataclass(frozen=True)
-class HookDirectory:
-    """Where the hooks live for this clone. `configured_path` is `core.hooksPath` as set, `None`
-    when git's own directory is in use."""
-
-    directory: Path
-    configured_path: str | None
-    slots: Mapping[str, HookSlotReading]
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "slots", MappingProxyType(dict(self.slots)))
 
 
 # --- The snapshot ---------------------------------------------------------------------------
@@ -541,140 +432,12 @@ def _read_config(root: Path, key: str) -> Reading:
     return Unreadable(f"git config {key} failed: {result.stderr.strip()}")
 
 
-# --- Pure readings of text ------------------------------------------------------------------
-
-
-def bytes_digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def text_digest(text: str) -> str:
-    return bytes_digest(text.encode("utf-8"))
-
-
-def block_digest(text: str, heading: str) -> str | None:
-    """The identity hash of the block under `heading` (its body up to the next `## `
-    heading, whitespace-normalized), `None` when the heading is not in `text`."""
-    body = extract_live_body(text, heading)
-    return None if body is None else hash_block_body(body)
-
-
-def fenced_digest(text: str, fence_id: str, fence: Fence) -> str | None:
-    """The identity hash of the block `fence_id` names in `text`, by the way `fence` bounds it;
-    `None` when the block is not there."""
-    if fence is Fence.HEADING:
-        return block_digest(text, fence_id)
-    region = key_block(text, fence_id)
-    return None if region is None else text_digest(region)
-
-
-def pinned_commits(text: str, workflow: str) -> list[str]:
-    """The 40-hex commits `uses:` lines of `text` run the hub's `workflow` at, in order."""
-    return [match.group(1) for match in hub_pin_pattern(workflow).finditer(text)]
-
-
-def hub_pin_pattern(workflow: str) -> re.Pattern[str]:
-    """A `uses:` line running `workflow` at a 40-hex commit: group 1 is the commit."""
-    return re.compile(rf"uses:[ \t]*{re.escape(workflow)}@([0-9a-f]{{40}})(?![0-9A-Za-z])")
-
-
-def declared_value(text: str, key: str) -> str | None:
-    """The first value `key` is given in a YAML `text`, its trailing comment dropped; `None`
-    when no line gives one. Read by line, since a policy file is the project's to lay out."""
-    found = re.search(rf"^[ \t]*{re.escape(key)}:[ \t]*([^\s#]*)", text, re.MULTILINE)
-    return found.group(1) if found else None
-
-
-def declared_region(text: str, region: str) -> str | None:
-    """The part of `text` a `ManagedHeader` row watches. A region that opens with `|` is a
-    table header: the file's first table line. Any other region is a label, which is its own
-    live text, present when a line begins with it. `None` when the file lacks it."""
-    lines = text.splitlines()
-    if region.startswith("|"):
-        return next((line.rstrip() for line in lines if line.startswith("|")), None)
-    return region if any(line.startswith(region) for line in lines) else None
-
-
-def present_lines(text: str, wanted: Iterable[str]) -> frozenset[str]:
-    """The `wanted` lines found in `text`, compared without surrounding whitespace. A line
-    counts anywhere in the file: git reads an ignore or attributes file as one list."""
-    found = {line.strip() for line in text.splitlines()}
-    return frozenset(line for line in wanted if line.strip() in found)
-
-
-def setting_digest(value: object) -> str:
-    """The hash of a JSON value, the same for every layout of the document that holds it."""
-    return text_digest(json.dumps(value, sort_keys=True, separators=(",", ":")))
-
-
-def json_value_at(text: str, pointer: str) -> object:
-    """The value at the RFC 6901 `pointer`, `None` when the document has no such key. A
-    document that is not JSON raises `ValueError`."""
-    return json_lookup(text, pointer)[1]
-
-
-def json_lookup(text: str, pointer: str) -> tuple[bool, object]:
-    """Whether the document has the RFC 6901 `pointer`, and the value there (`None` when it has
-    not), so a key holding `null` is told from a missing one. A document that is not JSON
-    raises `ValueError`."""
-    node: object = json.loads(text)
-    for token in pointer.split("/")[1:]:
-        key = token.replace("~1", "/").replace("~0", "~")
-        if not isinstance(node, dict) or key not in node:
-            return False, None
-        node = node[key]
-    return True, node
-
-
-def json_array_at(text: str, pointer: str) -> list[str]:
-    """The string elements of the array at the RFC 6901 `pointer`; empty when the document has
-    no such key. A document that is not JSON, or a pointer that leads to a non-array, raises
-    `ValueError`."""
-    node = json.loads(text)
-    for token in pointer.split("/")[1:]:
-        key = token.replace("~1", "/").replace("~0", "~")
-        if not isinstance(node, dict):
-            raise ValueError(f"{pointer} passes through a value that is not an object")
-        if key not in node:
-            return []
-        node = node[key]
-    if not isinstance(node, list):
-        raise ValueError(f"{pointer} is not an array")
-    return [element for element in node if isinstance(element, str)]
+# --- Hooks and the working tree -------------------------------------------------------------
 
 
 def marked_blocks(text: str) -> frozenset[str]:
     """The capability blocks marked, opened and closed, in a composed hook."""
     return frozenset(match.group("name") for match in _HOOK_BLOCK.finditer(text))
-
-
-def read_wrapper(text: str, hook_name: str, *, gate_file_present: bool) -> WrapperChain | None:
-    """`None` for a hook that is not Praxion's chaining wrapper. For one that is, whether its
-    chain call still runs Praxion's step: the commit gate runs the gate file written beside the
-    wrapper, so that file must be there; a finalize hook sources the plugin's dispatcher."""
-    if not is_chaining_wrapper(text):
-        return None
-    if hook_name == COMPOSED_SLOT:
-        intact = GATE_FILENAME in text and gate_file_present
-    else:
-        intact = chain_call_marker(hook_name) in text
-    return WrapperChain.INTACT if intact else WrapperChain.BEHIND
-
-
-def parse_porcelain_z(output: str) -> frozenset[str]:
-    """The paths in `git status --porcelain=v1 -z` output: for a rename or a copy both the new
-    path and the one it came from, which follows as its own record."""
-    paths: set[str] = set()
-    records = iter(record for record in output.split("\0") if record)
-    for record in records:
-        paths.add(record[3:])
-        if record[0] in _RENAME_OR_COPY or record[1] in _RENAME_OR_COPY:
-            paths.add(next(records, ""))
-    paths.discard("")
-    return frozenset(paths)
-
-
-# --- Hooks and the working tree -------------------------------------------------------------
 
 
 def _hook_names(rows: Iterable[SurfaceSpec]) -> frozenset[str]:

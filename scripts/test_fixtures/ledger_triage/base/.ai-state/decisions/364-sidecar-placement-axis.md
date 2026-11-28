@@ -11,7 +11,7 @@ superseded_in_part_by:
 affected_files:
   - scripts/praxion-sidecar
   - scripts/_state_repo.py
-  - scripts/onboard-project
+  - scripts/praxion-project
   - skills/onboard-project/SKILL.md
 ---
 

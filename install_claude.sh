@@ -142,7 +142,7 @@ sweep_stale_script_symlinks() {
 # Remove the legacy `new-project` entry (pre-rename installs linked this at
 # repo root, not scripts/, so sweep_stale_script_symlinks() never sees it).
 # Fires when the symlink either still points at the old new_project.sh
-# location or is now dangling (the file was renamed to scripts/onboard-project).
+# location or is now dangling (the file it pointed at no longer exists).
 # Shared by relink_all(), check_claude_code(), and uninstall_claude_code() so
 # the predicate lives in exactly one place.
 remove_stale_new_project_symlink() {
@@ -328,14 +328,7 @@ relink_all() {
         info "Scripts: ${scripts_count} files linked"
     fi
 
-    # 4. onboard-project entry (also linked by the generic scripts/ loop above;
-    # kept explicit for clarity since it is the single onboarding entry point)
-    if [ -f "${SCRIPT_DIR}/scripts/onboard-project" ] && [ -x "${SCRIPT_DIR}/scripts/onboard-project" ]; then
-        mkdir -p "$bin_dir"
-        link_item "${SCRIPT_DIR}/scripts/onboard-project" "${bin_dir}/onboard-project" "onboard-project (project onboarding entry)"
-    fi
-
-    # 5. Remove the legacy new-project symlink, if any (runs on every
+    # 4. Remove the legacy new-project symlink, if any (runs on every
     # relink/upgrade, not just uninstall — see remove_stale_new_project_symlink).
     remove_stale_new_project_symlink
 
@@ -752,10 +745,10 @@ DEV_LINK_SOURCE_DIR="${PRAXION_DEV_LINK_SOURCE_DIR:-$SCRIPT_DIR}"
 DEV_LINK_SURFACES=(hooks scripts skills)
 
 # Resolves the pinned praxion install path + version from the plugin registry —
-# same registry and lookup shape as scripts/upgrade_project_pins.sh's
-# resolve_plugin() (prefers a user-scope entry, falls back to the first
-# match). Sets DEV_LINK_INSTALL_PATH and DEV_LINK_VERSION, or fail()s with an
-# actionable message. Also refuses (fail()s) if the resolved path escapes
+# same registry and lookup shape as the project tool's plugin lookup
+# (prefers a user-scope entry, falls back to the first match). Sets
+# DEV_LINK_INSTALL_PATH and DEV_LINK_VERSION, or fail()s with an actionable
+# message. Also refuses (fail()s) if the resolved path escapes
 # this plugin's own cache tree — never touch another plugin's cache.
 dev_link_resolve_target() {
     local reg="${HOME}/.claude/plugins/installed_plugins.json"
@@ -1214,17 +1207,6 @@ check_claude_code() {
             healthy=false
         fi
     done
-
-    # onboard-project entry (also covered by the generic scripts/ loop above;
-    # kept explicit since it is the single onboarding entry point)
-    if [ -f "${SCRIPT_DIR}/scripts/onboard-project" ] && [ -x "${SCRIPT_DIR}/scripts/onboard-project" ]; then
-        if [ -L "${bin_dir}/onboard-project" ] && [ "$(readlink "${bin_dir}/onboard-project")" = "${SCRIPT_DIR}/scripts/onboard-project" ]; then
-            info "onboard-project linked"
-        else
-            warn "onboard-project not linked to ~/.local/bin/"
-            healthy=false
-        fi
-    fi
 
     # Legacy new-project entry — should have been removed by relink_all()
     # (see remove_stale_new_project_symlink); a survivor here means an

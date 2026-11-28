@@ -114,7 +114,7 @@ def test_a_block_outside_the_history_manifest_has_no_past_hashes(
 ) -> None:
     unrecorded = set(blocks.BLOCK_CONDITIONS) - MANIFEST_SLUGS
 
-    assert unrecorded == {"testing", "obsidian-integration", "sidecar-placement"}
+    assert unrecorded == {"testing", "sidecar-placement"}
     assert {baselines[blocks.row_id(slug)].past_hashes for slug in unrecorded} == {frozenset()}
 
 

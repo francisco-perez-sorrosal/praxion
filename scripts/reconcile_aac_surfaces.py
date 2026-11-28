@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reconcile the instantiated AaC surfaces of a managed project.
 
-/onboard-project Phase 8b instantiates two templates into a project tree —
+The `aac` capability of `praxion-project` instantiates two templates into a project tree —
 `.github/workflows/architecture.yml` and a Block D fragment appended to
 `.git/hooks/pre-commit`. Neither is re-rendered by an onboarding re-run (both
 sub-step predicates are file-existence guards), so a project onboarded before

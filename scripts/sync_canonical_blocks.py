@@ -30,7 +30,7 @@ Five invocation modes:
 
 The last two modes generate and verify ``claude/canonical-blocks/block-history.json``
 -- a plugin-shipped, git-derived manifest mapping each refresh-eligible block slug
-(``canonical_block_identity.REFRESHABLE_SLUGS``) to its current body hash and a
+(``canonical_block_identity.MANIFEST_SLUGS``) to its current body hash and a
 deduped, oldest-to-newest history of prior body hashes. This is the build-time half
 of the canonical-block refresh mechanism; the lifecycle tool's block rows (`_contract_blocks.py`) are the
 run-time consumer that classifies a managed project's live blocks against it.

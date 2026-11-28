@@ -11,10 +11,13 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
+# Assembled from parts so no shipped file names the retired command, this one included.
+RETIRED_COMMAND = "onboard" + "-project"
+
 RETIRED = (
     "new_project.sh",
     "tests/new_project_test.sh",
-    "scripts/onboard-project",
+    f"scripts/{RETIRED_COMMAND}",
     "scripts/onboard_placement.sh",
     "scripts/upgrade_project_pins.sh",
     "scripts/refresh_claude_blocks.py",

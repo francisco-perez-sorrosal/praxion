@@ -21,7 +21,7 @@ Four primitives:
   refresh: the unconditional, byte-identical blocks. Conditional or
   template-filled blocks are excluded by membership, not by runtime
   classification.
-* ``CONDITIONAL_REFRESHABLE_SLUGS`` — opt-in blocks (today the hackathon block):
+* ``CONDITIONAL_REFRESHABLE_SLUGS`` — opt-in blocks (the hackathon and obsidian blocks):
   refreshed in place when a project carries them, never appended when absent,
   because a project that did not opt in must not gain one. ``MANIFEST_SLUGS``
   is the union the history manifest and the classifier both range over.
@@ -42,7 +42,9 @@ REFRESHABLE_SLUGS: frozenset[str] = frozenset(
     }
 )
 
-CONDITIONAL_REFRESHABLE_SLUGS: frozenset[str] = frozenset({"hackathon-mode"})
+CONDITIONAL_REFRESHABLE_SLUGS: frozenset[str] = frozenset(
+    {"hackathon-mode", "obsidian-integration"}
+)
 
 MANIFEST_SLUGS: frozenset[str] = REFRESHABLE_SLUGS | CONDITIONAL_REFRESHABLE_SLUGS
 

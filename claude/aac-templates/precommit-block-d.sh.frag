@@ -3,7 +3,7 @@
 #
 # HOW TO USE: Append this fragment to your existing .git/hooks/pre-commit
 # AFTER any prior blocks (Blocks A, B, C if present). Do not replace existing
-# blocks. Installed by /onboard-project Phase 8b.
+# blocks. Installed by `praxion-project` (the `aac` capability).
 #
 # Trigger: staged paths touch architectural surfaces (docs/diagrams/, *.c4,
 # ARCHITECTURE.md, docs/architecture.md).

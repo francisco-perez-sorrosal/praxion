@@ -169,11 +169,12 @@ The cost is a branch per checkout — the sidecar carries `main` for the main ch
 
 ### Onboarding with `--placement sidecar`
 
-**Mode rule.** `--placement sidecar` is legal only with mode `existing` — a `Sidecar` onboarding plan carries no mode field at all; it is structurally `existing`. `new` scaffolds a repo you just created and own; `hackathon` is a deliberately minimal, throwaway footprint; `promote` (hackathon → full) has no meaning without the in-repo hackathon artifacts sidecar placement would hide. Any other combination fails fast at exit `2`, naming the legal one:
+**Mode rule.** `--placement sidecar` is legal only with mode `full`. `hackathon` is a deliberately minimal, throwaway footprint of in-repo files that sidecar placement would hide. The combination is refused as a usage error, exit `2`, before anything is read or written:
 
 ```console
-$ onboard-project --placement sidecar --mode new; echo "exit=$?"
-Usage error: --placement sidecar is legal only when the resolved mode is existing (got: new). Onboard the project first with a plain run, then re-run with --placement sidecar.
+$ praxion-project plan --placement sidecar --mode hackathon; echo "exit=$?"
+Usage error: --mode hackathon cannot be used with --placement sidecar.
+Nothing was changed.
 exit=2
 ```
 
@@ -232,7 +233,7 @@ docs/architecture.md
 
 | Case | Precondition | Praxion block target | `CLAUDE.md` on disk |
 |---|---|---|---|
-| `untouched` | project already has a tracked `CLAUDE.md` | `CLAUDE.local.md` (shadowed) | untouched, tracked, byte-unchanged — verify with `git diff --stat -- CLAUDE.md` (empty) after `/refresh-claude-blocks --apply` |
+| `untouched` | project already has a tracked `CLAUDE.md` | `CLAUDE.local.md` (shadowed) | untouched, tracked, byte-unchanged — verify with `git diff --stat -- CLAUDE.md` (empty) after `praxion-project upgrade` |
 | `shadow` (default) | no `CLAUDE.md` exists | `CLAUDE.md` (shadowed) | symlink into the sidecar, excluded |
 | `share` | no `CLAUDE.md`, `--share CLAUDE.md` passed | `CLAUDE.md` | real file, tracked, committed |
 

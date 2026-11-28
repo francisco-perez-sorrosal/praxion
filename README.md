@@ -46,14 +46,15 @@ Other targets: `./install.sh desktop` (Claude Desktop), `./install.sh cursor` (C
 
 ### Onboard a Project
 
-One command, `onboard-project`, detects the directory's state and resolves the right mode. Every mode converges on the same Praxion-aware end state — identical `.gitignore` block, `.ai-state/` skeleton, git hooks, and `CLAUDE.md` blocks.
+One command, `praxion-project`, sets Praxion up in a project, keeps it current and removes it. In a session, `/onboard-project` asks the few questions only a person can answer and calls it.
 
 ```bash
-onboard-project <name>   # empty directory — scaffolds, then onboards
-onboard-project          # existing project — onboards this directory
+praxion-project init <dir>   # a new or empty directory — creates the repository, then applies
+praxion-project apply        # an existing project — sets Praxion up in this directory
+praxion-project status       # is this project current?
 ```
 
-Three gates total (mode confirm, build intent, capability Profile) replace the old two-command, 20-gate split. See [Project Onboarding](docs/onboarding.md) for the full contract, including the opt-in architecture baseline that produces `.ai-state/DESIGN.md` + `docs/architecture.md` from the existing codebase. For a pipeline walkthrough from ideation through verification, see [Getting Started](docs/getting-started.md).
+See [Project Onboarding](docs/onboarding.md) for the full contract, including the opt-in architecture baseline that produces `.ai-state/DESIGN.md` + `docs/architecture.md` from the existing codebase. For a pipeline walkthrough from ideation through verification, see [Getting Started](docs/getting-started.md).
 
 ## Core Concepts
 
@@ -75,7 +76,7 @@ Praxion manages three project archetypes through one shared pipeline:
 - **Agentic-AI apps** — agents-as-products; activated by `agentic-sdks`, `agent-evals`, `mcp-crafting`, `communicating-agents`.
 - **ML/AI training** — pre-training projects with compute budgets, eval thresholds, and experiment loops; activated by `ml-training`, `llm-training-eval`, `neo-cloud-abstraction`, `experiment-tracking`. Run `/run-experiment` to dispatch a training run, `/check-experiment` to poll one. See the [ML/AI Training Onramp](docs/ml-training-onramp.md).
 
-Orthogonal to the archetypes, **hackathon mode** is a project-scoped opt-in that replaces the 5-tier process selector with a flexible-entry **Hackathon Spine**: a fixed-order pipeline you enter at any stage by describing what you need in natural language, move around in freely mid-task, and exit. Test/SDD/ADR ceremony is relaxed for proof-of-concept work; the behavioral contract and the verifier remain. Enabled via `onboard-project <name> --hackathon`; promote to fully managed later with `onboard-project --full`; day-to-day launch is `scripts/praxion-hackathon`. Component map: [Architecture Guide §11](docs/architecture.md#11-hackathon-mode).
+Orthogonal to the archetypes, **hackathon mode** is a project-scoped opt-in that replaces the 5-tier process selector with a flexible-entry **Hackathon Spine**: a fixed-order pipeline you enter at any stage by describing what you need in natural language, move around in freely mid-task, and exit. Test/SDD/ADR ceremony is relaxed for proof-of-concept work; the behavioral contract and the verifier remain. Enabled via `praxion-project apply --mode hackathon`; promote to fully managed later with `praxion-project apply --mode full`; day-to-day launch is `scripts/praxion-hackathon`. Component map: [Architecture Guide §11](docs/architecture.md#11-hackathon-mode).
 
 ## Guiding Principles
 

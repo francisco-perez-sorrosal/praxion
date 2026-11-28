@@ -1,13 +1,13 @@
 # Canonical Praxion baseline .pre-commit-config.yaml — universal + stack-conditional.
 #
-# Single source of truth for the pre-commit baseline. /onboard-project Phase 8e
-# (and /new-project) install this as `.pre-commit-config.yaml` at the repo root
+# Single source of truth for the pre-commit baseline. `praxion-project`
+# (the `quality` capability) installs this as `.pre-commit-config.yaml` at the repo root
 # when none exists — never overwriting an existing one. Satisfies the
 # agent-readiness style criterion: a pre-commit configuration is present.
 #
 # Wires the three things the rubric's remediation calls for: a linter, a
 # formatter, and a secret scanner. The UNIVERSAL block (file hygiene + gitleaks)
-# is always kept. Phase 8e KEEPS the PYTHON block only when Python is detected,
+# is always kept. The install KEEPS the PYTHON block only when Python is detected,
 # the JS/TS block only when package.json is present, and the RUST block only
 # when Cargo.toml is detected; it strips each non-applicable language block
 # before writing. After install, the user runs `pre-commit install` once to

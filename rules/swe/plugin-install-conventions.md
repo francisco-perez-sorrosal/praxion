@@ -1,5 +1,5 @@
 ---
-paths: ["install*.sh", "scripts/install*.sh", "claude/canonical-blocks/**/*.md", "skills/onboard-project/**/*.md", "scripts/onboard-project"]
+paths: ["install*.sh", "scripts/install*.sh", "claude/canonical-blocks/**/*.md", "skills/onboard-project/**/*.md"]
 core: false
 ---
 

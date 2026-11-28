@@ -1,7 +1,7 @@
 # Dependabot v2 — automated dependency-update PRs across Praxion's ecosystems.
 # Satisfies the agent-readiness Security criterion (c.security.dependency_scanning).
 # Scaffolding counterpart for managed projects: claude/project-baseline/dependabot.yml.tmpl
-# (installed/tailored by /onboard-project Phase 8e.7).
+# (the baseline of `praxion-project`, tailored to this repository).
 #
 # `groups:` collapses each ecosystem's updates into ONE PR per directory rather
 # than one-PR-(and-one-branch)-per-dependency — the default that produces branch

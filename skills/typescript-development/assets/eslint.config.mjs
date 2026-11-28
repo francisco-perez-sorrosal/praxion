@@ -3,7 +3,7 @@
 // equivalent. Non-framework JS/TS projects use Biome (biome.json) instead; see
 // the typescript-development skill's Biome-vs-ESLint decision rule.
 //
-// /onboard-project Phase 8e installs this as `eslint.config.mjs` (paired with
+// `praxion-project` (the `quality` capability) installs this as `eslint.config.mjs` (paired with
 // prettierrc.json) for framework projects when no ESLint config exists yet —
 // never overwriting an existing one. Satisfies the agent-readiness style
 // criterion: an ESLint config = linter config; prettierrc.json = formatter.

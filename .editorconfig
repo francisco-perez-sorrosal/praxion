@@ -1,6 +1,6 @@
 # Praxion baseline .editorconfig — universal, stack-agnostic.
 # Source of truth: claude/project-baseline/editorconfig (installed by
-# /onboard-project Phase 8e). Praxion dogfoods its own onboarding output.
+# `praxion-project`, the `quality` capability). Praxion dogfoods its own setup.
 
 root = true
 

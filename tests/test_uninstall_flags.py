@@ -258,6 +258,26 @@ def _purge(machine: mu.Machine, xdg_config_home: Path) -> subprocess.CompletedPr
     )
 
 
+@pytest.mark.parametrize("separator", ["\n", "\t"], ids=["newline", "tab"])
+def test_a_config_folder_holding_a_line_or_field_separator_refuses_the_uninstall(
+    installed, separator
+):
+    # The declared user data travels as tab-separated lines: a separator in the variable would
+    # split the path and could purge another folder of the home, here the person's documents.
+    documents = installed.home / "Documents"
+    documents.mkdir()
+    (documents / "letter.txt").write_text("the person's own\n")
+    _seed_user_data(installed.home)
+    seeded = _user_data_in(installed.home)
+
+    result = _purge(installed, Path(f"{documents}{separator}foo"))
+
+    assert result.returncode != 0, _said(result)[-2000:]
+    assert "holds a tab or a newline, so nothing is uninstalled" in _said(result)
+    assert (documents / "letter.txt").read_text() == "the person's own\n"
+    assert _user_data_in(installed.home) == seeded
+
+
 def test_a_config_folder_that_leaves_the_home_by_dotdot_is_named_and_kept(installed, tmp_path):
     sentinel = _outside_sentinel(tmp_path, "config", "praxion-parallel", "recipes.json")
     _seed_user_data(installed.home)

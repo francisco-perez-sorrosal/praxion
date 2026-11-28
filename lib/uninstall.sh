@@ -171,10 +171,16 @@ existing_user_data() {
     done
 }
 
-# An uninstall deletes under HOME, so it refuses at its start unless HOME is a real folder.
+# An uninstall deletes under HOME, so it refuses at its start unless HOME is a real folder. The
+# declared user data travels as tab-separated lines, so a tab or a newline in HOME or
+# XDG_CONFIG_HOME would split a path and could pick another folder in the home: refused too.
 require_usable_home() {
     resolved_home >/dev/null \
         || fail "HOME ('${HOME:-}') is empty, relative or the root of the machine, so nothing is uninstalled."
+    case "${HOME}${XDG_CONFIG_HOME:-}" in
+        *$'\t'* | *$'\n'*)
+            fail "HOME or XDG_CONFIG_HOME holds a tab or a newline, so nothing is uninstalled." ;;
+    esac
 }
 
 # Prints HOME as the filesystem has it, symlinks resolved; fails for a home that is empty,

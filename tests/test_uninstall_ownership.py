@@ -51,12 +51,11 @@ def installed(m) -> mu.Machine:
     return m
 
 
-def _uninstall(
-    m: mu.Machine, stdin: str = "", *flags: str, **env: str
-) -> subprocess.CompletedProcess[str]:
+def _uninstall(m: mu.Machine, stdin: str = "", **env: str) -> subprocess.CompletedProcess[str]:
+    """Runs the uninstall with `--yes`, the answer to its one question about what Praxion owns."""
     assert m.home.is_relative_to(m.sb.scratch), "the uninstall must get a scratch home"
     return subprocess.run(
-        ["bash", str(m.checkout / "install_claude.sh"), "code", "--uninstall", *flags],
+        ["bash", str(m.checkout / "install_claude.sh"), "code", "--uninstall", "--yes"],
         input=stdin,
         cwd=m.sb.scratch,
         env={**m.sb.env, **env},
@@ -239,7 +238,7 @@ def test_the_yes_flag_does_not_answer_for_a_shared_tool(installed):
     machine = _with_shared_tools(installed)
     calls_before = len(lc.claude_calls(machine.sb))
 
-    result = _uninstall(machine, "", "--yes")
+    result = _uninstall(machine, "")
 
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1500:]
     assert _shared_tool_removals(machine, calls_before) == []

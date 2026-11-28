@@ -25,7 +25,7 @@ Label each option with what you saw that makes it a fit, in a few words (`qualit
 
 ## Placement
 
-Ask only for a repository never set up; it is chosen once. `in-repo` commits Praxion's records with the project, so the team shares them. `sidecar` keeps them in a private repository mounted into the checkout, so nothing Praxion-related is committed to the team's repository. Sidecar refuses hackathon mode and `ci`; when the person picks either with sidecar, show the tool's refusal and ask again.
+Ask only for an existing repository never set up, never for a new project; it is chosen once. `in-repo` commits Praxion's records with the project, so the team shares them. `sidecar` keeps them in a private repository mounted into the checkout, so nothing Praxion-related is committed to the team's repository. Sidecar refuses hackathon mode and `ci`; when the person picks either with sidecar, show the tool's refusal and ask again.
 
 ## Beside what is already there
 

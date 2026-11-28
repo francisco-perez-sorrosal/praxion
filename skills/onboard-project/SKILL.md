@@ -32,13 +32,12 @@ Run `praxion-project status --json`. In a directory that is not a repository, `s
 
 | Verdict | Do |
 | --- | --- |
+| `promote` argument, and `answers.mode` is `hackathon` | Whatever the verdict, even `current`: no question. Plan with `--mode full`, confirm, apply |
 | `current` | Say `<name> is already set up and current (contract <current>). Nothing to do.` and stop |
 | `local-missing` | A fresh clone. No question. Plan with `plan --local-only --json`, show it, then `apply --local-only --expect <digest> --json`. Confirm only if the plan has a `Chain with yours` group. When `behind` is also a problem, end by naming `/praxion:upgrade-project` |
 | `behind`, `decision-pending`, `ahead` | Say `This project was set up with contract <recorded>; upgrading is /praxion:upgrade-project.` and stop |
-| `not-set-up`, `incomplete` | Ask the questions below |
-| `promote` argument on a hackathon project | No question. Plan with `--mode full`, confirm, apply |
-
-An interrupted setup reads `incomplete`. Ask the same questions and apply again: answers already recorded stay, the tool takes only what you change, and the run converges on the same end state.
+| `not-set-up` | Ask the questions below |
+| `incomplete` | An interrupted setup. Ask only what `answers` of `status --json` does not record: it holds the mode, placement and capabilities already given, so ask none of them. The purpose is not recorded; ask it only when the apply will create the instruction file. Apply again: the run converges on the same end state |
 
 ## 2. Ask
 
@@ -46,15 +45,15 @@ Ask in one `AskUserQuestion` form where possible. Skip a question the argument o
 
 1. **Mode**, for a new project without the `hackathon` argument: `Full Praxion setup` (default) or `Hackathon mode: lean, promote later`.
 2. **Purpose**, for a new project: free text, one or two sentences, empty skips. It is not an option of the tool; it opens the instruction file ([model-written-content.md](references/model-written-content.md)).
-3. **Placement**, for a repository never set up: `In this repository, shared with the team` (default) or `Outside, in a private sidecar`.
-4. **Capabilities**, except in hackathon mode, which offers none: a multi-select preselected from `answers.capabilities` of `plan --json`, never from a rule of your own. Options and evidence: [capability-guide.md](references/capability-guide.md).
+3. **Placement**, for an existing repository never set up, never for a new project (`init` asks none): `In this repository, shared with the team` (default) or `Outside, in a private sidecar`.
+4. **Capabilities**, except in hackathon mode, which offers none: a multi-select preselected from `answers.capabilities` of `plan --json`, never from a rule of your own. In an empty directory there is no `plan`; the defaults are `init`'s own for a new project (`--profile standard`), so ask `The tool's defaults for a new project` (default) or `Choose` (the ids picked go as `--profile minimal --with <ids>`). Options and evidence: [capability-guide.md](references/capability-guide.md).
 5. **Restore**, when `record.state` is `archived`: `This repository's history holds a Praxion record (last at <restore_from>). Bring it back?` (`Bring it back`, `Start fresh`).
 
 Before the plan is confirmed, name each id in `detected.foreign` (hook managers, `core.hooksPath`, an assistant file) and how Praxion will sit beside it, from the same guide. The person hears this before anything changes.
 
 ## 3. Plan and confirm
 
-Plan with the answers: `praxion-project plan <answers> --json` (flags: `--mode`, `--placement`, `--with`, `--without`, plus `--shadow` and `--share <relpath>` for sidecar). In an empty directory there is no repository to plan in: skip to the confirmation and state the answers.
+Plan with the answers: `praxion-project plan <answers> --json` (flags: `--mode`, `--placement`, `--with`, `--without`, plus `--shadow` and `--share <relpath>` for sidecar). In an empty directory there is no repository to plan in: skip to the confirmation and state the answers, naming the capabilities as `the tool's defaults for a new project` unless the person chose.
 
 Show the tool's text form of the plan, then confirm once: `Apply this plan to <name>? It adds <n> and updates <n> files, installs this clone's hooks<, then I write the project description><, then I draft the architecture baseline>. Nothing is committed.` Options: `Apply`, `Cancel`. Stop on Cancel; nothing has been written.
 

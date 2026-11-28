@@ -149,3 +149,34 @@ def test_every_apply_the_person_could_preview_carries_the_digest_they_saw():
 
     assert applying
     assert without_digest == []
+
+
+def _verdict_rows(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.startswith("| ")][2:]
+
+
+def test_a_promote_argument_is_decided_before_a_current_verdict_can_stop_the_run():
+    rows = _verdict_rows(SKILL.read_text(encoding="utf-8"))
+    promote = next(i for i, row in enumerate(rows) if "`promote`" in row)
+    current = next(i for i, row in enumerate(rows) if row.startswith("| `current`"))
+
+    assert promote < current
+
+
+def test_an_incomplete_setup_asks_only_what_the_record_leaves_unanswered():
+    text = SKILL.read_text(encoding="utf-8")
+    row = next(r for r in _verdict_rows(text) if "`incomplete`" in r)
+
+    assert "Ask the same questions" not in text
+    assert "answers" in row
+    assert "status --json" in row
+
+
+def test_a_new_project_takes_its_capability_defaults_from_init_and_is_asked_no_placement():
+    text = SKILL.read_text(encoding="utf-8")
+    capabilities = next(line for line in text.splitlines() if "**Capabilities**" in line)
+    placement = next(line for line in text.splitlines() if "**Placement**" in line)
+
+    assert "`init`" in capabilities
+    assert "--profile" in capabilities
+    assert "never for a new project" in placement

@@ -25,20 +25,11 @@ LIFECYCLE_SKILLS = (
 )
 
 
-# No shipped file may name the retired onboarding command, and the plugin-install rule's
-# `paths:` does, so that rule and its manifest entry are edited and these, its only exports, move.
-PLUGIN_INSTALL_RULE_EXPORTS = (
-    "cursor/swe/plugin-install-conventions.md",
-    "codex-bridge/praxion/rules_manifest.json",
-)
-
-
 def _pinned(digests: dict) -> dict:
     return {
         k: v
         for k, v in digests.items()
-        if k not in PLUGIN_INSTALL_RULE_EXPORTS
-        and not any(f"/{skill}/" in f"/{k}" for skill in LIFECYCLE_SKILLS)
+        if not any(f"/{skill}/" in f"/{k}" for skill in LIFECYCLE_SKILLS)
     }
 
 

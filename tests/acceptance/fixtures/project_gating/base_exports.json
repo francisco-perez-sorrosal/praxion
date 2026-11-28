@@ -40,7 +40,7 @@
  "codex-bridge/praxion/hook_registrations.json": "b6920d5a06efcfac4965bc969e4d87d8579924536a6faf966c43ac3506c4ed01",
  "codex-bridge/praxion/hook_runtime.py": "315f7016709aed0e0a9917ca44f106c9bacddeae4c7ca11818f82ce209a60325",
  "codex-bridge/praxion/rules_lookup.py": "589e6ab4736ce04dac62e4f30fa6a2015601df94d2cbe4240bdf63ab19a6b7f2",
- "codex-bridge/praxion/rules_manifest.json": "db6427a7683d9bb85424115828185faa97f7213efb0d3dabc2151495a331e7a7",
+ "codex-bridge/praxion/rules_manifest.json": "e9c0a6f08afda8360fd93621e026aa9ea275c3039f64c02172d860b40e262bc0",
  "codex-skills/adapt-claude-to-agents/SKILL.md": "33d6a1b91a7b6426998c4a364cb3b30f2e438c183dbaa1ae683d59bc9e520649",
  "codex-skills/add-rules/SKILL.md": "ff01b520a1b8b9b7c5d16c47f309d0bbf1c1e6c7b84048fae996fa4bbf30b52d",
  "codex-skills/agent-crafting/SKILL.md": "1c02e63201e23f0672fcf04ca5e4f3404600efe1784a18eed3ad182be090e61b",

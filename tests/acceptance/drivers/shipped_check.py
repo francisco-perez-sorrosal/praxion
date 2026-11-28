@@ -21,6 +21,7 @@ tools, warnings and the canary, and how a run is handed a directory of stand-in 
 from __future__ import annotations
 
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -118,9 +119,12 @@ def stand_in_environment(packages: Path) -> dict[str, str]:
 # -- Bound: running it in a copy, and what a copy looks like around a run --------------------
 
 
-def run_check(copy: RepoCopy, *, stand_ins: Path | None = None) -> CheckRun:
+def run_check(
+    copy: RepoCopy, *, stand_ins: Path | None = None, extra_env: dict[str, str] | None = None
+) -> CheckRun:
     """Run the check at the root of `copy`, with no secret and no assistant session."""
     extra = stand_in_environment(stand_ins) if stand_ins is not None else {}
+    extra = {**extra, **(extra_env or {})}
     done = subprocess.run(
         check_command(),
         cwd=copy.root,
@@ -130,6 +134,28 @@ def run_check(copy: RepoCopy, *, stand_ins: Path | None = None) -> CheckRun:
         env=isolated_env(extra),
     )
     return CheckRun(done.returncode, (done.stdout or "") + (done.stderr or ""))
+
+
+def own_home(home: Path) -> dict[str, str]:
+    """Variables that give a run a home of its own, so this machine's own records stay out of it."""
+    names = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
+    paths = {"HOME": home, **{name: home / name.lower() for name in names}}
+    for path in paths.values():
+        path.mkdir(parents=True, exist_ok=True)
+    return {name: str(path) for name, path in paths.items()}
+
+
+def managed_projects(copy: RepoCopy, home: dict[str, str]) -> str:
+    """What `praxion-project list` prints from the copy under `home`: the record of managed projects."""
+    done = subprocess.run(
+        [sys.executable, str(copy.path("scripts/praxion-project")), "list"],
+        cwd=copy.root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=isolated_env(home),
+    )
+    return f"exit={done.returncode}\n{done.stdout}{done.stderr}"
 
 
 def full_status(copy: RepoCopy) -> str:

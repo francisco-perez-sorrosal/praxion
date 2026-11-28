@@ -16,7 +16,12 @@ import re
 import pytest
 
 from tests.acceptance.drivers.gate_liveness import make_copy
-from tests.acceptance.drivers.shipped_check import full_status, run_check
+from tests.acceptance.drivers.shipped_check import (
+    full_status,
+    managed_projects,
+    own_home,
+    run_check,
+)
 from tests.acceptance.drivers.shipped_inventory import inventory_entries, run_pairs
 from tests.e2e.drivers.upstream_releases import TOOL_PACKAGES, newest_release
 
@@ -110,6 +115,18 @@ def test_the_run_leaves_nothing_in_the_tree_it_checked(green):
     before, run, after = green
 
     assert after == before, f"the run changed the checkout:\n{after}\n--- run:\n{run.tail(1500)}"
+
+
+def test_the_run_leaves_nothing_in_the_record_of_the_projects_praxion_manages(tmp_path):
+    copy = make_copy(tmp_path / "copy")
+    home = own_home(tmp_path / "home")
+    before = managed_projects(copy, home)
+
+    run = run_check(copy, extra_env=home)
+
+    after = managed_projects(copy, home)
+    assert before.startswith("exit=0"), f"praxion-project list did not run:\n{before}"
+    assert after == before, f"the run changed the record:\n{after}\n--- run:\n{run.tail(1500)}"
 
 
 # -- It bites -----------------------------------------------------------------------------------

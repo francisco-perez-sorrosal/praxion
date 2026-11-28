@@ -1,11 +1,11 @@
 ---
 id: dec-draft-3e72dafd
-title: A declarative inventory of shipped files drives a weekly check that renders them and runs their unpinned readers at their latest releases
+title: A weekly check renders shipped files through praxion-project into one scratch project per stack and runs their unpinned readers at their latest releases, driven by an inventory held to the contract
 status: proposed
 category: architectural
-date: 2026-11-25
-summary: "scripts/shipped_inventory.toml lists every file under the five shipped template and baseline directories, its onboarding placement and each reader with one standing (pinned, run, not run). scripts/check_shipped_templates.py (stdlib) renders every entry with a run reader into four stand-in projects outside the checkout by copy or append only, installs each run reader with uv, npm or rustup at the release a no-version install resolves, runs each in its checking mode, runs a derived canary (the starter contract with broken_contract_guidance renamed description) and prints a human report plus one JSON line. Fidelity to agent-followed onboarding prose is held by root-suite tests binding each placement and fill to the sub-step text. A sixth independent Gate liveness job runs it weekly with setup-node at lts/* and the image's rustup."
-tags: [gate-liveness, onboarding, shipped-templates, upstream-drift, canary, workflow, inventory]
+date: 2026-11-28
+summary: "scripts/check_shipped_templates.py (stdlib) renders what onboarding writes by running the checked tree's own praxion-project apply --profile all in a fresh scratch project per Stack the contract distinguishes. It does this under a temporary HOME it owns, so nothing reaches the machine's project registry. It fills only placeholders a file says to replace, installs each reader the inventory marks run with uv, npm or rustup at the release a no-version install resolves, and runs it in checking mode. It also runs a derived canary and prints a human report plus one JSON line. scripts/shipped_inventory.toml lists every file under the six shipped directories, with its placement (capability, stacks, destination, or none) and every reader with one standing; a root test holds each placement to praxion-project plan --json per stack, joined to the contract rows, plus the dry run of the installer a row names. A sixth independent Gate liveness job runs it weekly with setup-node at lts/* and the image's rustup."
+tags: [gate-liveness, onboarding, shipped-templates, upstream-drift, canary, workflow, inventory, project-contract]
 made_by: agent
 agent_type: systems-architect
 branch: worktree-shipped-template-liveness
@@ -17,58 +17,58 @@ affected_files:
   - scripts/_shipped_render.py
   - scripts/_shipped_run.py
   - scripts/test_shipped_inventory.py
-  - scripts/test__shipped_inventory.py
-  - scripts/test__shipped_render.py
-  - scripts/test__shipped_run.py
   - scripts/test_check_shipped_templates.py
-  - tests/declared-deps.toml
   - .github/workflows/gate-liveness.yml
 affected_reqs: [REQ-01, REQ-02, REQ-03, REQ-04, REQ-05, REQ-06, REQ-07, REQ-08, REQ-09, REQ-10, REQ-11, REQ-12, REQ-14, REQ-15, REQ-16, REQ-17, REQ-18, REQ-19]
 ---
 
 ## Context
 
-For 18 days every newly onboarded project got a starter import-linter contract that import-linter 2.16 and later reject (dec-526). Praxion's CI stayed green because it reads its own lock, while a managed project installs whatever is current. The files onboarding writes are prose-driven: sub-step 8b.2 and Phase 8e tell an agent to read a template and write the destination, so there is no renderer to call. The Gate liveness workflow (dec-520) already hosts weekly proofs that gates bite, but two of its invariant tests refuse any job-level pytest line outside the liveness scenario trees and any pytest line naming the fitness tree.
+For 18 days every newly onboarded project got a starter import-linter contract that import-linter 2.16 and later reject (dec-526). Praxion's CI stayed green because it reads its own lock, while a managed project installs whatever is current.
 
-**Activation:** fired (a new gate, a published-surface reader, and an onboarding-fidelity claim with uncertainty 5/10). The lens sweep was folded into the plan's representation pass and risk table rather than run as a separate fan-out: the uncertainties are measurable and were measured at $0 in scratch directories.
+Since v0.70.0, onboarding is `praxion-project`, a deterministic writer of contract rows over templates (`scripts/_contract_*.py`). It strips each template's maintainer header and selects rows by capability and by the stacks a project's manifests show. The first draft of this decision rendered by copying shipped bytes the way agent-followed phase prose said to. That prose is gone, and the contract now does the writing. The Gate liveness workflow (dec-520) hosts weekly proofs that gates bite. Two of its invariant tests refuse a job-level pytest line outside the liveness scenario trees, and any pytest line that names the fitness tree.
+
+**Activation:** fired: a new gate, a reader of a published surface, and an onboarding-fidelity claim. The uncertainties were measured at $0 in scratch projects under a sandboxed home:
+
+- `praxion-project apply --profile all` takes 0.2 to 0.5 s per stand-in project.
+- Its plan JSON reports the plugin root as the checkout the command runs from.
+- Its registry follows `HOME`.
 
 ## Decision
 
-- **Inventory as data.** `scripts/shipped_inventory.toml` (outside the five shipped directories and outside onboarding's instructions, so neither ships it nor can satisfy the agreement test by naming everything) holds one entry per shipped file with its placement and readers, the stand-in projects, one invocation per run reader (installer, packages by name only, checking commands, the shipped file that states the command) and the canary. A stdlib parser turns it into a typed model whose reader is a sum type (pinned, run, not run) and refuses a broken invariant naming the entry.
-- **Rendering by two verbs.** The check copies or appends shipped bytes from the tree it runs in into stand-in projects (`python`, `typescript-biome`, `typescript-framework`, `rust`) under a temp directory it removes, fills only placeholders the file or its sub-step says to replace, and turns any leftover `{{...}}` not preceded by `$` red. It does not strip template-doc comments; every stripped line is a comment no run reader interprets.
-- **Fidelity checked by tests over the text.** Root-suite tests hold each placement's file name and destination to the phase section holding its sub-step, each fill key to a "replace" instruction, each command to its stated source, and every command to a checking mode.
-- **Readers at latest.** One invocation per reader: `uv add --dev`, `npm install --save-dev`, `rustup toolchain install` (reading the shipped `rust-toolchain.toml`, in a dedicated `RUSTUP_HOME`). Versions come from what was installed. An install that fails is `not run`, red.
-- **Canary derived, not frozen.** The rendered starter contract with each `broken_contract_guidance` option renamed `description`, judged by the same import-linter in the same run; accepted is red.
-- **Host.** A sixth job, `shipped-templates`, in `.github/workflows/gate-liveness.yml`: read-only, no secret, no session, no `needs:`, actions pinned by commit (checkout, setup-uv, setup-node at `lts/*`), a `# sized:` limit from a cold-cache local reading. Its only run line is `python3 scripts/check_shipped_templates.py`; it runs no `uv sync`.
+- **Onboarding renders.** For each `Stack` member (`python`, `js-ts`, `js-ts-framework`, `rust`, `go`), the check makes a scratch project outside the checkout: `git init`, the stack's stand-in files, then `<tree>/scripts/praxion-project apply -C <project> --profile all --allow-dirty --json`. That last command runs with `HOME` and the four `XDG_*` variables in a temporary home the check removes. The check adds only declared placeholder fills and the stand-in files. A placeholder left over, two braces not directly after a dollar sign as onboarding's own rule reads them, is red.
+- **The inventory is data, held to the contract.** `scripts/shipped_inventory.toml` holds one entry per shipped file under the six directories, with its placement and its readers (a sum type: pinned, run, not run). An unplaced entry holds only not-run readers. The same file holds one invocation per run tool (stack, installer, packages by name only, commands, configuration files, checked files, the shipped file that states the command), the stand-ins and the canary. Root tests check each entry against two sources. The first is `praxion-project plan --profile all --json` in a scratch project per stack, joined by surface id to the contract rows' templates. The second is the `--dry-run` of the in-project installer a row names (the diagram kit). On a disagreement the tests name the entry, a stack and the destination. A placed entry with no reader fails the same way. When the contract starts writing a file again, the suite stays red until its entry names its readers. From then on the check runs them, with no change to its code.
+- **Readers at latest, in checking mode.** One invocation per tool, in one stack: `uv add --dev`, `npm install --save-dev`, or `rustup toolchain install` reading the rendered `rust-toolchain.toml` in a dedicated `RUSTUP_HOME`. Versions are read from what was installed. An install that fails is `not run`, and red. A fixing mode never turns a failure into a pass. Deprecations are reported, never failed.
+- **The canary.** The rendered, filled starter contract with `broken_contract_guidance` renamed `description` must be rejected by import-linter at the version the run used. If it is accepted, the run is red and says the canary no longer bites.
+- **The job.** `shipped-templates` is a sixth Gate liveness job. It is read-only, holds no secret, waits on no other job, uses actions pinned by commit, and carries a `# sized:` limit from a measured run. Its only `run:` line is the check's command, which names neither pytest nor the fitness tree. It sets up Node with `actions/setup-node` at `lts/*`, uses the image's `rustup`, and runs no `uv sync`.
 
 ## Considered Options
 
-### Option 1: inventory-driven renderer with text-agreement tests (chosen)
+### Run `praxion-project` as a subprocess (chosen)
 
-- **Pro:** works today without changing onboarding; the inventory REQ-01 needs anyway drives the engine; every fidelity claim fails loudly, naming the entry.
-- **Con:** fidelity is to the instructions' names, not their semantics; a new transformation verb would pass unseen.
+The bytes the readers see are the bytes a fresh project receives, by construction. The command is the published surface, with documented exit codes, so the coupling stays at contract level. Cost: about 2.5 s per run.
 
-### Option 2: script onboarding's placements so onboarding and the check share one renderer
+### Import the contract modules and call the writer in-process
 
-- **Pro:** fidelity by construction, the pattern dec-441 used for sub-steps 8b.4 and 8b.5.
-- **Con:** rewrites 8b.2 and much of 8e (stack and framework detection, workspace manifests, filled contributing guide) inside a pipeline whose subject is detection, not onboarding; an onboarding-contract change of a size the task did not ask for.
+This gives the same bytes without a subprocess. It couples the check to private modules that change without notice, and it skips the command's own stack detection and answers handling.
 
-### Option 3: a golden snapshot of an agent-onboarded project
+### A renderer of the check's own, driven by the inventory (the first draft)
 
-- **Con:** needs an assistant session to refresh, which the job may not start; the snapshot is a copy kept elsewhere, the exact thing REQ-06 forbids.
+It is fast and self-contained. It is a second renderer whose fidelity needs tests of its own, and the contract has made it obsolete: it strips headers and selects by stack in ways a copy-or-append renderer cannot follow.
 
-### Hosting options
+### Derive placements at read time instead of storing them
 
-A `liveness`-marked e2e scenario would put pytest on a job run line and share a limit with unrelated scenarios; `test-scheduled.yml` would tie the health workflow's green to upstream releases. Both rejected.
+There would be nothing to keep in sync. But there would be no record for an auditor to read, no stored claim for REQ-03's mutations to break, and no place where a reader of a newly written file must be given a standing.
 
 ## Consequences
 
-**Positive:** an upstream release that breaks a shipped file under managed projects turns a Praxion run red within a week, naming tool, version and file; the canary proves every run still bites; the job never installs Praxion's lock.
-
-**Negative:** a sixth runner setup each week; red runs for upstream regressions Praxion did not cause (that is the news); outcomes are per invocation, so a red lists every file one tool read; the inventory is one more file to keep, held complete by a test.
+- Positive: the check reads exactly what onboarding writes, from the tree being checked. The inventory cannot fall behind the contract. Adding a reader is an inventory edit. The machine's project registry is never touched.
+- Positive: a `praxion-project` regression shows up as a named `not run` in the weekly job, and as a red inventory test in the root suite.
+- Negative: two subprocess layers (onboarding, then each tool). A new installer kind (beyond uv, npm and rustup) is still a code change.
+- Negative: under Spec Question 6 option 1, each formatter runs over the files the inventory names, not the whole project. Its refusal of Praxion's own record and instruction files is reported as not-run readers with a ledger row, until an ignore scope ships.
 
 ## Disconfirmation
 
-- **Falsifier:** within the first eight weekly runs, a managed project breaks on a shipped file whose run reader the check reported passed at the same version, or a red traces to the renderer differing from what onboarding writes rather than to the shipped file.
-- **Steelmanned runner-up:** Option 2. Its argument is strong: a renderer the check owns is a second implementation of onboarding, and the agreement test reads names, so the two can drift in exactly the way the check exists to catch; dec-441 already proved scripted placement works. It loses now on scope and timing, not on merit: it rewrites the most judgment-heavy phase of onboarding to serve a detector, and the detector's renderer is two verbs whose drift surface is small and stated.
-- **Reversal trigger:** the first red, or the first missed defect, that traces to renderer drift; or any pipeline that scripts 8b.2 or 8e placement for its own reasons. Either moves the check to call that script, and the agreement tests become redundant.
+- **Falsifier:** the decision is wrong if a weekly red, or a defect that reached a managed project unseen, traces to a difference between what the check rendered and what `praxion-project` writes into a fresh project of that stack, for example a stand-in file shadowing a written one.
+- **Steelmanned runner-up:** the in-process call. It is just as faithful byte-for-byte, needs no `HOME` sandbox for the writer, and is a few hundred milliseconds faster. If the CLI's JSON grew unstable, it would also be the more robust route.
+- **Reversal trigger:** `praxion-project apply` refuses a fresh stand-in project in a way the check cannot avoid by changing its input. Or the command's JSON changes shape twice in a release cycle. Then call the writer in-process through one adapter module.

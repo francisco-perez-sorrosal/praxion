@@ -8,6 +8,8 @@ inventory is loaded, and the real command meets stand-in releases in the end-to-
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import _shipped_outcome as out
@@ -262,3 +264,28 @@ def test_keep_is_the_only_flag(stages):
         check.main(["--verbose"])
 
     assert refused.value.code == 2
+
+
+# -- Leaving the tree as it was found ---------------------------------------------------------------
+
+
+def test_every_process_the_command_starts_is_asked_to_write_no_bytecode(tmp_path):
+    asked = "import os; print(os.environ['PYTHONDONTWRITEBYTECODE'])"
+
+    done = check._run_process((sys.executable, "-c", asked), tmp_path, {})
+
+    assert (done.returncode, done.output.strip()) == (0, "1")
+
+
+def test_importing_the_command_writes_no_bytecode_into_the_tree_it_checks():
+    asked = "import check_shipped_templates, sys; print(sys.dont_write_bytecode)"
+
+    done = subprocess.run(
+        [sys.executable, "-c", asked],
+        cwd=check.TREE / "scripts",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert done.stdout.strip() == "True"

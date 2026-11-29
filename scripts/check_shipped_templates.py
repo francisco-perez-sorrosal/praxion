@@ -29,16 +29,21 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import _shipped_inventory as inv
-import _shipped_outcome as outcome
-import _shipped_render as render
-import _shipped_run as shell
+# The check runs inside the tree it checks and must leave it as it found it, so its own imports
+# write no bytecode either; `_run_process` carries the same ask to every process it starts.
+sys.dont_write_bytecode = True
+
+import _shipped_inventory as inv  # noqa: E402
+import _shipped_outcome as outcome  # noqa: E402
+import _shipped_render as render  # noqa: E402
+import _shipped_run as shell  # noqa: E402
 
 TREE = Path(__file__).resolve().parent.parent
 INVENTORY = Path(__file__).resolve().parent / "shipped_inventory.toml"
 
 EXIT_GREEN, EXIT_RED, EXIT_BROKEN_INVENTORY = 0, 1, 2
 TIMEOUT_EXIT_CODE = 124  # the shell convention for a command that was cut off
+NO_BYTECODE = {"PYTHONDONTWRITEBYTECODE": "1"}
 REPORT_SCHEMA = 1
 REPORT_PREFIX = "shipped-template-report: "
 SCRATCH_PREFIX = "praxion-shipped-check-"
@@ -126,7 +131,7 @@ def _run_process(
         done = subprocess.run(
             list(argv),
             cwd=cwd,
-            env=dict(env),
+            env={**env, **NO_BYTECODE},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

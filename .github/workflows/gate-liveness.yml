@@ -1,5 +1,5 @@
 # Gate liveness — the weekly proof that the gates still bite on known input.
-# Five jobs, one per kind of check (the whole-suite scenarios are split in two to
+# Six jobs, one per kind of check (the whole-suite scenarios are split in two to
 # stay under the 240-minute ceiling below), so each gets a time limit that fits it
 # and none hides another's conclusion (no job waits on, or is conditional on, another).
 # Every job's red is news:
@@ -17,6 +17,9 @@
 #                         scenario's; each whole-suite job deselects the other's
 #                         nodes, so a scenario added later runs in both until it
 #                         is placed in one and the limits are re-sized
+#   shipped-templates     the files onboarding writes into a managed project, each
+#                         checked by the tools that project installs, at their latest
+#                         releases (`scripts/check_shipped_templates.py`)
 #
 # Every job holds a read-only grant and no secret, starts no assistant session,
 # and gives each pytest invocation one tree (tests/ and fitness/tests/ never
@@ -255,3 +258,32 @@ jobs:
       - name: Report each scenario's duration and the free disk
         if: always()
         run: python3 scripts/liveness_scenario_record.py report tmp/liveness-scenarios.jsonl
+
+  shipped-templates:
+    name: Gate liveness, shipped templates
+    runs-on: ubuntu-latest
+    # The floor of 10 minutes governs: the scaled reading is under one minute.
+    # sized: measured=2026-11-29 commit=ad4191d2cbfc where=local step=19.33s scale=1.53 setup=10s fixed=0s margin=1.5 limit=10min
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up uv (manages Python 3.11)
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+        with:
+          python-version: "3.11"
+
+      # The check installs each JavaScript reader with npm, at its latest release.
+      - name: Set up Node.js (current long-term support)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: lts/*
+
+      # The check is stdlib-only and installs every reader into scratch projects itself,
+      # so this job needs neither `uv sync` nor the checkout's environment. It exits 0
+      # only when every pair passed and the canary was rejected; a red is the job's red.
+      - name: Prove the shipped templates still pass their readers
+        run: python3 scripts/check_shipped_templates.py

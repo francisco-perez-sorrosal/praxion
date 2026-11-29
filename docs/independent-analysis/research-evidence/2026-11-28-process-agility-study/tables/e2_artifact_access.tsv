@@ -1,0 +1,30 @@
+artifact	write_tool	shell_write	read_tool	shell_read	last_Write_chars	writers(top)	readers(top)
+SYSTEMS_PLAN.md	11	40	17	149	32651	systems-architect:20;main:15;implementer:8;verifier:4	implementer:84;main:26;verifier:16;implementation-planner:13;systems-architect:9
+IMPLEMENTATION_PLAN.md	4	93	2	278	368	main:67;implementer:14;implementation-planner:8;verifier:6	implementer:154;main:73;verifier:33;implementation-planner:10;doc-engineer:7
+WIP.md	41	210	7	255		implementer:222;main:10;doc-engineer:10;implementation-planner:5	implementer:229;main:9;doc-engineer:9;implementation-planner:8;verifier:5
+LEARNINGS.md	38	138	21	228	8842	implementer:154;main:8;implementation-planner:7;verifier:4	implementer:226;verifier:12;implementation-planner:6;main:5
+ACCEPTANCE_TESTS.md	13	31	8	70	48457	main:31;test-engineer:4;implementer:4;verifier:4	implementer:21;main:20;test-engineer:14;implementation-planner:10;verifier:8
+SPEC_EXTRACT.md	0	8	1	39		verifier:4;main:3;test-engineer:1	implementer:20;verifier:9;test-engineer:8;main:1;implementation-planner:1
+INTERFACE_DESIGN.md	52	12	15	117	76732	interface-designer:51;main:8;implementer:4;verifier:1	implementer:73;verifier:15;main:10;interface-designer:9;test-engineer:9
+TASK_BRIEF.md	1	1	1	12	8307	main:1;verifier:1	verifier:4;implementer:3;discipline-consultant:2;context-engineer:1;implementation-planner:1
+RESEARCH_FINDINGS.md	2	1	2	10	27331	researcher:3	main:4;discipline-consultant:2;test-engineer:2;interface-designer:1;systems-architect:1
+HANDOFF.md	0	10	1	19		main:6;implementation-planner:3;verifier:1	main:8;implementation-planner:7;verifier:3;implementer:2
+TEST_RESULTS.md	23	208	19	212	779	implementer:201;doc-engineer:11;main:10;verifier:7	implementer:199;main:10;verifier:10;doc-engineer:6;implementation-planner:4
+LIGHT_REVIEW_step-N.md	74	27	24	29	3143	verifier:98;main:2;implementer:1	verifier:30;implementer:20;main:2;implementation-planner:1
+PROMPT_<request>.md	0	2	170	9		main:2	implementer:128;verifier:50;main:1
+traceability.yml	39	143	11	237		implementer:166;implementation-planner:12;verifier:2;main:1	implementer:218;implementation-planner:23;verifier:4;main:2;test-engineer:1
+CONSULT_*.md	3	9	1	22	8646	main:4;discipline-consultant:3;implementer:3;implementation-planner:1	implementer:12;main:8;verifier:3
+VERIFICATION_REPORT.md	3	4	1	12	22031	verifier:7	implementer:5;main:3;implementation-planner:3;verifier:2
+FOLLOW_UPS.md	2	44	3	24	283	main:37;implementation-planner:4;verifier:3;implementer:2	main:9;verifier:8;implementer:6;implementation-planner:4
+CONTEXT_REVIEW.md	1	1	1	1	27753	context-engineer:1;interface-designer:1	implementation-planner:2
+PIPELINE_STATE.md	0	0	0	2			main:2
+PRE_MORTEM/other	0	0	0	0
+ADR drafts (decisions/drafts)	8	13	1	21	3380	main:9;interface-designer:6;implementer:3;systems-architect:2	main:10;implementer:4;verifier:3;implementation-planner:2;systems-architect:2
+.ai-state/DESIGN.md	4	52	1	76		implementer:30;main:13;implementation-planner:5;doc-engineer:4	implementer:39;verifier:19;doc-engineer:11;implementation-planner:6;main:1
+docs/architecture.md	3	64	0	93		implementer:38;main:14;verifier:5;implementation-planner:5	implementer:52;verifier:17;doc-engineer:14;implementation-planner:5;main:4
+TECH_DEBT_LEDGER.md	0	23	0	37		main:10;implementer:8;implementation-planner:2;verifier:1	implementer:17;main:6;verifier:6;implementation-planner:4;researcher:3
+calibration_log.md	2	18	1	12		main:16;implementation-planner:1;verifier:1;implementer:1	main:9;implementer:1;implementation-planner:1;verifier:1;researcher:1
+SPEC_project-lifecycle archive	0	4	0	4		main:4	main:2;implementation-planner:2
+observations*.jsonl	0	31	0	8		main:16;implementer:9;implementation-planner:4;test-engineer:1	implementer:6;implementation-planner:1;researcher:1
+CONSULT_COSTS.md	0	3	0	8		main:1;implementation-planner:1;implementer:1	main:4;implementer:2;verifier:2
+step-loop records/ledger	0	1	0	1		verifier:1	verifier:1

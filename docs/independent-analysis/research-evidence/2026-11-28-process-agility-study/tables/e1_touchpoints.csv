@@ -1,0 +1,20 @@
+ts_utc,ts_local,phase,kind,wait_before_min,class_,paraphrase
+2026-11-24T06:36:54Z,11-23 22:36,01 intake and review (research nested: 0,message,0.0,decision of substance,"Review the onboarding for new, existing and older projects; keep shell scripts?"
+2026-11-24T06:38:17Z,11-23 22:38,01 intake and review (research nested: 0,message (queued),0.0,correction of an agent error,Do it in a separate branch/worktree (after a rejected scan of other projects)
+2026-11-24T14:52:07Z,11-24 06:52,01 intake and review (research nested: 0,message,482.4,decision of substance,Add uninstall (project and machine) to the effort; plan it
+2026-11-24T16:17:52Z,11-24 08:17,01 intake and review (research nested: 0,message,77.4,decision of substance,"Answers to the review decisions 1-4 (option A, names, demo dropped)"
+2026-11-24T16:22:45Z,11-24 08:22,01 intake and review (research nested: 0,AskUserQuestion x4,5.7,decision of substance,"Fresh clones, entry point, monorepos, live runs (answered 5.7 min later)"
+2026-11-24T16:29:11Z,11-24 08:29,01 intake and review (research nested: 0,message (queued),0.0,decision of substance,Also adapt the praxion-claude-dev command to the new onboarding
+2026-11-24T16:58:57Z,11-24 08:58,03 spec (architect + interface shadow),AskUserQuestion x4,573.4,decision of substance,"Uninstall names, nudge audience, registry, paid reads (answered 9.6 h later)"
+2026-11-25T03:58:38Z,11-24 19:58,09 planning (implementation-planner),message,6.0,process-induced stop,"Rebase on main (v0.69.0), go ahead, continue the pipeline"
+2026-11-25T04:53:21Z,11-24 20:53,11 go-ahead wait and loop set-up (steps ,message,4.7,information request,What is next; will the implementation be fast?
+2026-11-25T04:55:10Z,11-24 20:55,11 go-ahead wait and loop set-up (steps ,message,1.1,information request,Can it run in parallel?
+2026-11-25T04:57:46Z,11-24 20:57,11 go-ahead wait and loop set-up (steps ,message,1.9,decision of substance,Drive it automated to the end; run the whole suite only when strictly needed
+2026-11-25T05:05:58Z,11-24 21:05,11 go-ahead wait and loop set-up (steps ,AskUserQuestion x1,0.5,process-induced stop,"Run card for the FC-07 baseline reading (paid run), go (answered 0.5 min later)"
+2026-11-26T00:02:40Z,11-25 16:02,14 loop M2 (steps 34-50),AskUserQuestion x1,341.7,process-induced stop,Step 44 live apply rewrote shared hooks: restore? (answered 5.7 h later)
+2026-11-26T16:34:36Z,11-26 08:34,16 loop M4 (steps 60-81),AskUserQuestion x1,1417.2,process-induced stop,Step 65 repeat: restore and pre-approve future restores (answered 23.6 h later)
+2026-11-28T06:51:35Z,11-27 22:51,17 loop M5 (steps 82-94),AskUserQuestion x2,17.0,process-induced stop,"Run card: FC-07 final reading and live journeys, go (answered 17 min later)"
+2026-11-28T09:14:28Z,11-28 01:14,"19 rework A (rows 1-5, triage, user deci",AskUserQuestion x3,434.4,decision of substance,"Removal behaviour: ignored logs, sidecar edits, held places (answered 7.2 h later)"
+2026-11-28T18:34:29Z,11-28 10:34,22 close-out (spec archive),message,42.8,process-induced stop,"Go with all proposals, drive to the end and make a release"
+2026-11-28T21:41:00Z,11-28 13:41,after release (study),message,0.0,"other (study request, after the release)",Process-agility study request
+2026-11-28T21:54:08Z,11-28 13:54,after release (study),message,0.0,"other (study request, after the release)",Answers to the study scoping questions

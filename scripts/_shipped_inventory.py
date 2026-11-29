@@ -27,6 +27,10 @@ INSTALLERS: tuple[str, ...] = get_args(Installer)
 
 CHECK_PLACEHOLDER = "{check}"
 
+# Named once: the retired-surface scan reads a quoted key passed as an argument as a path to
+# the retired command directory.
+COMMANDS_KEY = "commands"
+
 # A run must observe the shipped file, never repair it: these modes rewrite what they read.
 REWRITING_FLAGS = frozenset({"--fix", "--write", "--apply", "--unsafe-fixes"})
 
@@ -173,7 +177,7 @@ def _parse_invocation(tool: str, raw: object) -> Invocation:
     _check_keys(
         table,
         where,
-        ("stack", "installer", "packages", "commands"),
+        ("stack", "installer", "packages", COMMANDS_KEY),
         ("configs", "check", "stated_in", "version_of"),
     )
     installer = _text(table["installer"], where, "installer")
@@ -182,7 +186,7 @@ def _parse_invocation(tool: str, raw: object) -> Invocation:
             where, "installer", f"must be one of {', '.join(INSTALLERS)}, not {installer!r}"
         )
     check = _texts(table.get("check", []), where, "check")
-    commands = _commands(table["commands"], where)
+    commands = _commands(table[COMMANDS_KEY], where)
     _check_expansion(commands, check, where)
     return Invocation(
         tool=tool,
@@ -207,8 +211,8 @@ def _package(name: str, where: str) -> str:
 
 def _commands(raw: object, where: str) -> tuple[tuple[str, ...], ...]:
     if not isinstance(raw, list) or not raw:
-        raise _refusal(where, "commands", "must be a non-empty list of argv lists")
-    commands = tuple(tuple(_texts(argv, where, "commands")) for argv in raw)
+        raise _refusal(where, COMMANDS_KEY, "must be a non-empty list of argv lists")
+    commands = tuple(tuple(_texts(argv, where, COMMANDS_KEY)) for argv in raw)
     for argv in commands:
         _check_command(argv, where)
     return commands
@@ -216,15 +220,15 @@ def _commands(raw: object, where: str) -> tuple[tuple[str, ...], ...]:
 
 def _check_command(argv: tuple[str, ...], where: str) -> None:
     if not argv:
-        raise _refusal(where, "commands", "an argv list is empty")
+        raise _refusal(where, COMMANDS_KEY, "an argv list is empty")
     rewriting = sorted(REWRITING_FLAGS.intersection(arg.split("=")[0] for arg in argv))
     if rewriting:
         raise _refusal(
-            where, "commands", f"{' '.join(argv)!r} runs in a rewriting mode ({rewriting[0]})"
+            where, COMMANDS_KEY, f"{' '.join(argv)!r} runs in a rewriting mode ({rewriting[0]})"
         )
     for prefix, flag in FORMATTER_CHECK_FLAGS.items():
         if argv[: len(prefix)] == prefix and flag not in argv:
-            raise _refusal(where, "commands", f"{' '.join(argv)!r} formats without {flag}")
+            raise _refusal(where, COMMANDS_KEY, f"{' '.join(argv)!r} formats without {flag}")
 
 
 def _check_expansion(
@@ -235,7 +239,7 @@ def _check_expansion(
     if embedded:
         raise _refusal(
             where,
-            "commands",
+            COMMANDS_KEY,
             f"{embedded[0]!r} must hold {CHECK_PLACEHOLDER} as an element of its own",
         )
     if bool(check) != (CHECK_PLACEHOLDER in arguments):

@@ -14,12 +14,30 @@ shipped file there first. A scenario may also hand the check a directory of stan
 newer than every upstream release, so a known tool behaviour (a deprecation, a fix-only pass, an
 install that cannot succeed) is the one the check meets.
 
-Unbound until the design names them: the command, how its printed report is read into pairs,
-tools, warnings and the canary, and how a run is handed a directory of stand-in releases.
+The command is `python3 scripts/check_shipped_templates.py`, run with cwd at the root of the tree
+checked. Its last printed line is the machine report:
+
+    shipped-template-report: {"schema": 1, "tools": ..., "runtimes": ..., "pairs": ...,
+                              "deprecations": ..., "leftovers": ..., "canary": ..., "verdict": ...}
+
+Sub-shape of that JSON, which the dataclasses below mirror field for field:
+
+- `schema` is `1`; `verdict` is `"green"` or `"red"`.
+- `tools` maps a canonical tool name to the exact version installed; `runtimes` maps a runtime
+  name (`node`) to its version.
+- each `pairs` element has `file` (destination in the rendered project), `tool`, `outcome`
+  (`passed`, `failed` or `not run`), `version` (a string, or `null` when the tool never ran) and
+  `message` (the tool's own message on a failure, the reason when not run).
+- each `deprecations` element has `file`, `tool`, `version`, `text`.
+- each `leftovers` element has `file`, `placeholder`, `shipped`.
+- `canary` has `outcome` (`rejected`, `accepted` or `not run`) and `version`.
+
+A run is handed a directory of stand-in releases through `UV_FIND_LINKS`.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -31,20 +49,8 @@ from tests.acceptance.drivers.gate_liveness import RepoCopy, isolated_env
 Outcome = Literal["passed", "failed", "not run"]
 CHECK_TIMEOUT_SECONDS = 2400
 
-_UNBOUND_COMMAND = (
-    "the shipped-template check is not yet bound: the command a checkout runs it with, from its "
-    "root, is decided by the design and bound in a driver-binding step"
-)
-_UNBOUND_REPORT = (
-    "the shipped-template check's report is not yet bound: how its printed output names each "
-    "tool with its version, each file-and-reader pair with its outcome, each deprecation and the "
-    "canary's outcome is decided by the design and bound in a driver-binding step"
-)
-_UNBOUND_STAND_INS = (
-    "handing the shipped-template check a directory of stand-in releases is not yet bound: how a "
-    "run is pointed at extra packages that a fresh install then prefers as the newest is decided "
-    "by the design and bound in a driver-binding step"
-)
+CHECK_SCRIPT = "scripts/check_shipped_templates.py"
+REPORT_PREFIX = "shipped-template-report: "
 
 
 @dataclass(frozen=True)
@@ -98,22 +104,32 @@ class CheckRun:
 
 def check_command() -> list[str]:
     """The argv that runs the check from a checkout's root."""
-    raise NotImplementedError(_UNBOUND_COMMAND)
+    return ["python3", CHECK_SCRIPT]
 
 
 def check_command_marker() -> str:
     """A text fragment a workflow step's `run:` carries exactly when it runs the check."""
-    raise NotImplementedError(_UNBOUND_COMMAND)
+    return CHECK_SCRIPT
 
 
 def read_report(output: str) -> Report:
-    """The run's report, read from its printed output and nothing else."""
-    raise NotImplementedError(_UNBOUND_REPORT)
+    """The run's report: the JSON after the last `shipped-template-report: ` line of `output`."""
+    machine_lines = [line for line in output.splitlines() if line.startswith(REPORT_PREFIX)]
+    assert machine_lines, (
+        f"the run printed no report line; the output ended with:\n{output[-2000:]}"
+    )
+    data = json.loads(machine_lines[-1][len(REPORT_PREFIX) :])
+    return Report(
+        tools=dict(data["tools"]),
+        pairs=tuple(Pair(**pair) for pair in data["pairs"]),
+        deprecations=tuple(Deprecation(**deprecation) for deprecation in data["deprecations"]),
+        canary=Canary(**data["canary"]),
+    )
 
 
 def stand_in_environment(packages: Path) -> dict[str, str]:
     """Environment that points a run at `packages`, a flat directory of wheels."""
-    raise NotImplementedError(_UNBOUND_STAND_INS)
+    return {"UV_FIND_LINKS": str(packages)}
 
 
 # -- Bound: running it in a copy, and what a copy looks like around a run --------------------

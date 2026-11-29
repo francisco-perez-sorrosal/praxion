@@ -7,14 +7,25 @@ lists each tool that reads the file there, with one standing per reader: pinned 
 pin is written and the version it holds), run by the shipped-template check, or not run (with a
 reason).
 
-Bound here, because the specification fixes them: the six directories, the three standings, the
-canonical tool names a scenario looks for. Unbound until the design names them: where the
-inventory is written, and how its entries are read and (in a scratch copy) rewritten.
+Bound here: the six directories, the three standings, the canonical tool names a scenario looks
+for, and the design's file, `scripts/shipped_inventory.toml`. The file holds a head (its
+`schema`, the run invocations, the stand-ins, the canary), then every `[[entry]]` table last:
+
+    [[entry]]
+    shipped = "claude/aac-templates/fitness-import-linter.cfg.tmpl"
+    placement = { capability = "aac", stacks = ["python"], destination = "fitness/import-linter.cfg" }
+    reader = [ { tool = "import-linter", standing = "run" } ]
+
+An entry with no `placement` key is a file onboarding writes into no project. A pinned reader adds
+`pin_location` and `pin_version`; a not-run reader adds `reason`. This driver parses the file with
+`tomllib` and imports nothing from `scripts/`.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
+import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
@@ -52,11 +63,11 @@ TOOL_NAMES = (
     "d2",
 )
 
-_UNBOUND = (
-    "the inventory of shipped files is not yet bound: where it is written and how each entry "
-    "(the shipped file, which capability writes it for which stacks and where, and each reader) "
-    "is read is decided by the design and bound in a driver-binding step"
-)
+INVENTORY_RELATIVE_PATH = "scripts/shipped_inventory.toml"
+ENTRY_HEADER = "[[entry]]"
+
+# Spellings the inventory may use for a tool, read as the canonical name a scenario looks for.
+_TOOL_SPELLINGS = {"tsc": "typescript"}
 
 
 @dataclass(frozen=True)
@@ -88,17 +99,91 @@ class Entry:
 
 def inventory_path(root: Path = REPO_ROOT) -> Path:
     """The inventory file, inside `root`."""
-    raise NotImplementedError(_UNBOUND)
+    return root / INVENTORY_RELATIVE_PATH
 
 
 def inventory_entries(root: Path = REPO_ROOT) -> list[Entry]:
-    """Every entry of the inventory inside `root`, in the order it lists them."""
-    raise NotImplementedError(_UNBOUND)
+    """Every entry of the inventory inside `root`, in the order it lists them.
+
+    A missing file raises `FileNotFoundError` naming its path.
+    """
+    path = inventory_path(root)
+    if not path.is_file():
+        raise FileNotFoundError(f"the shipped-file inventory does not exist: {path}")
+    tables = tomllib.loads(path.read_text(encoding="utf-8")).get("entry", [])
+    return [_entry_from_table(table) for table in tables]
 
 
 def write_inventory(root: Path, entries: list[Entry]) -> None:
-    """Rewrite the inventory inside `root` (a scratch copy) to hold exactly `entries`."""
-    raise NotImplementedError(_UNBOUND)
+    """Rewrite the inventory inside `root` (a scratch copy) to hold exactly `entries`.
+
+    Everything before the first `[[entry]]` line stays as it was; the entries follow it.
+    """
+    path = inventory_path(root)
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    path.write_text(_head_of(text) + "\n".join(_entry_text(e) for e in entries), encoding="utf-8")
+
+
+def _head_of(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if line.strip() == ENTRY_HEADER:
+            return "".join(lines[:index])
+    return text if not text or text.endswith("\n") else text + "\n"
+
+
+def _entry_from_table(table: dict) -> Entry:
+    placement = table.get("placement")
+    return Entry(
+        shipped=table["shipped"],
+        placement=None
+        if placement is None
+        else Placement(
+            capability=placement["capability"],
+            stacks=tuple(placement["stacks"]),
+            destination=placement["destination"],
+        ),
+        readers=tuple(_reader_from_table(r) for r in table.get("reader", [])),
+    )
+
+
+def _reader_from_table(table: dict) -> Reader:
+    tool = table["tool"].lower()
+    return Reader(
+        tool=_TOOL_SPELLINGS.get(tool, tool),
+        standing=table["standing"],
+        pin_location=table.get("pin_location"),
+        pin_version=table.get("pin_version"),
+        reason=table.get("reason"),
+    )
+
+
+def _entry_text(entry: Entry) -> str:
+    lines = [ENTRY_HEADER, f"shipped = {json.dumps(entry.shipped)}"]
+    if entry.placement is not None:
+        placement = entry.placement
+        stacks = ", ".join(json.dumps(stack) for stack in placement.stacks)
+        lines.append(
+            f"placement = {{ capability = {json.dumps(placement.capability)}, "
+            f"stacks = [{stacks}], destination = {json.dumps(placement.destination)} }}"
+        )
+    readers = ", ".join(_reader_text(reader) for reader in entry.readers)
+    lines.append(f"reader = [ {readers} ]" if readers else "reader = []")
+    return "\n".join(lines) + "\n"
+
+
+def _reader_text(reader: Reader) -> str:
+    fields = {
+        "tool": reader.tool,
+        "standing": reader.standing,
+        "pin_location": reader.pin_location,
+        "pin_version": reader.pin_version,
+        "reason": reader.reason,
+    }
+    pairs = ", ".join(
+        f"{key} = {json.dumps(value)}" for key, value in fields.items() if value is not None
+    )
+    return "{ " + pairs + " }"
 
 
 # -- Bound: what the specification fixes --------------------------------------------------------

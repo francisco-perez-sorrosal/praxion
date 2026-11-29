@@ -16,6 +16,7 @@ import _contract_quality as quality_rows
 import _project_surface as surface
 import pytest
 from _contract_quality import Stack
+from _contract_version import CONTRACT_VERSION
 from _project_answers import Answers
 from _project_apply import apply_committed, template_reader
 from _project_classify import classify
@@ -63,7 +64,7 @@ def paths_by_id(specs: tuple[surface.SurfaceSpec, ...]) -> dict[str, str]:
 
 def contract_of(stack: Stack | None) -> Contract:
     stacks = () if stack is None else (stack,)
-    return Contract(quality_rows.RELEASE, quality_rows.quality_surfaces(stacks), (), "unpinned")
+    return Contract(CONTRACT_VERSION, quality_rows.quality_surfaces(stacks), (), "unpinned")
 
 
 # --- the rows ------------------------------------------------------------------------------

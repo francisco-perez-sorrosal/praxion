@@ -42,6 +42,8 @@ PROJECT_BASELINE = "claude/project-baseline"
 TYPESCRIPT_ASSETS = "skills/typescript-development/assets"
 RUST_ASSETS = "skills/rust-development/assets"
 RELEASE = "0.70.0"
+# Rows whose template bytes changed after `RELEASE` was tagged: id -> the release that changed them.
+CHANGED_IN = {"quality-biome": "0.71.0", "quality-eslint": "0.71.0"}
 
 
 class Stack(enum.Enum):
@@ -138,6 +140,6 @@ def _row(surface_id: str, path: str, template: str) -> SurfaceSpec:
         klass=Klass.ASSET,
         policy=CreateIfAbsent(path, template),
         since=RELEASE,
-        changed_in=RELEASE,
+        changed_in=CHANGED_IN.get(surface_id, RELEASE),
         capability=Capability.QUALITY,
     )

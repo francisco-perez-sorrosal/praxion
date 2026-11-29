@@ -58,6 +58,8 @@ from _project_surface import (
 
 AAC_TEMPLATES = "claude/aac-templates"
 RELEASE = "0.70.0"
+# Rows whose template bytes changed after `RELEASE` was tagged: id -> the release that changed them.
+CHANGED_IN = {"aac-fitness-meta-citation": "0.71.0"}
 DIAGRAM_KIT_INSTALL = f"python3 scripts/install_diagram_kit.py --project-root {PROJECT}"
 DIAGRAM_KIT = External(installer=DIAGRAM_KIT_INSTALL, check=f"{DIAGRAM_KIT_INSTALL} --dry-run")
 _NAMESPACE_REPAIR = (
@@ -150,7 +152,7 @@ def _row(
         klass=klass,
         policy=policy,
         since=RELEASE,
-        changed_in=RELEASE,
+        changed_in=CHANGED_IN.get(surface_id, RELEASE),
         capability=Capability.AAC,
         placements=placements,
     )

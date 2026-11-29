@@ -7,4 +7,4 @@ it advances exactly when `CONTRACT_DIGEST` does, which `tests/test_contract_vers
 enforces in both directions.
 """
 
-CONTRACT_VERSION = "0.70.0"
+CONTRACT_VERSION = "0.71.0"

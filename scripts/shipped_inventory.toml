@@ -306,3 +306,232 @@ placement = { capability = "quality", stacks = ["rust"], destination = "rust-too
 reader = [
   { tool = "rustfmt", standing = "run" },
 ]
+
+[[entry]]
+shipped = "claude/aac-templates/fitness-README.md.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "fitness/README.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/hackathon-directive.md.tmpl"
+reader = [
+  { tool = "assistant", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/hackathon-mode.md.tmpl"
+reader = [
+  { tool = "assistant", standing = "not run", reason = "onboarding writes this block from the canonical block, never from this template" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/hackathon-settings.json.tmpl"
+reader = [
+  { tool = "assistant", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/praxion-hackathon.sh.tmpl"
+reader = [
+  { tool = "sh", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/praxion-rules.hackathon-preset.yaml"
+reader = [
+  { tool = "assistant", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/likec4-req-ids.c4.frag"
+reader = [
+  { tool = "assistant", standing = "not run", reason = "onboarding writes this fragment into no project, and a person copies it by hand" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/metrics-viewer.html.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/metrics_reports/index.html" }
+reader = [
+  { tool = "browser", standing = "not run", reason = "a web browser reads this page, and no check here runs one" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/precommit-block-d.sh.frag"
+reader = [
+  { tool = "sh", standing = "not run", reason = "the composed commit gate replaces this fragment, so onboarding writes it into no project" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/arch/templates.json"
+placement = { capability = "arch", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".git/hooks/pre-commit" }
+reader = [
+  { tool = "sh", standing = "not run", reason = "the operating system's shell runs this hook, and no check here runs one" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/gitattributes-lines.txt.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".gitattributes" }
+reader = [
+  { tool = "git", standing = "not run", reason = "git reads this file while it commits or merges, and no check here runs git" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/gitignore-block.txt.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".gitignore" }
+reader = [
+  { tool = "git", standing = "not run", reason = "git reads this file while it commits or merges, and no check here runs git" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/hooks/finalize-hook.sh"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".git/hooks/post-checkout" }
+reader = [
+  { tool = "sh", standing = "not run", reason = "the operating system's shell runs this hook, and no check here runs one" },
+  { tool = "git", standing = "not run", reason = "git calls this hook while it commits or merges, and no check here runs git" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/hooks/praxion-run.sh"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".git/hooks/praxion-run" }
+reader = [
+  { tool = "sh", standing = "not run", reason = "the operating system's shell runs this hook, and no check here runs one" },
+  { tool = "git", standing = "not run", reason = "git calls this hook while it commits or merges, and no check here runs git" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/ml/experiments-README.md.tmpl"
+placement = { capability = "ml", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/experiments/README.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/ml/gitignore-block.txt.tmpl"
+placement = { capability = "ml", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".gitignore" }
+reader = [
+  { tool = "git", standing = "not run", reason = "git reads this file while it commits or merges, and no check here runs git" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/ml/gpu_budget.yaml.tmpl"
+placement = { capability = "ml", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/gpu_budget.yaml" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/ml/program.md.tmpl"
+placement = { capability = "ml", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "program.md" }
+reader = [
+  { tool = "assistant", standing = "not run", reason = "the assistant reads this file as instructions, and no check here runs it" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/obsidian/app.json.tmpl"
+placement = { capability = "obsidian", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".obsidian/app.json" }
+reader = [
+  { tool = "obsidian", standing = "not run", reason = "Obsidian reads this file when it opens the vault, and no check here runs it" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/obsidian/gitignore-block.txt.tmpl"
+placement = { capability = "obsidian", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".gitignore" }
+reader = [
+  { tool = "git", standing = "not run", reason = "git reads this file while it commits or merges, and no check here runs git" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/obsidian/settings-deny.json.tmpl"
+placement = { capability = "obsidian", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".claude/settings.json" }
+reader = [
+  { tool = "assistant", standing = "not run", reason = "the assistant reads this file as its settings, and no check here runs it" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/CONSULT_COSTS.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/CONSULT_COSTS.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/CONSULT_LEDGER.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/CONSULT_LEDGER.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/CONSULT_PRIORS.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/CONSULT_PRIORS.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/DECISIONS_INDEX.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/decisions/DECISIONS_INDEX.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/TECH_DEBT_LEDGER.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/TECH_DEBT_LEDGER.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/calibration_log.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/calibration_log.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/observations.jsonl.tmpl"
+reader = [
+  { tool = "git", standing = "not run", reason = "onboarding writes no observation log, because its hook creates the log on first use" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/observations_summary.jsonl.tmpl"
+reader = [
+  { tool = "git", standing = "not run", reason = "onboarding writes no rollup, because the stop hook writes the committed rollup" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/record/praxion_feedback/PENDING.md.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/praxion_feedback/PENDING.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-contract/templates/settings-baseline.json.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".claude/settings.json" }
+reader = [
+  { tool = "assistant", standing = "not run", reason = "the assistant reads this file as its settings, and no check here runs it" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]

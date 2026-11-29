@@ -210,29 +210,36 @@ def _diagram_kit_templates(project: Path) -> dict[str, str]:
 
 def disagreements(entry: inv.Entry, written: dict[str, frozenset[Write]]) -> list[str]:
     """Where `entry` says something about its file that onboarding does not do, one line each,
-    naming the shipped file, the stack and the destination."""
-    claimed = set()
-    if entry.placement is not None:
-        placement = entry.placement
-        claimed = {(s, placement.capability, placement.destination) for s in placement.stacks}
-    actual = {
-        (stack, write.capability, write.destination)
-        for stack, writes in written.items()
-        for write in writes
-        if write.shipped == entry.shipped
-    }
-    return [
-        *(
-            f"{entry.shipped}: the entry says {capability} writes it for stack {stack} at "
-            f"{destination}, which onboarding does not"
-            for stack, capability, destination in sorted(claimed - actual)
-        ),
-        *(
+    naming the shipped file, the stack and the destination.
+
+    A file onboarding writes to several places in one stack is held by the entry to one of them,
+    the copy its readers run on; the other slots stay the contract's to name. A stack whose
+    writes do not include the entry's own claim is reported with every write the entry leaves
+    unsaid."""
+    placement = entry.placement
+    unfounded, unsaid = [], []
+    for stack in sorted({*written, *(placement.stacks if placement else ())}):
+        writes = {
+            (write.capability, write.destination)
+            for write in written.get(stack, ())
+            if write.shipped == entry.shipped
+        }
+        claim = None
+        if placement is not None and stack in placement.stacks:
+            claim = (placement.capability, placement.destination)
+        if claim in writes:
+            continue
+        if claim is not None:
+            unfounded.append(
+                f"{entry.shipped}: the entry says {claim[0]} writes it for stack {stack} at "
+                f"{claim[1]}, which onboarding does not"
+            )
+        unsaid.extend(
             f"{entry.shipped}: {capability} writes it for stack {stack} at {destination}, "
             "which the entry does not say"
-            for stack, capability, destination in sorted(actual - claimed)
-        ),
-    ]
+            for capability, destination in sorted(writes)
+        )
+    return [*unfounded, *unsaid]
 
 
 def test_the_head_invokes_each_run_tool_once():
@@ -327,6 +334,48 @@ def test_a_wrong_placement_is_reported_with_its_file_stack_and_destination():
         "which onboarding does not",
         "a/shipped.cfg: aac writes it for stack python at right/place.cfg, "
         "which the entry does not say",
+    ]
+
+
+def test_a_file_written_to_several_places_is_held_to_one_of_them():
+    placement = inv.Placement("core", ("python",), "hooks/a")
+    entry = inv.Entry("a/shipped.sh", placement, ())
+    onboarding = {
+        "python": frozenset(
+            {Write("a/shipped.sh", "core", "hooks/a"), Write("a/shipped.sh", "core", "hooks/b")}
+        )
+    }
+
+    assert disagreements(entry, onboarding) == []
+
+
+def test_a_destination_among_several_that_onboarding_never_writes_is_reported():
+    placement = inv.Placement("core", ("python",), "hooks/c")
+    entry = inv.Entry("a/shipped.sh", placement, ())
+    onboarding = {
+        "python": frozenset(
+            {Write("a/shipped.sh", "core", "hooks/a"), Write("a/shipped.sh", "core", "hooks/b")}
+        )
+    }
+
+    assert disagreements(entry, onboarding) == [
+        "a/shipped.sh: the entry says core writes it for stack python at hooks/c, "
+        "which onboarding does not",
+        "a/shipped.sh: core writes it for stack python at hooks/a, which the entry does not say",
+        "a/shipped.sh: core writes it for stack python at hooks/b, which the entry does not say",
+    ]
+
+
+def test_a_stack_onboarding_writes_the_file_in_is_reported_when_the_entry_leaves_it_out():
+    placement = inv.Placement("core", ("python",), "hooks/a")
+    entry = inv.Entry("a/shipped.sh", placement, ())
+    onboarding = {
+        "python": frozenset({Write("a/shipped.sh", "core", "hooks/a")}),
+        "rust": frozenset({Write("a/shipped.sh", "core", "hooks/a")}),
+    }
+
+    assert disagreements(entry, onboarding) == [
+        "a/shipped.sh: core writes it for stack rust at hooks/a, which the entry does not say"
     ]
 
 

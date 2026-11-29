@@ -1,0 +1,201 @@
+# The inventory of the files onboarding ships, read by the shipped-template check and its tests.
+#
+# The file reads head first: this schema line, how each tool is run ([run.<tool>]), the minimal
+# project each stack is rendered into ([stand_in.<stack>]) and the canary. Entries come last, one
+# per shipped file, and nothing but entries may follow the first of them. `_shipped_inventory.py`
+# is the parser and holds every rule this file keeps.
+
+schema = 1
+
+# -- How each tool is run ------------------------------------------------------------------------
+# One invocation per tool, in the one project shape it runs in. Packages are bare names, so an
+# install resolves the latest release. `{check}` expands to the files `check` lists; a file a tool
+# reads as configuration sits under `configs` and is never handed to it as a file.
+
+[run.import-linter]
+stack = "python"
+installer = "uv"
+packages = ["import-linter"]
+commands = [["lint-imports", "--config", "fitness/import-linter.cfg", "--no-cache"]]
+configs = ["fitness/import-linter.cfg"]
+stated_in = "claude/aac-templates/architecture.yml.tmpl"
+
+# The shipped workflow runs the directory, so the three rendered tests are the configuration the
+# one command collects rather than files handed over.
+[run.pytest]
+stack = "python"
+installer = "uv"
+packages = ["pytest"]
+commands = [["pytest", "fitness/tests/"]]
+configs = [
+  "fitness/tests/conftest.py",
+  "fitness/tests/test_meta_citation.py",
+  "fitness/tests/test_starter.py",
+]
+stated_in = "claude/aac-templates/architecture.yml.tmpl"
+
+[run.ruff]
+stack = "python"
+installer = "uv"
+packages = ["ruff"]
+commands = [["ruff", "check", "{check}"], ["ruff", "format", "--check", "{check}"]]
+check = [
+  "fitness/tests/conftest.py",
+  "fitness/tests/test_meta_citation.py",
+  "fitness/tests/test_starter.py",
+  "src/",
+]
+
+[run.biome]
+stack = "js-ts"
+installer = "npm"
+packages = ["@biomejs/biome"]
+commands = [["biome", "check", "{check}"]]
+configs = ["biome.json"]
+check = ["biome.json", "tsconfig.json", "src/"]
+
+# Runs in the Biome project: typescript-eslint caps its TypeScript peer below 6.1, so the
+# framework project cannot hold the latest compiler.
+[run.typescript]
+stack = "js-ts"
+installer = "npm"
+packages = ["typescript"]
+commands = [["tsc", "--noEmit", "-p", "."]]
+configs = ["tsconfig.json"]
+
+[run.eslint]
+stack = "js-ts-framework"
+installer = "npm"
+packages = ["eslint", "@eslint/js", "typescript-eslint", "prettier"]
+commands = [["eslint", "."]]
+configs = ["eslint.config.mjs"]
+
+[run.prettier]
+stack = "js-ts-framework"
+installer = "npm"
+packages = ["prettier"]
+commands = [["prettier", "--check", "{check}"]]
+configs = [".prettierrc.json"]
+check = ["eslint.config.mjs", "tsconfig.json", ".prettierrc.json", "src/"]
+
+[run.rustfmt]
+stack = "rust"
+installer = "rustup"
+packages = []
+commands = [["cargo", "fmt", "--all", "--", "--check"]]
+configs = ["rustfmt.toml"]
+version_of = "rustfmt"
+
+# -- The project each stack is rendered into -----------------------------------------------------
+# Each holds what the rendered files expect and nothing more: a manifest that shows the stack to
+# onboarding, and typed source the tools can read.
+
+[stand_in.python.files]
+"pyproject.toml" = '''
+[project]
+name = "stand-in"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.uv]
+package = true
+'''
+"src/stand_in/__init__.py" = '''
+"""The stand-in package."""
+'''
+"src/stand_in/api.py" = '''
+"""The entry-point layer of the stand-in project."""
+
+
+def greet(name: str) -> str:
+    return f"hello, {name}"
+'''
+"src/stand_in/persistence.py" = '''
+"""The storage layer of the stand-in project."""
+
+
+def store(key: str, value: str) -> dict[str, str]:
+    return {key: value}
+'''
+
+[stand_in.python.fill."fitness/import-linter.cfg"]
+YOUR_ROOT_PACKAGE = "stand_in"
+
+[stand_in.js-ts.files]
+"package.json" = '''
+{
+  "name": "stand-in",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module"
+}
+'''
+"src/index.ts" = '''
+export function add(a: number, b: number): number {
+  return a + b;
+}
+'''
+
+[stand_in.js-ts-framework.files]
+"package.json" = '''
+{
+  "name": "stand-in",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "*"
+  }
+}
+'''
+"src/index.ts" = '''
+export function add(a: number, b: number): number {
+  return a + b;
+}
+'''
+
+[stand_in.rust.files]
+"Cargo.toml" = '''
+[package]
+name = "stand-in"
+version = "0.1.0"
+edition = "2021"
+'''
+"src/main.rs" = '''
+fn main() {
+    println!("{}", add(1, 2));
+}
+
+fn add(a: i32, b: i32) -> i32 {
+    a + b
+}
+'''
+
+[stand_in.go.files]
+"go.mod" = '''
+module stand-in
+
+go 1.22
+'''
+"main.go" = '''
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println(add(1, 2))
+}
+
+func add(a int, b int) int {
+	return a + b
+}
+'''
+
+# -- The canary ----------------------------------------------------------------------------------
+# A copy of the starter contract with one option renamed to a name import-linter rejects. The
+# check must see it rejected, or a green run proves nothing.
+
+[canary]
+destination = "fitness/import-linter.cfg"
+invocation = "import-linter"
+rename = ["broken_contract_guidance", "description"]

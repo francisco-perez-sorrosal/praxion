@@ -83,7 +83,7 @@ stack = "rust"
 installer = "rustup"
 packages = []
 commands = [["cargo", "fmt", "--all", "--", "--check"]]
-configs = ["rustfmt.toml"]
+configs = ["rustfmt.toml", "rust-toolchain.toml"]
 version_of = "rustfmt"
 
 # -- The project each stack is rendered into -----------------------------------------------------
@@ -199,3 +199,110 @@ func add(a int, b int) int {
 destination = "fitness/import-linter.cfg"
 invocation = "import-linter"
 rename = ["broken_contract_guidance", "description"]
+
+# -- The entries ---------------------------------------------------------------------------------
+# One per shipped file. A placement is what `praxion-project` does with the file, held to the plan
+# it prints by `test_shipped_inventory.py`; a reader is a tool that reads the file in a project.
+
+[[entry]]
+shipped = "claude/aac-templates/fitness-import-linter.cfg.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "fitness/import-linter.cfg" }
+reader = [
+  { tool = "import-linter", standing = "run" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/fitness-conftest.py.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "fitness/tests/conftest.py" }
+reader = [
+  { tool = "pytest", standing = "run" },
+  { tool = "ruff", standing = "run" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/fitness-test-starter.py.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "fitness/tests/test_starter.py" }
+reader = [
+  { tool = "pytest", standing = "run" },
+  { tool = "ruff", standing = "run" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/fitness-test-meta-citation.py.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "fitness/tests/test_meta_citation.py" }
+reader = [
+  { tool = "pytest", standing = "run" },
+  { tool = "ruff", standing = "run" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/architecture.yml.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".github/workflows/architecture.yml" }
+reader = [
+  { tool = "likec4", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "1.59.4" },
+  { tool = "d2", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "0.7.1" },
+  { tool = "actions/checkout", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "de0fac2e4500dabe0009e67214ff5f5447ce83dd" },
+  { tool = "astral-sh/setup-uv", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "cec208311dfd045dd5311c1add060b2062131d57" },
+  { tool = "claude-code-action", standing = "not run", reason = "the action starts an assistant session and reads a repository secret" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/likec4-style-kit.c4.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "docs/diagrams/architecture/src/_spec.c4" }
+reader = [
+  { tool = "likec4", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "1.59.4" },
+  { tool = "d2", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "0.7.1" },
+]
+
+[[entry]]
+shipped = "claude/aac-templates/likec4-example-model.c4.tmpl"
+placement = { capability = "aac", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "docs/diagrams/architecture/src/architecture.c4" }
+reader = [
+  { tool = "likec4", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "1.59.4" },
+  { tool = "d2", standing = "pinned", pin_location = "claude/aac-templates/architecture.yml.tmpl", pin_version = "0.7.1" },
+]
+
+[[entry]]
+shipped = "skills/typescript-development/assets/biome.json"
+placement = { capability = "quality", stacks = ["js-ts"], destination = "biome.json" }
+reader = [
+  { tool = "biome", standing = "run" },
+]
+
+[[entry]]
+shipped = "skills/typescript-development/assets/tsconfig.json"
+placement = { capability = "quality", stacks = ["js-ts", "js-ts-framework"], destination = "tsconfig.json" }
+reader = [
+  { tool = "typescript", standing = "run" },
+  { tool = "biome", standing = "run" },
+  { tool = "prettier", standing = "run" },
+]
+
+[[entry]]
+shipped = "skills/typescript-development/assets/eslint.config.mjs"
+placement = { capability = "quality", stacks = ["js-ts-framework"], destination = "eslint.config.mjs" }
+reader = [
+  { tool = "eslint", standing = "run" },
+  { tool = "prettier", standing = "run" },
+]
+
+[[entry]]
+shipped = "skills/typescript-development/assets/prettierrc.json"
+placement = { capability = "quality", stacks = ["js-ts-framework"], destination = ".prettierrc.json" }
+reader = [
+  { tool = "prettier", standing = "run" },
+]
+
+[[entry]]
+shipped = "skills/rust-development/assets/rustfmt.toml"
+placement = { capability = "quality", stacks = ["rust"], destination = "rustfmt.toml" }
+reader = [
+  { tool = "rustfmt", standing = "run" },
+]
+
+[[entry]]
+shipped = "skills/rust-development/assets/rust-toolchain.toml"
+placement = { capability = "quality", stacks = ["rust"], destination = "rust-toolchain.toml" }
+reader = [
+  { tool = "rustfmt", standing = "run" },
+]

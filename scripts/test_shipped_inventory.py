@@ -1,15 +1,33 @@
 """Tests of `shipped_inventory.toml` as it stands in the tree: what its head says is true of the
-files it points at. The rules the parser holds any inventory to are in `test__shipped_inventory.py`;
-the entries are held to onboarding by the outer-loop tests."""
+files it points at, and that each entry says what onboarding does with its file. The rules the
+parser holds any inventory to are in `test__shipped_inventory.py`.
+
+What onboarding writes is derived the way onboarding decides it: `praxion-project plan --json`
+for a scratch project of each stack gives (surface, destination) pairs, `load_contract` joins each
+surface to the shipped template it is made from, and the dry run of each installer a row of the
+contract names covers what the plan leaves to it."""
 
 from __future__ import annotations
 
-from pathlib import Path
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 import _contract_aac as aac
+import _contract_arch as arch
+import _contract_machinery as machinery
+import _project_contract
 import _shipped_inventory as inv
+import install_diagram_kit as diagram_kit
 import pytest
 from _contract_quality import Stack, detect_stacks
+from _project_surface import EnsureLines, HookBlock, HookSlot, JsonEntries, JsonSetting, SurfaceSpec
 from _template_doc import installed_text
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -17,7 +35,13 @@ INVENTORY_FILE = SCRIPTS / "shipped_inventory.toml"
 PLUGIN_ROOT = next(
     parent for parent in Path(__file__).resolve().parents if (parent / aac.AAC_TEMPLATES).is_dir()
 )
-ENTRY_HEADER = "[[entry]]"
+TEMPLATES_OF_THE_CONTRACT = "claude/project-contract/templates"
+PRAXION_PROJECT = "scripts/praxion-project"
+SCRATCH_ENVIRONMENT_PREFIXES = ("CLAUDE", "PRAXION_", "GIT_", "XDG_")
+XDG_HOMES = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
+COMMAND_TIMEOUT_SECONDS = 120
+DRY_RUN_FLAG = "--dry-run"
+WOULD_INSTALL = "would install "
 RUN_TOOLS = {
     "import-linter",
     "pytest",
@@ -47,11 +71,168 @@ def installed_starter_contract() -> str:
     return installed_text(template.read_text(encoding="utf-8"))
 
 
-def test_the_head_holds_no_entry():
-    lines = INVENTORY_FILE.read_text(encoding="utf-8").splitlines()
+# -- What onboarding writes ----------------------------------------------------------------------
 
-    assert ENTRY_HEADER not in (line.strip() for line in lines)
-    assert INVENTORY.entries == ()
+
+class Write(NamedTuple):
+    """One shipped file landing in a project: the capability that writes it, and where."""
+
+    shipped: str
+    capability: str
+    destination: str
+
+
+ROWS = {spec.id: spec for spec in _project_contract.load_contract(PLUGIN_ROOT).every_row}
+CONTRACT_TEMPLATES = {
+    path.relative_to(PLUGIN_ROOT).as_posix(): path.read_text(encoding="utf-8")
+    for path in sorted((PLUGIN_ROOT / TEMPLATES_OF_THE_CONTRACT).rglob("*"))
+    if path.is_file()
+}
+ARCH_BLOCKS = arch.commit_gate_blocks(
+    (PLUGIN_ROOT / arch.ARCH_TEMPLATES).read_text(encoding="utf-8")
+)
+HOOK_TEMPLATES = {
+    machinery.SHIM_NAME: machinery.SHIM_TEMPLATE,
+    **dict.fromkeys(machinery.FINALIZE_HOOK_NAMES, machinery.FINALIZE_HOOK_TEMPLATE),
+}
+
+
+def onboarding_writes() -> dict[str, frozenset[Write]]:
+    """Per stack, every shipped file onboarding writes into a fresh project of that stack."""
+    return {stack.value: _writes_into_a_project_of(stack.value) for stack in Stack}
+
+
+def _writes_into_a_project_of(stack: str) -> frozenset[Write]:
+    with tempfile.TemporaryDirectory() as scratch:
+        project, env = _scratch_project(Path(scratch), STAND_INS[stack])
+        plan = json.loads(
+            _run([PRAXION_PROJECT, "plan", "--profile", "all", "--json"], project, env)
+        )
+        return frozenset((*_planned_writes(plan), *_installer_writes(plan, project, env)))
+
+
+def _scratch_project(base: Path, stand_in: inv.StandIn) -> tuple[Path, dict[str, str]]:
+    """The stand-in as a repository, run under a home of its own so that no record of this
+    machine's managed projects takes part."""
+    home, project = base / "home", base / "project"
+    home.mkdir()
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith(SCRATCH_ENVIRONMENT_PREFIXES)
+    }
+    env |= {"HOME": str(home), **{name: str(home / name.lower()) for name in XDG_HOMES}}
+    for path, text in stand_in.files:
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        (project / path).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "--quiet"], cwd=project, env=env, check=True)
+    return project, env
+
+
+def _run(argv: list[str], cwd: Path, env: dict[str, str]) -> str:
+    """Stdout of a script of this checkout. `plan` exits 1 when it has actions to propose, so the
+    exit code is not read: a command that printed nothing usable fails the caller's parse."""
+    command = [sys.executable, str(PLUGIN_ROOT / argv[0]), *argv[1:]]
+    done = subprocess.run(
+        command, cwd=cwd, env=env, capture_output=True, text=True, timeout=COMMAND_TIMEOUT_SECONDS
+    )
+    return done.stdout
+
+
+def _planned_writes(plan: dict) -> Iterator[Write]:
+    """The plan's actions, each joined to the shipped files its surface is made from."""
+    root = plan["project"]["root"] + "/"
+    for action in plan["actions"]:
+        spec = ROWS.get(action["surface"])
+        if spec is None:  # the stamp is the plan's own record, no row of the contract
+            continue
+        for template in _templates_of(spec):
+            yield Write(template, spec.capability.value, action["path"].removeprefix(root))
+
+
+def _templates_of(spec: SurfaceSpec) -> tuple[str, ...]:
+    """The shipped files a surface is made from: the template its policy names, the machinery
+    template a hook is copied from, the architecture gate block, or else the templates of the
+    contract that hold every element the surface ensures."""
+    policy = spec.policy
+    if (named := getattr(policy, "template", None)) is not None:
+        return (named,)
+    if isinstance(policy, HookSlot):
+        return tuple(filter(None, (HOOK_TEMPLATES.get(policy.name),)))
+    if isinstance(policy, HookBlock):
+        return (arch.ARCH_TEMPLATES,) if policy.capability_block in ARCH_BLOCKS else ()
+    return tuple(path for path, text in CONTRACT_TEMPLATES.items() if _holds(policy, text))
+
+
+def _holds(policy: object, text: str) -> bool:
+    if isinstance(policy, EnsureLines):
+        elements = policy.lines
+    elif isinstance(policy, JsonEntries):
+        elements = tuple(json.dumps(entry)[1:-1] for entry in policy.entries)
+    elif isinstance(policy, JsonSetting):
+        elements = (json.dumps(policy.pointer.rsplit("/", 1)[1]),)
+    else:
+        return False
+    return bool(elements) and all(element in text for element in elements)
+
+
+def _installer_writes(plan: dict, project: Path, env: dict[str, str]) -> Iterator[Write]:
+    """What the dry run of each installer a contract row names would put in the project."""
+    dry_runs = {
+        (row["capability"], row["check"])
+        for row in plan["external"]
+        if row["check"] is not None and row["check"].endswith(DRY_RUN_FLAG)
+    }
+    for capability, command in sorted(dry_runs):
+        _, script, *arguments = shlex.split(command)  # the first word is the interpreter
+        assert script.endswith(Path(diagram_kit.__file__).name), (
+            f"{command!r} is an installer this test cannot match to templates"
+        )
+        templates = _diagram_kit_templates(project)
+        for line in _run([script, *arguments], PLUGIN_ROOT, env).splitlines():
+            destination = line.removeprefix(WOULD_INSTALL)
+            if line.startswith(WOULD_INSTALL) and destination in templates:
+                yield Write(templates[destination], capability, destination)
+
+
+def _diagram_kit_templates(project: Path) -> dict[str, str]:
+    """Destination to shipped template, for each item of the kit's table made from one."""
+    items = diagram_kit.plan(project, PLUGIN_ROOT, PurePosixPath(diagram_kit.DEFAULT_DIAGRAMS_DIR))
+    models = {
+        (PLUGIN_ROOT / path).read_bytes(): path.as_posix()
+        for path in (diagram_kit.STYLE_KIT_TEMPLATE, diagram_kit.EXAMPLE_TEMPLATE)
+    }
+    by_content = {
+        item.path.as_posix(): models[item.content] for item in items if item.content in models
+    }
+    return {**by_content, diagram_kit.WORKFLOW.as_posix(): diagram_kit.WORKFLOW_TEMPLATE.as_posix()}
+
+
+def disagreements(entry: inv.Entry, written: dict[str, frozenset[Write]]) -> list[str]:
+    """Where `entry` says something about its file that onboarding does not do, one line each,
+    naming the shipped file, the stack and the destination."""
+    claimed = set()
+    if entry.placement is not None:
+        placement = entry.placement
+        claimed = {(s, placement.capability, placement.destination) for s in placement.stacks}
+    actual = {
+        (stack, write.capability, write.destination)
+        for stack, writes in written.items()
+        for write in writes
+        if write.shipped == entry.shipped
+    }
+    return [
+        *(
+            f"{entry.shipped}: the entry says {capability} writes it for stack {stack} at "
+            f"{destination}, which onboarding does not"
+            for stack, capability, destination in sorted(claimed - actual)
+        ),
+        *(
+            f"{entry.shipped}: {capability} writes it for stack {stack} at {destination}, "
+            "which the entry does not say"
+            for stack, capability, destination in sorted(actual - claimed)
+        ),
+    ]
 
 
 def test_the_head_invokes_each_run_tool_once():
@@ -122,3 +303,70 @@ def test_the_canary_renames_an_option_the_shipped_starter_contract_sets():
 
     assert INVENTORY.canary.destination == STARTER_CONTRACT
     assert old in options
+
+
+# -- The entries ---------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def written() -> dict[str, frozenset[Write]]:
+    return onboarding_writes()
+
+
+@pytest.mark.parametrize("entry", INVENTORY.entries, ids=lambda entry: entry.shipped)
+def test_an_entry_says_what_onboarding_does_with_its_file(entry, written):
+    assert disagreements(entry, written) == []
+
+
+def test_a_wrong_placement_is_reported_with_its_file_stack_and_destination():
+    entry = inv.Entry("a/shipped.cfg", inv.Placement("aac", ("python",), "wrong/place.cfg"), ())
+    onboarding = {"python": frozenset({Write("a/shipped.cfg", "aac", "right/place.cfg")})}
+
+    assert disagreements(entry, onboarding) == [
+        "a/shipped.cfg: the entry says aac writes it for stack python at wrong/place.cfg, "
+        "which onboarding does not",
+        "a/shipped.cfg: aac writes it for stack python at right/place.cfg, "
+        "which the entry does not say",
+    ]
+
+
+def test_a_file_onboarding_writes_is_reported_when_its_entry_says_it_writes_nothing():
+    entry = inv.Entry("a/shipped.cfg", None, ())
+    onboarding = {"rust": frozenset({Write("a/shipped.cfg", "quality", "shipped.cfg")})}
+
+    assert disagreements(entry, onboarding) == [
+        "a/shipped.cfg: quality writes it for stack rust at shipped.cfg, "
+        "which the entry does not say"
+    ]
+
+
+PLACED = [entry for entry in INVENTORY.entries if entry.placement is not None]
+
+
+@pytest.mark.parametrize("entry", PLACED, ids=lambda entry: entry.shipped)
+def test_a_file_that_is_placed_has_a_reader(entry):
+    placement = entry.placement
+    assert placement is not None
+
+    assert entry.readers, (
+        f"{entry.shipped} is written for stacks {list(placement.stacks)} at "
+        f"{placement.destination} but lists no reader"
+    )
+
+
+PINNED = [(e, r) for e in INVENTORY.entries for r in e.readers if isinstance(r, inv.Pinned)]
+
+
+@pytest.mark.parametrize(
+    ("entry", "reader"), PINNED, ids=[f"{e.shipped}::{r.tool}" for e, r in PINNED]
+)
+def test_a_pin_sits_in_the_file_the_entry_names_and_holds_the_version_it_says(entry, reader):
+    text = (PLUGIN_ROOT / reader.pin_location).read_text(encoding="utf-8")
+
+    assert reader.pin_version in text, f"{reader.pin_location} does not hold {reader.pin_version}"
+
+
+def test_every_tool_the_head_runs_has_an_entry_that_marks_it_run():
+    run = {r.tool for e in INVENTORY.entries for r in e.readers if isinstance(r, inv.Run)}
+
+    assert run == RUN_TOOLS

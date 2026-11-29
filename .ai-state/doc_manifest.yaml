@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-11-28T19:21:57Z'
+generated_at: '2026-11-29T07:59:23Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -54,7 +54,7 @@ surfaces:
   path: CHANGELOG.md
   type: markdown
   title: CHANGELOG.md
-  last_modified: '2026-11-25'
+  last_modified: '2026-11-28'
   renderer: default_markdown
 - id: docs-readme
   path: docs/README.md
@@ -381,6 +381,14 @@ surfaces:
   last_modified: '2026-06-29'
   audience: architect / context-engineer / implementation-planner / maintainer
   renderer: default_markdown
+- id: docs-independent-analysis-process-agility-study
+  path: docs/independent-analysis/process-agility-study.md
+  type: markdown
+  title: 'Process-agility study: was project-lifecycle''s ceremony proportionate?'
+  last_modified: '2026-11-28'
+  diataxis: explanation
+  audience: developer
+  renderer: explanation_shell
 - id: docs-independent-analysis-process-economy-roadmap
   path: docs/independent-analysis/process-economy-roadmap.md
   type: markdown
@@ -451,6 +459,114 @@ surfaces:
   type: markdown
   title: "Task brief \u2014 startup-context-diet (Spike)"
   last_modified: '2026-10-11'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adversary-numbers
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/ADVERSARY_numbers.md
+  type: markdown
+  title: "ADVERSARY B \u2014 numbers, inference and generalization"
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adversary-quality
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/ADVERSARY_quality.md
+  type: markdown
+  title: "ADVERSARY_quality \u2014 quality and control pre-mortem on SYNTHESIS S1\u2013S9, \xA76, S5"
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-evidence
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/EVIDENCE.md
+  type: markdown
+  title: "EVIDENCE \u2014 process-agility study (Phase 1, merged)"
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-lens-flow
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/LENS_flow.md
+  type: markdown
+  title: 'Flow Lens: process-agility-study'
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-lens-governance
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/LENS_governance.md
+  type: markdown
+  title: "Lens: Process Governance \u2014 project-lifecycle"
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-lens-verification
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/LENS_verification.md
+  type: markdown
+  title: 'Verification-Economics Lens: process-agility-study'
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-study-brief
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/STUDY_BRIEF.md
+  type: markdown
+  title: "Process-agility study \u2014 shared brief for study agents"
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-synthesis
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/SYNTHESIS.md
+  type: markdown
+  title: "SYNTHESIS \u2014 process-agility study (Phase 3, orchestrator)"
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende.md
+  type: markdown
+  title: Acceptance design keeps its place between the spec and design phases; its resume falsifier records a fired cost leg and gains an observable harm leg
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones.md
+  type: markdown
+  title: CI runs on the pipeline branch at milestone boundaries, by workflow_dispatch only, with a green run required before merge
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-duration-aware-shard-placement
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-duration-aware-shard-placement.md
+  type: markdown
+  title: Place root-suite tests on CI shards by recorded duration (longest first), closing td-712
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-environment-safety-by-construction
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-environment-safety-by-construction.md
+  type: markdown
+  title: 'Pipeline environment safety by construction: hermetic tests, a shared-state digest at every commit path, a scoped restore'
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first.md
+  type: markdown
+  title: Narrow the step gate's propagated path-literal selection only after measuring the selection trigger in its own units
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike.md
+  type: markdown
+  title: Measure, by replay, whether overlapping the next agent with the current gate is worth a step-loop change
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps.md
+  type: markdown
+  title: The planner may merge small adjacent unreviewed steps within a milestone (deferred)
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-records-written-through-their-tools
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-records-written-through-their-tools.md
+  type: markdown
+  title: Pipeline records are written through their tools and validated when written, on every commit path
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-staged-merge-spike
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-staged-merge-spike.md
+  type: markdown
+  title: Run a spike to design staged merges for large scopes before offering a slicing decision at the pre-mortem gate
+  last_modified: '2026-11-28'
+  renderer: default_markdown
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-tables-e3-baseline-table
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/tables/e3_baseline_table.md
+  type: markdown
+  title: e3_baseline_table.md
+  last_modified: '2026-11-28'
   renderer: default_markdown
 - id: docs-independent-analysis-self-healing-loop-implementation-brief
   path: docs/independent-analysis/self-healing-loop-implementation-brief.md
@@ -3921,7 +4037,7 @@ surfaces:
   path: .ai-state/decisions/DECISIONS_INDEX.md
   type: markdown
   title: Decisions Index
-  last_modified: '2026-11-24'
+  last_modified: '2026-11-28'
   renderer: default_markdown
 - id: ai-state-idea-ledgers-idea-ledger
   path: .ai-state/idea_ledgers/IDEA_LEDGER.md
@@ -4433,6 +4549,7 @@ groups:
   - docs-decision-tracking
   - docs-independent-analysis-jev-typed-decisions-research
   - docs-independent-analysis-personal-software-factory-analysis
+  - docs-independent-analysis-process-agility-study
   - docs-independent-analysis-process-economy-roadmap
   - docs-independent-analysis-skill-selection-code-mode-research
   - docs-independent-analysis-startup-context-diet-research
@@ -5083,6 +5200,24 @@ groups:
   - docs-independent-analysis-research-evidence-2026-10-11-startup-context-diet-research-findings-practitioner-patterns
   - docs-independent-analysis-research-evidence-2026-10-11-startup-context-diet-research-findings-research-literature
   - docs-independent-analysis-research-evidence-2026-10-11-startup-context-diet-task-brief
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-duration-aware-shard-placement
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-environment-safety-by-construction
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-records-written-through-their-tools
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-staged-merge-spike
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adversary-numbers
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adversary-quality
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-evidence
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-lens-flow
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-lens-governance
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-lens-verification
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-study-brief
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-synthesis
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-tables-e3-baseline-table
   - docs-independent-analysis-self-healing-loop-implementation-brief
   - docs-independent-analysis-wave-1-3-external-audit
   - docs-independent-analysis-wave-4-5-external-audit

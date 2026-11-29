@@ -36,6 +36,14 @@ PLUGIN_ROOT = next(
     parent for parent in Path(__file__).resolve().parents if (parent / aac.AAC_TEMPLATES).is_dir()
 )
 TEMPLATES_OF_THE_CONTRACT = "claude/project-contract/templates"
+SHIPPED_DIRECTORIES = (
+    aac.AAC_TEMPLATES,
+    "claude/project-baseline",
+    TEMPLATES_OF_THE_CONTRACT,
+    "skills/python-development/assets",
+    "skills/typescript-development/assets",
+    "skills/rust-development/assets",
+)
 PRAXION_PROJECT = "scripts/praxion-project"
 SCRATCH_ENVIRONMENT_PREFIXES = ("CLAUDE", "PRAXION_", "GIT_", "XDG_")
 XDG_HOMES = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
@@ -413,6 +421,42 @@ def test_a_pin_sits_in_the_file_the_entry_names_and_holds_the_version_it_says(en
     text = (PLUGIN_ROOT / reader.pin_location).read_text(encoding="utf-8")
 
     assert reader.pin_version in text, f"{reader.pin_location} does not hold {reader.pin_version}"
+
+
+NOT_RUN = [(e, r) for e in INVENTORY.entries for r in e.readers if isinstance(r, inv.NotRun)]
+
+
+@pytest.mark.parametrize(
+    ("entry", "reader"), NOT_RUN, ids=[f"{e.shipped}::{r.tool}" for e, r in NOT_RUN]
+)
+def test_a_reader_not_run_states_a_reason_that_is_not_a_placeholder(entry, reader):
+    assert len(reader.reason.split()) >= inv.MIN_REASON_WORDS, f"{entry.shipped}: {reader.reason!r}"
+    assert not inv.PLACEHOLDER_REASON.search(reader.reason), f"{entry.shipped}: {reader.reason!r}"
+
+
+def shipped_files() -> set[str]:
+    return {
+        path.relative_to(PLUGIN_ROOT).as_posix()
+        for directory in SHIPPED_DIRECTORIES
+        for path in (PLUGIN_ROOT / directory).rglob("*")
+        if path.is_file()
+    }
+
+
+def test_every_shipped_file_has_an_entry():
+    listed = {entry.shipped for entry in INVENTORY.entries}
+
+    unlisted = sorted(shipped_files() - listed)
+
+    assert unlisted == [], f"shipped files with no inventory entry: {unlisted}"
+
+
+def test_every_entry_names_a_file_that_is_still_shipped():
+    on_disk = shipped_files()
+
+    strays = sorted(entry.shipped for entry in INVENTORY.entries if entry.shipped not in on_disk)
+
+    assert strays == [], f"entries naming no file under the shipped directories: {strays}"
 
 
 def test_every_tool_the_head_runs_has_an_entry_that_marks_it_run():

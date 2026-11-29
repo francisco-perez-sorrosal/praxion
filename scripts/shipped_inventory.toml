@@ -318,37 +318,37 @@ reader = [
 [[entry]]
 shipped = "claude/aac-templates/hackathon-directive.md.tmpl"
 reader = [
-  { tool = "assistant", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+  { tool = "assistant", standing = "not run", reason = "onboarding does not write this file in full mode, which the check renders, but only in hackathon mode" },
 ]
 
 [[entry]]
 shipped = "claude/aac-templates/hackathon-mode.md.tmpl"
 reader = [
-  { tool = "assistant", standing = "not run", reason = "onboarding writes this block from the canonical block, never from this template" },
+  { tool = "assistant", standing = "not run", reason = "onboarding does not write this file, because it writes the block from the canonical block" },
 ]
 
 [[entry]]
 shipped = "claude/aac-templates/hackathon-settings.json.tmpl"
 reader = [
-  { tool = "assistant", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+  { tool = "assistant", standing = "not run", reason = "onboarding does not write this file in full mode, which the check renders, but only in hackathon mode" },
 ]
 
 [[entry]]
 shipped = "claude/aac-templates/praxion-hackathon.sh.tmpl"
 reader = [
-  { tool = "sh", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+  { tool = "sh", standing = "not run", reason = "onboarding does not write this file in full mode, which the check renders, but only in hackathon mode" },
 ]
 
 [[entry]]
 shipped = "claude/aac-templates/praxion-rules.hackathon-preset.yaml"
 reader = [
-  { tool = "assistant", standing = "not run", reason = "onboarding writes this file only in hackathon mode, and the check renders full mode" },
+  { tool = "assistant", standing = "not run", reason = "onboarding does not write this file in full mode, which the check renders, but only in hackathon mode" },
 ]
 
 [[entry]]
 shipped = "claude/aac-templates/likec4-req-ids.c4.frag"
 reader = [
-  { tool = "assistant", standing = "not run", reason = "onboarding writes this fragment into no project, and a person copies it by hand" },
+  { tool = "assistant", standing = "not run", reason = "onboarding does not write this fragment into any project, and a person copies it by hand" },
 ]
 
 [[entry]]
@@ -362,7 +362,7 @@ reader = [
 [[entry]]
 shipped = "claude/aac-templates/precommit-block-d.sh.frag"
 reader = [
-  { tool = "sh", standing = "not run", reason = "the composed commit gate replaces this fragment, so onboarding writes it into no project" },
+  { tool = "sh", standing = "not run", reason = "onboarding does not write this fragment, because the composed commit gate replaces it" },
 ]
 
 [[entry]]
@@ -534,4 +534,149 @@ reader = [
   { tool = "assistant", standing = "not run", reason = "the assistant reads this file as its settings, and no check here runs it" },
   { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
   { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/editorconfig"
+placement = { capability = "quality", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".editorconfig" }
+reader = [
+  { tool = "editor", standing = "not run", reason = "an editor reads this file while a person edits, and no check here runs one" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/principles.yaml.tmpl"
+placement = { capability = "core", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".ai-state/principles.yaml" }
+reader = [
+  { tool = "assistant", standing = "not run", reason = "the assistant reads this file as the project's principles, and no check here runs it" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/ci-autofix/autofix-policy.yml.tmpl"
+placement = { capability = "ci", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".github/autofix-policy.yml" }
+reader = [
+  { tool = "reusable-ci-autofix", standing = "pinned", pin_location = "scripts/_contract_ci.py", pin_version = "4c6d4fd57fbad5e3b0856564b915a7dcf6c58006" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/ci-autofix/ci-autofix.yml.tmpl"
+placement = { capability = "ci", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".github/workflows/ci-autofix.yml" }
+reader = [
+  { tool = "reusable-ci-autofix", standing = "pinned", pin_location = "scripts/_contract_ci.py", pin_version = "4c6d4fd57fbad5e3b0856564b915a7dcf6c58006" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/ci-autofix/cross-model-review.yml.tmpl"
+placement = { capability = "ci", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".github/workflows/cross-model-review.yml" }
+reader = [
+  { tool = "reusable-cross-model-review", standing = "pinned", pin_location = "scripts/_contract_ci.py", pin_version = "4c6d4fd57fbad5e3b0856564b915a7dcf6c58006" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/labels/labels-reconcile.yml.tmpl"
+placement = { capability = "ci", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".github/workflows/labels-reconcile.yml" }
+reader = [
+  { tool = "reusable-labels-reconcile", standing = "pinned", pin_location = "scripts/_contract_ci.py", pin_version = "4c6d4fd57fbad5e3b0856564b915a7dcf6c58006" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/labels/labels.yml.tmpl"
+placement = { capability = "ci", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = ".github/labels.yml" }
+reader = [
+  { tool = "reusable-labels-reconcile", standing = "pinned", pin_location = "scripts/_contract_ci.py", pin_version = "4c6d4fd57fbad5e3b0856564b915a7dcf6c58006" },
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/tests/acceptance-README.md"
+placement = { capability = "tests", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "tests/acceptance/README.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/tests/e2e-README.md"
+placement = { capability = "tests", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "tests/e2e/README.md" }
+reader = [
+  { tool = "biome", standing = "not run", reason = "Biome formats this written file, and the ignore scope of td-714 is missing" },
+  { tool = "prettier", standing = "not run", reason = "Prettier formats this written file, and the ignore scope of td-714 is missing" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/tests/declared-deps.toml"
+placement = { capability = "tests", stacks = ["python", "js-ts", "js-ts-framework", "rust", "go"], destination = "tests/declared-deps.toml" }
+reader = [
+  { tool = "resolve_test_scope", standing = "not run", reason = "the test-scope resolver reads this file when it derives a selection, and no check here runs it" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/tests/test.yml.tmpl"
+placement = { capability = "tests", stacks = ["python", "js-ts", "js-ts-framework", "rust"], destination = ".github/workflows/test.yml" }
+reader = [
+  { tool = "actions/checkout", standing = "pinned", pin_location = "claude/project-baseline/tests/test.yml.tmpl", pin_version = "3d3c42e5aac5ba805825da76410c181273ba90b1" },
+  { tool = "astral-sh/setup-uv", standing = "pinned", pin_location = "claude/project-baseline/tests/test.yml.tmpl", pin_version = "c771a70e6277c0a99b617c7a806ffedaca235ff9" },
+  { tool = "actions/upload-artifact", standing = "pinned", pin_location = "claude/project-baseline/tests/test.yml.tmpl", pin_version = "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a" },
+  { tool = "actions/setup-node", standing = "pinned", pin_location = "claude/project-baseline/tests/test.yml.tmpl", pin_version = "820762786026740c76f36085b0efc47a31fe5020" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/tests/test-scheduled.yml.tmpl"
+placement = { capability = "tests", stacks = ["python", "js-ts", "js-ts-framework"], destination = ".github/workflows/test-scheduled.yml" }
+reader = [
+  { tool = "actions/checkout", standing = "pinned", pin_location = "claude/project-baseline/tests/test-scheduled.yml.tmpl", pin_version = "3d3c42e5aac5ba805825da76410c181273ba90b1" },
+  { tool = "astral-sh/setup-uv", standing = "pinned", pin_location = "claude/project-baseline/tests/test-scheduled.yml.tmpl", pin_version = "c771a70e6277c0a99b617c7a806ffedaca235ff9" },
+  { tool = "actions/upload-artifact", standing = "pinned", pin_location = "claude/project-baseline/tests/test-scheduled.yml.tmpl", pin_version = "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a" },
+  { tool = "actions/setup-node", standing = "pinned", pin_location = "claude/project-baseline/tests/test-scheduled.yml.tmpl", pin_version = "820762786026740c76f36085b0efc47a31fe5020" },
+]
+
+# The files below are written into no project: no row of the contract writes them, and td-713
+# names that gap. A pinned revision inside one of them is never a pinned reader, because no
+# project holds the file the revision is read from.
+
+[[entry]]
+shipped = "claude/project-baseline/pre-commit-config.yaml"
+reader = [
+  { tool = "pre-commit", standing = "not run", reason = "onboarding does not write this file into any project, and td-713 names that gap in the contract" },
+  { tool = "gitleaks", standing = "not run", reason = "onboarding does not write this file, so its pinned gitleaks revision is read by no project" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/CONTRIBUTING.md.tmpl"
+reader = [
+  { tool = "github", standing = "not run", reason = "onboarding does not write this file into any project, and td-713 names that gap in the contract" },
+]
+
+[[entry]]
+shipped = "claude/project-baseline/dependabot.yml.tmpl"
+reader = [
+  { tool = "dependabot", standing = "not run", reason = "onboarding does not write this file into any project, and td-713 names that gap in the contract" },
+]
+
+[[entry]]
+shipped = "skills/python-development/assets/ruff-baseline.toml"
+reader = [
+  { tool = "ruff", standing = "not run", reason = "onboarding does not write this block into any pyproject.toml, and td-713 names that gap in the contract" },
+]
+
+[[entry]]
+shipped = "skills/python-development/assets/mypy-baseline.toml"
+reader = [
+  { tool = "mypy", standing = "not run", reason = "onboarding does not write this block into any pyproject.toml, and td-713 names that gap in the contract" },
+]
+
+[[entry]]
+shipped = "skills/python-development/assets/pytest-baseline.toml"
+reader = [
+  { tool = "pytest", standing = "not run", reason = "onboarding does not write this block into any pyproject.toml, and td-713 names that gap in the contract" },
+]
+
+[[entry]]
+shipped = "skills/rust-development/assets/cargo-lints.toml"
+reader = [
+  { tool = "clippy", standing = "not run", reason = "onboarding does not write this table into any Cargo.toml, and td-713 names that gap in the contract" },
 ]

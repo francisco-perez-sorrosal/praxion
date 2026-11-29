@@ -117,6 +117,19 @@ def test_a_file_written_into_no_project_cannot_have_a_run_reader():
 
     assert "a/b.tmpl" in message
     assert "ruff" in message
+    assert "python project" in message, "the run tool's stack is not named"
+    assert "fitness/tests/test_starter.py" in message, "a path the invocation reads is not named"
+    assert "fitness/import-linter.cfg" not in message, "another tool's configuration is named"
+
+
+def test_a_file_written_into_no_project_names_the_configs_its_run_tool_reads():
+    entry = entry_with(reader='[ { tool = "import-linter", standing = "run" } ]')
+
+    message = refused(HEAD, entry)
+
+    assert "a/b.tmpl" in message
+    assert "python project" in message
+    assert "configs ['fitness/import-linter.cfg']" in message
 
 
 def test_a_run_reader_without_an_invocation_is_refused():
@@ -126,6 +139,9 @@ def test_a_run_reader_without_an_invocation_is_refused():
 
     assert "biome" in message
     assert "[run.biome]" in message
+    assert "a/b.tmpl" in message
+    assert "stacks ['python']" in message
+    assert "fitness/tests/test_starter.py" in message
 
 
 def test_a_run_reader_whose_invocation_runs_in_another_stack_is_refused():
@@ -135,7 +151,10 @@ def test_a_run_reader_whose_invocation_runs_in_another_stack_is_refused():
     message = refused(HEAD, entry)
 
     assert "ruff" in message
-    assert "python" in message
+    assert "python project" in message
+    assert "a/b.tmpl" in message
+    assert "stacks ['rust']" in message
+    assert "fitness/tests/test_starter.py" in message
 
 
 def test_a_run_pair_whose_destination_the_invocation_never_hands_over_is_refused():
@@ -146,6 +165,8 @@ def test_a_run_pair_whose_destination_the_invocation_never_hands_over_is_refused
 
     assert "elsewhere.py" in message
     assert "configs" in message
+    assert "a/b.tmpl" in message
+    assert "stacks ['python']" in message
 
 
 def test_check_files_without_a_check_placeholder_in_a_command_are_refused():

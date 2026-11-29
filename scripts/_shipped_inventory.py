@@ -375,27 +375,46 @@ def _check_reader_fits(
     entry: Entry, reader: Reader, where: str, invocations: Mapping[str, Invocation]
 ) -> None:
     here = f"{where} reader {reader.tool}"
+    invocation = invocations.get(reader.tool)
     if entry.placement is None:
         if not isinstance(reader, NotRun):
-            raise _refusal(here, "standing", "a file written into no project can only be not run")
+            raise _refusal(
+                here,
+                "standing",
+                f"a file written into no project can only be not run{_runs_in(invocation)}",
+            )
         return
     if not isinstance(reader, Run):
         return
-    invocation = invocations.get(reader.tool)
+    placed = _placed_at(entry.placement)
     if invocation is None:
-        raise _refusal(here, "tool", f"is run, but has no [run.{reader.tool}] invocation")
+        raise _refusal(here, "tool", f"is run, but has no [run.{reader.tool}] invocation{placed}")
     if invocation.stack not in entry.placement.stacks:
         raise _refusal(
             here,
             "tool",
-            f"runs in the {invocation.stack} project, which is not among stacks {list(entry.placement.stacks)}",
+            f"runs in the {invocation.stack} project, which is not among stacks {list(entry.placement.stacks)}{placed}",
         )
     if entry.placement.destination not in (*invocation.configs, *invocation.check):
         raise _refusal(
             here,
             "tool",
-            f"[run.{reader.tool}] names {entry.placement.destination} in neither configs nor check",
+            f"[run.{reader.tool}] names {entry.placement.destination} in neither configs nor check{placed}",
         )
+
+
+def _placed_at(placement: Placement) -> str:
+    return f" (written for stacks {list(placement.stacks)} at {placement.destination})"
+
+
+def _runs_in(invocation: Invocation | None) -> str:
+    """Where the run tool's own invocation reads, so the destination it was meant for shows."""
+    if invocation is None:
+        return ""
+    return (
+        f" ([run.{invocation.tool}] runs in the {invocation.stack} project and reads "
+        f"configs {list(invocation.configs)} and check {list(invocation.check)})"
+    )
 
 
 # -- Reading a raw value as what it must be ------------------------------------------------------

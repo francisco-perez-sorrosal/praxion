@@ -15,21 +15,42 @@ entry never reports a clean comparison it did not make. And git's own bookkeepin
 and `remote.*` keys, including the `branch.<name>.vscode-merge-base` an editor writes per branch)
 is dropped before comparing, so it never stops a pipeline.
 
+The other half is the decision a comparison feeds: `judge` says, per change, whether it is a write
+Praxion itself makes (`Eligibility`), and `restore_unattended` whether a restore may run without
+a person. Both are fail-safe by construction: anything not positively recognised is not Praxion's
+own, and a restore needs every change recognised.
+
 Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`.
 """
 
 from __future__ import annotations
 
 import enum
+import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import NoReturn, Optional, Union
 
+from _contract_machinery import MERGE_DRIVER_KEY as _CONTRACT_MERGE_DRIVER_KEY
+
 REFERENCE_VERSION = 1
 # git writes these sections for its own bookkeeping, so a change under them is never a disturbance.
 BOOKKEEPING_KEY_PREFIXES = ("branch.", "remote.")
+
+# The two configuration keys Praxion writes, spelled as `git config --list` spells them (lower case).
+MERGE_DRIVER_KEY = _CONTRACT_MERGE_DRIVER_KEY.lower()
+HOOKS_PATH_KEY = "core.hookspath"
+# Checklist: these mirror what the hook writer and the contract write
+# (`_hook_files.GATE_FILENAME`, `_contract_machinery.SHIM_NAME`, the merge driver value);
+# `test__shared_state_judge.py` holds each equal, so change them together.
+GATE_FILENAME = "praxion-pre-commit-gate"
+RUNNER_NAME = "praxion-run"
+MERGE_SCRIPT = "merge_driver_observations.py"
+MERGE_ARGUMENTS = "%O %A %B"
+# A hook an installer displaced is kept beside the slot under this suffix, byte for byte.
+DISPLACED_SUFFIX = ".pre-praxion"
 
 
 class Surface(enum.Enum):
@@ -302,3 +323,171 @@ def _unreachable(value: NoReturn) -> NoReturn:
     when every case above it is handled. `typing.assert_never` is 3.11+, and this module keeps
     its 3.9 runtime floor."""
     raise AssertionError(f"unhandled case: {value!r}")
+
+
+class OwnKind(enum.Enum):
+    """Which of Praxion's own writes a change is."""
+
+    COMPOSED_HOOK = "composed-hook"
+    RECORDED_GATE = "recorded-gate"
+    MERGE_DRIVER_SHAPE = "merge-driver-shape"
+    PRAXION_HOOKS_PATH = "praxion-hooks-path"
+
+
+class Refusal(enum.Enum):
+    """Why a change is not Praxion's own; closed, so a new reason is a deliberate edit here."""
+
+    FOREIGN_BYTES = "foreign-bytes"
+    REMOVED = "removed"
+    DISPLACED_COPY = "displaced-copy"
+    OTHER_KEY = "other-key"
+    VALUE_NOT_A_PRAXION_SHAPE = "value-not-a-praxion-shape"
+    PRAXION_HOME = "praxion-home"
+    CLAUDE_FILE = "claude-file"
+    UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True)
+class PraxionOwn:
+    kind: OwnKind
+
+
+@dataclass(frozen=True)
+class NotPraxionOwn:
+    reason: Refusal
+
+
+Eligibility = Union[PraxionOwn, NotPraxionOwn]  # noqa: UP007
+
+
+@dataclass(frozen=True)
+class Recognisers:
+    """What `judge` knows Praxion writes, gathered once at the edge and then only read.
+
+    `planned_hooks` and `planned_praxion_hooks` list, per file name of the two hook directories,
+    every body the installed release's writer may leave there. `recorded_gate_digests` are the
+    sha256 of the commit gates earlier releases wrote. `hooks_dir` and `praxion_hooks_dir` are
+    this project's own, and `merge_script_roots` the plugin roots that hold the merge script.
+    """
+
+    planned_hooks: Mapping[str, tuple[bytes, ...]]
+    planned_praxion_hooks: Mapping[str, tuple[bytes, ...]]
+    recorded_gate_digests: frozenset[str]
+    hooks_dir: Path
+    praxion_hooks_dir: Path
+    merge_script_roots: frozenset[Path]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "planned_hooks", MappingProxyType(dict(self.planned_hooks)))
+        object.__setattr__(
+            self, "planned_praxion_hooks", MappingProxyType(dict(self.planned_praxion_hooks))
+        )
+
+
+def judge(change: Change, recognisers: Recognisers) -> Eligibility:
+    """Whether a change is a write Praxion itself makes. Pure; the answer reads `change.after`.
+
+    A hook counts only when its bytes are what the installed release would write in that very
+    slot, or (the commit gate alone) what an earlier release recorded. A configuration key counts
+    only when it is one of Praxion's two and holds a value Praxion writes in this project.
+    """
+    entry, after = change.entry, change.after
+    if entry.surface in _HOOK_SURFACES and entry.name.endswith(DISPLACED_SUFFIX):
+        return NotPraxionOwn(Refusal.DISPLACED_COPY)
+    if isinstance(after, Unreadable):
+        return NotPraxionOwn(Refusal.UNREADABLE)
+    if entry.surface is Surface.PRAXION_HOME:
+        return NotPraxionOwn(Refusal.PRAXION_HOME)
+    if entry.surface is Surface.CLAUDE:
+        return NotPraxionOwn(Refusal.CLAUDE_FILE)
+    if entry.surface is Surface.GIT_CONFIG:
+        return _judge_config(entry, after, recognisers)
+    return _judge_hook(entry, after, recognisers)
+
+
+def restore_unattended(
+    authorised: bool,
+    earlier_disturbances: int,
+    eligibilities: Iterable[Eligibility],
+    check_point: CheckPoint,
+) -> bool:
+    """Whether a restore may run with no person: only on a first disturbance, authorised, with
+    every change Praxion's own, and never at the exit. An accepted disturbance still counts as
+    earlier. No change at all is nothing to restore, so it never qualifies."""
+    judged = tuple(eligibilities)
+    return (
+        authorised
+        and earlier_disturbances == 0
+        and not isinstance(check_point, Exit)
+        and bool(judged)
+        and all(isinstance(each, PraxionOwn) for each in judged)
+    )
+
+
+_HOOK_SURFACES = (Surface.HOOKS, Surface.PRAXION_HOOKS)
+# The one slot of each hook directory a recorded earlier gate may sit in.
+_GATE_SLOTS = frozenset(
+    {Entry(Surface.HOOKS, "pre-commit"), Entry(Surface.PRAXION_HOOKS, GATE_FILENAME)}
+)
+
+
+def _judge_hook(entry: Entry, after: EntryState, recognisers: Recognisers) -> Eligibility:
+    if isinstance(after, Absent):
+        return NotPraxionOwn(Refusal.REMOVED)
+    if not isinstance(after, File):
+        return NotPraxionOwn(Refusal.FOREIGN_BYTES)
+    if entry.surface is Surface.HOOKS:
+        planned = recognisers.planned_hooks
+    else:
+        planned = recognisers.planned_praxion_hooks
+    if after.digest in _digests(planned.get(entry.name, ())):
+        return PraxionOwn(OwnKind.COMPOSED_HOOK)
+    if entry in _GATE_SLOTS and after.digest in recognisers.recorded_gate_digests:
+        return PraxionOwn(OwnKind.RECORDED_GATE)
+    return NotPraxionOwn(Refusal.FOREIGN_BYTES)
+
+
+def _judge_config(entry: Entry, after: EntryState, recognisers: Recognisers) -> Eligibility:
+    if entry.name == MERGE_DRIVER_KEY:
+        own, is_shape = OwnKind.MERGE_DRIVER_SHAPE, _is_merge_driver_shape
+    elif entry.name == HOOKS_PATH_KEY:
+        own, is_shape = OwnKind.PRAXION_HOOKS_PATH, _is_praxion_hooks_path
+    else:
+        return NotPraxionOwn(Refusal.OTHER_KEY)
+    if isinstance(after, Absent):
+        return NotPraxionOwn(Refusal.REMOVED)
+    value = _only_value(after)
+    if value is None or not is_shape(value, recognisers):
+        return NotPraxionOwn(Refusal.VALUE_NOT_A_PRAXION_SHAPE)
+    return PraxionOwn(own)
+
+
+def _only_value(state: EntryState) -> Optional[str]:  # noqa: UP045
+    """The one value of a key, or `None` when it holds several or none were kept."""
+    if isinstance(state, Values) and state.values is not None and len(state.values) == 1:
+        return state.values[0]
+    return None
+
+
+def _is_merge_driver_shape(value: str, recognisers: Recognisers) -> bool:
+    """The three values a release writes: 0.70.0's runner in one of this project's hook
+    directories, an earlier installer's relative script, and an earlier pin upgrade's script under
+    a plugin root that holds it. Anything else, a look-alike included, is not Praxion's here."""
+    runners = (
+        f'"{directory}/{RUNNER_NAME}" {MERGE_SCRIPT} {MERGE_ARGUMENTS}'
+        for directory in (recognisers.hooks_dir, recognisers.praxion_hooks_dir)
+    )
+    rooted = (
+        f"python3 {root}/scripts/{MERGE_SCRIPT} {MERGE_ARGUMENTS}"
+        for root in recognisers.merge_script_roots
+    )
+    relative = f"python3 scripts/{MERGE_SCRIPT} {MERGE_ARGUMENTS}"
+    return value in (*runners, relative, *rooted)
+
+
+def _is_praxion_hooks_path(value: str, recognisers: Recognisers) -> bool:
+    return value == str(recognisers.praxion_hooks_dir)
+
+
+def _digests(bodies: Iterable[bytes]) -> frozenset[str]:
+    return frozenset(hashlib.sha256(body).hexdigest() for body in bodies)

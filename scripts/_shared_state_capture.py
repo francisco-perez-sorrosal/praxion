@@ -155,8 +155,9 @@ def _first_line(text: str) -> str:
 
 def _directory_states(surface: Surface, directory: Path) -> dict[Entry, EntryState]:
     """The entries directly inside a hook directory; none when there is no such directory."""
-    if not os.path.lexists(directory):
-        return {}
+    missing = _unless_present(Entry(surface, SOURCE_ENTRY), directory)
+    if missing is not None:
+        return missing
     try:
         names = sorted(os.listdir(directory))
     except OSError as error:
@@ -165,9 +166,11 @@ def _directory_states(surface: Surface, directory: Path) -> dict[Entry, EntrySta
 
 
 def _home_states(home: Path, stores: frozenset[str]) -> dict[Entry, EntryState]:
+    missing = _unless_present(Entry(Surface.PRAXION_HOME, SOURCE_ENTRY), home)
+    if missing is not None:
+        return missing
     states: dict[Entry, EntryState] = {}
-    if os.path.lexists(home):
-        _walk_home(home, "", stores, states)
+    _walk_home(home, "", stores, states)
     return states
 
 
@@ -195,6 +198,20 @@ def _walk_home(
 def _is_store(relative: str, stores: frozenset[str]) -> bool:
     """A store sits directly under `sidecars/`; a name deeper than that is never one."""
     return relative in stores and PurePosixPath(relative).parent == PurePosixPath(STORES_DIRNAME)
+
+
+def _unless_present(source: Entry, path: Path) -> Optional[dict[Entry, EntryState]]:  # noqa: UP045
+    """`None` when `path` exists (a dangling link included), `{}` when it is truly gone, else
+    `source` as `Unreadable`. `os.path.lexists` is not used: it reads any failure to look, a
+    permission refusal included, as "no such path", which would report a surface never read as
+    absent."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return {}
+    except OSError as error:
+        return {source: _unreadable(error)}
+    return None
 
 
 def _read_path(path: Path, target_digest: bool = False) -> EntryState:
@@ -239,9 +256,10 @@ def _unreadable(error: OSError) -> Unreadable:
 
 def _config_states(common_dir: Path) -> dict[Entry, EntryState]:
     config = common_dir / CONFIG_FILENAME
-    if not os.path.lexists(config):
-        return {}
     source = Entry(Surface.GIT_CONFIG, SOURCE_ENTRY)
+    missing = _unless_present(source, config)
+    if missing is not None:
+        return missing
     try:
         result = run_git(common_dir, "config", "--file", str(config), "--list", "-z")
     except (GitUnavailableError, ValueError) as error:

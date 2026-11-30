@@ -256,7 +256,7 @@ def test_the_praxion_hook_directory_is_read_only_when_it_is_there(common, home):
 def test_hooks_behind_another_hook_manager_and_the_location_key_are_both_watched(tmp_path, home):
     repo = make_repo(tmp_path)
     common = repo / ".git"
-    git("config", "core.hooksPath", str(common / PRAXION_HOOKS_DIRNAME), cwd=repo)
+    git("config", HOOKS_PATH_KEY, str(common / PRAXION_HOOKS_DIRNAME), cwd=repo)
     write(common / PRAXION_HOOKS_DIRNAME / "pre-commit", b"wrapper", 0o755)
     write(common / "hooks" / "pre-commit.sample", b"sample", 0o755)
 
@@ -300,6 +300,45 @@ def test_a_hook_directory_that_cannot_be_listed_is_one_unreadable_entry(common, 
 
     assert isinstance(states[hook(SOURCE_ENTRY)], Unreadable)
     assert hook("pre-commit") not in states
+
+
+@needs_non_root
+def test_a_common_directory_that_cannot_be_searched_makes_every_surface_in_it_unreadable(
+    common, home
+):
+    write(common / "config", b"[core]\n\tbare = false\n")
+    common.chmod(0o000)
+    try:
+        states = read(common, home)
+    finally:
+        common.chmod(0o755)
+
+    unreadable = {entry for entry, state in states.items() if isinstance(state, Unreadable)}
+    assert unreadable == {
+        Entry(surface, SOURCE_ENTRY)
+        for surface in (Surface.HOOKS, Surface.PRAXION_HOOKS, Surface.GIT_CONFIG)
+    }
+
+
+@needs_non_root
+def test_a_praxion_home_behind_a_directory_that_cannot_be_searched_is_unreadable_not_absent(
+    common, home, tmp_path
+):
+    shut = tmp_path / "shut"
+    write(shut / "praxion" / "registry", b"x")
+    shut.chmod(0o000)
+    locations = Locations(
+        checkout=common.parent / "checkout",
+        common_dir=common,
+        praxion_home=shut / "praxion",
+        claude_dir=home / ".claude",
+    )
+    try:
+        states = dict(capture(locations, ()).states)
+    finally:
+        shut.chmod(0o755)
+
+    assert isinstance(states[in_home(SOURCE_ENTRY)], Unreadable)
 
 
 def test_an_unreadable_reading_cannot_become_a_reference(common, home):

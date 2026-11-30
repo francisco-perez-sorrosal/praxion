@@ -1,0 +1,131 @@
+date,task,tier,recommended,files_stated,markers,agents
+2026-09-28,installer-scoped-checks — the Claude Code installer judged state it does not own: the orph,Lightweight,Lightweight,3,,0
+2026-09-29,td-294 onboarding under macOS /bin/bash 3.2: empty SHADOW_PATHS/SHARE_PATHS expansions gua,Direct,Direct,1,,0
+2026-09-29,td-292 selection-size baseline recorded in the test-selection reference (7b9e3dc5),Direct,Direct,,,0
+2026-10-01,td-298 send_event slug stops at trailing punctuation (1f0e5d19),Direct,Direct,1,,0
+2026-10-01,"spawn budgets raised to Standard 16 / Full 32 (67c47c6d, dec-412 narrows dec-394)",Direct,Direct,,,0
+2026-10-01,td-299 measure_selection_size.py: the baseline method as code with --compare-ref (99ad493c,Lightweight,Lightweight,,,0
+2026-10-01,td-295 16 environmental failures to 0: hermetic python3 on PATH for scripts/ tests (f9e03b,Lightweight,Lightweight,3,,0
+2026-10-01,td-296 spike + declared-deps fix: 29 real under-selections (5 tests no edge reached) close,Spike,Spike,,,3
+2026-10-01,td-301 spawn_count file-reading mutants (2c3c540e) and td-300 acceptance input classes A3/,Direct,Direct + Lightweight,,,0
+2026-10-01,"test isolation: sync_canonical_blocks tests left tmp paths on the shared module object, fa",Direct,Direct,,,0
+2026-10-01,"write-early report artifacts (fa18e0af, dec-415): verifier, researcher, systems-architect,",Lightweight,Lightweight,16,,0
+2026-10-01,shared contract before parallel lanes (fc03c23d): the planner gives a contract the lanes s,Lightweight,Lightweight,6,,0
+2026-10-02,td-296 selection size (dec-422): a non-code .ai-state/ file selects only the tests one hop,Lightweight,Lightweight,4,,0
+2026-10-03,implementer stops at a committable state and the verifier fills as it checks (1c2d07e6): t,Direct,Direct,,,0
+2026-10-03,capacity-aware step sizing (5af833dc): the planner and the software-planning skill size a ,Lightweight,Lightweight,2,,0
+2026-10-03,"bounded Fix Cycle (3 iterations, then BLOCKED) and in-place verifier rework rounds (2, the",Lightweight,Lightweight,1,,0
+2026-10-03,ralph-loops-spike — can Ralph loops improve Praxion's Standard and Full development loops?,Spike,Spike,,,3
+2026-10-10,diagram-craft-adr-amendments — fold the execution-time contract amendments into the three ,Direct,Direct,,,0
+2026-10-10,diagram-craft-rebase — rebase the 33-commit worktree branch onto main (152 commits ahead) ,Direct,Direct,,,0
+2026-10-10,diagram-craft-rebase-check — re-verify the rebased likec4-diagram-craft branch on main: su,Lightweight,Lightweight,3,,0
+2026-10-10,diagram-craft-merge — fast-forward the rebased likec4-diagram-craft branch (36 commits) in,Direct,Direct,,,0
+2026-10-10,diagram-craft-ci-probe — first Architecture CI run after the merge (run 38035401301): rege,Direct,Direct,,,0
+2026-10-10,architecture-model-fixture — the Test workflow's root suite failed on main at 53244ce9 bec,Direct,Direct,2,,0
+2026-10-10,td-381-require-names — Ralph-lite goal: the render-without-names guard reads element names,Lightweight,Lightweight,2,ralph-lite;skip,1
+2026-10-10,td-386-testkit-pin — Ralph-lite goal: the test kit reads both toolchain pins from the comm,Lightweight,Lightweight,2,ralph-lite;skip,1
+2026-10-10,td-385-d2-tarball-pin — Direct: the Architecture workflow and the onboarding template inst,Direct,Direct,6,,0
+2026-10-10,td-378-hook-real-commit — Direct: a gate scenario commits through git itself from a linked,Direct,Direct,2,ralph-lite;skip,0
+2026-10-10,td-377-dashboard-view-order — Direct: the dashboard orders architecture renders by the vie,Direct,Direct,6,,0
+2026-10-10,td-373-golden-rule-layout — Ralph-lite goal: the AaC golden-rule gate recognises docs/diag,Lightweight,Lightweight,2,ralph-lite;skip,1
+2026-10-10,td-382-core-tests-split — Direct: the 880-line core test file split by subject into three ,Direct,Direct,5,,0
+2026-10-10,td-383-edge-adapter-tests — Ralph-lite goal: six tests pin the regeneration edge through i,Lightweight,Lightweight,1,ralph-lite;skip,2
+2026-10-10,td-384-e2e-flake-probe — Direct: five runs of the dashboard e2e file under -n auto to repr,Direct,Direct,0,,0
+2026-10-10,ratchet-operator-suspension — Direct: the always-loaded byte ratchet honours a dated opera,Direct,Direct,3,,0
+2026-10-11,commands-to-skills-completion — Direct (user-directed after verification): ratify the five,Direct,Direct,4,hackathon,0
+2026-10-11,"commands-to-skills-closure — Direct: archive the spec, harvest the pipeline's learnings, c",Direct,Direct,5,,
+2026-10-11,followups-sweep — Lightweight batch of ten independent ledger rows (td-396/397/398/399/400,Lightweight,Lightweight,45,,0
+2026-10-11,startup-context-diet — Spike: what technique should Praxion adopt to shrink the session-st,Spike,Spike,,,4
+2026-10-11,startup-hygiene — Lightweight batch after the startup-context-diet Spike: the budget guard,Lightweight,Lightweight,25,,
+2026-10-11,"agent-alignment — Lightweight, stage 0 of the subagent alignment map: every agent definiti",Lightweight,Lightweight,30,,0
+2026-10-11,code-quality-gate-restage — Direct (user-directed): the PreToolUse commit gate stops re-st,Direct,Direct,,,0
+2026-10-11,memory-index-check — Lightweight: a PreToolUse gate keeps Claude Code memory indexes to sh,Lightweight,Lightweight,9,,0
+2026-10-11,startup-probe — Lightweight: a real-token startup-payload instrument (`scripts/measure_sta,Lightweight,Lightweight,4,,0
+2026-10-11,ceiling-rebase — Lightweight: the always-loaded budget gate counts on the current-generati,Lightweight,Lightweight,5,,0
+2026-10-11,"routing-check — Lightweight: an agent-routing check (`scripts/check_agent_routing.py`, 24 ",Lightweight,Lightweight,5,,0
+2026-10-12,roadmap-overlay-template — Direct: the cartographer's overlay fixture `ROADMAP.md` was swa,Direct,Direct,1,,0
+2026-10-12,"adherence-eval-housekeeping — Lightweight, batched rows on main: the verifier's open rows ",Lightweight,Lightweight (per row),3,temporal-only;lean,
+2026-10-16,"v052-ci-fixes — Direct: two Linux-only failures in CI's root suite on the v0.52.0 push, bo",Direct,Direct,2,,0
+2026-10-17,"td-434 stop-line alignment — Direct: five non-pilot definitions (test-engineer, cicd-engin",Direct,Direct,5,,0
+2026-10-17,"installer-claude-md-relink — Direct, found by the main-session-adherence context review: d",Direct,Direct,2,,0
+2026-10-17,"codex-bridge-inline-paths — Direct, same review: the Codex rules bridge parsed paths: only",Direct,Direct,2,,0
+2026-10-26,td-496 spawn-count trace check — Direct: the real-hooks test judged the probe's trace by t,Direct,Direct,1,,0
+2026-10-26,"py311 parity parse — Direct, found in the 2026-10-26 scheduled run: the root pocket's pari",Direct,Direct,1,,0
+2026-10-26,td-498 sentinel sandbox — Direct: the env scrub forces Claude Code's Bash sandbox and the ,Direct,Direct,2,,0
+2026-10-26,td-488 selection-audit bound — the traced default suite is held to the root pocket's decla,Lightweight,Direct,6,,0
+2026-10-27,"td-509 scripts catalog — Direct, after the gate-repairs merge: the tally, step-loop and re",Direct,Direct,1,,0
+2026-10-27,eval-report retention — .ai-state/praxion_eval_reports/ joins dec-254's retain-last-10 (pr,Direct,Direct,3,,
+2026-10-27,td-512 CI root suite — four hash shards (tests/support/pytest_shard.py) with a coverage-fl,Lightweight,Lightweight,6,,
+2026-10-29,kernel-reopening-test-race — Direct: a lean-spawn acceptance scenario committed its re-ope,Direct,Direct,2,lean,0
+2026-10-29,move-arm-listed-copy — Lightweight: the move arm builder copied the whole checkout with co,Lightweight,Lightweight,5,,0
+2026-10-29,move-instrument-fixes — Lightweight: the adherence entries accept the session token file a,Lightweight,Lightweight,,,0
+2026-10-29,git-kit-traps — Lightweight: the git-conventions kit's fixtures now hold the traps the rul,Lightweight,Lightweight,5,,0
+2026-10-29,move-floor-runs — Direct: the four decisions the user delegated: #fail-1 admitted (PASS WI,Direct,Direct,5,,0
+2026-10-30,"adr-paired-git-staging — Lightweight: the ADR paired run and td-525, as the user directed.",Lightweight,Lightweight,17,,0
+2026-10-31,"v055-live-proof — Direct: v0.55.0 proven where it runs: plugin 0.55.0, install.sh --check ",Direct,Direct,,,0
+2026-10-31,"diet-audit-harvest — Direct: sentinel audit after a month (grade B, 0 critical, 3 importan",Direct,Direct,,,6
+2026-10-31,"step-check-bound — Lightweight: td-527, a step's Check: run held to the bound of the pocke",Lightweight,Lightweight,13,,0
+2026-10-31,implementer-trial-run — Lightweight: Phase 2's first writer on trial: the trial record (a3,Lightweight,Lightweight,,,0
+2026-10-31,"model-routing-parity — Lightweight: the Phase 3 spike (phase3-move-spike, $0) ranked the a",Lightweight,Lightweight,4,,0
+2026-10-31,"verifier-retrial-run — Lightweight: the verifier re-opened from held (1969292a), a checkou",Lightweight,Lightweight,,,0
+2026-11-01,"td-554 — Lightweight, on main: a paid adherence run of a confined kit asks claude doctor (",Lightweight,Lightweight,,,
+2026-11-02,"model-5-5 — Lightweight, on main: Praxion's default models move to the 5.5 versions. Agent",Lightweight,Lightweight,6,,
+2026-11-02,"genesis pick 1 — Lightweight, on main (cf537271): coordination-details Spec-Question Routi",Lightweight,Lightweight,2,,
+2026-11-02,"genesis pick 2 — Lightweight, on main (bf904b82): gate-canaries.md says a refusal canary a",Lightweight,Lightweight,1,,
+2026-11-02,"genesis pick 3 — Lightweight, on main (a6e4059e): the skill validator warns on an exclamat",Lightweight,Lightweight,,,
+2026-11-03,"implementer re-measure prep — Lightweight, on main (ca054976): the implementer kit's two p",Lightweight,Lightweight,3,,
+2026-11-03,"implementer kit permission fix — Lightweight, on main (7830359c, 4d84f71c): run 20261103T0",Lightweight,Lightweight,6,,
+2026-11-05,"implementer re-measure and switch — Lightweight, on main (5ad1785c, 32a2ca48, 5128f620, 08",Lightweight,Lightweight,10,,
+2026-11-05,"spend-journey fix — Direct, on main (c0844893): after the project-gating merge the full su",Direct,Direct,1,,
+2026-11-06,"v0.58.0 live proof and project-gating close-out — Direct, on main (898b8283 and the state ",Direct,Direct,3,,
+2026-11-06,"td-588 shipped praxion-process sentence — Direct, on main (fb4f4a7b): the canonical block ",Direct,Direct,,,
+2026-11-06,"td-586 first-session completion on a real install — Lightweight, on main (d12332c1 and an ",Lightweight,Lightweight,4,,
+2026-11-07,"td-597 rescope assessment heading — Direct, on main (a6cebef8): the systems-architect's fe",Direct,Direct,,,
+2026-11-08,"td-555 residual four, compound-line refusal — Direct, on main (6b872d08): the confined kit",Direct,Direct,,,
+2026-11-08,"td-598 judge findings before verdict — Direct, on main (7e3482d8): the adherence judge's s",Direct,Direct,,,
+2026-11-08,"td-589 budget scope import side effect — Direct, on main (76822bc2): importing `_budget_sc",Direct,Direct,,,
+2026-11-09,"td-555 residual five, untraceable spellings — Lightweight, on main (2e4c3a02): under the r",Lightweight,Lightweight,,,
+2026-11-09,"td-600 judge cut-off — Direct, on main (4b16c67e): the Messages-API judge asked for 1,024 ",Direct,Direct,,,
+2026-11-09,"judge strict tool use — Direct, on main (bfc64194): the golden re-judge drew a reply witho",Direct,Direct,,,
+2026-11-10,"items 3 and 4 main-session halves — Spike, on main (d0c757bf): closed by decision, dec-496",Spike,Spike,,,
+2026-11-10,"td-610 + td-606 + td-609 — Lightweight, on main (62f17d3e, 58705dbd, c39cfdc0): check_shal",Lightweight,Lightweight,,skip,
+2026-11-10,"td-618 — Lightweight, on main (929b73ed): a root conftest.py drops the session's CLAUDE_PL",Lightweight,Lightweight,,,
+2026-11-10,"td-599 option 1 — Lightweight, on main (33798d15, dec-500): hooks/_interpreter_floor.py de",Lightweight,Lightweight,,,
+2026-11-11,"td-612 tracked specs index rewritten by tests — Direct, on main (76289b25): the real-specs",Direct,Direct,,,
+2026-11-11,"td-615 placeholder carried as a value — Direct, on main (ab7cc36c): the update path kept a",Direct,Direct,,,
+2026-11-11,"td-613 script predicates diverged — Lightweight, on main (86e90896, dec-502): the installe",Lightweight,Lightweight,,skip,
+2026-11-11,"startup-context diet catalogue item, likec4 scoped to the projects that use it — Lightweig",Lightweight,Lightweight,,,
+2026-11-11,"startup-context diet catalogue item, the four longest agent descriptions trimmed — Lightwe",Lightweight,Lightweight,,,
+2026-11-11,"startup-context diet finish line item 6, the four held lean-spawn roles closed as final — ",Direct,Direct,,lean,
+2026-11-11,"step-loop agility, the iteration budget counts a marked step's review cycle — Lightweight,",Lightweight,Lightweight,,,
+2026-11-11,"step-loop agility, td-605 + td-622 + td-604 — Lightweight, on main (d583626a, 5cc854e5, 4a",Lightweight,Lightweight,,,
+2026-11-11,"startup-context diet close-out — Direct, on main: the final startup probe on today's head ",Direct,Direct,,,
+2026-11-11,"td-627, the clone installer derives its identity defaults — Lightweight, on main (aa281963",Lightweight,Lightweight,,,
+2026-11-11,"td-634, eval run trees removed with their unreadable parts — Lightweight, on main (7d239f7",Lightweight,Direct,,skip,
+2026-11-12,decision context follows the session's real work — on main (8f227b7c): inject_decisions ga,Lightweight,Direct,,,
+2026-11-12,"verifier re-open check, dec-508's two reversal triggers tested at zero cost — Spike (one r",Spike,Spike,,,
+2026-11-12,"routing check runs on the subscription under a spend cap — Lightweight, on main (44667e9d,",Lightweight,Lightweight,,,
+2026-11-13,"finalize names a batch as planned — Direct, on main (cffd3b34): the merge of process-princ",Direct,Direct,,,
+2026-11-13,"research discipline carried in evidence-appraisal — Direct, on main (d2ee23a2): three habi",Direct,Direct,4,,
+2026-11-13,"step commits carry a conventional type — Lightweight, on main (11970e11, c3a8923f, 08140d7",Lightweight,Lightweight,,skip,
+2026-11-13,"ledger fixing wave 4 — the small rows two merges freed, on main (4ac0e728 to 5bc3e87c): 30",Lightweight,Lightweight,60,,
+2026-11-15,handoff-lessons-intake — a read-only inventory of the lessons two later handoff prompts ad,Spike,Spike,14,,
+2026-11-15,decision follow-up — the user delegated a 20-line decision list and the rulings were writt,Direct,Direct,,,
+2026-11-15,E3 managed startup probe — one live reading of a session's startup payload in another mana,Direct,Direct,,,
+2026-11-15,"refactoring-delivery, the held move applied — on the user's go the paired run of both role",Lightweight,Direct,,,
+2026-11-16,"release v0.65.1 — on the user's go (""do the release once ci is green"") the Release workflo",Direct,Direct,,,
+2026-11-18,"post-release fixes — td-679 (the launcher test starts from the defaults it assumes, 9a4887",Lightweight,Direct,25,,
+2026-11-18,commit reader rounds 2 and 3 and the mutation sensor's mutmut pin — two more light reviews,Direct,Direct,7,,
+2026-11-20,resolver repo-wide reads and the first Gate liveness run: the run (44675937804) showed the,Direct,Direct,4,,
+2026-11-20,Gate liveness bound re-size: the second run (44707264220) read every red as td-500's and t,Direct,Direct,2,,
+2026-11-20,"notice hook retirement (td-681): the working-directory notice script, its unit tests, its ",Lightweight,Lightweight,9,,
+2026-11-20,the user's remaining decisions of checkpoint 34: four merged branches and a backup tag del,Direct,Direct,,,
+2026-11-20,"push of main's three commits on the user's word (origin 5dfff25c; Test 44871419238 green, ",Direct,Direct,,,
+2026-11-22,"post-merge debt fixes and lessons: the per-step gate's lessons placed (e824bc19, 56557eef,",Lightweight,Lightweight,25,,
+2026-11-24,"td-690: an import-linter contract carries its citation in broken_contract_guidance, not de",Lightweight,Direct,11,,
+2026-11-24,td-693: the post-merge squash check sets aside a deleted report whose run is older than ev,Lightweight,Direct,3,,
+2026-11-24,Test (scheduled) 45211733176's real failure: the step-loop double's red and green sources ,Direct,Direct,2,,
+2026-11-24,Test (scheduled) 45211733176's seven move dry-run errors: every fixture commit started git,Direct,Direct,2,skip,
+2026-11-24,td-500's lessons placed: a gitignored directory is absent on a fresh runner (cicd skill 78,Direct,Direct,3,,
+2026-11-23,"onboarding review (new, existing, upgrade): skills onboard-project / upgrade-project / ref",Lightweight,Lightweight,,,
+2026-11-28,v0.70.0 release gate: the upgrade-all fixture's commit ran the commit gate the setup insta,Direct,Direct,2,,

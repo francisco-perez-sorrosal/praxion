@@ -1,0 +1,212 @@
+phase	sha	iso_local	epoch	step	attempt	req	result	nfiles	add_outer_test	del_outer_test	add_inner_test	del_inner_test	add_state_doc	del_state_doc	add_prod_prose	del_prod_prose	add_prod_code	del_prod_code	subject
+preloop	239ef4e6	2026-11-24 08:20:44 -0800	1795537244					2	0	0	0	0	2	0	0	0	0	0	chore(state): Record the onboarding review calibration
+preloop	f7d03d67	2026-11-24 18:33:26 -0800	1795574006					2	0	0	141	0	0	0	0	0	37	13	fix: Name the cause and fix of every commit-gate refusal
+preloop	85f0897b	2026-11-24 18:34:07 -0800	1795574047					4	0	0	33	9	0	0	11	9	1	1	fix: Grant subagent writes to .ai-work with an Edit rule
+preloop	a8d918c3	2026-11-24 18:34:27 -0800	1795574067					2	0	0	75	0	0	0	1	1	0	0	fix: Match the calibration skeleton to the ledger schema
+preloop	a48500d2	2026-11-24 18:57:06 -0800	1795575426					17	2167	0	0	0	0	0	0	0	0	0	test: Add the project lifecycle's acceptance tests (test-only)
+preloop	85412b78	2026-11-24 19:02:21 -0800	1795575741					5	55	37	0	0	0	0	0	0	0	0	test: Answer the lifecycle spec questions (test-only)
+preloop	c2d37f10	2026-11-24 19:13:41 -0800	1795576421					3	0	0	0	0	14	2	0	0	0	0	chore(state): Seal the lifecycle data-structure consult priors
+preloop	bd83d983	2026-11-24 19:28:32 -0800	1795577312					13	0	0	0	0	397	1	0	0	0	0	chore(state): Record the project lifecycle design decisions
+preloop	fe0f0c07	2026-11-24 20:39:23 -0800	1795581563					1	0	0	5	0	0	0	0	0	0	0	fix: Allow the commit-gate test's pre-rename registry key
+preloop	e2d0d8ab	2026-11-24 20:47:03 -0800	1795582023					2	0	0	0	0	2	2	0	0	0	0	chore(state): Record the lifecycle plan's component list
+loop	829dd294	2026-11-24 21:19:01 -0800	1795583941					54	1421	16	0	0	0	0	0	0	0	0	test: Bind the past-release projects (test-only)
+loop	d983d6f8	2026-11-24 21:32:07 -0800	1795584727					2	0	0	17	8	0	0	0	0	1	0	fix: Treat the frozen past-release fixtures as history
+loop	49de71ea	2026-11-24 21:41:25 -0800	1795585285	5	2	s5-a2-implement	pass=115 fail=0 skip=0 pending=0 by=step-loop	3	0	0	56	0	0	0	0	0	67	34	refactor: Extract the exit-code contract from the sidecar CLI into `scripts/_exit_contract.py`
+loop	54620839	2026-11-24 21:52:32 -0800	1795585952	6	1	s6-a1-implement	pass=63 fail=0 skip=0 pending=0 by=step-loop	3	0	0	69	0	0	0	0	0	98	63	refactor: Split hook composition out of `scripts/install_git_hooks.py` into `scripts/_hook_composition.py`
+loop	409f893a	2026-11-24 22:02:05 -0800	1795586525	7	1	s7-a1-implement	pass=40 fail=0 skip=0 pending=0 by=step-loop	2	0	0	0	0	0	0	0	0	171	151	refactor: Extract the uninstall functions from `install_claude.sh` into `lib/uninstall.sh`
+loop	5ad1892b	2026-11-24 22:14:18 -0800	1795587258	8	1	s8-a1-implement	pass=83 fail=0 skip=0 pending=0 by=step-loop	2	0	0	270	0	0	0	0	0	429	0	feat: Define the surface values: `SurfaceSpec`, its policy sum type and `SurfaceState`
+loop	b9c1c535	2026-11-24 22:17:31 -0800	1795587451					1	0	0	0	0	0	0	1	1	0	0	docs: Name the hook-composition module in the scripts catalog
+loop	2883309d	2026-11-24 22:27:55 -0800	1795588075			s8-a1-revise-r1	pass=114 fail=0 skip=0 pending=0 by=step-loop	2	0	0	121	5	0	0	0	0	14	1	Define the surface values: `SurfaceSpec`, its policy sum type and `SurfaceState`
+loop	03dd3f8f	2026-11-24 22:43:20 -0800	1795589000	9	1	s9-a1-implement	pass=35 fail=0 skip=0 pending=0 by=step-loop	2	0	0	252	0	0	0	0	0	209	0	feat: Define `Answers` with the mode x placement legality matrix and the capability vocabulary
+loop	2af5f67d	2026-11-24 22:55:01 -0800	1795589701			s9-a1-revise-r1	pass=38 fail=0 skip=0 pending=0 by=step-loop	2	0	0	27	1	0	0	0	0	26	19	Define `Answers` with the mode x placement legality matrix and the capability vocabulary
+loop	ece121a0	2026-11-24 23:10:08 -0800	1795590608	10	1	s10-a1-implement	pass=44 fail=0 skip=0 pending=0 by=step-loop	2	0	0	325	0	0	0	0	0	351	0	feat: Define the v2 stamp: parse, render, evolution and the ahead check
+loop	15aa842b	2026-11-24 23:23:05 -0800	1795591385					1	0	0	4	0	0	0	0	0	0	0	fix: Allow the stamp reader test's pre-rename plugin id
+loop	2f8d9d42	2026-11-24 23:24:15 -0800	1795591455					2	0	0	18	3	0	0	0	0	23	6	fix: Read a legacy stamp's unknown version as not recorded
+loop	50380308	2026-11-24 23:57:35 -0800	1795593455					29	61	37	0	0	0	0	0	0	0	0	test: Keep no links in the past-release fixtures (test-only)
+loop	a2c8e2e8	2026-11-25 00:06:07 -0800	1795593967	11	1	s11-p2-a1-implement	pass=21 fail=0 skip=0 pending=0 by=step-loop	13	0	0	138	0	0	0	0	0	132	0	feat: Move the core file templates out of skill prose into `claude/project-contract/templates/`
+loop	f1be1080	2026-11-25 00:19:47 -0800	1795594787					1	0	0	3	0	0	0	0	0	0	0	fix: Allow the core contract rows to name the retired log attribute
+loop	b875ed91	2026-11-25 00:27:26 -0800	1795595246	12	2	s12-a2-implement	pass=14 fail=0 skip=0 pending=0 by=step-loop	2	0	0	168	0	0	0	0	0	239	0	feat: Declare the core file surfaces: record skeleton, gitignore, attributes and settings rows
+loop	853bae7d	2026-11-25 00:39:55 -0800	1795595995	13	1	s13-a1-implement	pass=35 fail=0 skip=0 pending=0 by=step-loop	4	0	0	293	0	0	0	0	0	194	0	feat: Declare the local machinery rows and the runtime `praxion-run` shim
+loop	f63b2ee1	2026-11-25 00:55:51 -0800	1795596951					1	0	0	9	0	0	0	0	0	0	0	fix: Allow the hook shim and its test the pre-rename plugin key
+loop	ac1b8bb3	2026-11-25 00:56:11 -0800	1795596971					3	0	0	91	5	0	0	0	0	10	2	fix: Make the hook shim name every refusal it can reach
+loop	cb86bf53	2026-11-25 01:07:57 -0800	1795597677	14	1	s14-a1-implement	pass=15 fail=0 skip=0 pending=0 by=step-loop	2	0	0	143	0	0	0	0	0	152	0	feat: Declare the `CLAUDE.md` managed-block rows from the canonical blocks
+loop	2e00e2ad	2026-11-25 01:29:22 -0800	1795598962	15	1	s15-a1-implement	pass=19 fail=0 skip=0 pending=0 by=step-loop	10	0	0	285	4	2	1	0	0	191	12	feat: Assemble the contract: aggregate, profiles, digest and the version-bump invariant
+loop	402f07f4	2026-11-25 01:52:40 -0800	1795600360	16	1	s16-a1-implement	pass=117 fail=0 skip=0 pending=0 by=step-loop	3	0	0	982	0	0	0	0	0	601	0	feat: Gather the repository once into an immutable `ProjectSnapshot`
+loop	98d00a73	2026-11-25 01:52:59 -0800	1795600379					2	0	0	0	0	2	2	0	0	0	0	docs: Record the project snapshot module as built
+loop	fbc2f6d2	2026-11-25 02:11:31 -0800	1795601491	17	1	s17-a1-implement	pass=96 fail=0 skip=0 pending=0 by=step-loop	2	0	0	491	0	0	0	0	0	290	0	feat: Classify each surface into its state: the baseline-first rule per policy
+loop	b509a6b3	2026-11-25 02:25:07 -0800	1795602307			s17-a1-revise-r1	pass=96 fail=0 skip=0 pending=0 by=step-loop	2	0	0	11	6	0	0	0	0	17	8	Classify each surface into its state: the baseline-first rule per policy
+loop	327657ee	2026-11-25 02:47:20 -0800	1795603640	18	1	s18-a1-implement	pass=64 fail=0 skip=0 pending=0 by=step-loop	2	0	0	741	0	0	0	0	0	585	0	feat: Build the deterministic `Plan`: actions, ordering, refusals and the digest
+loop	ca785ee0	2026-11-25 03:01:49 -0800	1795604509			s18-a1-revise-r1	pass=65 fail=0 skip=0 pending=0 by=step-loop	2	0	0	12	4	0	0	0	0	6	9	Build the deterministic `Plan`: actions, ordering, refusals and the digest
+loop	16cb2be1	2026-11-25 03:17:32 -0800	1795605452	19	1	s19-a1-implement	pass=30 fail=0 skip=0 pending=0 by=step-loop	2	0	0	544	0	0	0	0	0	797	0	feat: Render the tool's text and JSON from a plan or a report
+loop	be2db9ec	2026-11-25 03:30:36 -0800	1795606236	21	1	s21-a1-implement	pass=42 fail=0 skip=0 pending=0 by=step-loop	2	0	0	102	1	0	0	0	0	50	4	feat: Compose the pre-commit hook whole from the answers
+loop	b3cfb89d	2026-11-25 04:01:02 -0800	1795608062	20	1	s20-p2-a1-implement	pass=33 fail=0 skip=0 pending=0 by=step-loop	11	0	0	411	7	0	0	0	0	1808	300	feat: Add the `praxion-project` entry with `status` and `plan`
+loop	5aba7214	2026-11-25 04:24:44 -0800	1795609484					1	4	2	0	0	0	0	0	0	0	0	test: Count hook slots without the run-time shim (test-only)
+loop	40ebf95e	2026-11-25 04:36:46 -0800	1795610206	22	1	s22-p2-a1-implement	pass=95 fail=0 skip=0 pending=0 by=step-loop	7	0	0	388	9	0	0	0	0	335	113	feat: Make the hook writer take the full block list and install the shim
+loop	ce10739e	2026-11-25 04:37:18 -0800	1795610238					1	0	0	1	1	0	0	0	0	0	0	test: Re-pin the unreleased contract digest after the shim change
+loop	bff63718	2026-11-25 04:56:14 -0800	1795611374			s22-p2-a1-revise-r1	pass=63 fail=0 skip=0 pending=0 by=step-loop	6	0	0	175	238	0	0	0	0	49	49	Make the hook writer take the full block list and install the shim
+loop	c275e86e	2026-11-25 04:56:33 -0800	1795611393					3	0	0	148	4	0	0	0	0	0	0	test: Move the shim tests beside the shim's rows
+loop	823f666b	2026-11-25 05:10:44 -0800	1795612244	23	1	s23-a1-implement	pass=23 fail=0 skip=0 pending=0 by=step-loop	2	0	0	399	0	0	0	0	0	343	0	feat: Apply the committed-file actions of a plan atomically
+loop	338cc368	2026-11-25 05:20:15 -0800	1795612815	24	1	s24-a1-implement	pass=12 fail=0 skip=0 pending=0 by=step-loop	2	0	0	177	0	0	0	0	0	82	0	feat: Apply the local-machinery actions through the hook writer
+loop	7334ecad	2026-11-25 05:46:33 -0800	1795614393	25	1	s25-a1-implement	pass=65 fail=0 skip=0 pending=0 by=step-loop	6	0	0	226	5	2	2	0	0	248	43	feat: Wire `apply` into the CLI with the default answers named
+loop	30f0e140	2026-11-25 05:57:53 -0800	1795615073	26	1	s26-a1-implement	pass=33 fail=0 skip=0 pending=0 by=step-loop	2	0	0	117	0	0	0	0	0	5	4	feat: Adopt existing repositories: every file the user owns survives byte-for-byte
+loop	270511aa	2026-11-25 06:13:12 -0800	1795615992	27	1	s27-p2-a1-implement	pass=90 fail=0 skip=0 pending=0 by=step-loop	7	0	0	91	0	0	0	0	0	49	8	feat: Adopt existing repositories: pre-existing hooks keep running beside Praxion's
+loop	0a230ead	2026-11-25 06:30:26 -0800	1795617026					2	11	2	0	0	0	0	0	0	0	0	test: Edit a Praxion block in the upgrade-keeps scenario (test-only)
+loop	960ede29	2026-11-25 06:31:11 -0800	1795617071					2	5	6	0	0	0	0	0	0	0	0	test: Edit a Praxion block in the removal-keeps scenario (test-only)
+loop	dc3f698d	2026-11-25 06:39:13 -0800	1795617553	28	1	s28-p2-a1-implement	pass=25 fail=0 skip=0 pending=0 by=step-loop	5	0	0	295	4	0	0	0	0	152	36	feat: Add `upgrade`, the ahead refusal and the per-surface keep
+loop	05754c54	2026-11-25 06:49:06 -0800	1795618146	29	1	s29-a1-implement	pass=7 fail=0 skip=0 pending=0 by=step-loop	3	0	0	83	0	0	0	0	0	239	185	feat: Give a fresh clone only its local machinery
+loop	48e38f26	2026-11-25 07:17:52 -0800	1795619872	30	1	s30-p2-a1-implement	pass=17 fail=0 skip=0 pending=0 by=step-loop	10	0	0	274	3	0	0	0	0	128	13	feat: Add the `arch` capability and keep its commit check on every re-run
+loop	07ff3fd5	2026-11-25 07:36:48 -0800	1795621008	31	1	s31-a1-implement	pass=9 fail=0 skip=0 pending=0 by=step-loop	6	0	0	263	0	0	0	0	0	912	14	feat: Generate the contract history from the release tags
+loop	8bc159b4	2026-11-25 07:37:33 -0800	1795621053					4	0	0	5	7	0	0	1	0	2	3	chore: Pin contract row versions as literals in arch and tests
+loop	690384db	2026-11-25 07:57:08 -0800	1795622228	32	1	s32-a1-implement	pass=89 fail=0 skip=0 pending=0 by=step-loop	2	0	0	328	0	0	0	0	0	77	0	feat: Migrate a v1 stamp or a v0 record by evidence
+loop	ae1dcd3e	2026-11-25 08:11:21 -0800	1795623081			s32-a1-revise-r1	pass=103 fail=0 skip=0 pending=0 by=step-loop	2	0	0	63	17	0	0	0	0	20	8	Migrate a v1 stamp or a v0 record by evidence
+loop	bb121c02	2026-11-25 09:01:37 -0800	1795626097					2	33	1	0	0	0	0	0	0	0	0	test: Compare shared files by content in upgrade equality (test-only)
+loop	79382f44	2026-11-25 09:48:13 -0800	1795628893					1	0	0	6	1	0	0	0	0	0	0	fix: Reuse an imported git runner in its own tests
+loop	ff73a52c	2026-11-25 10:19:23 -0800	1795630763	33	1	s33-p3-a1-implement	pass=25 fail=0 skip=0 pending=0 by=step-loop	22	0	0	446	7	0	0	2	2	312	43	feat: Upgrade a past-release project to equal a fresh setup
+loop	ec5a246f	2026-11-25 10:25:23 -0800	1795631123					4	0	0	19	3	0	0	0	0	27	11	fix: Keep the hook heal working on a damaged history
+loop	8289e866	2026-11-25 10:48:02 -0800	1795632482	34	1	s34-p2-a1-implement	pass=9 fail=0 skip=0 pending=0 by=step-loop	4	0	0	149	1	0	0	0	0	51	0	feat: Declare the `tests` capability rows
+loop	97401266	2026-11-25 10:48:19 -0800	1795632499					2	0	0	6	1	0	0	0	0	105	0	chore: Regenerate the contract history for the tests rows
+loop	bb21c646	2026-11-25 10:59:29 -0800	1795633169	35	1	s35-a1-implement	pass=29 fail=0 skip=0 pending=0 by=step-loop	3	0	0	244	0	0	0	0	0	233	14	feat: Add `init` for a brand-new project
+loop	1f18504b	2026-11-25 11:00:38 -0800	1795633238					1	0	0	0	0	0	0	0	0	3	1	fix: Narrow the wrapper slot path before reading its chain
+loop	54466315	2026-11-25 11:16:00 -0800	1795634160	36	1	s36-a1-implement	pass=17 fail=0 skip=0 pending=0 by=step-loop	5	0	0	184	1	0	0	0	0	90	0	feat: Declare the `quality` capability rows
+loop	968f85f9	2026-11-25 11:28:35 -0800	1795634915					7	0	0	55	2	0	0	0	0	44	4	fix: Strip a template's maintainer header before installing it
+loop	d05c651e	2026-11-25 11:57:53 -0800	1795636673	37	1	s37-a1-implement	pass=21 fail=0 skip=0 pending=0 by=step-loop	18	0	0	407	5	0	0	0	0	778	38	feat: Declare the `ci` capability rows with the hub SHA pinned in the contract
+loop	3560920f	2026-11-25 12:14:28 -0800	1795637668			s37-a1-revise-r1	pass=21 fail=0 skip=0 pending=0 by=step-loop	2	0	0	57	4	0	0	0	0	10	6	Declare the `ci` capability rows with the hub SHA pinned in the contract
+loop	8914319b	2026-11-25 12:18:15 -0800	1795637895					2	0	0	4	0	0	0	0	0	4	2	fix: Read an unreadable coverage encoding as no floor
+loop	32aab15a	2026-11-25 12:36:31 -0800	1795638991	38	1	s38-a1-implement	pass=31 fail=0 skip=0 pending=0 by=step-loop	6	0	0	328	2	0	0	0	0	324	4	feat: Declare the `aac` capability rows
+loop	e99092e3	2026-11-25 12:36:54 -0800	1795639014					2	0	0	1	1	0	0	0	0	5	1	chore: Fence the import-linter template's maintainer header
+loop	dcd1b4c9	2026-11-25 13:05:38 -0800	1795640738	39	1	s39-p2-a1-implement	pass=14 fail=0 skip=0 pending=0 by=step-loop	7	0	0	230	7	0	0	0	0	109	10	feat: Declare the `ml` capability rows
+loop	aa3afaa0	2026-11-25 13:06:11 -0800	1795640771					4	0	0	0	0	0	0	0	0	52	0	chore: Add the ml capability's templates
+loop	c1e24bdf	2026-11-25 13:21:35 -0800	1795641695	40	1	s40-a1-implement	pass=15 fail=0 skip=0 pending=0 by=step-loop	8	0	0	264	1	0	0	0	0	137	3	feat: Declare the `obsidian` and `observability` capability rows
+loop	5eff36f2	2026-11-25 13:21:55 -0800	1795641715					3	0	0	0	0	0	0	0	0	27	0	chore: Add the obsidian capability's templates
+loop	04d20936	2026-11-25 13:48:07 -0800	1795643287	41	1	s41-a1-implement	pass=7 fail=0 skip=0 pending=0 by=step-loop	17	0	0	320	29	0	0	0	0	273	50	feat: Declare the Codex and Cursor project rows as `External` installers
+loop	3ef3ba22	2026-11-25 13:48:24 -0800	1795643304					4	0	0	1	1	0	0	0	0	17	3	chore: Carry the JSON setting and external rows through plan output
+loop	6837c702	2026-11-25 14:15:15 -0800	1795644915	42	1	s42-a1-implement	pass=14 fail=0 skip=0 pending=0 by=step-loop	14	0	0	276	1	0	0	0	0	356	22	feat: Keep hackathon mode through every verb and promote it to full
+loop	87e45565	2026-11-25 14:15:41 -0800	1795644941					3	0	0	0	0	0	0	0	0	16	6	chore: Carry the promotion's capabilities through the CLI
+loop	9106ad83	2026-11-25 14:32:38 -0800	1795645958			s42-a1-revise-r1	pass=14 fail=0 skip=0 pending=0 by=step-loop	5	0	0	8	0	0	0	0	0	28	15	Keep hackathon mode through every verb and promote it to full
+loop	1098abfe	2026-11-25 14:52:01 -0800	1795647121	43	1	s43-a1-implement	pass=25 fail=0 skip=0 pending=0 by=step-loop	6	0	0	405	0	0	0	0	0	277	12	feat: Delegate sidecar placement to `praxion-sidecar`
+loop	bebeb568	2026-11-25 15:18:14 -0800	1795648694	43	1	s43-p2-a1-implement	pass=35 fail=0 skip=0 pending=0 by=step-loop	8	0	0	147	1	0	0	0	0	368	56	Delegate sidecar placement to `praxion-sidecar`
+loop	71a7ff60	2026-11-25 15:19:16 -0800	1795648756					2	0	0	11	0	0	0	0	0	4	1	fix: Exclude a directory shadow without a trailing slash
+loop	12d3415c	2026-11-25 15:33:25 -0800	1795649605			s43-p2-a1-revise-r1	pass=39 fail=0 skip=0 pending=0 by=step-loop	3	0	0	53	5	0	0	0	0	88	59	Delegate sidecar placement to `praxion-sidecar`
+loop	5592189e	2026-11-25 15:40:36 -0800	1795650036					5	0	0	25	4	1	0	0	0	53	49	fix: Shadow program.md and accept repeated choices
+loop	e72b6808	2026-11-25 22:04:28 -0800	1795673068	44	1	s44-p3-a1-implement	pass=10 fail=0 skip=0 pending=0 by=step-loop	17	0	0	421	8	33	0	0	0	117	52	feat: Add the plugin-source profile and manage Praxion's own checkout
+loop	ba3ecd73	2026-11-25 22:06:01 -0800	1795673161					2	0	0	12	0	0	0	0	0	7	2	fix: Exempt the seeded metrics stub from the HTML gate
+loop	8d16deda	2026-11-25 22:06:13 -0800	1795673173					3	0	0	0	0	43	0	0	0	3	3	chore: Bring Praxion's own checkout to its contract
+loop	abfc8901	2026-11-25 22:21:51 -0800	1795674111	45	1	s45-a1-implement	pass=7 fail=0 skip=0 pending=0 by=step-loop	2	0	0	78	0	0	0	0	0	4	1	feat: Run the checkout's own copy of the command when started inside another Praxion checkout
+loop	f4bbfd00	2026-11-25 22:22:13 -0800	1795674133					3	0	0	0	0	2	2	0	0	50	0	feat: Add the hand-off to another checkout's own command
+loop	79181844	2026-11-25 22:31:52 -0800	1795674712	46	1	s46-a1-implement	pass=8 fail=0 skip=0 pending=0 by=step-loop	2	0	0	147	0	0	0	0	0	31	5	feat: Make `praxion-claude-dev` load the checkout it starts in
+loop	475d3529	2026-11-25 22:33:53 -0800	1795674833					1	0	0	0	0	0	0	1	1	0	0	docs: Describe how praxion-claude-dev picks its tree
+loop	48a36f1e	2026-11-25 22:54:26 -0800	1795676066					1	2	1	0	0	0	0	0	0	0	0	test: Drop the installer from the hook-list texts (test-only)
+loop	d367eee4	2026-11-25 23:24:02 -0800	1795677842	47	1	s47-p2-a1-implement	pass=49 fail=0 skip=0 pending=0 by=step-loop	7	0	0	382	23	0	0	1	1	40	87	feat: Set up Praxion's own checkout through `praxion-project apply --local-only`
+loop	e4f6ccce	2026-11-25 23:52:41 -0800	1795679561	48	1	s48-a1-implement	pass=4 fail=0 skip=0 pending=0 by=step-loop	2	0	0	46	0	0	0	0	0	19	0	feat: Check Praxion's committed surfaces in CI on every push
+loop	310c7896	2026-11-26 00:05:24 -0800	1795680324	49	1	s49-a1-implement	pass=10 fail=0 skip=0 pending=0 by=step-loop	1	0	0	325	0	0	0	0	0	0	0	feat: Fail the suite when a contract literal is copied outside its home
+loop	76c4b402	2026-11-26 00:24:19 -0800	1795681459	50	1	s50-p2-a1-implement	pass=12 fail=0 skip=0 pending=0 by=step-loop	2	0	0	187	3	0	0	0	0	0	0	feat: Pin the entry points an older project's hooks call
+loop	a6e9498e	2026-11-26 01:32:17 -0800	1795685537	51	2	s51-p2-a2-implement	pass=33 fail=0 skip=0 pending=0 by=step-loop	7	0	0	325	1	2	2	0	0	175	2	feat: Keep the machine's registry of managed projects and register on setup
+loop	eed039be	2026-11-26 01:45:50 -0800	1795686350	52	1	s52-a1-implement	pass=36 fail=0 skip=0 pending=0 by=step-loop	4	0	0	385	0	0	0	0	0	503	32	feat: Add `list`, `--behind` and `--scan`
+loop	1061e278	2026-11-26 02:11:16 -0800	1795687876	53	1	s53-a1-implement	pass=13 fail=0 skip=0 pending=0 by=step-loop	6	0	0	247	0	2	2	0	0	803	532	feat: Upgrade every registered project in one command
+loop	cc2ef3e9	2026-11-26 02:11:36 -0800	1795687896					1	0	0	0	7	0	0	0	0	0	0	test: Drop the pin that upgrade --all is unbuilt
+loop	4b452e66	2026-11-26 03:01:51 -0800	1795690911	54	1	s54-p2-a1-implement	pass=26 fail=0 skip=0 pending=0 by=step-loop	7	0	0	351	3	2	2	0	0	460	12	feat: Remove the committed surfaces Praxion added and keep what is the user's
+loop	bd2df03f	2026-11-26 03:18:56 -0800	1795691936			s54-p2-a1-revise-r1	pass=32 fail=0 skip=0 pending=0 by=step-loop	2	0	0	96	6	0	0	0	0	71	11	Remove the committed surfaces Praxion added and keep what is the user's
+loop	c8476896	2026-11-26 04:13:49 -0800	1795695229	55	1	s55-p2-a1-implement	pass=78 fail=0 skip=0 pending=0 by=step-loop	14	0	0	454	13	0	0	1	1	306	125	feat: Remove the hooks and git settings and restore a replaced hook byte-identical
+loop	4925482e	2026-11-26 04:48:54 -0800	1795697334			s55-p2-a1-revise-r1	pass=71 fail=0 skip=0 pending=0 by=step-loop	6	0	0	7	71	0	0	1	1	28	14	Remove the hooks and git settings and restore a replaced hook byte-identical
+loop	3508b8f4	2026-11-26 04:49:13 -0800	1795697353					1	0	0	134	0	0	0	0	0	0	0	test: Keep the hook uninstall tests in their own file
+loop	0eda954a	2026-11-26 05:06:43 -0800	1795698403	56	1	s56-a1-implement	pass=48 fail=0 skip=0 pending=0 by=step-loop	3	0	0	371	0	0	0	0	0	314	104	feat: Archive the record to git history, guard the unfinished pipeline and the dirty files
+loop	befd5381	2026-11-26 05:07:04 -0800	1795698424					3	0	0	0	11	2	2	0	0	0	0	docs: Describe record archiving in removal
+loop	8d644c20	2026-11-26 05:20:52 -0800	1795699252			s56-a1-revise-r1	pass=62 fail=0 skip=0 pending=0 by=step-loop	3	0	0	165	8	0	0	0	0	126	35	Archive the record to git history, guard the unfinished pipeline and the dirty files
+loop	38bc5f6f	2026-11-26 05:40:05 -0800	1795700405					1	3	1	0	0	0	0	0	0	0	0	test: Spare a mapping key in the retired-directory scan (test-only)
+loop	5d7ea249	2026-11-26 05:48:51 -0800	1795700931	57	1	s57-p2-a1-implement	pass=7 fail=0 skip=0 pending=0 by=step-loop	5	0	0	139	0	0	0	0	0	203	14	feat: List what a removal leaves for the person to decide
+loop	aaa94f0f	2026-11-26 05:59:24 -0800	1795701564	58	1	s58-a1-implement	pass=12 fail=0 skip=0 pending=0 by=step-loop	3	0	0	157	0	0	0	0	0	82	7	feat: Bring back a removed record from git history on a later setup
+loop	0bba8774	2026-11-26 05:59:42 -0800	1795701582					1	0	0	8	2	0	0	0	0	0	0	test: Narrow the unbuilt-option test to what is unbuilt
+loop	c75e5940	2026-11-26 06:16:55 -0800	1795702615					2	16	1	0	0	0	0	0	0	0	0	test: Keep every asset surface in the plain round trip (test-only)
+loop	2c252574	2026-11-26 06:32:15 -0800	1795703535	59	1	s59-p2-a1-implement	pass=22 fail=0 skip=0 pending=0 by=step-loop	6	0	0	181	9	0	0	0	0	207	24	feat: Return every entry state to where it started after a removal
+loop	4a9c084b	2026-11-26 06:32:43 -0800	1795703563					1	0	0	1	1	0	0	0	0	0	0	test: Expect a one-line vault config to stay one line
+loop	9de39e63	2026-11-26 07:09:31 -0800	1795705771	61	1	s61-a1-implement	pass=56 fail=0 skip=0 pending=0 by=step-loop	7	0	0	397	0	2	2	0	0	136	0	feat: Register the gated session-start check and its no-output paths
+loop	7d8411ef	2026-11-26 07:49:26 -0800	1795708166					1	8	2	0	0	0	0	0	0	0	0	test: Set the project notice apart from process text (test-only)
+loop	ec999c26	2026-11-26 08:11:24 -0800	1795709484	62	1	s62-p3-a1-implement	pass=88 fail=0 skip=0 pending=0 by=step-loop	11	0	0	405	37	0	0	0	0	316	11	feat: Print the one user line and the one model line that name the fix
+loop	0675b94a	2026-11-26 08:26:55 -0800	1795710415	64	1	s64-a1-implement	pass=123 fail=0 skip=0 pending=0 by=step-loop	2	0	0	325	589	0	0	0	0	0	0	feat: Migrate the consumer-layout harness from skill prose to the contract module
+loop	353bb35d	2026-11-27 08:22:11 -0800	1795796531					1	0	0	0	4	0	0	0	0	0	0	fix: Drop a removed test from the declared dependencies
+loop	d6ad9b9c	2026-11-27 08:30:37 -0800	1795797037	65	2	s65-a2-implement	pass=36 fail=0 skip=0 pending=0 by=step-loop	5	0	0	274	606	0	0	0	0	0	0	feat: Migrate the first group of onboarding command tests off skill prose
+loop	9f25d24b	2026-11-27 08:53:37 -0800	1795798417	66	1	s66-p2-a1-implement	pass=65 fail=0 skip=0 pending=0 by=step-loop	6	0	0	521	755	0	0	0	0	0	0	feat: Migrate the second group of onboarding command tests off skill prose
+loop	09bf4bdd	2026-11-27 09:09:38 -0800	1795799378					1	6	1	0	0	0	0	0	0	0	0	test: Name the migrated placement test as unreached (test-only)
+loop	c0fa6807	2026-11-27 09:17:52 -0800	1795799872	67	1	s67-p2-a1-implement	pass=54 fail=0 skip=0 pending=0 by=step-loop	5	0	0	594	921	0	0	0	0	0	0	feat: Migrate the third group of onboarding command tests off skill prose
+loop	4e32006e	2026-11-27 09:24:53 -0800	1795800293	68	1	s68-a1-implement	pass=152 fail=0 skip=0 pending=0 by=step-loop	8	0	0	111	203	0	0	0	0	6	6	feat: Migrate the remaining tests that cite onboarding reference files
+loop	1a5f483f	2026-11-27 09:28:54 -0800	1795800534					18	0	0	0	0	0	0	16	16	17	11	docs: Name capabilities instead of onboarding phases
+loop	caa0dcd3	2026-11-27 09:31:37 -0800	1795800697					2	15	6	0	0	0	0	0	0	0	0	test: Re-pin the exports the phase scrub moved
+loop	624e02a0	2026-11-27 10:07:30 -0800	1795802850					5	13	10	0	0	0	0	0	0	0	0	test: Re-pin the rules the phase scrub reworded (test-only)
+loop	106e6c2d	2026-11-27 10:33:13 -0800	1795804393	71	1	s71-p2-a1-implement	pass=168 fail=0 skip=0 pending=0 by=step-loop	16	0	0	56	26	0	0	8	356	32	34	feat: Land the block edits, the contract version, the block history and the embedding deletion together
+loop	2ccf9e38	2026-11-27 11:25:31 -0800	1795807531	72	1	s72-p2-a1-implement	pass=19 fail=0 skip=0 pending=0 by=step-loop	8	0	0	152	1	1	1	204	168	1	1	feat: Thin `/onboard-project` to the judgment layer
+loop	76a1d9c1	2026-11-27 11:50:46 -0800	1795809046					1	2	1	0	0	0	0	0	0	0	0	test: Drop the upgrade skill from the hook-list texts (test-only)
+loop	6b4ef6c9	2026-11-27 12:12:42 -0800	1795810362	73	1	s73-p2-a1-implement	pass=18 fail=0 skip=0 pending=0 by=step-loop	5	0	0	121	3	2	2	57	144	1	0	feat: Rewrite `/upgrade-project` as the per-surface decision loop
+loop	0537f902	2026-11-27 13:12:28 -0800	1795813948	74	1	s74-p2-a1-implement	pass=14 fail=0 skip=0 pending=0 by=step-loop	6	0	0	89	0	4	0	65	1	1	0	feat: Add `/offboard-project`
+loop	391f3a98	2026-11-27 13:19:52 -0800	1795814392					6	0	0	0	0	154	260	0	0	0	0	docs: Rewrite the onboarding guide around the verbs
+loop	b12b74bd	2026-11-27 13:26:38 -0800	1795814798					3	102	78	0	0	0	0	0	0	0	0	test: Drive the hook-repair scenarios through the upgrade verb (test-only)
+loop	1859cdfb	2026-11-27 14:10:10 -0800	1795817410					12	13	18	333	10	0	0	1	1	56	19	fix: Plan a hook slot the way the writer repairs it
+loop	04a6a654	2026-11-27 14:23:37 -0800	1795818217	76	1	s76-a1-implement	pass=47 fail=0 skip=0 pending=0 by=step-loop	34	0	0	319	3667	0	0	0	0	266	2632	feat: Delete the retired terminal command, its placement helper, the pins reconciler and the block-refresh script
+loop	f09cc1ac	2026-11-27 14:24:24 -0800	1795818264					5	0	0	24	6	0	0	0	0	72	2	feat: Add the labels block reader the retirement left out
+loop	1e842641	2026-11-27 14:43:07 -0800	1795819387					1	7	3	0	0	0	0	0	0	0	0	test: State why the block-refresh test is gone (test-only)
+loop	271a0215	2026-11-27 14:50:05 -0800	1795819805					4	0	0	97	8	0	0	0	0	12	6	fix: Keep the labels file's final newline on a refresh
+loop	2b5fd9e1	2026-11-27 14:50:15 -0800	1795819815					4	0	0	104	2	0	0	0	0	21	1	feat: Restore the AaC workflow namespace repair on upgrade
+loop	05b3b5e4	2026-11-27 14:51:57 -0800	1795819917					2	10	14	0	0	1	1	0	0	0	0	test: Read the hook texts from the onboarding guide (test-only)
+loop	4158851d	2026-11-27 15:34:05 -0800	1795822445					1	13	2	0	0	0	0	0	0	0	0	test: Hold argument hints only of workflows that remain (test-only)
+loop	326da102	2026-11-27 16:12:33 -0800	1795824753	77	1	s77-p2-a1-implement	pass=161 fail=0 skip=0 pending=0 by=step-loop	10	0	0	1	7	0	0	1	2016	0	1	feat: Delete the block-refresh skill, the demonstration and the phase prose
+loop	0a8e22f6	2026-11-27 16:23:47 -0800	1795825427					3	0	0	5	3	0	0	11	19	0	0	docs: Catalog the lifecycle tool in place of the retired scripts
+loop	f41516f8	2026-11-27 16:32:06 -0800	1795825926					4	8	1	0	0	0	0	6	10	3	5	docs: Name the lifecycle tool as the one onboarding path
+loop	adbf7e3e	2026-11-27 17:24:03 -0800	1795829043	80	1	s80-p2-a1-implement	pass=84 fail=0 skip=0 pending=0 by=step-loop	41	0	0	127	6	33	32	11	10	59	66	feat: Scrub the last retired names and pin shipped-prose hygiene
+loop	fc8f3239	2026-11-27 17:25:15 -0800	1795829115					2	2	11	0	0	0	0	0	0	0	0	test: Re-pin the exports of the scrubbed install rule (test-only)
+loop	979bb97a	2026-11-27 17:37:46 -0800	1795829866	82	1	s82-a1-implement	pass=21 fail=0 skip=0 pending=0 by=step-loop	2	0	0	113	0	0	0	0	0	58	2	feat: Back up every file the machine install replaces
+loop	1328a945	2026-11-27 17:45:57 -0800	1795830357					1	7	1	0	0	0	0	0	0	0	0	test: Stand in for brew in the machine journeys (test-only)
+loop	40cdbeb7	2026-11-27 18:13:08 -0800	1795831988	83	1	s83-p2-a1-implement	pass=16 fail=0 skip=0 pending=0 by=step-loop	4	0	0	308	0	0	0	0	0	220	66	feat: Filter the machine uninstall by ownership and ask separately for shared tools
+loop	1d86b613	2026-11-27 18:36:56 -0800	1795833416	84	1	s84-a1-implement	pass=10 fail=0 skip=0 pending=0 by=step-loop	2	0	0	180	0	0	0	0	0	84	0	feat: List registered projects and remove only this machine's machinery from each
+loop	7632841e	2026-11-27 18:48:46 -0800	1795834126					1	0	0	10	0	0	0	0	0	0	0	test: Stand in for brew in the legacy cleanup scenarios (test-only)
+loop	66d96652	2026-11-27 19:14:24 -0800	1795835664	85	1	s85-a1-implement	pass=10 fail=0 skip=0 pending=0 by=step-loop	5	0	0	176	0	2	2	0	0	107	69	feat: Remove the plugin last and stop, naming the part, when an earlier part failed
+loop	5c02f067	2026-11-27 19:15:12 -0800	1795835712					1	0	0	12	6	0	0	0	0	0	0	test: Leave the plugin's own removal out of the shared-tool checks
+loop	764882ef	2026-11-27 19:24:07 -0800	1795836247					1	7	2	0	0	0	0	0	0	0	0	test: Stand in for npm in the machine journeys (test-only)
+loop	0cd7f6b7	2026-11-27 19:47:01 -0800	1795837621			s85-a1-revise-r1	pass=15 fail=0 skip=0 pending=0 by=step-loop	5	0	0	86	3	2	2	0	0	147	140	Remove the plugin last and stop, naming the part, when an earlier part failed
+loop	8f4f3e9d	2026-11-27 20:05:44 -0800	1795838744					1	5	1	0	0	0	0	0	0	0	0	test: Keep the host's config directory out of sandboxed runs (test-only)
+loop	f8047422	2026-11-27 20:21:42 -0800	1795839702	86	1	s86-a1-implement	pass=14 fail=0 skip=0 pending=0 by=step-loop	4	0	0	254	0	0	0	0	0	210	34	feat: Leave the home as it was: `--yes`, `--purge`, `HOME` and the run-time inventory
+loop	fe21bb6f	2026-11-27 20:22:43 -0800	1795839763					3	0	0	4	5	2	2	0	0	0	0	docs: Describe the uninstall's question, inventory and purge
+loop	e100d59a	2026-11-27 20:46:43 -0800	1795841203			s86-a1-revise-r1	pass=26 fail=0 skip=0 pending=0 by=step-loop	4	0	0	124	3	0	0	0	0	96	36	Leave the home as it was: `--yes`, `--purge`, `HOME` and the run-time inventory
+loop	83a35f8b	2026-11-27 20:54:13 -0800	1795841653					2	0	0	20	0	0	0	0	0	7	1	fix: Refuse an uninstall whose home or config path holds a separator
+loop	97096ede	2026-11-27 20:59:34 -0800	1795841974					4	0	0	0	0	24	24	17	8	0	0	docs: Rewrite the install and uninstall sections for the new sequence
+loop	f5ef7c6b	2026-11-27 21:12:38 -0800	1795842758	88	1	s88-a1-implement	pass=21 fail=0 skip=0 pending=0 by=step-loop	2	0	0	99	0	0	0	0	0	16	18	feat: Sweep the retired terminal command's link on a relink
+loop	64d93ad0	2026-11-27 21:23:33 -0800	1795843413					2	7	2	9	0	0	0	0	0	0	0	test: Stand in for launchctl in the machine uninstall runs (test-only)
+loop	54ae00c7	2026-11-27 21:59:05 -0800	1795845545	89	1	s89-a1-implement	pass=27 fail=0 skip=0 pending=0 by=step-loop	6	0	0	12	0	0	0	16	10	16	89	feat: Point the marketplace uninstall at the same sequence and pair it with the install
+loop	5799dd20	2026-11-27 21:59:51 -0800	1795845591					3	0	0	128	0	0	0	1	1	5	9	feat: Dispatch the complete uninstall to the one sequence
+loop	28c05b71	2026-11-27 22:06:58 -0800	1795846018					1	0	0	89	29	0	0	0	0	0	0	test: Drive the legacy cleanup through the one uninstall (test-only)
+loop	742df9ac	2026-11-27 22:26:28 -0800	1795847188	90	1	s90-a1-implement	pass=19 fail=0 skip=0 pending=0 by=step-loop	4	0	0	278	0	0	0	0	0	187	28	feat: Uninstall the Cursor and Claude Desktop targets and the project-level Codex and Cursor surfaces
+loop	e7434dbf	2026-11-27 22:29:14 -0800	1795847354					1	0	0	0	0	0	0	0	0	7	71	feat: Share the install backups and back up the Desktop config
+loop	c7de4821	2026-11-27 22:37:25 -0800	1795847845					8	0	0	268	0	0	0	0	0	176	22	feat: Remove the Codex and Cursor surfaces a project removal finds
+loop	f7b0cd74	2026-11-27 22:39:33 -0800	1795847973					2	0	0	32	0	0	0	0	0	11	2	fix: Keep an edited AGENTS.md on a Codex uninstall
+loop	509b7561	2026-11-27 22:45:40 -0800	1795848340					2	0	0	0	0	35	15	0	0	0	0	docs: Reconcile the architecture documents with the lifecycle as built
+loop	be3d217e	2026-11-28 00:04:34 -0800	1795853074					1	151	0	0	0	0	0	0	0	0	0	test: Hold a place kept by the person's own file to a decision
+loop	cbc8286b	2026-11-28 00:24:06 -0800	1795854246					13	0	0	86	20	0	0	5	5	57	28	fix: Count a place held by the person's file as a pending decision
+loop	f2553ccf	2026-11-28 00:24:50 -0800	1795854290					1	0	0	0	0	50	0	0	0	0	0	docs: Record that a held place is a pending decision
+loop	6110b78c	2026-11-28 00:35:10 -0800	1795854910					3	0	0	31	0	0	0	7	8	0	0	fix: Ask only what the onboarding record does not answer
+loop	b95ab350	2026-11-28 00:35:27 -0800	1795854927					3	0	0	58	6	0	0	0	0	261	229	fix: List the registered projects before the uninstall asks
+loop	e5b922c2	2026-11-28 00:53:48 -0800	1795856028					21	0	0	1285	1232	0	0	0	0	1398	901	refactor: Split the lifecycle modules past the size ceilings
+loop	da49faa3	2026-11-28 00:53:57 -0800	1795856037					1	42	21	0	0	0	0	0	0	0	0	test: Describe the hook managers as a table (test-only)
+loop	b0952441	2026-11-28 00:54:20 -0800	1795856060					1	0	0	0	0	2	2	0	0	0	0	docs: Name the lifecycle modules the split added
+loop	08602e68	2026-11-28 08:29:36 -0800	1795883376					13	0	0	215	17	0	0	0	0	50	29	fix: Hold a project short of current while a place stays undecided
+loop	4c49ab5d	2026-11-28 08:29:51 -0800	1795883391					1	0	0	0	0	15	0	0	0	0	0	chore(state): File the project-lifecycle follow-ups as ledger rows
+loop	c571cf29	2026-11-28 08:43:42 -0800	1795884222					17	0	0	406	15	0	0	0	0	250	57	fix: Remove the record's own logs, and keep unsaved mount edits
+loop	11472ab9	2026-11-28 09:02:23 -0800	1795885343					6	1	1	117	1	0	0	0	0	40	27	fix: Tidy the installer and the uninstall's reports
+loop	5e31a89e	2026-11-28 09:02:27 -0800	1795885347					8	0	0	13	13	0	0	0	0	15	12	fix: Report lifecycle refusals and prompts on the right streams
+loop	057f4e6e	2026-11-28 09:02:31 -0800	1795885351					7	0	0	6	7	0	0	2	2	12	8	chore: Correct stale declarations, comments and counts
+loop	3e83a40e	2026-11-28 09:02:36 -0800	1795885356					2	0	0	0	0	50	1	0	0	0	0	docs: Record the user's removal and held-place decisions
+loop	81c9b8df	2026-11-28 09:42:03 -0800	1795887723					1	0	0	0	0	0	0	0	0	0	0	fix: Keep the empty observation-log templates
+loop	43c65877	2026-11-28 09:50:40 -0800	1795888240					3	0	0	0	0	32	22	0	0	0	0	chore(state): Close the project-lifecycle pipeline
+loop	d8f6ccce	2026-11-28 10:49:20 -0800	1795891760					3	0	0	0	0	539	1	0	0	0	0	chore(state): Archive the project-lifecycle spec
+merge_final	9059abc9	2026-11-24 20:33:15 -0800	1795581195					2	28	0	0	0	0	0	0	0	0	0	test: Keep the step-loop double off cached bytecode
+merge_final	5b46b93f	2026-11-24 20:33:33 -0800	1795581213					2	27	1	0	0	0	0	0	0	0	0	test: Start no git maintenance in fixture repos
+merge_final	78c300ee	2026-11-24 20:33:49 -0800	1795581229					1	0	0	0	0	0	0	1	0	0	0	docs: Warn that a gitignored dir is absent in CI
+merge_final	43b39775	2026-11-24 20:34:05 -0800	1795581245					1	0	0	0	0	0	0	2	0	0	0	docs: Have the verifier check CI write targets
+merge_final	eb6d019d	2026-11-24 20:34:26 -0800	1795581266					1	0	0	0	0	0	0	2	1	0	0	docs: Size a declared entry for every hop
+merge_final	071299e2	2026-11-24 20:41:04 -0800	1795581664					7	0	0	0	0	94	12	0	0	0	0	chore(state): Close td-500, td-690 and td-693
+merge_final	9a0fa306	2026-11-24 20:43:35 -0800	1795581815					2	0	0	0	0	5	5	0	0	0	0	chore(state): Stamp td-636 and td-687 through the gate
+merge_final	4c6d4fd5	2026-11-24 22:16:25 -0800	1795587385					2	0	0	0	0	2	0	0	0	0	0	chore(state): File td-695, shipped templates vs upstream
+merge_final	0d9ebe73	2026-11-28 10:51:12 -0800	1795891872					0	0	0	0	0	0	0	0	0	0	0	Merge branch 'main' into worktree-onboarding-review
+merge_final	a2b98133	2026-11-28 11:22:57 -0800	1795893777					16	0	0	0	0	156	63	0	0	0	0	chore(state): Promote dec-527 to dec-536 at the project-lifecycle merge
+post_merge	388e5a41	2026-11-28 11:51:28 -0800	1795895488					1	0	0	11	1	0	0	0	0	0	0	test: Commit the upgrade-all fixtures without running the gate
+post_merge	d6906b5e	2026-11-28 11:51:53 -0800	1795895513					2	0	0	0	0	2	1	0	0	0	0	chore(state): File td-711, the last project-lifecycle follow-up
+post_merge	7d9eb7df	2026-11-28 12:21:29 -0800	1795897289					1	0	0	0	0	0	0	0	0	4	1	ci: Split the root suite into five shards
+post_merge	7d6b9180	2026-11-28 12:58:07 -0800	1795899487					1	0	0	0	0	0	0	0	0	11	4	ci: Spread the root suite's heavy tests over seven shards
+post_merge	51436416	2026-11-28 13:11:39 -0800	1795900299					8	0	0	0	0	0	0	128	0	8	8	bump: version 0.69.0 → 0.70.0

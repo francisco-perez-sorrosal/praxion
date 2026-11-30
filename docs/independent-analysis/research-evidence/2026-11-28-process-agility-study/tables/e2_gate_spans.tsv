@@ -1,0 +1,166 @@
+request	record_calls	gate_running_polls	span_min_first_rec_to_last_result	commit_step	commit_attempt	pass	fail	skip	pending
+s5-a1-implement	1	0	7.0
+s5-a2-implement	1	0	7.2	5	2	115	0	0	0
+s6-a1-implement	2	1	9.4	6	1	63	0	0	0
+s7-a1-implement	1	0	7.5	7	1	40	0	0	0
+s8-a1-implement	1	0	6.8	8	1	83	0	0	0
+s8-a1-review-r1	1	0	0.0
+s8-a1-review-r2	1	0	0.0
+s8-a1-revise-r1	1	0	7.4			114	0	0	0
+s9-a1-implement	1	0	6.8	9	1	35	0	0	0
+s9-a1-review-r1	1	0	0.0
+s9-a1-review-r2	1	0	0.0
+s9-a1-revise-r1	1	0	6.7			38	0	0	0
+s10-a1-implement	1	0	6.6	10	1	44	0	0	0
+s10-a1-review-r1	1	0	0.0
+s10-a1-revise-r1	1	0	7.1
+s11-a1-implement	3	2	22.0
+s11-p2-a1-implement	1	0	7.0	11	1	21	0	0	0
+s12-a1-implement	1	0	6.9
+s12-a2-implement	1	0	6.9	12	2	14	0	0	0
+s13-a1-implement	1	0	7.1	13	1	35	0	0	0
+s13-a1-review-r1	1	0	0.0
+s13-a1-revise-r1	1	0	7.2
+s14-a1-implement	1	0	7.0	14	1	15	0	0	0
+s15-a1-implement	2	1	16.2	15	1	19	0	0	0
+s16-a1-implement	1	0	6.3	16	1	117	0	0	0
+s17-a1-implement	1	0	7.2	17	1	96	0	0	0
+s17-a1-review-r1	1	0	0.0
+s17-a1-review-r2	1	0	0.0
+s17-a1-revise-r1	1	0	7.1			96	0	0	0
+s18-a1-implement	1	0	6.5	18	1	64	0	0	0
+s18-a1-review-r1	1	0	0.0
+s18-a1-review-r2	1	0	0.0
+s18-a1-revise-r1	1	0	6.7			65	0	0	0
+s19-a1-implement	1	0	6.7	19	1	30	0	0	0
+s20-a1-implement	1	0	7.4
+s20-p2-a1-implement	1	0	7.0	20	1	33	0	0	0
+s21-a1-implement	2	1	9.5	21	1	42	0	0	0
+s22-a1-implement	2	1	9.7
+s22-p2-a1-implement	2	1	9.9	22	1	95	0	0	0
+s22-p2-a1-review-r1	1	0	0.0
+s22-p2-a1-review-r2	1	0	0.1
+s22-p2-a1-revise-r1	2	1	9.8			63	0	0	0
+s23-a1-implement	1	0	7.0	23	1	23	0	0	0
+s24-a1-implement	1	0	7.0	24	1	12	0	0	0
+s25-a1-implement	3	2	17.0	25	1	65	0	0	0
+s26-a1-implement	1	0	7.2	26	1	33	0	0	0
+s27-a1-implement	1	0	0.1
+s27-p2-a1-implement	2	1	9.5	27	1	90	0	0	0
+s28-a1-implement	1	0	7.3
+s28-p2-a1-implement	1	0	6.4	28	1	25	0	0	0
+s29-a1-implement	1	0	6.8	29	1	7	0	0	0
+s30-a1-implement	2	1	10.4
+s30-p2-a1-implement	2	1	10.4	30	1	17	0	0	0
+s31-a1-implement	2	1	11.2	31	1	9	0	0	0
+s32-a1-implement	1	0	6.9	32	1	89	0	0	0
+s32-a1-review-r1	1	0	0.1
+s32-a1-review-r2	1	0	0.1
+s32-a1-revise-r1	1	0	6.8			103	0	0	0
+s33-a1-implement	1	0	7.6
+s33-p2-a1-implement	4	3	28.7
+s33-p3-a1-implement	4	3	28.4	33	1	25	0	0	0
+s33-p3-a1-review-r1	1	0	0.1
+s34-a1-implement	1	0	6.8
+s34-p2-a1-implement	2	1	9.8	34	1	9	0	0	0
+s35-a1-implement	1	0	6.7	35	1	29	0	0	0
+s36-a1-implement	2	1	11.2	36	1	17	0	0	0
+s37-a1-implement	2	1	10.9	37	1	21	0	0	0
+s37-a1-review-r1	1	0	0.1
+s37-a1-review-r2	1	0	0.1
+s37-a1-revise-r1	2	1	10.0			21	0	0	0
+s38-a1-implement	2	1	11.4	38	1	31	0	0	0
+s39-a1-implement	2	1	11.3
+s39-p2-a1-implement	2	1	10.5	39	1	14	0	0	0
+s40-a1-implement	2	1	10.3	40	1	15	0	0	0
+s41-a1-implement	2	1	9.9	41	1	7	0	0	0
+s41-a1-review-r1	1	0	0.1
+s42-a1-implement	2	1	9.8	42	1	14	0	0	0
+s42-a1-review-r1	1	0	0.1
+s42-a1-review-r2	1	0	0.1
+s42-a1-revise-r1	2	1	9.7			14	0	0	0
+s43-a1-implement	1	0	6.9	43	1	25	0	0	0
+s43-p2-a1-implement	2	1	10.5	43	1	35	0	0	0
+s43-p2-a1-review-r1	1	0	0.1
+s43-p2-a1-review-r2	1	0	0.1
+s43-p2-a1-revise-r1	1	0	7.2			39	0	0	0
+s44-a1-implement	1	0	0.1
+s44-p2-a1-implement	2	1	10.5
+s44-p3-a1-implement	2	1	10.6	44	1	10	0	0	0
+s44-p3-a1-review-r1	1	0	0.1
+s45-a1-implement	1	0	6.9	45	1	7	0	0	0
+s46-a1-implement	1	0	6.9	46	1	8	0	0	0
+s47-a1-implement	2	1	10.1
+s47-p2-a1-implement	4	3	28.4	47	1	49	0	0	0
+s47-p2-a1-review-r1	1	0	0.1
+s48-a1-implement	3	2	23.1	48	1	4	0	0	0
+s49-a1-implement	1	0	7.1	49	1	10	0	0	0
+s50-a1-implement	1	0	7.0
+s50-p2-a1-implement	1	0	6.8	50	1	12	0	0	0
+s51-a1-implement	3	2	20.1
+s51-p2-a1-implement	3	2	18.4
+s51-p2-a2-implement	3	2	18.6	51	2	33	0	0	0
+s52-a1-implement	1	0	7.1	52	1	36	0	0	0
+s53-a1-implement	3	2	18.4	53	1	13	0	0	0
+s54-a1-implement	3	2	18.4
+s54-p2-a1-implement	3	2	18.6	54	1	26	0	0	0
+s54-p2-a1-review-r1	1	0	0.1
+s54-p2-a1-review-r2	1	0	0.1
+s54-p2-a1-revise-r1	1	0	7.0			32	0	0	0
+s55-a1-implement	2	1	9.8
+s55-p2-a1-implement	4	3	28.2	55	1	78	0	0	0
+s55-p2-a1-review-r1	1	0	0.1
+s55-p2-a1-review-r2	1	0	0.1
+s55-p2-a1-revise-r1	4	3	29.3			71	0	0	0
+s56-a1-implement	1	0	7.3	56	1	48	0	0	0
+s56-a1-review-r1	1	0	0.1
+s56-a1-review-r2	1	0	0.1
+s56-a1-revise-r1	1	0	7.2			62	0	0	0
+s57-a1-implement	1	0	7.1
+s57-p2-a1-implement	1	0	7.4	57	1	7	0	0	0
+s58-a1-implement	1	0	7.1	58	1	12	0	0	0
+s59-a1-implement	1	0	7.4
+s59-p2-a1-implement	1	0	6.9	59	1	22	0	0	0
+s61-a1-implement	4	3	29.3	61	1	56	0	0	0
+s61-a1-review-r1	1	0	0.2
+s62-a1-implement	1	0	6.8
+s62-p2-a1-implement	2	1	11.8
+s62-p3-a1-implement	3	2	18.7	62	1	88	0	0	0
+s62-p3-a1-review-r1	1	0	0.1
+s64-a1-implement	1	0	7.1	64	1	123	0	0	0
+s65-a1-implement	1	0	7.8
+s65-a2-implement	1	0	7.9	65	2	36	0	0	0
+s66-a1-implement	1	0	7.6
+s66-p2-a1-implement	1	0	7.8	66	1	65	0	0	0
+s67-a1-implement	1	0	7.5
+s67-p2-a1-implement	1	0	7.4	67	1	54	0	0	0
+s68-a1-implement	1	0	0.3	68	1	152	0	0	0
+s71-a1-implement	4	2	24.0
+s71-p2-a1-implement	3	2	24.7	71	1	168	0	0	0
+s72-a1-implement	3	2	20.5
+s72-p2-a1-implement	3	2	20.9	72	1	19	0	0	0
+s73-a1-implement	3	2	20.9
+s73-p2-a1-implement	3	2	21.1	73	1	18	0	0	0
+s74-a1-implement	3	2	20.7
+s74-p2-a1-implement	5	4	35.3	74	1	14	0	0	0
+s76-a1-implement	1	0	0.4	76	1	47	0	0	0
+s77-a1-implement	5	4	38.7
+s77-p2-a1-implement	5	4	37.5	77	1	161	0	0	0
+s80-a1-implement	5	4	33.5
+s80-p2-a1-implement	1	0	8.0	80	1	84	0	0	0
+s82-a1-implement	2	1	8.7	82	1	21	0	0	0
+s83-a1-implement	2	1	9.4
+s83-p2-a1-implement	2	1	14.1	83	1	16	0	0	0
+s83-p2-a1-review-r1	1	0	0.2
+s84-a1-implement	2	1	13.9	84	1	10	0	0	0
+s85-a1-implement	4	3	25.8	85	1	10	0	0	0
+s85-a1-review-r1	1	0	0.1
+s85-a1-review-r2	1	0	0.1
+s85-a1-revise-r1	3	2	22.9			15	0	0	0
+s86-a1-implement	2	1	16.1	86	1	14	0	0	0
+s86-a1-review-r1	1	0	0.1
+s86-a1-review-r2	1	0	0.2
+s86-a1-revise-r1	2	1	15.8			26	0	0	0
+s88-a1-implement	2	1	8.9	88	1	21	0	0	0
+s89-a1-implement	5	4	35.7	89	1	27	0	0	0
+s90-a1-implement	2	1	11.3	90	1	19	0	0	0

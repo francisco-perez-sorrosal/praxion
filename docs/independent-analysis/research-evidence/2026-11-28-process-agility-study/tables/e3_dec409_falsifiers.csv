@@ -1,0 +1,44 @@
+slug,ran_stage,acc_design_ts,acc_src,n_architect_spawns,architect_spawn_resumes,fresh_architect_after_acc,spec_to_design_resume_at,spec_to_design_ctx,spec_to_design_class,max_architect_resume_ctx,digest_first_read,digest_header,digest_harvest_extract,digest_fresh,spec_changed_after_design,sources_read_present,sources_read_design_entries,sources_read_design_detail
+test-refresh-core,False,,,,,,,,,,,,,,,,,
+test-refresh-rework,False,,,,,,,,,,,,,,,,,
+acceptance-independence,True,,ACCEPTANCE_TESTS.md/first test-engineer,1,2026-09-29T04:51:0,,,,,,,,,sha256:01a4e91a93a7,,True,0,
+selection-gaps-dogfood,True,2026-09-29T15:40,ACCEPTANCE_TESTS.md/first test-engineer,1,2026-09-29T15:29:2,,2026-09-30T04:05,,unsized,0,,sha256:ad4760c9c9b0,sha256:ad4760c9c9b0,sha256:ad4760c9c9b0,False,True,1,task_brief(@base)
+wal-slug-attribution,True,2026-10-01T05:07,ACCEPTANCE_TESTS.md/first test-engineer,1,2026-10-01T04:46:2,,2026-10-01T05:22,,unsized,0,,sha256:1fa288eb703b,sha256:1fa288eb703b,sha256:1fa288eb703b,False,True,1,task_brief(@base)
+quant-acceptance-criteria,True,2026-10-01T08:37,WAL summary,1,2026-10-01T08:31:1,,2026-10-01T08:46,,unsized,0,,sha256:f41dff05491a,sha256:f41dff05491a,sha256:f41dff05491a,False,True,1,task_brief(@base)
+gate-liveness-prod,True,2026-10-01T10:56,WAL summary,1,2026-10-01T08:37:2,,2026-10-01T11:19,,unsized,0,,sha256:24a76e7f5d4f,sha256:24a76e7f5d4f,sha256:24a76e7f5d4f,False,True,2,task_brief(@base);docs/architecture.md(@base)
+dashboard-overview,True,2026-10-03T01:33,ACCEPTANCE_TESTS.md/first test-engineer,0,,,,,,,,sha256:a79da28a1bfc,sha256:4e9e23047e50,sha256:9c211d95affc,True,True,1,architecture(@base)
+wal-retention,True,2026-10-03T17:41,ACCEPTANCE_TESTS.md/first test-engineer,2,2026-10-03T17:18:2;2026-10-04T00:33:0,2026-10-04T00:33,2026-10-03T18:11,,unsized,0,,sha256:9d54627f40c8,sha256:9d54627f40c8,sha256:9d54627f40c8,False,True,0,
+merge-triggers,True,2026-10-04T03:22,WAL summary,3,2026-10-04T03:07:0;2026-10-04T03:45:0;2026-10-04T04:59:0,2026-10-04T03:45;2026-10-04T04:59,,,,,,sha256:ef8422bc825b,sha256:ef8422bc825b,sha256:ef8422bc825b,False,True,1,.ai-state/DESIGN.md(@base)
+step-schema,True,2026-10-04T17:14,WAL summary,1,2026-10-04T17:05:2,,2026-10-04T17:26,,unsized,0,,sha256:b638684797b6,sha256:b638684797b6,sha256:b638684797b6,False,True,0,
+step-loop-driver,True,2026-10-05T06:40,WAL summary,2,2026-10-05T06:24:0;2026-10-05T07:10:2,2026-10-05T07:10,2026-10-05T07:39,,unsized,0,,sha256:eecc7767aab6,sha256:eecc7767aab6,sha256:eecc7767aab6,False,True,6,INTERFACE_DESIGN(no @);task_brief(@base);task_brief(@base);IMPLEMENTATION_PLAN(@base);TASK_BRIEF(@base);TASK_BRIEF(no @)
+step-loop-dogfood,True,2026-10-08T04:48,WAL summary,2,2026-10-08T04:35:0;2026-10-08T05:10:1,2026-10-08T05:10,2026-10-08T05:29,,unsized,0,,sha256:8a199e960d0b,sha256:8a199e960d0b,sha256:8a199e960d0b,False,True,0,
+ralph-lite,True,2026-10-08T08:34,WAL summary,3,2026-10-08T08:18:0;2026-10-08T09:00:0;2026-10-08T16:28:0,2026-10-08T09:00;2026-10-08T16:28,,,,,,sha256:193db1d4d3db,sha256:193db1d4d3db,sha256:193db1d4d3db,False,True,0,
+likec4-diagram-craft,True,2026-10-04T06:43,WAL summary,1,2026-10-04T06:31:3,,2026-10-04T07:13,,unsized,0,,sha256:877a6e4bdf3b,sha256:7fee99275feb,sha256:7fee99275feb,True,True,7,INTERFACE_DESIGN(no @);architecture(@base);architecture(@base);architecture(@base);architecture(@base);architecture(@base);architecture(@base)
+commands-to-skills,True,2026-10-10T20:17,WAL summary,2,2026-10-10T19:47:2;2026-10-10T20:42:0,2026-10-10T20:42,2026-10-10T20:38,,unsized,0,,sha256:6459a1280cc4,sha256:6459a1280cc4,sha256:6459a1280cc4,False,True,0,
+adherence-eval,True,2026-10-12T03:35,WAL summary,1,2026-10-12T03:21:2,,2026-10-12T03:59,225883,light,237964,,,,,,,,
+lean-spawn-pilot,True,2026-10-13T03:40,WAL summary,5,2026-10-13T03:16:2;2026-10-13T05:08:0;2026-10-13T16:53:0;2026-10-16T03:05:1;2026-10-16T03:56:0,2026-10-13T05:08;2026-10-13T16:53;2026-10-16T03:05;2026-10-16T03:56,2026-10-13T04:06,333888,heavy,333888,,,,,,,,
+lean-spawn-continuation,True,2026-10-17T05:15,WAL summary,3,2026-10-17T04:41:2;2026-10-17T06:13:0;2026-10-20T02:42:0,2026-10-17T06:13;2026-10-20T02:42,2026-10-17T05:37,,unsized,0,,,,,,,,
+loop-gate-hardening,True,2026-10-20T03:12,WAL summary,2,2026-10-20T02:59:2;2026-10-20T20:04:0,2026-10-20T20:04,2026-10-20T03:35,,unsized,0,,,,,,,,
+loop-gate-followups,True,2026-10-22T06:16,WAL summary,1,2026-10-22T06:04:3,,2026-10-22T06:33,,unsized,0,,,,,,,,
+gate-repairs,True,2026-10-27T06:59,WAL summary,1,2026-10-27T06:50:1,,2026-10-27T07:15,246113,light,246113,,,,,,,,
+main-session-adherence,True,2026-10-28T05:16,WAL summary,3,2026-10-17T04:58:1;2026-10-28T05:03:0;2026-10-28T05:45:2,2026-10-28T05:45,2026-10-28T05:55,186832,light,261441,,,,,,,,
+adr-move-readiness,True,2026-10-29T07:16,WAL summary,1,2026-10-29T06:56:3,,2026-10-29T07:31,280529,heavy,341361,,,,,,,,
+apply-rule-moves,True,2026-10-31T06:19,WAL summary,2,2026-10-31T06:03:1;2026-10-31T16:49:0,2026-10-31T16:49,2026-10-31T06:35,286390,heavy,286390,,,,,,,,
+model-routing-move,True,2026-11-01T06:05,WAL summary,1,2026-11-01T05:51:2,,2026-11-01T06:23,251734,heavy,258120,,,,,,,,
+eval-kit-repairs,True,2026-11-01T06:06,WAL summary,1,2026-11-01T05:49:2,,2026-11-01T06:27,314836,heavy,314836,,,,,,,,
+routing-facts,True,2026-11-02T06:18,WAL summary,1,2026-11-02T06:06:4,,2026-11-02T06:37,213673,light,299924,,,,,,,,
+project-gating,True,2026-11-03T17:26,WAL summary,1,2026-11-03T17:13:3,,2026-11-03T17:46,217888,light,297222,,,,,,,,
+lean-writers,True,2026-11-06T06:49,WAL summary,2,2026-11-06T06:33:1;2026-11-06T16:31:0,2026-11-06T16:31,,,,257703,,,,,,,,
+audience-split,True,2026-11-09T05:11,WAL summary,1,2026-11-09T04:56:3,,2026-11-09T05:36,209994,light,217326,,,,,,,,
+install-refresh,True,2026-11-10T07:51,WAL summary,1,2026-11-10T07:40:4,,2026-11-10T08:23,158587,light,271664,,,,,,,,
+hook-report-channel,True,2026-11-11T05:14,WAL summary,0,,,,,,,,,,,,,,
+hand-path-instructions,True,2026-11-11T17:18,WAL summary,1,2026-11-11T17:06:1,,2026-11-11T17:46,210790,light,210790,,,,,,,,
+process-principles,True,2026-11-12T08:30,WAL summary,1,2026-11-12T08:16:2,,2026-11-12T08:52,189706,light,200908,sha256:081d3ddc7246,sha256:677efc60cb05,sha256:677efc60cb05,sha256:677efc60cb05,False,True,0,
+memory-to-artifacts,True,2026-11-12T09:33,WAL summary,1,2026-11-12T08:46:3,,2026-11-12T10:20,315091,heavy,339858,,sha256:8c916b9d5268,sha256:5b9de0316dea,sha256:5b9de0316dea,True,True,3,task_brief(@base);task_brief(@base);task_brief(no @)
+refactoring-delivery,True,2026-11-14T03:54,WAL summary,2,2026-11-14T03:40:4;2026-11-14T21:32:0,2026-11-14T21:32,2026-11-14T04:24,194745,light,377268,,sha256:1b7c9bfde7e1,sha256:1b7c9bfde7e1,sha256:1b7c9bfde7e1,False,True,0,
+handoff-lessons,False,,,,,,,,,,,,,,,,,
+driver-repairs,True,2026-11-16T16:59,WAL summary,3,2026-11-16T16:43:0;2026-11-16T17:50:0;2026-11-16T18:13:0,2026-11-16T17:50;2026-11-16T18:13,,,,,,sha256:f0b2b222c312,sha256:f0b2b222c312,sha256:f0b2b222c312,False,True,0,
+liveness-eval-rows,True,2026-11-18T08:00,WAL summary,2,2026-11-18T07:46:0;2026-11-18T08:30:0,2026-11-18T08:30,,,,,,sha256:482dc095cb66,sha256:482dc095cb66,sha256:482dc095cb66,False,True,1,architecture(@base)
+per-step-gate,True,2026-11-21T15:55,WAL summary,1,2026-11-21T06:21:1,,2026-11-21T16:28,260388,heavy,260388,,sha256:e299d2712c25,sha256:e299d2712c25,sha256:e299d2712c25,False,True,1,docs/architecture.md(@base)
+selection-audit-verdict,True,2026-11-22T17:26,WAL summary,2,2026-11-22T16:38:3;2026-11-22T18:02:0,2026-11-22T18:02,2026-11-22T17:55,248536,light,248536,,sha256:fc2b9a4f1e07,sha256:0d34a271a2db,sha256:0d34a271a2db,True,True,0,
+project-lifecycle,True,2026-11-25T02:39,WAL summary,1,2026-11-24T16:45:4,,2026-11-25T02:58,275382,heavy,355176,,,,,,,,

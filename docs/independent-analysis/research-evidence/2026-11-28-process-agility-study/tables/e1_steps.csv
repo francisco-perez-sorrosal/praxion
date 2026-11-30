@@ -1,0 +1,96 @@
+step,milestone,title,in_loop,loop_attempts,implement_agents,revision_agents,light_review_agents,outside_loop_agents,loop_iterations,gate_record_calls,gate_secs,gate_rerun_calls,tests_counted,result_pass,result_fail,stop_causes,commits,loop_commits_lines_added,loop_commits_lines_deleted,loop_commits_files,models,agent_secs,out_tokens,cache_read,cache_create,input_tokens,first_spawn,final_outcome
+1,M0,Bind BA-02 (1 of 3): past-release builder and the version-only-stamp fixture,False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+2,M0,Bind BA-02 (2 of 3): the no-stamp and partial-onboarding fixtures [depends-on: 1,False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+3,M0,Bind BA-02 (3 of 3): implement `past_release_project` in the lifecycle driver [d,False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+4,M0,"Baseline measurement for FC-01, FC-02, FC-03, FC-07, FC-08 [depends-on: 3]",False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+5,M0,Extract the exit-code contract from the sidecar CLI into `scripts/_exit_contract,True,2,2,0,0,0,2,4,851,0,115,115,0,,1,123,34,3,haiku,295,42485,5260670,310690,90,2026-11-25T05:19:46.247Z,verified-by-gate
+6,M0,Split hook composition out of `scripts/install_git_hooks.py` into `scripts/_hook,True,1,1,0,0,0,1,2,559,1,63,63,0,,1,167,63,3,sonnet,93,14011,1559227,140601,34,2026-11-25T05:41:33.972Z,verified-by-gate
+7,M0,"step-loop gate, s7-a1-implement",True,1,1,0,0,0,1,1,449,0,40,40,0,,1,171,151,2,sonnet,115,7280,1159427,79365,40,2026-11-25T05:52:39.853Z,verified-by-gate
+8,M1,"step-loop gate, s8-a1-implement",True,1,1,1,2,0,4,4,852,0,114,114,0,,2,834,6,4,opus|sonnet,779,81755,8150678,646444,160,2026-11-25T06:02:12.928Z,verified-by-gate
+9,M1,Define `Answers` with the mode x placement legality matrix and the capability vo,True,1,1,1,2,0,4,4,809,0,38,38,0,,2,514,20,4,opus|sonnet,689,71267,7613049,599615,148,2026-11-25T06:30:21.910Z,verified-by-gate
+10,M1,orchestrator acceptance after revision r1,True,1,1,1,1,0,3,3,824,0,44,44,0,revision-failed,1,676,0,2,opus|sonnet,693,69699,7222234,489959,122,2026-11-25T06:56:34.063Z,verified-by-gate
+11,M1,"step-loop gate, s11-a1-implement",True,1,2,0,0,0,3,5,1707,2,21,21,0,,1,270,0,13,sonnet,255,26700,3949009,183910,110,2026-11-25T07:27:12.731Z,verified-by-gate
+12,M1,"step-loop gate, s12-a1-implement",True,2,2,0,0,0,2,2,830,0,14,14,0,,1,407,0,2,sonnet,246,30453,4972833,296585,92,2026-11-25T08:07:14.953Z,verified-by-gate
+13,M1,"step-loop gate, s13-a1-revise-r1",True,1,1,1,2,0,3,3,861,0,35,35,0,revision-failed,1,487,0,4,sonnet,849,115148,9485153,620640,174,2026-11-25T08:27:34.797Z,verified-by-gate
+14,M1,"step-loop gate, s14-a1-implement",True,1,1,0,0,0,1,1,418,0,15,15,0,,1,295,0,2,sonnet,150,19663,3006718,171591,50,2026-11-25T08:58:18.439Z,verified-by-gate
+15,M1,"Assemble the contract: aggregate, profiles, digest and the version-bump invarian",True,1,1,0,0,0,1,2,957,1,19,19,0,,1,478,17,10,sonnet,290,39356,4637113,206051,74,2026-11-25T09:08:06.611Z,verified-by-gate
+16,M1,,True,1,1,0,0,0,1,1,375,0,117,117,0,,1,1583,0,3,sonnet,975,77752,12050701,281577,120,2026-11-25T09:29:44.941Z,verified-by-gate
+17,M1,"step-loop gate, s17-a1-implement",True,1,1,1,2,0,4,4,863,0,96,96,0,,2,809,14,4,opus|sonnet,1093,108998,14114339,707442,194,2026-11-25T09:53:03.758Z,verified-by-gate
+18,M1,"light-review revision, s18-a1-revise-r1",True,1,1,1,2,0,4,4,796,0,65,65,0,,2,1344,13,4,opus|sonnet,1370,134776,16497600,716925,238,2026-11-25T10:26:38.027Z,verified-by-gate
+19,M1,"step-loop gate, s19-a1-implement",True,1,1,0,0,0,1,1,404,0,30,30,0,,1,1341,0,2,sonnet,434,62342,6555616,230724,84,2026-11-25T11:03:23.839Z,verified-by-gate
+20,M1,"step-loop gate, s20-a1-implement",True,1,2,0,0,0,3,3,870,0,33,33,0,,1,2219,307,11,sonnet,884,125101,20841549,469952,190,2026-11-25T11:30:44.896Z,verified-by-gate
+21,M1,"step-loop gate, s21-a1-implement",True,1,1,0,0,0,1,2,567,1,42,42,0,,1,152,5,2,sonnet,200,21782,2382429,148542,64,2026-11-25T11:17:42.908Z,verified-by-gate
+22,M1,Make the hook writer take the full block list and install the shim [depends-on: ,True,1,2,1,2,0,5,8,1758,3,63,63,0,blocked-marker,2,947,409,13,sonnet,1525,196798,26253140,912755,334,2026-11-25T12:01:16.977Z,verified-by-gate
+23,M1,Apply the committed-file actions of a plan atomically [depends-on: 18],True,1,1,0,0,0,1,1,420,0,23,23,0,,1,742,0,2,sonnet,258,34256,3342897,196471,58,2026-11-25T12:59:26.880Z,verified-by-gate
+24,M1,"Apply the local-machinery actions through the hook writer [depends-on: 23, 22]",True,1,1,0,0,0,1,1,418,0,12,12,0,,1,259,0,2,sonnet,125,15886,2076429,175489,40,2026-11-25T13:10:53.140Z,verified-by-gate
+25,M1,Wire `apply` into the CLI with the default answers named [Architecture] [depends,True,1,1,0,0,0,1,3,1004,2,65,65,0,,1,476,50,6,sonnet,542,70386,13805311,297021,150,2026-11-25T13:20:24.489Z,verified-by-gate
+26,M1,Adopt existing repositories: every file the user owns survives byte-for-byte [de,True,1,1,0,0,0,1,1,432,0,33,33,0,,1,122,4,2,sonnet,234,24282,5584366,171871,86,2026-11-25T13:46:43.872Z,verified-by-gate
+27,M1,Adopt existing repositories: pre-existing hooks keep running beside Praxion's [d,True,1,2,0,0,0,2,3,537,1,90,90,0,conflict-marker,1,140,8,7,sonnet,307,34637,6110636,293040,118,2026-11-25T13:58:02.268Z,verified-by-gate
+28,M1,"Add `upgrade`, the ahead refusal and the per-surface keep [depends-on: 25]",True,1,2,0,0,0,2,2,820,0,25,25,0,blocked-marker,1,447,40,5,sonnet,514,61366,12023849,319508,158,2026-11-25T14:13:21.806Z,verified-by-gate
+29,M1,Give a fresh clone only its local machinery [depends-on: 25],True,1,1,0,0,0,1,3,409,0,7,7,0,,1,322,185,3,sonnet,133,15397,2642045,144115,52,2026-11-25T14:40:05.052Z,verified-by-gate
+30,M1,"step-loop gate, s30-p2-a1-implement",True,1,2,0,0,0,2,4,1236,2,17,17,0,conflict-marker,1,402,16,10,sonnet,428,51349,11793688,313654,148,2026-11-25T14:49:14.865Z,verified-by-gate
+31,M1,"step-loop gate, s31-a1-implement",True,1,1,0,0,0,1,2,668,1,9,9,0,,1,1175,14,6,sonnet,454,52522,8707743,229870,114,2026-11-25T15:18:02.877Z,verified-by-gate
+32,M1,"step-loop gate, s32-a1-implement",True,1,1,1,2,0,4,5,836,0,103,103,0,,2,488,25,4,opus|sonnet,1273,111543,16710590,657359,270,2026-11-25T15:37:45.937Z,verified-by-gate
+33,M1,"Upgrade a past-release project to equal a fresh setup [depends-on: 32, 28]",True,1,3,0,1,0,5,11,3830,6,25,25,0,blocked-marker,1,760,52,22,opus|sonnet,1903,150325,31767184,822149,406,2026-11-25T16:13:37.349Z,verified-by-gate
+34,M2,Declare the `tests` capability rows [depends-on: 33],True,1,2,0,0,0,2,3,992,1,9,9,0,conflict-marker,1,200,1,4,sonnet,249,25234,5155340,303154,92,2026-11-25T18:25:26.324Z,verified-by-gate
+35,M2,"Add `init` for a brand-new project [depends-on: 25, 34]",True,1,1,0,0,0,1,1,404,0,29,29,0,,1,477,14,3,sonnet,250,31658,4057643,186466,62,2026-11-25T18:48:26.571Z,verified-by-gate
+36,M2,"step-loop gate, s36-a1-implement",True,1,1,0,0,0,1,2,618,1,17,17,0,,1,274,1,5,sonnet,234,28559,5235113,196272,76,2026-11-25T19:00:45.509Z,verified-by-gate
+37,M2,"step-loop gate, s37-a1-implement",True,1,1,1,2,0,4,7,1254,2,21,21,0,,2,1252,53,20,opus|sonnet,1624,145084,22339781,725561,292,2026-11-25T19:28:54.666Z,verified-by-gate
+38,M2,"step-loop gate, s38-a1-implement",True,1,1,0,0,0,1,2,664,1,31,31,0,,1,652,6,6,sonnet,396,44318,8726000,249813,116,2026-11-25T20:18:18.828Z,verified-by-gate
+39,M2,Declare the `ml` capability rows [depends-on: 38],True,1,2,0,0,0,2,4,1302,2,14,14,0,conflict-marker,1,339,17,7,sonnet,369,39079,7646570,320927,138,2026-11-25T20:37:14.289Z,verified-by-gate
+40,M2,Declare the `obsidian` and `observability` capability rows [depends-on: 39],True,1,1,0,0,0,1,2,605,1,15,15,0,,1,401,4,8,sonnet,268,31777,6089137,221778,86,2026-11-25T21:06:21.654Z,verified-by-gate
+41,M2,Declare the Codex and Cursor project rows as `External` installers [depends-on: ,True,1,1,0,1,0,2,4,598,1,7,7,0,,1,593,79,17,opus|sonnet,1170,102856,18984021,491295,220,2026-11-25T21:22:50.852Z,verified-by-gate
+42,M2,Keep hackathon mode through every verb and promote it to full [depends-on: 41],True,1,1,1,2,0,4,6,1167,2,14,14,0,,2,668,38,19,opus|sonnet,1262,125849,22087587,755794,290,2026-11-25T21:52:58.643Z,verified-by-gate
+43,M2,Delegate sidecar placement to `praxion-sidecar` [depends-on: 42],True,1,2,1,2,0,5,6,1477,1,39,39,0,review-revised-twice,3,1338,133,17,opus|sonnet,2100,226904,39407320,1023697,474,2026-11-25T22:34:46.121Z,verified-by-gate
+44,M2,Add the plugin-source profile and manage Praxion's own checkout [depends-on: 41],True,1,3,0,1,0,4,7,1263,2,10,10,0,conflict-marker|conflict-marker,1,571,60,17,opus|sonnet,1315,116831,20394509,726614,326,2026-11-25T23:40:55.682Z,verified-by-gate
+45,M2,Run the checkout's own copy of the command when started inside another Praxion c,True,1,1,0,0,0,1,1,416,0,7,7,0,,1,82,1,2,haiku,205,37341,5341090,195055,76,2026-11-26T06:11:30.708Z,verified-by-gate
+46,M2,Make `praxion-claude-dev` load the checkout it starts in [depends-on: 44],True,1,1,0,0,0,1,1,416,0,8,8,0,,1,178,5,2,haiku,156,28240,4488858,153757,78,2026-11-26T06:22:17.889Z,verified-by-gate
+47,M2,Set up Praxion's own checkout through `praxion-project apply --local-only` (s47-,True,1,2,0,1,0,4,9,2296,4,49,49,0,,1,423,111,7,opus|sonnet,779,72471,13022505,403318,188,2026-11-26T06:33:35.545Z,verified-by-gate
+48,M2,Check Praxion's committed surfaces in CI on every push (s48-a1-implement),True,1,1,0,0,0,1,3,1371,2,4,4,0,,1,65,0,2,haiku,140,21042,2498000,113589,56,2026-11-26T07:26:59.374Z,verified-by-gate
+49,M2,"step-loop gate, s49-a1-implement",True,1,1,0,0,0,1,1,428,0,10,10,0,,1,325,0,1,sonnet,323,39389,5386616,193786,82,2026-11-26T07:52:51.713Z,verified-by-gate
+50,M2,Pin the entry points an older project's hooks call (s50-a1-implement),True,1,2,0,0,0,3,3,833,0,12,12,0,,1,187,3,2,sonnet,141,15970,1601573,138114,58,2026-11-26T08:05:34.759Z,verified-by-gate
+51,M3,"step-loop gate, s51-p2-a1-implement",True,2,3,0,0,0,4,10,3390,6,33,33,0,human-verdict,1,502,5,7,sonnet,454,46697,9111834,369671,150,2026-11-26T08:24:32.677Z,verified-by-gate
+52,M3,"step-loop gate, s52-a1-implement",True,1,1,0,0,0,1,1,427,0,36,36,0,,1,888,32,4,sonnet,371,49401,6487884,212387,86,2026-11-26T09:32:32.381Z,verified-by-gate
+53,M3,Upgrade every registered project in one command [depends-on: 52],True,1,1,0,0,0,1,4,1101,2,13,13,0,,1,1052,534,6,sonnet,369,46238,9446353,223493,116,2026-11-26T09:46:42.727Z,verified-by-gate
+54,M3,Remove the committed surfaces Praxion added and keep what is the user's [Archite,True,1,2,1,2,0,6,10,2624,4,32,32,0,,2,980,34,9,sonnet,1489,174721,27334542,937628,358,2026-11-26T10:11:40.132Z,verified-by-gate
+55,M3,Remove the hooks and git settings and restore a replaced hook byte-identical [de,True,1,2,1,2,0,6,13,3995,7,71,71,0,,2,797,225,20,sonnet,1062,128726,20973093,767492,304,2026-11-26T11:23:06.448Z,verified-by-gate
+56,M3,"step-loop gate, s56-a1-implement",True,1,1,1,2,0,4,4,881,0,62,62,0,,2,976,147,6,sonnet,1036,130150,17311017,704009,250,2026-11-26T12:51:02.082Z,verified-by-gate
+57,M3,List what a removal leaves for the person to decide [depends-on: 56],True,1,2,0,0,0,3,4,878,0,7,7,0,,1,342,14,5,haiku,493,80934,14533912,337183,172,2026-11-26T13:24:22.312Z,verified-by-gate
+58,M3,Bring back a removed record from git history on a later setup,True,1,1,0,0,0,1,1,426,0,12,12,0,,1,239,7,3,sonnet,195,21695,3833260,164984,60,2026-11-26T13:49:03.556Z,verified-by-gate
+59,M3,Return every entry state to where it started after a removal (attempt 2),True,1,2,0,0,0,2,2,863,0,22,22,0,blocked-marker|not-driven,1,388,33,6,sonnet,972,103176,21759878,438172,290,2026-11-26T13:59:46.233Z,verified-by-gate
+60,M4,Verify the Claude Code hook and skill facts the session-start check and the skil,False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+61,M4,Register the gated session-start check and its no-output paths [Architecture] [d,True,1,1,0,1,0,2,5,1737,3,56,56,0,,1,535,2,7,sonnet,618,80078,8173897,355036,134,2026-11-26T14:34:56.193Z,verified-by-gate
+62,M4,Print the one user line and the one model line that name the fix [depends-on: 61,True,1,3,0,1,0,4,7,2222,3,88,88,0,conflict-marker|blocked-marker|not-driven,1,721,48,11,sonnet,1177,107106,17879631,641474,274,2026-11-26T15:15:13.935Z,verified-by-gate
+63,M4,"Final readings for FC-04, FC-05, FC-06 (session-start latency) [depends-on: 62]",False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+64,M4,Migrate the consumer-layout harness from skill prose to the contract module [dep,True,1,1,0,0,0,1,1,425,0,123,123,0,,1,325,589,2,sonnet,223,27967,3955656,186552,58,2026-11-26T16:16:06.469Z,verified-by-gate
+65,M4,first group of onboarding command tests off skill prose (implementer),True,2,2,0,0,0,2,2,943,0,36,36,0,,1,274,606,5,sonnet,451,53594,9527635,270231,130,2026-11-26T16:27:11.636Z,verified-by-gate
+66,M4,attempt 1 (s66-a1-implement),True,1,2,0,0,0,3,4,930,0,65,65,0,,1,521,755,6,sonnet,343,44363,7708963,259973,114,2026-11-27T16:31:09.614Z,verified-by-gate
+67,M4,third group of onboarding command tests off skill prose (implementer),True,1,2,0,0,0,3,3,901,0,54,54,0,,1,594,921,5,sonnet,368,45349,7989795,282723,110,2026-11-27T16:53:50.874Z,verified-by-gate
+68,M4,remaining tests off the onboarding references (implementer),True,1,1,0,0,0,1,1,18,0,152,152,0,not-driven,1,117,209,8,sonnet,390,40416,10987337,220743,138,2026-11-27T17:18:06.515Z,verified-by-gate
+69,M4,"Scrub the onboarding phase citations from agents, skills, rules and shipped asse",False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,haiku,160,29769,2931563,121805,62,2026-11-27T17:25:33.072Z,outside-loop-agent
+70,M4,Re-pin the export guard for the exports the scrub moves and carve out the plugin,False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,opus,125,10561,966444,80814,36,2026-11-27T17:29:15.014Z,outside-loop-agent
+71,M4,"Land the block edits, the contract version, the block history and the embedding ",True,1,2,0,0,0,3,8,2881,4,168,168,0,,1,96,416,16,sonnet,336,40736,9732252,287918,132,2026-11-27T17:33:32.601Z,verified-by-gate
+72,M4,"Thin `/onboard-project` to the judgment layer [depends-on: 71, 60]",True,1,2,0,0,0,3,7,2463,4,19,19,0,,1,358,171,8,sonnet,553,60389,15259391,303757,204,2026-11-27T18:33:33.535Z,verified-by-gate
+73,M4,"step-loop gate, s73-a1-implement",True,1,2,0,0,0,3,8,2508,4,18,18,0,,1,181,149,5,sonnet,217,21955,3177176,211592,68,2026-11-27T19:26:11.039Z,verified-by-gate
+74,M4,"step-loop gate, s74-a1-implement",True,1,2,0,0,0,3,9,3329,6,14,14,0,not-driven,1,159,1,6,sonnet,171,14723,2377478,192071,66,2026-11-27T20:12:57.477Z,verified-by-gate
+75,M4,"Rewrite the onboarding guide around verbs and journeys, and scrub the retired co",False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,haiku,244,44224,3614102,142152,76,2026-11-27T21:13:17.928Z,outside-loop-agent
+76,M4,"Delete the retired terminal command, its placement helper, the pins reconciler a",True,1,1,0,0,1,1,2,26,0,47,47,0,,1,585,6299,34,sonnet,1121,124248,29301221,514352,314,2026-11-27T22:10:32.897Z,verified-by-gate
+77,M4,"step-loop gate, s77-a1-implement",True,1,2,0,0,0,3,12,4534,8,161,161,0,not-driven,1,2,2024,10,sonnet,146,14558,1809567,120581,64,2026-11-27T22:52:23.758Z,verified-by-gate
+78,M4,Update the scripts and skills catalogs for the lifecycle command and skills [dep,False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,haiku,148,22269,2400955,109544,54,2026-11-28T00:13:07.247Z,outside-loop-agent
+79,M4,"doc-engineer, onboarding paragraph and generated AGENTS mirrors",False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,haiku,234,31024,3042028,126852,68,2026-11-28T00:25:07.948Z,outside-loop-agent
+80,M4,"Scrub the last retired names and pin shipped-prose hygiene [depends-on: 70, 79, ",True,1,2,0,0,0,3,7,2477,4,84,84,0,not-driven,1,230,114,41,sonnet,559,60291,14852464,309321,210,2026-11-28T00:32:25.350Z,verified-by-gate
+81,M4,Check the always-loaded budget before the machine-uninstall milestone [depends-o,False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+82,M5,Back up every file the machine install replaces [depends-on: 81],True,1,1,0,0,0,1,2,516,1,21,21,0,,1,171,2,2,sonnet,188,21305,2643108,134604,58,2026-11-28T01:25:59.045Z,verified-by-gate
+83,M5,Filter the machine uninstall by ownership and ask separately for shared tools [d,True,1,2,0,1,0,3,6,1415,2,16,16,0,conflict-marker,1,528,66,4,sonnet,715,80257,5742230,426040,130,2026-11-28T01:38:06.239Z,verified-by-gate
+84,M5,List registered projects and remove only this machine's machinery from each [dep,True,1,1,0,0,0,1,2,832,1,10,10,0,,1,264,0,2,sonnet,352,26171,4665495,166296,84,2026-11-28T02:17:06.118Z,verified-by-gate
+85,M5,"Remove the plugin last and stop, naming the part, when an earlier part failed [A",True,1,1,1,2,0,4,9,2910,5,15,15,0,,2,520,216,10,sonnet,1293,128578,11279355,545780,248,2026-11-28T02:37:11.128Z,verified-by-gate
+86,M5,"Leave the home as it was: `--yes`, `--purge`, `HOME` and the run-time inventory ",True,1,1,1,2,0,4,6,1921,2,26,26,0,not-driven,2,684,73,8,sonnet,1288,145445,11636095,599427,226,2026-11-28T03:51:45.686Z,verified-by-gate
+87,M5,Rewrite the install and uninstall sections of the README files [depends-on: 85] ,False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,haiku,71,15221,461196,84714,16,2026-11-28T04:54:49.081Z,outside-loop-agent
+88,M5,Sweep the retired terminal command's link on a relink [depends-on: 86],True,1,1,0,0,0,1,2,527,1,21,21,0,,1,115,18,2,haiku,239,37528,3793450,153862,68,2026-11-28T04:59:49.945Z,verified-by-gate
+89,M5,Point the marketplace uninstall at the same sequence and pair it with the instal,True,1,1,0,0,0,1,5,2124,4,27,27,0,,1,44,99,6,sonnet,473,43980,7482246,196744,118,2026-11-28T05:12:54.859Z,verified-by-gate
+90,M5,Uninstall the Cursor and Claude Desktop targets and the project-level Codex and ,True,1,1,0,0,0,1,3,676,1,19,19,0,not-driven,1,465,28,4,sonnet,473,58543,8870851,245864,104,2026-11-28T06:07:14.445Z,verified-by-gate
+91,M5,Reconcile the architecture documents with what is Built [depends-on: 90] [parall,False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,haiku,274,58177,4256698,172327,76,2026-11-28T06:40:04.415Z,outside-loop-agent
+92,M5,"Final measurement for FC-01, FC-02, FC-03, FC-07, FC-08 [depends-on: 91, 89]",False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+93,M5,Reconcile the traceability fragments into the single file [depends-on: 92],False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,sonnet,129,16719,1865560,89858,52,2026-11-28T06:51:21.569Z,outside-loop-agent
+94,M5,Run the live journeys on throwaway fixtures (paid; needs the user's go at that t,False,0,0,0,0,0,0,0,0,0,,,,,0,0,0,0,,0,0,0,0,0,,no-loop-commit-no-step-agent
+95,M5,Verify the whole change against the spec [depends-on: 94],False,0,0,0,0,1,0,0,0,0,,,,,0,0,0,0,opus,902,76981,15190839,317456,150,2026-11-28T07:17:38.292Z,outside-loop-agent

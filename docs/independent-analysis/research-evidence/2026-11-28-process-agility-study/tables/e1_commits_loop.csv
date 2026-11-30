@@ -1,0 +1,187 @@
+hash,author_iso,utc,subject,step,kind,att,pass_,fail,skip,pend,request,files,add,dele
+829dd294,2026-11-24T21:19:01-08:00,2026-11-25T05:19:01Z,test: Bind the past-release projects (test-only),,,,,,,,,54,1421,16
+d983d6f8,2026-11-24T21:32:07-08:00,2026-11-25T05:32:07Z,fix: Treat the frozen past-release fixtures as history,,,,,,,,,2,18,8
+49de71ea,2026-11-24T21:41:25-08:00,2026-11-25T05:41:25Z,refactor: Extract the exit-code contract from the sidecar CLI into `scripts/_exit_contract.py`,5,attempt,2,115,0,0,0,s5-a2-implement,3,123,34
+54620839,2026-11-24T21:52:32-08:00,2026-11-25T05:52:32Z,refactor: Split hook composition out of `scripts/install_git_hooks.py` into `scripts/_hook_composition.py`,6,attempt,1,63,0,0,0,s6-a1-implement,3,167,63
+409f893a,2026-11-24T22:02:05-08:00,2026-11-25T06:02:05Z,refactor: Extract the uninstall functions from `install_claude.sh` into `lib/uninstall.sh`,7,attempt,1,40,0,0,0,s7-a1-implement,2,171,151
+5ad1892b,2026-11-24T22:14:18-08:00,2026-11-25T06:14:18Z,"feat: Define the surface values: `SurfaceSpec`, its policy sum type and `SurfaceState`",8,attempt,1,83,0,0,0,s8-a1-implement,2,699,0
+b9c1c535,2026-11-24T22:17:31-08:00,2026-11-25T06:17:31Z,docs: Name the hook-composition module in the scripts catalog,,,,,,,,,1,1,1
+2883309d,2026-11-24T22:27:55-08:00,2026-11-25T06:27:55Z,"Define the surface values: `SurfaceSpec`, its policy sum type and `SurfaceState`",8,revision,1,114,0,0,0,s8-a1-revise-r1,2,135,6
+03dd3f8f,2026-11-24T22:43:20-08:00,2026-11-25T06:43:20Z,feat: Define `Answers` with the mode x placement legality matrix and the capability vocabulary,9,attempt,1,35,0,0,0,s9-a1-implement,2,461,0
+2af5f67d,2026-11-24T22:55:01-08:00,2026-11-25T06:55:01Z,Define `Answers` with the mode x placement legality matrix and the capability vocabulary,9,revision,1,38,0,0,0,s9-a1-revise-r1,2,53,20
+ece121a0,2026-11-24T23:10:08-08:00,2026-11-25T07:10:08Z,"feat: Define the v2 stamp: parse, render, evolution and the ahead check",10,attempt,1,44,0,0,0,s10-a1-implement,2,676,0
+15aa842b,2026-11-24T23:23:05-08:00,2026-11-25T07:23:05Z,fix: Allow the stamp reader test's pre-rename plugin id,,,,,,,,,1,4,0
+2f8d9d42,2026-11-24T23:24:15-08:00,2026-11-25T07:24:15Z,fix: Read a legacy stamp's unknown version as not recorded,,,,,,,,,2,41,9
+50380308,2026-11-24T23:57:35-08:00,2026-11-25T07:57:35Z,test: Keep no links in the past-release fixtures (test-only),,,,,,,,,29,61,37
+a2c8e2e8,2026-11-25T00:06:07-08:00,2026-11-25T08:06:07Z,feat: Move the core file templates out of skill prose into `claude/project-contract/templates/`,11,attempt,1,21,0,0,0,s11-p2-a1-implement,13,270,0
+f1be1080,2026-11-25T00:19:47-08:00,2026-11-25T08:19:47Z,fix: Allow the core contract rows to name the retired log attribute,,,,,,,,,1,3,0
+b875ed91,2026-11-25T00:27:26-08:00,2026-11-25T08:27:26Z,"feat: Declare the core file surfaces: record skeleton, gitignore, attributes and settings rows",12,attempt,2,14,0,0,0,s12-a2-implement,2,407,0
+853bae7d,2026-11-25T00:39:55-08:00,2026-11-25T08:39:55Z,feat: Declare the local machinery rows and the runtime `praxion-run` shim,13,attempt,1,35,0,0,0,s13-a1-implement,4,487,0
+f63b2ee1,2026-11-25T00:55:51-08:00,2026-11-25T08:55:51Z,fix: Allow the hook shim and its test the pre-rename plugin key,,,,,,,,,1,9,0
+ac1b8bb3,2026-11-25T00:56:11-08:00,2026-11-25T08:56:11Z,fix: Make the hook shim name every refusal it can reach,,,,,,,,,3,101,7
+cb86bf53,2026-11-25T01:07:57-08:00,2026-11-25T09:07:57Z,feat: Declare the `CLAUDE.md` managed-block rows from the canonical blocks,14,attempt,1,15,0,0,0,s14-a1-implement,2,295,0
+2e00e2ad,2026-11-25T01:29:22-08:00,2026-11-25T09:29:22Z,"feat: Assemble the contract: aggregate, profiles, digest and the version-bump invariant",15,attempt,1,19,0,0,0,s15-a1-implement,10,478,17
+402f07f4,2026-11-25T01:52:40-08:00,2026-11-25T09:52:40Z,feat: Gather the repository once into an immutable `ProjectSnapshot`,16,attempt,1,117,0,0,0,s16-a1-implement,3,1583,0
+98d00a73,2026-11-25T01:52:59-08:00,2026-11-25T09:52:59Z,docs: Record the project snapshot module as built,,,,,,,,,2,2,2
+fbc2f6d2,2026-11-25T02:11:31-08:00,2026-11-25T10:11:31Z,feat: Classify each surface into its state: the baseline-first rule per policy,17,attempt,1,96,0,0,0,s17-a1-implement,2,781,0
+b509a6b3,2026-11-25T02:25:07-08:00,2026-11-25T10:25:07Z,Classify each surface into its state: the baseline-first rule per policy,17,revision,1,96,0,0,0,s17-a1-revise-r1,2,28,14
+327657ee,2026-11-25T02:47:20-08:00,2026-11-25T10:47:20Z,"feat: Build the deterministic `Plan`: actions, ordering, refusals and the digest",18,attempt,1,64,0,0,0,s18-a1-implement,2,1326,0
+ca785ee0,2026-11-25T03:01:49-08:00,2026-11-25T11:01:49Z,"Build the deterministic `Plan`: actions, ordering, refusals and the digest",18,revision,1,65,0,0,0,s18-a1-revise-r1,2,18,13
+16cb2be1,2026-11-25T03:17:32-08:00,2026-11-25T11:17:32Z,feat: Render the tool's text and JSON from a plan or a report,19,attempt,1,30,0,0,0,s19-a1-implement,2,1341,0
+be2db9ec,2026-11-25T03:30:36-08:00,2026-11-25T11:30:36Z,feat: Compose the pre-commit hook whole from the answers,21,attempt,1,42,0,0,0,s21-a1-implement,2,152,5
+b3cfb89d,2026-11-25T04:01:02-08:00,2026-11-25T12:01:02Z,feat: Add the `praxion-project` entry with `status` and `plan`,20,attempt,1,33,0,0,0,s20-p2-a1-implement,11,2219,307
+5aba7214,2026-11-25T04:24:44-08:00,2026-11-25T12:24:44Z,test: Count hook slots without the run-time shim (test-only),,,,,,,,,1,4,2
+40ebf95e,2026-11-25T04:36:46-08:00,2026-11-25T12:36:46Z,feat: Make the hook writer take the full block list and install the shim,22,attempt,1,95,0,0,0,s22-p2-a1-implement,7,723,122
+ce10739e,2026-11-25T04:37:18-08:00,2026-11-25T12:37:18Z,test: Re-pin the unreleased contract digest after the shim change,,,,,,,,,1,1,1
+bff63718,2026-11-25T04:56:14-08:00,2026-11-25T12:56:14Z,Make the hook writer take the full block list and install the shim,22,revision,1,63,0,0,0,s22-p2-a1-revise-r1,6,224,287
+c275e86e,2026-11-25T04:56:33-08:00,2026-11-25T12:56:33Z,test: Move the shim tests beside the shim's rows,,,,,,,,,3,148,4
+823f666b,2026-11-25T05:10:44-08:00,2026-11-25T13:10:44Z,feat: Apply the committed-file actions of a plan atomically,23,attempt,1,23,0,0,0,s23-a1-implement,2,742,0
+338cc368,2026-11-25T05:20:15-08:00,2026-11-25T13:20:15Z,feat: Apply the local-machinery actions through the hook writer,24,attempt,1,12,0,0,0,s24-a1-implement,2,259,0
+7334ecad,2026-11-25T05:46:33-08:00,2026-11-25T13:46:33Z,feat: Wire `apply` into the CLI with the default answers named,25,attempt,1,65,0,0,0,s25-a1-implement,6,476,50
+30f0e140,2026-11-25T05:57:53-08:00,2026-11-25T13:57:53Z,feat: Adopt existing repositories: every file the user owns survives byte-for-byte,26,attempt,1,33,0,0,0,s26-a1-implement,2,122,4
+270511aa,2026-11-25T06:13:12-08:00,2026-11-25T14:13:12Z,feat: Adopt existing repositories: pre-existing hooks keep running beside Praxion's,27,attempt,1,90,0,0,0,s27-p2-a1-implement,7,140,8
+0a230ead,2026-11-25T06:30:26-08:00,2026-11-25T14:30:26Z,test: Edit a Praxion block in the upgrade-keeps scenario (test-only),,,,,,,,,2,11,2
+960ede29,2026-11-25T06:31:11-08:00,2026-11-25T14:31:11Z,test: Edit a Praxion block in the removal-keeps scenario (test-only),,,,,,,,,2,5,6
+dc3f698d,2026-11-25T06:39:13-08:00,2026-11-25T14:39:13Z,"feat: Add `upgrade`, the ahead refusal and the per-surface keep",28,attempt,1,25,0,0,0,s28-p2-a1-implement,5,447,40
+05754c54,2026-11-25T06:49:06-08:00,2026-11-25T14:49:06Z,feat: Give a fresh clone only its local machinery,29,attempt,1,7,0,0,0,s29-a1-implement,3,322,185
+48e38f26,2026-11-25T07:17:52-08:00,2026-11-25T15:17:52Z,feat: Add the `arch` capability and keep its commit check on every re-run,30,attempt,1,17,0,0,0,s30-p2-a1-implement,10,402,16
+07ff3fd5,2026-11-25T07:36:48-08:00,2026-11-25T15:36:48Z,feat: Generate the contract history from the release tags,31,attempt,1,9,0,0,0,s31-a1-implement,6,1175,14
+8bc159b4,2026-11-25T07:37:33-08:00,2026-11-25T15:37:33Z,chore: Pin contract row versions as literals in arch and tests,,,,,,,,,4,8,10
+690384db,2026-11-25T07:57:08-08:00,2026-11-25T15:57:08Z,feat: Migrate a v1 stamp or a v0 record by evidence,32,attempt,1,89,0,0,0,s32-a1-implement,2,405,0
+ae1dcd3e,2026-11-25T08:11:21-08:00,2026-11-25T16:11:21Z,Migrate a v1 stamp or a v0 record by evidence,32,revision,1,103,0,0,0,s32-a1-revise-r1,2,83,25
+bb121c02,2026-11-25T09:01:37-08:00,2026-11-25T17:01:37Z,test: Compare shared files by content in upgrade equality (test-only),,,,,,,,,2,33,1
+79382f44,2026-11-25T09:48:13-08:00,2026-11-25T17:48:13Z,fix: Reuse an imported git runner in its own tests,,,,,,,,,1,6,1
+ff73a52c,2026-11-25T10:19:23-08:00,2026-11-25T18:19:23Z,feat: Upgrade a past-release project to equal a fresh setup,33,attempt,1,25,0,0,0,s33-p3-a1-implement,22,760,52
+ec5a246f,2026-11-25T10:25:23-08:00,2026-11-25T18:25:23Z,fix: Keep the hook heal working on a damaged history,,,,,,,,,4,46,14
+8289e866,2026-11-25T10:48:02-08:00,2026-11-25T18:48:02Z,feat: Declare the `tests` capability rows,34,attempt,1,9,0,0,0,s34-p2-a1-implement,4,200,1
+97401266,2026-11-25T10:48:19-08:00,2026-11-25T18:48:19Z,chore: Regenerate the contract history for the tests rows,,,,,,,,,2,111,1
+bb21c646,2026-11-25T10:59:29-08:00,2026-11-25T18:59:29Z,feat: Add `init` for a brand-new project,35,attempt,1,29,0,0,0,s35-a1-implement,3,477,14
+1f18504b,2026-11-25T11:00:38-08:00,2026-11-25T19:00:38Z,fix: Narrow the wrapper slot path before reading its chain,,,,,,,,,1,3,1
+54466315,2026-11-25T11:16:00-08:00,2026-11-25T19:16:00Z,feat: Declare the `quality` capability rows,36,attempt,1,17,0,0,0,s36-a1-implement,5,274,1
+968f85f9,2026-11-25T11:28:35-08:00,2026-11-25T19:28:35Z,fix: Strip a template's maintainer header before installing it,,,,,,,,,7,99,6
+d05c651e,2026-11-25T11:57:53-08:00,2026-11-25T19:57:53Z,feat: Declare the `ci` capability rows with the hub SHA pinned in the contract,37,attempt,1,21,0,0,0,s37-a1-implement,18,1185,43
+3560920f,2026-11-25T12:14:28-08:00,2026-11-25T20:14:28Z,Declare the `ci` capability rows with the hub SHA pinned in the contract,37,revision,1,21,0,0,0,s37-a1-revise-r1,2,67,10
+8914319b,2026-11-25T12:18:15-08:00,2026-11-25T20:18:15Z,fix: Read an unreadable coverage encoding as no floor,,,,,,,,,2,8,2
+32aab15a,2026-11-25T12:36:31-08:00,2026-11-25T20:36:31Z,feat: Declare the `aac` capability rows,38,attempt,1,31,0,0,0,s38-a1-implement,6,652,6
+e99092e3,2026-11-25T12:36:54-08:00,2026-11-25T20:36:54Z,chore: Fence the import-linter template's maintainer header,,,,,,,,,2,6,2
+dcd1b4c9,2026-11-25T13:05:38-08:00,2026-11-25T21:05:38Z,feat: Declare the `ml` capability rows,39,attempt,1,14,0,0,0,s39-p2-a1-implement,7,339,17
+aa3afaa0,2026-11-25T13:06:11-08:00,2026-11-25T21:06:11Z,chore: Add the ml capability's templates,,,,,,,,,4,52,0
+c1e24bdf,2026-11-25T13:21:35-08:00,2026-11-25T21:21:35Z,feat: Declare the `obsidian` and `observability` capability rows,40,attempt,1,15,0,0,0,s40-a1-implement,8,401,4
+5eff36f2,2026-11-25T13:21:55-08:00,2026-11-25T21:21:55Z,chore: Add the obsidian capability's templates,,,,,,,,,3,27,0
+04d20936,2026-11-25T13:48:07-08:00,2026-11-25T21:48:07Z,feat: Declare the Codex and Cursor project rows as `External` installers,41,attempt,1,7,0,0,0,s41-a1-implement,17,593,79
+3ef3ba22,2026-11-25T13:48:24-08:00,2026-11-25T21:48:24Z,chore: Carry the JSON setting and external rows through plan output,,,,,,,,,4,18,4
+6837c702,2026-11-25T14:15:15-08:00,2026-11-25T22:15:15Z,feat: Keep hackathon mode through every verb and promote it to full,42,attempt,1,14,0,0,0,s42-a1-implement,14,632,23
+87e45565,2026-11-25T14:15:41-08:00,2026-11-25T22:15:41Z,chore: Carry the promotion's capabilities through the CLI,,,,,,,,,3,16,6
+9106ad83,2026-11-25T14:32:38-08:00,2026-11-25T22:32:38Z,Keep hackathon mode through every verb and promote it to full,42,revision,1,14,0,0,0,s42-a1-revise-r1,5,36,15
+1098abfe,2026-11-25T14:52:01-08:00,2026-11-25T22:52:01Z,feat: Delegate sidecar placement to `praxion-sidecar`,43,attempt,1,25,0,0,0,s43-a1-implement,6,682,12
+bebeb568,2026-11-25T15:18:14-08:00,2026-11-25T23:18:14Z,Delegate sidecar placement to `praxion-sidecar`,43,attempt,1,35,0,0,0,s43-p2-a1-implement,8,515,57
+71a7ff60,2026-11-25T15:19:16-08:00,2026-11-25T23:19:16Z,fix: Exclude a directory shadow without a trailing slash,,,,,,,,,2,15,1
+12d3415c,2026-11-25T15:33:25-08:00,2026-11-25T23:33:25Z,Delegate sidecar placement to `praxion-sidecar`,43,revision,1,39,0,0,0,s43-p2-a1-revise-r1,3,141,64
+5592189e,2026-11-25T15:40:36-08:00,2026-11-25T23:40:36Z,fix: Shadow program.md and accept repeated choices,,,,,,,,,5,79,53
+e72b6808,2026-11-25T22:04:28-08:00,2026-11-26T06:04:28Z,feat: Add the plugin-source profile and manage Praxion's own checkout,44,attempt,1,10,0,0,0,s44-p3-a1-implement,17,571,60
+ba3ecd73,2026-11-25T22:06:01-08:00,2026-11-26T06:06:01Z,fix: Exempt the seeded metrics stub from the HTML gate,,,,,,,,,2,19,2
+8d16deda,2026-11-25T22:06:13-08:00,2026-11-26T06:06:13Z,chore: Bring Praxion's own checkout to its contract,,,,,,,,,3,46,3
+abfc8901,2026-11-25T22:21:51-08:00,2026-11-26T06:21:51Z,feat: Run the checkout's own copy of the command when started inside another Praxion checkout,45,attempt,1,7,0,0,0,s45-a1-implement,2,82,1
+f4bbfd00,2026-11-25T22:22:13-08:00,2026-11-26T06:22:13Z,feat: Add the hand-off to another checkout's own command,,,,,,,,,3,52,2
+79181844,2026-11-25T22:31:52-08:00,2026-11-26T06:31:52Z,feat: Make `praxion-claude-dev` load the checkout it starts in,46,attempt,1,8,0,0,0,s46-a1-implement,2,178,5
+475d3529,2026-11-25T22:33:53-08:00,2026-11-26T06:33:53Z,docs: Describe how praxion-claude-dev picks its tree,,,,,,,,,1,1,1
+48a36f1e,2026-11-25T22:54:26-08:00,2026-11-26T06:54:26Z,test: Drop the installer from the hook-list texts (test-only),,,,,,,,,1,2,1
+d367eee4,2026-11-25T23:24:02-08:00,2026-11-26T07:24:02Z,feat: Set up Praxion's own checkout through `praxion-project apply --local-only`,47,attempt,1,49,0,0,0,s47-p2-a1-implement,7,423,111
+e4f6ccce,2026-11-25T23:52:41-08:00,2026-11-26T07:52:41Z,feat: Check Praxion's committed surfaces in CI on every push,48,attempt,1,4,0,0,0,s48-a1-implement,2,65,0
+310c7896,2026-11-26T00:05:24-08:00,2026-11-26T08:05:24Z,feat: Fail the suite when a contract literal is copied outside its home,49,attempt,1,10,0,0,0,s49-a1-implement,1,325,0
+76c4b402,2026-11-26T00:24:19-08:00,2026-11-26T08:24:19Z,feat: Pin the entry points an older project's hooks call,50,attempt,1,12,0,0,0,s50-p2-a1-implement,2,187,3
+a6e9498e,2026-11-26T01:32:17-08:00,2026-11-26T09:32:17Z,feat: Keep the machine's registry of managed projects and register on setup,51,attempt,2,33,0,0,0,s51-p2-a2-implement,7,502,5
+eed039be,2026-11-26T01:45:50-08:00,2026-11-26T09:45:50Z,"feat: Add `list`, `--behind` and `--scan`",52,attempt,1,36,0,0,0,s52-a1-implement,4,888,32
+1061e278,2026-11-26T02:11:16-08:00,2026-11-26T10:11:16Z,feat: Upgrade every registered project in one command,53,attempt,1,13,0,0,0,s53-a1-implement,6,1052,534
+cc2ef3e9,2026-11-26T02:11:36-08:00,2026-11-26T10:11:36Z,test: Drop the pin that upgrade --all is unbuilt,,,,,,,,,1,0,7
+4b452e66,2026-11-26T03:01:51-08:00,2026-11-26T11:01:51Z,feat: Remove the committed surfaces Praxion added and keep what is the user's,54,attempt,1,26,0,0,0,s54-p2-a1-implement,7,813,17
+bd2df03f,2026-11-26T03:18:56-08:00,2026-11-26T11:18:56Z,Remove the committed surfaces Praxion added and keep what is the user's,54,revision,1,32,0,0,0,s54-p2-a1-revise-r1,2,167,17
+c8476896,2026-11-26T04:13:49-08:00,2026-11-26T12:13:49Z,feat: Remove the hooks and git settings and restore a replaced hook byte-identical,55,attempt,1,78,0,0,0,s55-p2-a1-implement,14,761,139
+4925482e,2026-11-26T04:48:54-08:00,2026-11-26T12:48:54Z,Remove the hooks and git settings and restore a replaced hook byte-identical,55,revision,1,71,0,0,0,s55-p2-a1-revise-r1,6,36,86
+3508b8f4,2026-11-26T04:49:13-08:00,2026-11-26T12:49:13Z,test: Keep the hook uninstall tests in their own file,,,,,,,,,1,134,0
+0eda954a,2026-11-26T05:06:43-08:00,2026-11-26T13:06:43Z,"feat: Archive the record to git history, guard the unfinished pipeline and the dirty files",56,attempt,1,48,0,0,0,s56-a1-implement,3,685,104
+befd5381,2026-11-26T05:07:04-08:00,2026-11-26T13:07:04Z,docs: Describe record archiving in removal,,,,,,,,,3,2,13
+8d644c20,2026-11-26T05:20:52-08:00,2026-11-26T13:20:52Z,"Archive the record to git history, guard the unfinished pipeline and the dirty files",56,revision,1,62,0,0,0,s56-a1-revise-r1,3,291,43
+38bc5f6f,2026-11-26T05:40:05-08:00,2026-11-26T13:40:05Z,test: Spare a mapping key in the retired-directory scan (test-only),,,,,,,,,1,3,1
+5d7ea249,2026-11-26T05:48:51-08:00,2026-11-26T13:48:51Z,feat: List what a removal leaves for the person to decide,57,attempt,1,7,0,0,0,s57-p2-a1-implement,5,342,14
+aaa94f0f,2026-11-26T05:59:24-08:00,2026-11-26T13:59:24Z,feat: Bring back a removed record from git history on a later setup,58,attempt,1,12,0,0,0,s58-a1-implement,3,239,7
+0bba8774,2026-11-26T05:59:42-08:00,2026-11-26T13:59:42Z,test: Narrow the unbuilt-option test to what is unbuilt,,,,,,,,,1,8,2
+c75e5940,2026-11-26T06:16:55-08:00,2026-11-26T14:16:55Z,test: Keep every asset surface in the plain round trip (test-only),,,,,,,,,2,16,1
+2c252574,2026-11-26T06:32:15-08:00,2026-11-26T14:32:15Z,feat: Return every entry state to where it started after a removal,59,attempt,1,22,0,0,0,s59-p2-a1-implement,6,388,33
+4a9c084b,2026-11-26T06:32:43-08:00,2026-11-26T14:32:43Z,test: Expect a one-line vault config to stay one line,,,,,,,,,1,1,1
+9de39e63,2026-11-26T07:09:31-08:00,2026-11-26T15:09:31Z,feat: Register the gated session-start check and its no-output paths,61,attempt,1,56,0,0,0,s61-a1-implement,7,535,2
+7d8411ef,2026-11-26T07:49:26-08:00,2026-11-26T15:49:26Z,test: Set the project notice apart from process text (test-only),,,,,,,,,1,8,2
+ec999c26,2026-11-26T08:11:24-08:00,2026-11-26T16:11:24Z,feat: Print the one user line and the one model line that name the fix,62,attempt,1,88,0,0,0,s62-p3-a1-implement,11,721,48
+0675b94a,2026-11-26T08:26:55-08:00,2026-11-26T16:26:55Z,feat: Migrate the consumer-layout harness from skill prose to the contract module,64,attempt,1,123,0,0,0,s64-a1-implement,2,325,589
+353bb35d,2026-11-27T08:22:11-08:00,2026-11-27T16:22:11Z,fix: Drop a removed test from the declared dependencies,,,,,,,,,1,0,4
+d6ad9b9c,2026-11-27T08:30:37-08:00,2026-11-27T16:30:37Z,feat: Migrate the first group of onboarding command tests off skill prose,65,attempt,2,36,0,0,0,s65-a2-implement,5,274,606
+9f25d24b,2026-11-27T08:53:37-08:00,2026-11-27T16:53:37Z,feat: Migrate the second group of onboarding command tests off skill prose,66,attempt,1,65,0,0,0,s66-p2-a1-implement,6,521,755
+09bf4bdd,2026-11-27T09:09:38-08:00,2026-11-27T17:09:38Z,test: Name the migrated placement test as unreached (test-only),,,,,,,,,1,6,1
+c0fa6807,2026-11-27T09:17:52-08:00,2026-11-27T17:17:52Z,feat: Migrate the third group of onboarding command tests off skill prose,67,attempt,1,54,0,0,0,s67-p2-a1-implement,5,594,921
+4e32006e,2026-11-27T09:24:53-08:00,2026-11-27T17:24:53Z,feat: Migrate the remaining tests that cite onboarding reference files,68,attempt,1,152,0,0,0,s68-a1-implement,8,117,209
+1a5f483f,2026-11-27T09:28:54-08:00,2026-11-27T17:28:54Z,docs: Name capabilities instead of onboarding phases,,,,,,,,,18,33,27
+caa0dcd3,2026-11-27T09:31:37-08:00,2026-11-27T17:31:37Z,test: Re-pin the exports the phase scrub moved,,,,,,,,,2,15,6
+624e02a0,2026-11-27T10:07:30-08:00,2026-11-27T18:07:30Z,test: Re-pin the rules the phase scrub reworded (test-only),,,,,,,,,5,13,10
+106e6c2d,2026-11-27T10:33:13-08:00,2026-11-27T18:33:13Z,"feat: Land the block edits, the contract version, the block history and the embedding deletion together",71,attempt,1,168,0,0,0,s71-p2-a1-implement,16,96,416
+2ccf9e38,2026-11-27T11:25:31-08:00,2026-11-27T19:25:31Z,feat: Thin `/onboard-project` to the judgment layer,72,attempt,1,19,0,0,0,s72-p2-a1-implement,8,358,171
+76a1d9c1,2026-11-27T11:50:46-08:00,2026-11-27T19:50:46Z,test: Drop the upgrade skill from the hook-list texts (test-only),,,,,,,,,1,2,1
+6b4ef6c9,2026-11-27T12:12:42-08:00,2026-11-27T20:12:42Z,feat: Rewrite `/upgrade-project` as the per-surface decision loop,73,attempt,1,18,0,0,0,s73-p2-a1-implement,5,181,149
+0537f902,2026-11-27T13:12:28-08:00,2026-11-27T21:12:28Z,feat: Add `/offboard-project`,74,attempt,1,14,0,0,0,s74-p2-a1-implement,6,159,1
+391f3a98,2026-11-27T13:19:52-08:00,2026-11-27T21:19:52Z,docs: Rewrite the onboarding guide around the verbs,,,,,,,,,6,154,260
+b12b74bd,2026-11-27T13:26:38-08:00,2026-11-27T21:26:38Z,test: Drive the hook-repair scenarios through the upgrade verb (test-only),,,,,,,,,3,102,78
+1859cdfb,2026-11-27T14:10:10-08:00,2026-11-27T22:10:10Z,fix: Plan a hook slot the way the writer repairs it,,,,,,,,,12,403,48
+04a6a654,2026-11-27T14:23:37-08:00,2026-11-27T22:23:37Z,"feat: Delete the retired terminal command, its placement helper, the pins reconciler and the block-refresh scr",76,attempt,1,47,0,0,0,s76-a1-implement,34,585,6299
+f09cc1ac,2026-11-27T14:24:24-08:00,2026-11-27T22:24:24Z,feat: Add the labels block reader the retirement left out,,,,,,,,,5,96,8
+1e842641,2026-11-27T14:43:07-08:00,2026-11-27T22:43:07Z,test: State why the block-refresh test is gone (test-only),,,,,,,,,1,7,3
+271a0215,2026-11-27T14:50:05-08:00,2026-11-27T22:50:05Z,fix: Keep the labels file's final newline on a refresh,,,,,,,,,4,109,14
+2b5fd9e1,2026-11-27T14:50:15-08:00,2026-11-27T22:50:15Z,feat: Restore the AaC workflow namespace repair on upgrade,,,,,,,,,4,125,3
+05b3b5e4,2026-11-27T14:51:57-08:00,2026-11-27T22:51:57Z,test: Read the hook texts from the onboarding guide (test-only),,,,,,,,,2,11,15
+4158851d,2026-11-27T15:34:05-08:00,2026-11-27T23:34:05Z,test: Hold argument hints only of workflows that remain (test-only),,,,,,,,,1,13,2
+326da102,2026-11-27T16:12:33-08:00,2026-11-28T00:12:33Z,"feat: Delete the block-refresh skill, the demonstration and the phase prose",77,attempt,1,161,0,0,0,s77-p2-a1-implement,10,2,2024
+0a8e22f6,2026-11-27T16:23:47-08:00,2026-11-28T00:23:47Z,docs: Catalog the lifecycle tool in place of the retired scripts,,,,,,,,,3,16,22
+f41516f8,2026-11-27T16:32:06-08:00,2026-11-28T00:32:06Z,docs: Name the lifecycle tool as the one onboarding path,,,,,,,,,4,17,16
+adbf7e3e,2026-11-27T17:24:03-08:00,2026-11-28T01:24:03Z,feat: Scrub the last retired names and pin shipped-prose hygiene,80,attempt,1,84,0,0,0,s80-p2-a1-implement,41,230,114
+fc8f3239,2026-11-27T17:25:15-08:00,2026-11-28T01:25:15Z,test: Re-pin the exports of the scrubbed install rule (test-only),,,,,,,,,2,2,11
+979bb97a,2026-11-27T17:37:46-08:00,2026-11-28T01:37:46Z,feat: Back up every file the machine install replaces,82,attempt,1,21,0,0,0,s82-a1-implement,2,171,2
+1328a945,2026-11-27T17:45:57-08:00,2026-11-28T01:45:57Z,test: Stand in for brew in the machine journeys (test-only),,,,,,,,,1,7,1
+40cdbeb7,2026-11-27T18:13:08-08:00,2026-11-28T02:13:08Z,feat: Filter the machine uninstall by ownership and ask separately for shared tools,83,attempt,1,16,0,0,0,s83-p2-a1-implement,4,528,66
+1d86b613,2026-11-27T18:36:56-08:00,2026-11-28T02:36:56Z,feat: List registered projects and remove only this machine's machinery from each,84,attempt,1,10,0,0,0,s84-a1-implement,2,264,0
+7632841e,2026-11-27T18:48:46-08:00,2026-11-28T02:48:46Z,test: Stand in for brew in the legacy cleanup scenarios (test-only),,,,,,,,,1,10,0
+66d96652,2026-11-27T19:14:24-08:00,2026-11-28T03:14:24Z,"feat: Remove the plugin last and stop, naming the part, when an earlier part failed",85,attempt,1,10,0,0,0,s85-a1-implement,5,285,71
+5c02f067,2026-11-27T19:15:12-08:00,2026-11-28T03:15:12Z,test: Leave the plugin's own removal out of the shared-tool checks,,,,,,,,,1,12,6
+764882ef,2026-11-27T19:24:07-08:00,2026-11-28T03:24:07Z,test: Stand in for npm in the machine journeys (test-only),,,,,,,,,1,7,2
+0cd7f6b7,2026-11-27T19:47:01-08:00,2026-11-28T03:47:01Z,"Remove the plugin last and stop, naming the part, when an earlier part failed",85,revision,1,15,0,0,0,s85-a1-revise-r1,5,235,145
+8f4f3e9d,2026-11-27T20:05:44-08:00,2026-11-28T04:05:44Z,test: Keep the host's config directory out of sandboxed runs (test-only),,,,,,,,,1,5,1
+f8047422,2026-11-27T20:21:42-08:00,2026-11-28T04:21:42Z,"feat: Leave the home as it was: `--yes`, `--purge`, `HOME` and the run-time inventory",86,attempt,1,14,0,0,0,s86-a1-implement,4,464,34
+fe21bb6f,2026-11-27T20:22:43-08:00,2026-11-28T04:22:43Z,"docs: Describe the uninstall's question, inventory and purge",,,,,,,,,3,6,7
+e100d59a,2026-11-27T20:46:43-08:00,2026-11-28T04:46:43Z,"Leave the home as it was: `--yes`, `--purge`, `HOME` and the run-time inventory",86,revision,1,26,0,0,0,s86-a1-revise-r1,4,220,39
+83a35f8b,2026-11-27T20:54:13-08:00,2026-11-28T04:54:13Z,fix: Refuse an uninstall whose home or config path holds a separator,,,,,,,,,2,27,1
+97096ede,2026-11-27T20:59:34-08:00,2026-11-28T04:59:34Z,docs: Rewrite the install and uninstall sections for the new sequence,,,,,,,,,4,41,32
+f5ef7c6b,2026-11-27T21:12:38-08:00,2026-11-28T05:12:38Z,feat: Sweep the retired terminal command's link on a relink,88,attempt,1,21,0,0,0,s88-a1-implement,2,115,18
+64d93ad0,2026-11-27T21:23:33-08:00,2026-11-28T05:23:33Z,test: Stand in for launchctl in the machine uninstall runs (test-only),,,,,,,,,2,16,2
+54ae00c7,2026-11-27T21:59:05-08:00,2026-11-28T05:59:05Z,feat: Point the marketplace uninstall at the same sequence and pair it with the install,89,attempt,1,27,0,0,0,s89-a1-implement,6,44,99
+5799dd20,2026-11-27T21:59:51-08:00,2026-11-28T05:59:51Z,feat: Dispatch the complete uninstall to the one sequence,,,,,,,,,3,134,10
+28c05b71,2026-11-27T22:06:58-08:00,2026-11-28T06:06:58Z,test: Drive the legacy cleanup through the one uninstall (test-only),,,,,,,,,1,89,29
+742df9ac,2026-11-27T22:26:28-08:00,2026-11-28T06:26:28Z,feat: Uninstall the Cursor and Claude Desktop targets and the project-level Codex and Cursor surfaces,90,attempt,1,19,0,0,0,s90-a1-implement,4,465,28
+e7434dbf,2026-11-27T22:29:14-08:00,2026-11-28T06:29:14Z,feat: Share the install backups and back up the Desktop config,,,,,,,,,1,7,71
+c7de4821,2026-11-27T22:37:25-08:00,2026-11-28T06:37:25Z,feat: Remove the Codex and Cursor surfaces a project removal finds,,,,,,,,,8,444,22
+f7b0cd74,2026-11-27T22:39:33-08:00,2026-11-28T06:39:33Z,fix: Keep an edited AGENTS.md on a Codex uninstall,,,,,,,,,2,43,2
+509b7561,2026-11-27T22:45:40-08:00,2026-11-28T06:45:40Z,docs: Reconcile the architecture documents with the lifecycle as built,,,,,,,,,2,35,15
+be3d217e,2026-11-28T00:04:34-08:00,2026-11-28T08:04:34Z,test: Hold a place kept by the person's own file to a decision,,,,,,,,,1,151,0
+cbc8286b,2026-11-28T00:24:06-08:00,2026-11-28T08:24:06Z,fix: Count a place held by the person's file as a pending decision,,,,,,,,,13,148,53
+f2553ccf,2026-11-28T00:24:50-08:00,2026-11-28T08:24:50Z,docs: Record that a held place is a pending decision,,,,,,,,,1,50,0
+6110b78c,2026-11-28T00:35:10-08:00,2026-11-28T08:35:10Z,fix: Ask only what the onboarding record does not answer,,,,,,,,,3,38,8
+b95ab350,2026-11-28T00:35:27-08:00,2026-11-28T08:35:27Z,fix: List the registered projects before the uninstall asks,,,,,,,,,3,319,235
+e5b922c2,2026-11-28T00:53:48-08:00,2026-11-28T08:53:48Z,refactor: Split the lifecycle modules past the size ceilings,,,,,,,,,21,2683,2133
+da49faa3,2026-11-28T00:53:57-08:00,2026-11-28T08:53:57Z,test: Describe the hook managers as a table (test-only),,,,,,,,,1,42,21
+b0952441,2026-11-28T00:54:20-08:00,2026-11-28T08:54:20Z,docs: Name the lifecycle modules the split added,,,,,,,,,1,2,2
+08602e68,2026-11-28T08:29:36-08:00,2026-11-28T16:29:36Z,fix: Hold a project short of current while a place stays undecided,,,,,,,,,13,265,46
+4c49ab5d,2026-11-28T08:29:51-08:00,2026-11-28T16:29:51Z,chore(state): File the project-lifecycle follow-ups as ledger rows,,,,,,,,,1,15,0
+c571cf29,2026-11-28T08:43:42-08:00,2026-11-28T16:43:42Z,"fix: Remove the record's own logs, and keep unsaved mount edits",,,,,,,,,17,656,72
+11472ab9,2026-11-28T09:02:23-08:00,2026-11-28T17:02:23Z,fix: Tidy the installer and the uninstall's reports,,,,,,,,,6,158,29
+5e31a89e,2026-11-28T09:02:27-08:00,2026-11-28T17:02:27Z,fix: Report lifecycle refusals and prompts on the right streams,,,,,,,,,8,28,25
+057f4e6e,2026-11-28T09:02:31-08:00,2026-11-28T17:02:31Z,"chore: Correct stale declarations, comments and counts",,,,,,,,,7,20,17
+3e83a40e,2026-11-28T09:02:36-08:00,2026-11-28T17:02:36Z,docs: Record the user's removal and held-place decisions,,,,,,,,,2,50,1
+81c9b8df,2026-11-28T09:42:03-08:00,2026-11-28T17:42:03Z,fix: Keep the empty observation-log templates,,,,,,,,,1,0,0
+43c65877,2026-11-28T09:50:40-08:00,2026-11-28T17:50:40Z,chore(state): Close the project-lifecycle pipeline,,,,,,,,,3,32,22
+d8f6ccce,2026-11-28T10:49:20-08:00,2026-11-28T18:49:20Z,chore(state): Archive the project-lifecycle spec,,,,,,,,,3,539,1

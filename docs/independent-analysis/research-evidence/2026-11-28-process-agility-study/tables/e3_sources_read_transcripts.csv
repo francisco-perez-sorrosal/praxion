@@ -1,0 +1,41 @@
+slug,status,n_sources_bullets,n_design_named,design_tokens_and_base_marker_count
+acceptance-independence,no acceptance-design spawn summary,,,
+selection-gaps-dogfood,no acceptance-design spawn summary,,,
+wal-slug-attribution,no acceptance-design spawn summary,,,
+quant-acceptance-criteria,transcript gone,,,
+gate-liveness-prod,transcript gone,,,
+dashboard-overview,no acceptance-design spawn summary,,,
+wal-retention,no acceptance-design spawn summary,,,
+merge-triggers,transcript gone,,,
+step-schema,transcript gone,,,
+step-loop-driver,transcript gone,,,
+step-loop-dogfood,transcript gone,,,
+ralph-lite,transcript gone,,,
+likec4-diagram-craft,transcript gone,,,
+commands-to-skills,transcript gone,,,
+adherence-eval,transcript gone,,,
+lean-spawn-pilot,transcript gone,,,
+lean-spawn-continuation,transcript gone,,,
+loop-gate-hardening,transcript gone,,,
+loop-gate-followups,transcript gone,,,
+gate-repairs,ok,20,0, | with @base-marker: 0
+main-session-adherence,ok,15,0, | with @base-marker: 0
+adr-move-readiness,ok,12,0, | with @base-marker: 0
+apply-rule-moves,ok,16,0, | with @base-marker: 0
+model-routing-move,ok,15,0, | with @base-marker: 0
+eval-kit-repairs,ok,10,0, | with @base-marker: 0
+routing-facts,ok,12,0, | with @base-marker: 0
+project-gating,ok,12,0, | with @base-marker: 0
+lean-writers,ok,14,0, | with @base-marker: 0
+audience-split,ok,15,0, | with @base-marker: 0
+install-refresh,ok,14,0, | with @base-marker: 0
+hook-report-channel,ok,18,0, | with @base-marker: 0
+hand-path-instructions,ok,24,0, | with @base-marker: 0
+process-principles,ok,15,0, | with @base-marker: 0
+memory-to-artifacts,ok,23,1,TASK_BRIEF.md | with @base-marker: 1
+refactoring-delivery,ok,20,0, | with @base-marker: 0
+driver-repairs,ok,12,0, | with @base-marker: 0
+liveness-eval-rows,ok,18,1,architecture | with @base-marker: 1
+per-step-gate,ok,12,1,docs/architecture.md | with @base-marker: 1
+selection-audit-verdict,ok,0,0, | with @base-marker: 0
+project-lifecycle,ok,14,1,INTERFACE_DESIGN.md | with @base-marker: 0

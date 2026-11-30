@@ -6,7 +6,8 @@ Nothing registers it yet; load it with `-p tests.support.hermetic`. Two layers s
   that runs outside a test function (module-, package- and session-scoped fixtures, import-time
   constants) never sees the outer session's home;
 * a function-scoped autouse fixture that lays a fresh area over the floor for each test and puts
-  `os.environ` back exactly afterwards.
+  `os.environ` back exactly afterwards, with a read-only directory of refusing stand-ins for the
+  host's package managers and service launcher first on its search path.
 
 The environment is `os.environ` itself, not patched lookups, so every child process inherits it
 whether or not the test passes an `env`. A declared keep-list pins the few tool locations that must
@@ -18,7 +19,9 @@ from __future__ import annotations
 import importlib.util
 import os
 import secrets
+import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -37,6 +40,12 @@ DISABLED_SIDE_EFFECTS = (
     "PRAXION_DISABLE_SIDECAR_AUTOCOMMIT",
 )
 _QUERY_TIMEOUT_SECONDS = 30
+REFUSED_TOOLS = ("brew", "npm", "launchctl", "pipx")
+REFUSED_UV_SUBCOMMAND = "tool"
+REFUSAL_EXIT_CODE = 126
+HOST_TOOL_BIN_NAME = "host-tool-bin"
+HOST_TOOL_OPT_OUT = "uses_real_host_tools"
+_READ_ONLY_DIRECTORY = 0o555
 
 
 def _load_scratch_environment():
@@ -193,6 +202,63 @@ def replace_environment(environ: Mapping[str, str]) -> None:
     os.environ.update(environ)
 
 
+# -- Host tools that refuse -----------------------------------------------------------------------
+
+
+def _refusal(tool: str) -> str:
+    """The shell lines that refuse `tool`: its name, who refused it, and the way out."""
+    message = (
+        f"{tool}: refused by the test environment, which keeps tests off the host's package "
+        f"managers and service launcher. To use the real {tool}, mark the test with "
+        f"@pytest.mark.{HOST_TOOL_OPT_OUT}(reason=...)."
+    )
+    return f"echo {shlex.quote(message)} >&2\nexit {REFUSAL_EXIT_CODE}\n"
+
+
+def _uv_stand_in(real_uv: str) -> str:
+    """Refuses `uv tool`; every other subcommand is the real `uv`, found by absolute path."""
+    return (
+        f'if [ "$1" = {REFUSED_UV_SUBCOMMAND} ]; then\n{_refusal("uv " + REFUSED_UV_SUBCOMMAND)}fi\n'
+        f'exec {shlex.quote(real_uv)} "$@"\n'
+    )
+
+
+def write_host_tool_bin(base: Path, real_uv: str | None) -> Path:
+    """Create the read-only directory of stand-ins under `base`; return it.
+
+    `real_uv` is resolved before any search path changes, so the stand-in never finds itself.
+    Without a `uv` there is nothing for a `uv tool` call to reach, so no stand-in is written.
+    """
+    directory = base / HOST_TOOL_BIN_NAME
+    directory.mkdir(parents=True)
+    bodies = {tool: _refusal(tool) for tool in REFUSED_TOOLS}
+    if real_uv is not None:
+        bodies["uv"] = _uv_stand_in(real_uv)
+    for tool, body in bodies.items():
+        script = directory / tool
+        script.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
+        script.chmod(stat.S_IRUSR | stat.S_IXUSR | stat.S_IRGRP | stat.S_IXGRP)
+    directory.chmod(_READ_ONLY_DIRECTORY)
+    return directory
+
+
+def starting_environment(
+    area: Path,
+    identity: Identity,
+    host_tool_bin: Path,
+    base_path: str,
+    *,
+    redirect: bool = True,
+    refuse: bool = True,
+) -> dict[str, str]:
+    """The variables a test starts with. `redirect` lifts or keeps the home, per-user locations
+    and git configuration; `refuse` lifts or keeps the host-tool stand-ins. Each stands alone."""
+    environ = build_area(area, identity) if redirect else {}
+    if refuse:
+        environ["PATH"] = os.pathsep.join(filter(None, (str(host_tool_bin), base_path)))
+    return environ
+
+
 # -- The per-process floor ------------------------------------------------------------------------
 
 
@@ -202,6 +268,7 @@ class Floor:
     developer: Identity
     scratch_identity: Identity
     outer_environ: Mapping[str, str]
+    uv: str | None
 
 
 _FLOOR = pytest.StashKey[Floor]()
@@ -242,11 +309,12 @@ def pytest_configure(config: pytest.Config) -> None:
     outer = dict(os.environ)
     developer = _developer_identity(config, outer)
     uv = shutil.which("uv", path=outer.get("PATH"))
+    uv = os.path.abspath(uv) if uv else None
     kept = kept_values(outer, Path.home(), ask_uv(uv, outer))
     scratch = Path(tempfile.mkdtemp(prefix=FLOOR_PREFIX)).resolve()
     identity = scratch_identity()
     replace_environment({**scrubbed(outer), **kept, **build_area(scratch, identity)})
-    config.stash[_FLOOR] = Floor(scratch, developer, identity, outer)
+    config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv)
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
@@ -275,13 +343,21 @@ def developer_identity(request: pytest.FixtureRequest) -> Identity:
     return request.config.stash[_FLOOR].developer
 
 
+@pytest.fixture(scope="session")
+def host_tool_bin(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The read-only stand-ins for the host tools, one directory per worker."""
+    return write_host_tool_bin(tmp_path_factory.getbasetemp(), request.config.stash[_FLOOR].uv)
+
+
 @pytest.fixture(autouse=True)
 def hermetic_environment(
-    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory, host_tool_bin: Path
 ) -> Iterator[Path]:
-    """A home, per-user locations and git configuration of the test's own, over the floor."""
+    """A home, per-user locations, git configuration and refusing host tools of the test's own,
+    over the floor."""
     area = tmp_path_factory.mktemp("environment")
     floor = dict(os.environ)
-    os.environ.update(build_area(area, request.config.stash[_FLOOR].scratch_identity))
+    identity = request.config.stash[_FLOOR].scratch_identity
+    os.environ.update(starting_environment(area, identity, host_tool_bin, floor.get("PATH", "")))
     yield area
     replace_environment(floor)

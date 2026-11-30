@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -129,7 +129,7 @@ def _runtimes(inventory: inv.Inventory) -> tuple[tuple[str, str], ...]:
 def _run_process(
     argv: Sequence[str],
     cwd: Path,
-    env: os._Environ[str] | dict[str, str],
+    env: Mapping[str, str],
     timeout: int = shell.TIMEOUT_SECONDS,
 ) -> render.CommandResult:
     """One command's exit code and its stdout and stderr together; a timeout is a non-zero result."""

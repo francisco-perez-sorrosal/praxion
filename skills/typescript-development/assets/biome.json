@@ -7,7 +7,6 @@
     "lineWidth": 100
   },
   "linter": {
-    "enabled": true,
-    "rules": { "recommended": true }
+    "enabled": true
   }
 }

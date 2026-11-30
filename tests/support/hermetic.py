@@ -1,6 +1,7 @@
 """A pytest plugin that gives every test a home, per-user locations and git configuration of its own.
 
-Nothing registers it yet; load it with `-p tests.support.hermetic`. Two layers share one builder:
+The root `conftest.py` registers it as `praxion_hermetic`; elsewhere load it with
+`-p tests.support.hermetic`. Two layers share one builder:
 
 * a per-process floor, set in `pytest_configure` (the controller and every xdist worker), so code
   that runs outside a test function (module-, package- and session-scoped fixtures, import-time
@@ -13,6 +14,9 @@ The environment is `os.environ` itself, not patched lookups, so every child proc
 whether or not the test passes an `env`. A declared keep-list pins the few tool locations that must
 stay the developer's real ones, so the redirect costs no download or rebuild.
 
+The fixture `environment_canary` reports what is wrong with the environment a test runs in, so each
+pocket can hold one test that fails where the plugin is absent.
+
 Two markers, `uses_real_host_tools(reason=...)` and `uses_real_home(reason=...)`, lift one protection
 each for the marked test only; the run's summary lists every opted-out test with its reason.
 """
@@ -20,6 +24,7 @@ each for the marked test only; the run's summary lists every opted-out test with
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import secrets
 import shlex
@@ -222,7 +227,7 @@ def _refusal(tool: str) -> str:
     """The shell lines that refuse `tool`: its name, who refused it, and the way out."""
     message = (
         f"{tool}: refused by the test environment, which keeps tests off the host's package "
-        f"managers and service launcher. To use the real {tool}, mark the test with "
+        f"managers and service launcher. To opt out and use the real {tool}, mark the test with "
         f"@pytest.mark.{HOST_TOOL_OPT_OUT}(reason=...)."
     )
     return f"echo {shlex.quote(message)} >&2\nexit {REFUSAL_EXIT_CODE}\n"
@@ -395,12 +400,22 @@ def _real_locations(config: pytest.Config, outer: Mapping[str, str]) -> dict[str
     return {name: outer[name] for name in REDIRECTED_LOCATIONS if name in outer}
 
 
+def _real_uv(outer: Mapping[str, str]) -> str | None:
+    """The absolute path of the `uv` this run uses: the one that started it (`uv run` exports it as
+    `UV`), else the first on the search path. Without the first source a stand-in for `uv` that
+    sits earlier on the developer's path would be taken for the real one."""
+    launcher = outer.get("UV")
+    if launcher and os.access(launcher, os.X_OK):
+        return os.path.abspath(launcher)
+    found = shutil.which("uv", path=outer.get("PATH"))
+    return os.path.abspath(found) if found else None
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
     outer = dict(os.environ)
     developer = _developer_identity(config, outer)
-    uv = shutil.which("uv", path=outer.get("PATH"))
-    uv = os.path.abspath(uv) if uv else None
+    uv = _real_uv(outer)
     kept = kept_values(outer, Path.home(), ask_uv(uv, outer))
     scratch = Path(tempfile.mkdtemp(prefix=FLOOR_PREFIX)).resolve()
     identity = scratch_identity()
@@ -477,3 +492,82 @@ def hermetic_environment(
     request.node.user_properties.extend(opted.items())
     yield area
     replace_environment(floor)
+
+
+# -- The canary -----------------------------------------------------------------------------------
+
+_CHILD_LOCATIONS = (
+    "import json, os, sys; print(json.dumps({n: os.environ.get(n) for n in sys.argv[1:]}))"
+)
+_CANARY_TIMEOUT_SECONDS = 60
+
+
+def _under(path: str | None, area: Path) -> bool:
+    return bool(path) and Path(path).resolve().is_relative_to(area.resolve())
+
+
+def _location_problems(where: str, values: Mapping[str, str | None], area: Path) -> list[str]:
+    return [
+        f"{where}: {name} is {values.get(name)!r}, not under the test's area {area}"
+        for name in REDIRECTED_LOCATIONS
+        if not _under(values.get(name), area)
+    ]
+
+
+def _run_child(command: list[str], cwd: Path) -> subprocess.CompletedProcess | OSError:
+    """The finished child, inheriting `os.environ`; the `OSError` or timeout when it cannot run."""
+    try:
+        return subprocess.run(
+            command, cwd=cwd, capture_output=True, text=True, timeout=_CANARY_TIMEOUT_SECONDS
+        )
+    except (OSError, subprocess.TimeoutExpired) as problem:
+        return problem if isinstance(problem, OSError) else OSError(str(problem))
+
+
+def _child_location_problems(area: Path) -> list[str]:
+    done = _run_child([sys.executable, "-c", _CHILD_LOCATIONS, *REDIRECTED_LOCATIONS], area)
+    if isinstance(done, OSError) or done.returncode != 0:
+        return [f"child process: could not read its locations ({done})"]
+    return _location_problems("child process", json.loads(done.stdout), area)
+
+
+def _git_problems(area: Path) -> list[str]:
+    """Every configuration value git reports must come from a file under the test's area."""
+    done = _run_child(["git", "config", "--list", "--show-origin"], area)
+    if isinstance(done, OSError) or done.returncode != 0:
+        return [f"git: could not list its configuration ({done})"]
+    origins = {line.split("\t", 1)[0] for line in done.stdout.splitlines() if line}
+    return [
+        f"git: configuration read from {origin!r}, outside the test's area {area}"
+        for origin in sorted(origins)
+        if not (origin.startswith("file:") and _under(origin.removeprefix("file:"), area))
+    ]
+
+
+def _refusal_problems(area: Path, host_tool_bin: Path) -> list[str]:
+    calls = [[tool] for tool in REFUSED_TOOLS]
+    if (host_tool_bin / "uv").exists():
+        calls.append(["uv", REFUSED_UV_SUBCOMMAND])
+    problems = []
+    for call in calls:
+        done = _run_child(call, area)
+        if isinstance(done, OSError) or done.returncode != REFUSAL_EXIT_CODE:
+            problems.append(f"host tool: `{' '.join(call)}` did not refuse ({done})")
+    return problems
+
+
+def canary_problems(area: Path, host_tool_bin: Path) -> list[str]:
+    """What is wrong with the environment of the calling test; empty means sound."""
+    return [
+        *_location_problems("test", {**os.environ, "HOME": str(Path.home())}, area),
+        *_child_location_problems(area),
+        *_git_problems(area),
+        *_refusal_problems(area, host_tool_bin),
+    ]
+
+
+@pytest.fixture
+def environment_canary(hermetic_environment: Path, host_tool_bin: Path) -> list[str]:
+    """The problems with this test's environment: its home, per-user locations and git
+    configuration in the test and in a child, and whether each refused host tool refuses."""
+    return canary_problems(hermetic_environment, host_tool_bin)

@@ -1,22 +1,20 @@
 """Session isolation shared by every root test tree (tests, scripts, hooks, skills).
 
-A Claude Code session exports its own plugin root to every command it runs, and
-for a clone install that root is this checkout. A test that reaches the hook's
-first-install render without isolating itself then writes the default identity
-into `claude/config/CLAUDE.md`, which is the operator's live global
-instructions. CI never sets the variable, so dropping it makes every local run
-see what CI sees. A test that needs a plugin root sets its own.
+The test environment is one plugin, `tests/support/hermetic.py`, registered here as
+`praxion_hermetic` so `-p no:praxion_hermetic` takes it away. Its `pytest_configure` scrubs the
+session's own variables (the plugin root a Claude Code session exports, which for a clone install
+is this checkout) before collection, in the controller and in every xdist worker, and gives every
+test a home, per-user locations and git configuration of its own.
 """
 
 from __future__ import annotations
 
-import os
+import pytest
 
-AMBIENT_SESSION_VARIABLES = ("CLAUDE_PLUGIN_ROOT",)
+from tests.support import hermetic
+
+PLUGIN_NAME = "praxion_hermetic"
 
 
-def pytest_configure() -> None:
-    """Drop the session's variables before collection, in the controller and in
-    every xdist worker, so test subprocesses inherit the clean environment too."""
-    for name in AMBIENT_SESSION_VARIABLES:
-        os.environ.pop(name, None)
+def pytest_configure(config: pytest.Config) -> None:
+    config.pluginmanager.register(hermetic, PLUGIN_NAME)

@@ -112,3 +112,6 @@ evals/results/
 
 # AI assistants
 .claude/settings.local.json
+
+# Probe modules an acceptance run writes into a pocket for one run
+_probe_env_*/

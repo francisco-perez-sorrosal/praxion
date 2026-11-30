@@ -35,7 +35,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, NoReturn, Union
+from typing import TYPE_CHECKING, Any, Literal, NoReturn, Protocol, Union
 
 from _loop_fields import (
     AnyAttempt,
@@ -67,6 +67,22 @@ if TYPE_CHECKING:
     from iteration_ledger import IterationRecord
 
 STEP_LABEL = "Step "
+
+
+class OpenDisturbance(Protocol):
+    """What the pure decision reads of a disturbance the store holds open: the library's own
+    record fits it, so this module never imports the code that reads the store."""
+
+    @property
+    def number(self) -> int: ...
+
+    @property
+    def step(self) -> str | None: ...
+
+    @property
+    def report_path(self) -> object: ...
+
+
 CLAIMED_COMPLETE = "COMPLETE"
 VERIFIED = "verified-complete"
 HUMAN_WORDS = ("unknown", "blocked")
@@ -111,6 +127,8 @@ class LoopInputs:
     # only a step `wants_outside_work` names has an entry (its work was committed by hand)
     waiting: tuple[WaitingPocket, ...] = ()
     # ^ the pockets whose whole suite waits for the checkpoint
+    disturbance: OpenDisturbance | None = None
+    # ^ the shared-state disturbance still waiting for a person, read from the pipeline's store
 
     @classmethod
     def read(
@@ -122,6 +140,7 @@ class LoopInputs:
         reviews: Mapping[str, str] | None = None,
         unnamed: Iterable[str] = (),
         snapshots: Iterable[str] = (),
+        disturbance: OpenDisturbance | None = None,
     ) -> LoopInputs:
         """Parse the `Step <id>` keys of WIP, ledger and reconciler once, at the boundary."""
         return cls(
@@ -132,6 +151,7 @@ class LoopInputs:
             dict(reviews or {}),
             tuple(unnamed),
             tuple(snapshots),
+            disturbance=disturbance,
         )
 
     def driver_records(self, step_id: str) -> tuple[IterationRecord, ...]:

@@ -39,6 +39,7 @@ from _handoff_inputs import read_existing  # noqa: E402
 from _handoff_readiness import WAL_AGENT_STOP, session_wal_rows  # noqa: E402
 from _loop_fields import REQUEST_ID_RE, AnyAttempt, render_attempts_line  # noqa: E402
 from _plan_steps import PlanStep  # noqa: E402
+from _step_loop_environment import OpenDisturbance, open_disturbance  # noqa: E402
 from _step_loop_gate import EndEvidence, GateEvidence, parse_gate_evidence  # noqa: E402
 from _step_loop_render import AgentCall, parse_request_id  # noqa: E402
 from _step_loop_state import SNAPSHOT_STEM, SNAPSHOT_SUFFIX  # noqa: E402
@@ -250,6 +251,20 @@ def write_prompt(task_dir: Path, request: str, text: str) -> Path:
 def write_tree_snapshot(task_dir: Path, request: str, patch_text: str) -> Path:
     """`TREE_SNAPSHOT_<request>.patch`: what lay outside the commit when a tree was disturbed."""
     return _write_request_file(task_dir, SNAPSHOT_STEM, request, SNAPSHOT_SUFFIX, patch_text)
+
+
+@dataclass(frozen=True)
+class WatchedTask:
+    """The two things the shared-state adapter reads of a task, known before the task is built."""
+
+    slug: str
+    work: Path
+
+
+def read_open_disturbance(slug: str, work: Path) -> OpenDisturbance | None:
+    """The shared-state disturbance still open in the pipeline's store, read at every call:
+    a store the library cannot read raises, so an unreadable store never reads as no stop."""
+    return open_disturbance(WatchedTask(slug, work))
 
 
 def snapshot_requests(task_dir: Path) -> tuple[str, ...]:

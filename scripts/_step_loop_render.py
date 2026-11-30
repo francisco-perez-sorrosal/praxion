@@ -469,13 +469,19 @@ _ACTIONS = {  # `{step}` is the stop's step id
     "checkpoint-due": (
         "run next at once: it runs each waiting pocket's whole suite once, and a record never does"
     ),
+    "environment-disturbed": (
+        "settle the difference the report names: restore it (`shared_state.py restore {slug}`),"
+        " accept it (`shared_state.py accept {slug}`) or investigate it by hand; a stop found at"
+        " a return resumes with the same record, and the following next re-derives the stop until"
+        " the disturbance is closed"
+    ),
     "iteration-budget": "re-tier or split the remaining steps with the user",
 }
 
 
 def _action(stop: StopView) -> str:
     """What to do about the stop."""
-    return _ACTIONS[stop.cause].format(step=stop.step)
+    return _ACTIONS[stop.cause].format(step=stop.step, slug=stop.slug)
 
 
 def _waiting_line(stop: StopView, indent: str) -> list[str]:

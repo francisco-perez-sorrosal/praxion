@@ -9,7 +9,8 @@ hand-back, and a changed reconciler verdict clears a human verdict.
 Normative precedence, a total function of the inputs, first match wins:
 
 1. When every step is done: `Checkpoint` if a pocket's whole suite still waits, else `Complete`.
-2. A human stop, in this order: the stop of the outstanding request's reading (below),
+2. A human stop, in this order: `environment-disturbed` while the shared machine state holds an
+   open disturbance, the stop of the outstanding request's reading (below),
    `unnamed-attempts`, `dependency-defect`, `commit-disturbed-tree`, a marker, then the stop of
    the selected step, which is the earliest step in plan order that is not done.
 3. `iteration-budget` when the iterations used have reached the budget, or when the selected
@@ -19,6 +20,10 @@ Normative precedence, a total function of the inputs, first match wins:
 A goal step whose bound is spent is the stop `stalled`, an ordinary one `attempts-exhausted`;
 the stall outranks a spent budget because the human stops come first. The budget is derived
 from the plan alone, so a plan revision opens a new series without growing it.
+`environment-disturbed` is the one stop whose step is optional: it names the step whose check point
+found the difference, and none when it was found outside the loop. It holds exactly while the
+pipeline's store reports the disturbance open, so it clears when a person restores, accepts or
+fixes it and a check logs it closed.
 `commit-disturbed-tree` holds while the tree snapshot of the step's latest recorded request
 exists beside the task documents, and clears when a person deletes the file.
 
@@ -63,6 +68,7 @@ from _step_loop_state import (
     Marked,
     Next,
     NotDriven,
+    OpenDisturbance,
     Running,
     Selection,
     UnreadableField,
@@ -82,6 +88,7 @@ if TYPE_CHECKING:
 
 BUDGET_CAUSE = "iteration-budget"
 CHECK_CANNOT_COLLECT = "check-cannot-collect"
+ENVIRONMENT_CAUSE = "environment-disturbed"
 GLOB_MARKS = "*?["
 UNCOMMITTED_SHOWN = 5  # file names a marked stop spells out; the rest are counted
 HUMAN_CAUSES = tuple(
@@ -89,7 +96,7 @@ HUMAN_CAUSES = tuple(
     review-revised-twice review-unfinished revision-failed review-without-work not-driven
     dependency-defect commit-disturbed-tree loop-state-defect files-glob request-outstanding
     attempts-disagree unreadable-plan-field check-cannot-collect checkpoint-red
-    checkpoint-due""".split()
+    checkpoint-due environment-disturbed""".split()
 )
 NULL_STEP_CAUSES = (
     "unnamed-attempts",
@@ -98,6 +105,9 @@ NULL_STEP_CAUSES = (
     "checkpoint-due",
     BUDGET_CAUSE,
 )
+OPTIONAL_STEP_CAUSES = (
+    ENVIRONMENT_CAUSE,
+)  # the step is the check point's, and none outside the loop
 REPLAN_CAUSES = ("attempts-exhausted", "stalled")  # the stops of a spent bound
 _REVIEW_STOPS = {
     RevisedTwice: ("review-revised-twice", "the light review asked for revision twice"),
@@ -138,8 +148,9 @@ class Checkpoint:
 
 @dataclass(frozen=True)
 class Stop:
-    """The loop halts. `step` is None exactly for the causes that belong to no one step, and a
-    replan request exists exactly for a step whose bound is spent."""
+    """The loop halts. `step` is None exactly for the causes that belong to no one step (and is
+    either for the causes that may or may not), and a replan request exists exactly for a step
+    whose bound is spent."""
 
     cause: str
     step: str | None
@@ -150,7 +161,8 @@ class Stop:
     def __post_init__(self) -> None:
         if self.cause not in (*HUMAN_CAUSES, BUDGET_CAUSE):
             raise ValueError(f"not a stop cause: {self.cause!r}")
-        if (self.step is None) != (self.cause in NULL_STEP_CAUSES):
+        optional = self.cause in OPTIONAL_STEP_CAUSES
+        if not optional and (self.step is None) != (self.cause in NULL_STEP_CAUSES):
             raise ValueError(f"cause {self.cause!r} and step {self.step!r} disagree")
         if (self.replan_request is not None) != (self.cause in REPLAN_CAUSES):
             raise ValueError("a replan request goes with attempts-exhausted or stalled, no other")
@@ -313,7 +325,22 @@ def issuable_action(inputs: LoopInputs) -> Action:
     return Stop("review-without-work", action.step.id, why)
 
 
+def _environment_stop(disturbance: OpenDisturbance | None) -> Stop | None:
+    """The shared state stays a stop while the store holds the disturbance open: nothing else the
+    loop reads is trustworthy until a person has settled what changed under it."""
+    if disturbance is None:
+        return None
+    found = "outside the loop" if disturbance.step is None else f"at {STEP_LABEL}{disturbance.step}"
+    evidence = (
+        f"disturbance {disturbance.number} of the shared machine state is open, found {found}; "
+        f"the full report is {disturbance.report_path}"
+    )
+    return Stop(ENVIRONMENT_CAUSE, disturbance.step, evidence)
+
+
 def _human_stop(inputs: LoopInputs, selection: Next | Defects) -> Stop | None:
+    if stop := _environment_stop(inputs.disturbance):
+        return stop
     if stop := _outstanding_stop(read_outstanding(inputs)):
         return stop
     if inputs.unnamed:

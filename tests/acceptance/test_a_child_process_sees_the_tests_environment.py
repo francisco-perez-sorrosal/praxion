@@ -27,7 +27,12 @@ def test_records_a_child_after_the_home_lookup_is_redirected(tmp_path, monkeypat
     patched.mkdir()
     monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: patched))
     monkeypatch.setattr(os.path, "expanduser", lambda p: p.replace("~", str(patched), 1))
-    record("lookup-redirected", {"patched": str(patched), "child": child_view()})
+    record("lookup-redirected", {
+        "patched": str(patched),
+        "environment_home": os.environ.get("HOME"),
+        "tempdir": own_view()["tempdir"],
+        "child": child_view(),
+    })
 
 
 def test_records_a_child_of_a_test_that_set_its_own_home(tmp_path, monkeypatch):
@@ -83,6 +88,21 @@ def test_a_child_of_a_test_that_only_redirected_its_home_lookup_never_sees_the_r
 
     assert not he.is_inside(child["home"], shell.dev_home), child["home"]
     assert not he.is_inside(child["env"].get("HOME"), shell.dev_home), child["env"].get("HOME")
+
+
+def test_a_child_of_a_test_that_only_redirected_its_home_lookup_gets_the_environments_home(
+    tmp_path,
+):
+    shell = he.developer_shell(tmp_path)
+
+    seen = he.run_probe(tmp_path, CHILD_PROBE, shell).result("lookup-redirected")
+
+    assert seen["child"]["env"].get("HOME") == seen["environment_home"]
+    assert seen["child"]["env"].get("HOME") != seen["patched"]
+    assert not he.is_inside(seen["child"]["env"].get("HOME"), shell.dev_home)
+    assert he.is_inside(seen["child"]["env"].get("HOME"), seen["tempdir"]), seen["child"][
+        "env"
+    ].get("HOME")
 
 
 def test_a_child_of_a_test_that_only_redirected_its_home_lookup_finds_no_praxion_home_under_the_real_one(

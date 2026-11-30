@@ -55,6 +55,60 @@ def test_a_first_disturbance_of_praxions_own_writes_is_restored_and_the_step_com
     assert ss.gate_ran(watched)
 
 
+SHAPES = tuple(ss.merge_driver_shapes(ss.REPO_ROOT).keys())
+FOREIGN_SHAPES = tuple(ss.foreign_merge_driver_shapes(ss.REPO_ROOT).keys())
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_each_merge_driver_shape_a_praxion_release_writes_is_restored_unattended(tmp_path, shape):
+    watched = _authorised(tmp_path)
+    reference = _reference_of(watched)
+    value = ss.merge_driver_shapes(watched.hooks)[shape]
+
+    returned = ss.attempt_disturbing(watched, ss.set_config(ss.MERGE_DRIVER_KEY, value))
+
+    assert ss.shared_state(watched) == reference
+    assert (returned.recorded or {}).get("commit") is not None, returned.doc
+
+
+@pytest.mark.parametrize("shape", FOREIGN_SHAPES)
+def test_a_merge_driver_value_outside_the_shapes_praxion_writes_restores_nothing(tmp_path, shape):
+    watched = _authorised(tmp_path)
+    _reference_of(watched)
+    value = ss.foreign_merge_driver_shapes(tmp_path / "another-project")[shape]
+    disturb, left = ss.capturing(ss.set_config(ss.MERGE_DRIVER_KEY, value))
+
+    returned = ss.attempt_disturbing(watched, disturb)
+
+    assert ss.stopped_disturbed(returned), returned.doc
+    assert ss.shared_state(watched) == left
+
+
+UNRECORDED_EARLIER_WRITES = {
+    "an earlier release's finalize link": ss.relink_to_dispatcher("post-checkout"),
+    "an earlier commit gate's bytes in another slot": ss.rewrite_hook(
+        ss.SEEDED_HOOK, ss.EARLIER_COMMIT_GATE
+    ),
+    "a hook location outside the common directory": ss.set_config(ss.HOOKS_PATH_KEY, ".githooks"),
+}
+
+
+@pytest.mark.parametrize(
+    "disturbance", UNRECORDED_EARLIER_WRITES.values(), ids=UNRECORDED_EARLIER_WRITES.keys()
+)
+def test_an_earlier_releases_write_the_history_does_not_record_restores_nothing(
+    tmp_path, disturbance
+):
+    watched = _authorised(tmp_path)
+    _reference_of(watched)
+    disturb, left = ss.capturing(disturbance)
+
+    returned = ss.attempt_disturbing(watched, disturb)
+
+    assert ss.stopped_disturbed(returned), returned.doc
+    assert ss.shared_state(watched) == left
+
+
 def test_the_installed_releases_composition_written_over_an_earlier_releases_hooks_is_undone_byte_exact(
     tmp_path,
 ):

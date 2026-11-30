@@ -58,8 +58,32 @@ _TELEMETRY = "send_event.py"
 
 
 def praxion_merge_driver_value() -> str:
-    """The merge-driver value Praxion writes, for the installed release (this checkout)."""
+    """A merge-driver value an earlier pin upgrade wrote: the plugin root holds the merge script."""
     return f"python3 {REPO_ROOT}/scripts/merge_driver_observations.py %O %A %B"
+
+
+def merge_driver_shapes(hooks_dir: Path) -> dict[str, str]:
+    """Every merge-driver value shape a Praxion release writes, for a project whose hook
+    directory is `hooks_dir`."""
+    return {
+        "the installed release's runner in this project's hook directory": (
+            f'"{hooks_dir}/praxion-run" merge_driver_observations.py %O %A %B'
+        ),
+        "an earlier installer's relative script": "python3 scripts/merge_driver_observations.py %O %A %B",
+        "an earlier pin upgrade's plugin root": praxion_merge_driver_value(),
+    }
+
+
+def foreign_merge_driver_shapes(elsewhere: Path) -> dict[str, str]:
+    """Values that look like Praxion's merge driver but are not a shape a release writes here."""
+    return {
+        "a runner in another project's hook directory": (
+            f'"{elsewhere}/.git/hooks/praxion-run" merge_driver_observations.py %O %A %B'
+        ),
+        "a plugin root that holds no merge script": (
+            f"python3 {elsewhere}/scripts/merge_driver_observations.py %O %A %B"
+        ),
+    }
 
 
 # -- The fixture --------------------------------------------------------------------------------
@@ -221,6 +245,18 @@ def relink_hook(name: str) -> Disturbance:
         target = _write(w.home / "elsewhere" / f"{name}.sh", "#!/bin/sh\nexit 0\n", 0o755)
         (w.hooks / name).unlink()
         (w.hooks / name).symlink_to(target)
+
+    return disturb
+
+
+def relink_to_dispatcher(name: str) -> Disturbance:
+    """Fill slot `name` with a link to the finalize dispatcher, as releases before 0.70.0 did."""
+
+    def disturb(w: Watched) -> None:
+        slot = w.hooks / name
+        if slot.is_symlink() or slot.exists():
+            slot.unlink()
+        slot.symlink_to(REPO_ROOT / "scripts" / "git-finalize-hook.sh")
 
     return disturb
 

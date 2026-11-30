@@ -388,21 +388,27 @@ def judge(change: Change, recognisers: Recognisers) -> Eligibility:
     """Whether a change is a write Praxion itself makes. Pure; the answer reads `change.after`.
 
     A hook counts only when its bytes are what the installed release would write in that very
-    slot, or (the commit gate alone) what an earlier release recorded. A configuration key counts
+    slot, or (the commit gate alone) what an earlier release recorded, and only while executable.
+    A configuration key counts
     only when it is one of Praxion's two and holds a value Praxion writes in this project.
     """
     entry, after = change.entry, change.after
-    if entry.surface in _HOOK_SURFACES and entry.name.endswith(DISPLACED_SUFFIX):
+    surface = entry.surface
+    if surface in _HOOK_SURFACES and entry.name.endswith(DISPLACED_SUFFIX):
         return NotPraxionOwn(Refusal.DISPLACED_COPY)
     if isinstance(after, Unreadable):
         return NotPraxionOwn(Refusal.UNREADABLE)
-    if entry.surface is Surface.PRAXION_HOME:
-        return NotPraxionOwn(Refusal.PRAXION_HOME)
-    if entry.surface is Surface.CLAUDE:
-        return NotPraxionOwn(Refusal.CLAUDE_FILE)
-    if entry.surface is Surface.GIT_CONFIG:
+    if surface is Surface.HOOKS:
+        return _judge_hook(entry, after, recognisers.planned_hooks, recognisers)
+    if surface is Surface.PRAXION_HOOKS:
+        return _judge_hook(entry, after, recognisers.planned_praxion_hooks, recognisers)
+    if surface is Surface.GIT_CONFIG:
         return _judge_config(entry, after, recognisers)
-    return _judge_hook(entry, after, recognisers)
+    if surface is Surface.PRAXION_HOME:
+        return NotPraxionOwn(Refusal.PRAXION_HOME)
+    if surface is Surface.CLAUDE:
+        return NotPraxionOwn(Refusal.CLAUDE_FILE)
+    _unreachable(surface)
 
 
 def restore_unattended(
@@ -431,15 +437,18 @@ _GATE_SLOTS = frozenset(
 )
 
 
-def _judge_hook(entry: Entry, after: EntryState, recognisers: Recognisers) -> Eligibility:
+def _judge_hook(
+    entry: Entry,
+    after: EntryState,
+    planned: Mapping[str, tuple[bytes, ...]],
+    recognisers: Recognisers,
+) -> Eligibility:
     if isinstance(after, Absent):
         return NotPraxionOwn(Refusal.REMOVED)
-    if not isinstance(after, File):
+    # The hook writer leaves every file it writes executable, so one that is not was switched off
+    # (`chmod -x`, the standard way to disable a hook): restoring it would undo a user's write.
+    if not isinstance(after, File) or not after.executable:
         return NotPraxionOwn(Refusal.FOREIGN_BYTES)
-    if entry.surface is Surface.HOOKS:
-        planned = recognisers.planned_hooks
-    else:
-        planned = recognisers.planned_praxion_hooks
     if after.digest in _digests(planned.get(entry.name, ())):
         return PraxionOwn(OwnKind.COMPOSED_HOOK)
     if entry in _GATE_SLOTS and after.digest in recognisers.recorded_gate_digests:

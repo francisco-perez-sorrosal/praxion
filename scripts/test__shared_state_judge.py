@@ -92,7 +92,8 @@ OTHER_KEY = Entry(Surface.GIT_CONFIG, "user.email")
 HOME_FILE = Entry(Surface.PRAXION_HOME, "projects.json")
 CLAUDE_MD = Entry(Surface.CLAUDE, "CLAUDE.md")
 
-ARGS = "merge_driver_observations.py %O %A %B"
+# The driver's arguments as the contract writes them, after its quoted runner path.
+ARGS = _contract_machinery.MERGE_DRIVER_VALUE_TEMPLATE.split('" ', 1)[1]
 RUNNER_IN_HOOKS = f'"{HOOKS_DIR}/praxion-run" {ARGS}'
 RUNNER_IN_WRAPPER = f'"{WRAPPER_DIR}/praxion-run" {ARGS}'
 RELATIVE_SCRIPT = f"python3 scripts/{ARGS}"
@@ -161,10 +162,23 @@ def test_each_write_praxion_makes_is_its_own(entry, after, kind):
     assert verdict(entry, after) == PraxionOwn(kind)
 
 
-def test_the_executable_bit_does_not_decide_whose_bytes_they_are():
-    assert verdict(HOOK_PRE_COMMIT, file_of(GATE, executable=False)) == PraxionOwn(
-        OwnKind.COMPOSED_HOOK
-    )
+@pytest.mark.parametrize(
+    ("entry", "body"),
+    [
+        pytest.param(HOOK_PRE_COMMIT, GATE, id="a composed hook"),
+        pytest.param(WRAPPER_GATE, PAST_GATE, id="a recorded gate"),
+    ],
+)
+def test_a_hook_that_lost_its_executable_bit_is_not_praxions_to_restore(entry, body):
+    """`chmod -x` switches a hook off, and the writer never leaves one so."""
+    after = file_of(body, executable=False)
+    assert verdict(entry, after) == NotPraxionOwn(Refusal.FOREIGN_BYTES)
+
+
+def test_a_surface_the_judge_does_not_know_is_refused_loudly():
+    unknown = Entry("a-new-place", "x")  # type: ignore[arg-type]
+    with pytest.raises(AssertionError, match="a-new-place"):
+        judge(Change(unknown, Absent(), File(sha(GATE), True), ChangeKind.ADDED), recognisers())
 
 
 # -- Each refusal reason ---------------------------------------------------------------------

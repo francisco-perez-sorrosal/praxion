@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
+from typing import TypedDict
 
 from _project_surface import (
     Capability,
@@ -72,8 +73,15 @@ def _pinned_at_hub(workflow: str) -> HubPin:
     return HubPin(f"{HUB_WORKFLOWS_DIR}/{workflow}", HUB_SHA)
 
 
+class _SeedDuties(TypedDict, total=False):
+    """The declared exceptions a seed may carry, as `Seed` takes them."""
+
+    pin: HubPin
+    declined_by: Declination
+
+
 # (id, path in the project, template, the seed's declared duties)
-SEEDED_FILES = (
+SEEDED_FILES: tuple[tuple[str, str, str, _SeedDuties], ...] = (
     (
         "ci-autofix-caller",
         ".github/workflows/ci-autofix.yml",

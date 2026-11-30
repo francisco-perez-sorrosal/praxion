@@ -246,6 +246,13 @@
       "governed_bytes": 55665,
       "basis": "tokenizer",
       "ruler": "claude-sonnet-5-5"
+    },
+    {
+      "date": "2026-11-29",
+      "governed_tokens": 20185,
+      "governed_bytes": 55665,
+      "basis": "tokenizer",
+      "ruler": "claude-sonnet-5-5"
     }
   ],
   "listing_ceiling_ruler": "claude-sonnet-5-5"

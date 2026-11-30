@@ -14,11 +14,15 @@ and its full report is written to `DISTURBANCE_<n>.md` before the answer is retu
 that follows always has something to point at. The same disturbed state found again re-reports the
 open disturbance instead of opening a new number; a different one takes the next.
 
-The adapter only compares and logs: it never restores, and it never touches the machine. It takes
-the pipeline's store, the lock and the reference from the library and adds no judgement of its
-own. A store, log or machine it cannot read raises (`StoreError`, `CommonDirUnresolvedError`);
-a check that cannot tell is never reported clean. A reference a clean exit closed is no longer
-watched, so a check against one is `Clean`.
+A first disturbance whose every change is Praxion's own is put back unattended when the pipeline
+authorised it (`restore_unattended` decides, the library restores and reads the machine back): a
+restore that took is logged `restored` and the check answers `Clean`, as if it had found nothing;
+one that did not take is logged `restore-failed` and the check answers `Disturbed`, its report
+saying the restore failed. Anything else restores nothing. The adapter adds no judgement of its
+own: the store, the lock, the reference, the decision and the restore are the library's. A store,
+log or machine it cannot read raises (`StoreError`, `CommonDirUnresolvedError`); a check that
+cannot tell is never reported clean. A reference a clean exit closed is no longer watched, so a
+check against one is `Clean`.
 
 3.9-safe at runtime: `X | None` appears only in annotations.
 """
@@ -29,14 +33,39 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, Union
 
-from _project_contract import load_contract
-from _shared_state import Change, CheckPoint, StepCommit, StepReturn, TakenBy, compare, judge
+from _shared_state import (
+    Change,
+    CheckPoint,
+    StepCommit,
+    StepReturn,
+    TakenBy,
+    compare,
+    judge,
+    restore_unattended,
+)
 from _shared_state_capture import capture
-from _shared_state_log import DisturbanceFound, Lifecycle, LoggedChange, ReferenceFound
+from _shared_state_log import (
+    DisturbanceFound,
+    Lifecycle,
+    LoggedChange,
+    Open,
+    Record,
+    ReferenceFound,
+    RestoreDidNotTake,
+    RestoreMode,
+    RestoreRan,
+)
 from _shared_state_report import DisturbanceReport, Report, ReportedChange, render_report
-from _shared_state_restore import gather_recognisers
+from _shared_state_restore import Restored as RestoreDone
+from _shared_state_restore import gather_recognisers, restore
 from _shared_state_store import NoReferenceError, PipelineStore, StoredReference, existing_stores
-from shared_state import PLUGIN_ROOT, post_fingerprint, take_pipeline_reference
+from shared_state import (
+    PLUGIN_ROOT,
+    chosen_gate_blocks,
+    post_fingerprint,
+    reference_fingerprint,
+    take_pipeline_reference,
+)
 
 
 class EnvironmentTask(Protocol):
@@ -134,8 +163,14 @@ def _check(task: EnvironmentTask, check_point: CheckPoint) -> Verdict:
         if not changes:
             _close_open(store, lifecycle)
             return Clean()
-        reported = _judged(stored, changes)
-        return _report(store, stored, lifecycle, reported, check_point)
+        reported = _judged(task.work, stored, changes)
+        lifecycle, record = _logged(store, lifecycle, reported, check_point)
+        if _may_restore_unattended(lifecycle, record, reported, check_point):
+            lifecycle = _restored(store, stored, record, reported)
+            record = lifecycle.records[record.number - 1]
+            if not record.is_open:
+                return Clean()
+        return _disturbed(store, stored, lifecycle, record, reported)
 
 
 def _close_open(store: PipelineStore, lifecycle: Lifecycle) -> None:
@@ -145,23 +180,25 @@ def _close_open(store: PipelineStore, lifecycle: Lifecycle) -> None:
         store.append_event(ReferenceFound(record.number))
 
 
-def _judged(stored: StoredReference, changes: tuple[Change, ...]) -> tuple[ReportedChange, ...]:
+def _judged(
+    root: Path, stored: StoredReference, changes: tuple[Change, ...]
+) -> tuple[ReportedChange, ...]:
     recognisers = gather_recognisers(
         stored.reference.snapshot.locations,
         changes,
-        blocks=load_contract(PLUGIN_ROOT).gate_blocks,
+        blocks=chosen_gate_blocks(root, PLUGIN_ROOT),
         plugin_root=PLUGIN_ROOT,
     )
     return tuple(ReportedChange(change, judge(change, recognisers)) for change in changes)
 
 
-def _report(
+def _logged(
     store: PipelineStore,
-    stored: StoredReference,
     lifecycle: Lifecycle,
     reported: tuple[ReportedChange, ...],
     check_point: CheckPoint,
-) -> Disturbed:
+) -> tuple[Lifecycle, Record]:
+    """Log the disturbance unless it re-reports the open one (the same state found again)."""
     fingerprint = post_fingerprint(item.change for item in reported)
     numbering = lifecycle.numbering(fingerprint)
     if not numbering.re_report:
@@ -171,7 +208,55 @@ def _report(
         lifecycle = store.append_event(
             DisturbanceFound(numbering.n, check_point, logged, fingerprint)
         )
-    record = lifecycle.records[numbering.n - 1]
+    return lifecycle, lifecycle.records[numbering.n - 1]
+
+
+def _may_restore_unattended(
+    lifecycle: Lifecycle,
+    record: Record,
+    reported: tuple[ReportedChange, ...],
+    check_point: CheckPoint,
+) -> bool:
+    """A restore runs unattended at most once per disturbance: one already tried and failed waits
+    for a person, whatever the decision would say now."""
+    return isinstance(record.status, Open) and restore_unattended(
+        lifecycle.authorised,
+        record.number - 1,
+        (item.eligibility for item in reported),
+        check_point,
+    )
+
+
+def _restored(
+    store: PipelineStore,
+    stored: StoredReference,
+    record: Record,
+    reported: tuple[ReportedChange, ...],
+) -> Lifecycle:
+    """Put the disturbance back from the reference and log what became of it. The library reads
+    the machine again after writing and answers `Restored` only when it equals the reference."""
+    outcome = restore(store, reported)
+    if isinstance(outcome, RestoreDone):
+        return store.append_event(
+            RestoreRan(
+                record.number,
+                RestoreMode.UNATTENDED,
+                reference_fingerprint(stored.reference),
+                record.disturbance.post_fingerprint,
+            )
+        )
+    return store.append_event(
+        RestoreDidNotTake(record.number, f"the unattended restore failed: {outcome.reason}")
+    )
+
+
+def _disturbed(
+    store: PipelineStore,
+    stored: StoredReference,
+    lifecycle: Lifecycle,
+    record: Record,
+    reported: tuple[ReportedChange, ...],
+) -> Disturbed:
     report = render_report(
         DisturbanceReport(
             slug=store.slug,

@@ -20,8 +20,12 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 
+from _hook_composition import COMPOSED_SLOT  # noqa: E402
 from _hook_files import PLUGIN_ROOT, planned_hook_files  # noqa: E402
+from _project_answers import Answers  # noqa: E402
 from _project_contract import load_contract  # noqa: E402
+from _project_stamp import NOT_RECORDED, STAMP_PATH, Profile, Stamp, render_stamp  # noqa: E402
+from _project_surface import Capability, Mode, Placement  # noqa: E402
 from install_git_hooks import ALL_HOOK_NAMES, FINALIZE_HOOK_NAMES  # noqa: E402
 
 COMMAND = SCRIPTS / "shared_state.py"
@@ -208,8 +212,18 @@ def test_authorise_is_recorded_once_and_status_says_so(machine: Machine) -> None
     assert "restores-authorised=yes" in run(machine, "status").stdout
 
 
-def test_authorise_without_a_reference_exits_2(machine: Machine) -> None:
-    assert run(machine, "authorise").returncode == EXIT_CANNOT_READ
+def test_authorise_without_a_reference_takes_it_first_then_records_the_yes(
+    machine: Machine,
+) -> None:
+    assert run(machine, "authorise").returncode == EXIT_DONE
+    assert machine.event_names() == ["reference-taken", "authorised"]
+    assert run(machine, "check").returncode == EXIT_DONE
+
+
+def test_authorise_for_a_slug_with_no_pipeline_directory_exits_2(machine: Machine) -> None:
+    done = run(machine, "authorise", slug="no-such-pipeline")
+    assert done.returncode == EXIT_CANNOT_READ
+    assert "does not exist" in done.stderr
 
 
 # --- check --------------------------------------------------------------------------------------
@@ -373,6 +387,55 @@ def test_a_restore_that_leaves_another_entry_differing_is_not_reported_as_restor
     assert done.returncode == EXIT_DISTURBED
     assert foreign.exists()
     assert machine.event_names()[-1] == "restore-failed"
+
+
+def add_gate_composed_from_arch_only(machine: Machine) -> Path:
+    """The commit gate `apply` composes for a project whose stamp chose arch alone: bytes the
+    contract's whole capability set never composes."""
+    contract = load_contract(PLUGIN_ROOT)
+    arch = {"arch": contract.gate_blocks["arch"]}
+    chosen = planned_hook_files(arch, hook_names=ALL_HOOK_NAMES, plugin_root=PLUGIN_ROOT)
+    whole = planned_hook_files(
+        contract.gate_blocks, hook_names=ALL_HOOK_NAMES, plugin_root=PLUGIN_ROOT
+    )
+    (only,) = set(chosen[COMPOSED_SLOT]) - set(whole[COMPOSED_SLOT])
+    path = machine.hooks / COMPOSED_SLOT
+    path.write_bytes(only)
+    path.chmod(0o755)
+    return path
+
+
+def stamp_choosing_arch_only(machine: Machine) -> None:
+    answers = Answers(Mode.FULL, Placement.IN_REPO, frozenset({Capability.CORE, Capability.ARCH}))
+    stamp = Stamp(load_contract(PLUGIN_ROOT).version, Profile.MANAGED, NOT_RECORDED, answers)
+    path = machine.repo / STAMP_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(render_stamp(stamp))
+
+
+def test_a_gate_composed_from_the_capabilities_the_stamp_chose_is_praxions_own(
+    machine: Machine,
+) -> None:
+    stamp_choosing_arch_only(machine)
+    started(machine)
+    gate = add_gate_composed_from_arch_only(machine)
+
+    reported = json.loads(run(machine, "check", "--json").stdout)
+
+    assert [entry["unattended"] for entry in reported["entries"]] == [True]
+    assert run(machine, "restore").returncode == EXIT_DONE
+    assert not gate.exists()
+
+
+def test_without_a_stamp_a_gate_composed_from_fewer_capabilities_is_not_praxions_own(
+    machine: Machine,
+) -> None:
+    started(machine)
+    add_gate_composed_from_arch_only(machine)
+
+    reported = json.loads(run(machine, "check", "--json").stdout)
+
+    assert [entry["unattended"] for entry in reported["entries"]] == [False]
 
 
 def test_restore_with_no_open_disturbance_exits_2(machine: Machine) -> None:

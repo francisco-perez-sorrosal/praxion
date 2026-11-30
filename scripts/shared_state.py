@@ -7,7 +7,8 @@ later compares the machine against it. This is the command line over the library
 (`_shared_state*.py`) that do the work; it adds no judgement of its own.
 
     shared_state.py reference <slug>      take the reference now (the intake does this once)
-    shared_state.py authorise <slug>      record the intake's yes to unattended restores
+    shared_state.py authorise <slug>      record the intake's yes to unattended restores (a
+                                          pipeline with no reference takes it first)
     shared_state.py check <slug> [--at recheck|agent-return|exit] [--agent NAME] [--json]
     shared_state.py accept <slug>         make the reported state the reference for its entries
     shared_state.py restore <slug>        put Praxion's own common-directory changes back, byte
@@ -35,13 +36,16 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from _project_contract import load_contract
+from _contract_quality import detect_stacks
+from _project_apply_local import chosen_blocks
+from _project_contract import Contract, load_contract
+from _project_stamp import STAMP_PATH, Stamp, StampReading, StampUnreadable, parse_stamp
 from _repo_root import git_toplevel_from_cwd, is_plugin_cache_path
 from _shared_state import (
     Absent,
@@ -209,8 +213,7 @@ def take_pipeline_reference(root: Path, store: PipelineStore, taken_by: TakenBy)
 
 
 def _verb_reference(ctx: Context) -> int:
-    if not ctx.store.root.parent.is_dir():
-        raise CannotProceedError(f"{AI_WORK_DIRNAME}/{ctx.slug} does not exist in {ctx.root}")
+    _require_pipeline(ctx)
     if ctx.store.reference_path.exists():
         stored = ctx.store.read_reference()
         print(f"{ctx.slug} already holds a reference, taken {stored.reference.taken_at}")
@@ -220,7 +223,18 @@ def _verb_reference(ctx: Context) -> int:
     return EXIT_DONE
 
 
+def _require_pipeline(ctx: Context) -> None:
+    if not ctx.store.root.parent.is_dir():
+        raise CannotProceedError(f"{AI_WORK_DIRNAME}/{ctx.slug} does not exist in {ctx.root}")
+
+
 def _verb_authorise(ctx: Context) -> int:
+    """The intake's yes. A pipeline that holds no reference yet takes it first, as the intake
+    does, so the yes always belongs to a reference."""
+    _require_pipeline(ctx)
+    if not ctx.store.reference_path.exists():
+        reference = take_pipeline_reference(ctx.root, ctx.store, TakenBy.INTAKE)
+        print(f"reference taken for {ctx.slug} at {reference.taken_at}")
     with _holding(ctx):
         _stored, lifecycle = _open_reference(ctx)
         if lifecycle.authorised:
@@ -503,10 +517,33 @@ def _judge_all(
     recognisers = gather_recognisers(
         stored.reference.snapshot.locations,
         changes,
-        blocks=load_contract(ctx.plugin_root).gate_blocks,
+        blocks=chosen_gate_blocks(ctx.root, ctx.plugin_root),
         plugin_root=ctx.plugin_root,
     )
     return tuple(ReportedChange(change, judge(change, recognisers)) for change in changes)
+
+
+def chosen_gate_blocks(root: Path, plugin_root: Path) -> Mapping[str, str]:
+    """The commit gate's blocks this project's onboarding composed its gate from, read the way
+    `praxion-project apply` reads them: the stamp's answers select the contract's rows, and the
+    selected rows name the blocks. With no stamp, or one that records no current answers, the
+    whole set is kept: a gate composed otherwise is then not recognised, and a restore stops."""
+    contract = load_contract(plugin_root)
+    stamp = _read_stamp(root, contract)
+    if not isinstance(stamp, Stamp):
+        return contract.gate_blocks
+    rows = contract.for_stacks(detect_stacks(root)).select(stamp.answers, stamp.profile)
+    return chosen_blocks(rows, contract.gate_blocks)
+
+
+def _read_stamp(root: Path, contract: Contract) -> Optional[StampReading]:  # noqa: UP045
+    """The project's onboarding stamp, or `None` when there is none or it cannot be read: an
+    unreadable stamp is `praxion-project`'s to report, and here it only keeps the whole set."""
+    try:
+        text = (root / STAMP_PATH).read_text(encoding="utf-8")
+        return parse_stamp(text, contract.every_row, contract.version)
+    except (OSError, UnicodeDecodeError, StampUnreadable):
+        return None
 
 
 def _log_cleared(ctx: Context, lifecycle: Lifecycle) -> Lifecycle:

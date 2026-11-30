@@ -12,6 +12,9 @@ Nothing registers it yet; load it with `-p tests.support.hermetic`. Two layers s
 The environment is `os.environ` itself, not patched lookups, so every child process inherits it
 whether or not the test passes an `env`. A declared keep-list pins the few tool locations that must
 stay the developer's real ones, so the redirect costs no download or rebuild.
+
+Two markers, `uses_real_host_tools(reason=...)` and `uses_real_home(reason=...)`, lift one protection
+each for the marked test only; the run's summary lists every opted-out test with its reason.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FLOOR_PREFIX = "praxion-hermetic-"
 WORKER_INPUT_KEY = "praxion_developer_identity"
+WORKER_LOCATIONS_KEY = "praxion_developer_locations"
 DISABLED_SIDE_EFFECTS = (
     "PRAXION_DISABLE_EVENT_POSTING",
     "PRAXION_DISABLE_AUTO_COMPLETE",
@@ -45,6 +49,13 @@ REFUSED_UV_SUBCOMMAND = "tool"
 REFUSAL_EXIT_CODE = 126
 HOST_TOOL_BIN_NAME = "host-tool-bin"
 HOST_TOOL_OPT_OUT = "uses_real_host_tools"
+HOME_OPT_OUT = "uses_real_home"
+OPT_OUTS = {
+    HOST_TOOL_OPT_OUT: "host-tool refusal",
+    HOME_OPT_OUT: "home and configuration redirect",
+}
+OPT_OUT_SUMMARY_TITLE = "opted-out tests:"
+PLACEHOLDER_REASONS = frozenset({"todo", "tbd", "n/a", "na", "none"})
 _READ_ONLY_DIRECTORY = 0o555
 
 
@@ -64,6 +75,8 @@ def _load_scratch_environment():
 _leaf = _load_scratch_environment()
 scrubbed = _leaf.scrubbed
 git_isolation = _leaf.git_isolation
+REDIRECTED_LOCATIONS = ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")
+GIT_CONFIG_REDIRECT = tuple(git_isolation(Path()))
 
 
 # -- What stays the developer's own ---------------------------------------------------------------
@@ -259,6 +272,72 @@ def starting_environment(
     return environ
 
 
+# -- Opt-outs -------------------------------------------------------------------------------------
+
+
+def validate_reason(text: object) -> str:
+    """The reason, stripped; `ValueError` when it says nothing.
+
+    Empty, whitespace-only and punctuation-only text (`...`) and the placeholders `TODO`, `n/a` and
+    their kin are not reasons. The one check for every declaration: the fixture and the census.
+    """
+    if not isinstance(text, str):
+        raise ValueError(f"a reason is text saying why the test needs the real thing, not {text!r}")
+    reason = text.strip()
+    if not any(c.isalnum() for c in reason) or reason.lower() in PLACEHOLDER_REASONS:
+        raise ValueError(
+            f"the reason {text!r} says nothing about why the test needs the real thing"
+        )
+    return reason
+
+
+def declared_opt_outs(node: pytest.Item) -> dict[str, str]:
+    """Each opt-out marker on `node` with its validated reason; `ValueError` names a bad one."""
+    declared = {}
+    for name in OPT_OUTS:
+        marker = node.get_closest_marker(name)
+        if marker is None:
+            continue
+        try:
+            declared[name] = validate_reason(marker.kwargs.get("reason"))
+        except ValueError as problem:
+            raise ValueError(
+                f"@pytest.mark.{name}(reason=...) on {node.nodeid}: {problem}"
+            ) from None
+    return declared
+
+
+def lift_home_redirect(outer: Mapping[str, str]) -> None:
+    """Give `os.environ` the developer's home and per-user locations back, and drop the git
+    variables that cut git off from the machine's configuration. The scrub stays as it is."""
+    for name in REDIRECTED_LOCATIONS:
+        if name in outer:
+            os.environ[name] = outer[name]
+        else:
+            os.environ.pop(name, None)
+    for name in GIT_CONFIG_REDIRECT:
+        os.environ.pop(name, None)
+
+
+def pytest_terminal_summary(terminalreporter) -> None:
+    """On the controller: every opted-out test that ran, with its protection and reason.
+
+    The declarations travel as properties on each worker's reports, so the stats hold them
+    whichever worker ran the test.
+    """
+    opted = {}
+    for reports in terminalreporter.stats.values():
+        for report in reports:
+            for key, reason in getattr(report, "user_properties", ()):
+                if key in OPT_OUTS:
+                    opted[(report.nodeid, key)] = reason
+    if not opted:
+        return
+    terminalreporter.write_line(OPT_OUT_SUMMARY_TITLE)
+    for (nodeid, key), reason in sorted(opted.items()):
+        terminalreporter.write_line(f"  {nodeid}  [{OPT_OUTS[key]}]  {reason}")
+
+
 # -- The per-process floor ------------------------------------------------------------------------
 
 
@@ -269,6 +348,7 @@ class Floor:
     scratch_identity: Identity
     outer_environ: Mapping[str, str]
     uv: str | None
+    real_locations: Mapping[str, str]
 
 
 _FLOOR = pytest.StashKey[Floor]()
@@ -304,6 +384,17 @@ def _developer_identity(config: pytest.Config, outer: Mapping[str, str]) -> Iden
     )
 
 
+def _real_locations(config: pytest.Config, outer: Mapping[str, str]) -> dict[str, str]:
+    """The developer's home and per-user locations, for a test that opts out of the redirect.
+
+    Handed to an xdist worker for the same reason as the identity: its own `outer` is the floor.
+    """
+    handed = getattr(config, "workerinput", {}).get(WORKER_LOCATIONS_KEY)
+    if handed is not None:
+        return dict(handed)
+    return {name: outer[name] for name in REDIRECTED_LOCATIONS if name in outer}
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
     outer = dict(os.environ)
@@ -314,7 +405,12 @@ def pytest_configure(config: pytest.Config) -> None:
     scratch = Path(tempfile.mkdtemp(prefix=FLOOR_PREFIX)).resolve()
     identity = scratch_identity()
     replace_environment({**scrubbed(outer), **kept, **build_area(scratch, identity)})
-    config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv)
+    locations = _real_locations(config, outer)
+    config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv, locations)
+    for name, protection in OPT_OUTS.items():
+        config.addinivalue_line(
+            "markers", f"{name}(reason): lifts the {protection} for this test; the run lists it"
+        )
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
@@ -327,8 +423,12 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 
 @pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node) -> None:
-    developer = node.config.stash[_FLOOR].developer
-    node.workerinput[WORKER_INPUT_KEY] = {"name": developer.name, "email": developer.email}
+    floor = node.config.stash[_FLOOR]
+    node.workerinput[WORKER_INPUT_KEY] = {
+        "name": floor.developer.name,
+        "email": floor.developer.email,
+    }
+    node.workerinput[WORKER_LOCATIONS_KEY] = dict(floor.real_locations)
 
 
 # -- Fixtures -------------------------------------------------------------------------------------
@@ -354,10 +454,26 @@ def hermetic_environment(
     request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory, host_tool_bin: Path
 ) -> Iterator[Path]:
     """A home, per-user locations, git configuration and refusing host tools of the test's own,
-    over the floor."""
+    over the floor; each opt-out marker lifts its one protection and is recorded for the summary.
+
+    A marker without a real reason errors the test here, before the environment changes.
+    """
+    opted = declared_opt_outs(request.node)
     area = tmp_path_factory.mktemp("environment")
     floor = dict(os.environ)
-    identity = request.config.stash[_FLOOR].scratch_identity
-    os.environ.update(starting_environment(area, identity, host_tool_bin, floor.get("PATH", "")))
+    stash = request.config.stash[_FLOOR]
+    os.environ.update(
+        starting_environment(
+            area,
+            stash.scratch_identity,
+            host_tool_bin,
+            floor.get("PATH", ""),
+            redirect=HOME_OPT_OUT not in opted,
+            refuse=HOST_TOOL_OPT_OUT not in opted,
+        )
+    )
+    if HOME_OPT_OUT in opted:
+        lift_home_redirect(stash.real_locations)
+    request.node.user_properties.extend(opted.items())
     yield area
     replace_environment(floor)

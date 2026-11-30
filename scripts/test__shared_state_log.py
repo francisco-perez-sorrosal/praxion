@@ -16,6 +16,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _shared_state import (  # noqa: E402
+    MERGE_DRIVER_KEY,
     AgentReturn,
     ChangeKind,
     Entry,
@@ -61,7 +62,7 @@ from _shared_state_log import (  # noqa: E402
 
 PRE_COMMIT = Entry(Surface.HOOKS, "pre-commit")
 PRE_REBASE = Entry(Surface.HOOKS, "pre-rebase")
-DRIVER_KEY = Entry(Surface.GIT_CONFIG, "merge.observations-jsonl.driver")
+DRIVER_KEY = Entry(Surface.GIT_CONFIG, MERGE_DRIVER_KEY)
 CLAUDE_MD = Entry(Surface.CLAUDE, "CLAUDE.md")
 STEP_41 = StepReturn(step="41", request="s41-a1", agent="implementer")
 
@@ -167,7 +168,7 @@ def test_the_event_names_on_the_wire_are_the_ones_the_design_gives() -> None:
 
 def test_a_line_names_changed_entries_and_never_their_contents() -> None:
     line = render_event(found(1, FP_A, change(DRIVER_KEY, ChangeKind.VALUE_CHANGED, own=True)))
-    assert "git-config:merge.observations-jsonl.driver" in line
+    assert f"git-config:{MERGE_DRIVER_KEY}" in line
     assert "value-changed" in line
     assert "own:composed-hook" in line
 

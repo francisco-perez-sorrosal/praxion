@@ -52,6 +52,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
+import _scratch_environment as scratch  # noqa: E402
 from _repo_root import git_toplevel_from_cwd, is_plugin_cache_path  # noqa: E402
 from gate_probes.suite_bound import Declared, read_audit_bound  # noqa: E402
 from gate_probes.verdict import GateId, Verdict, parse_json, render_json  # noqa: E402
@@ -78,9 +79,6 @@ TIME_LIMITS_S: dict[GateId, float] = {
     GateId.SPAWN_COUNT: 120.0,
     GateId.SELECTION_AUDIT: 360.0,
 }
-
-_SCRUBBED_PREFIXES = ("CLAUDE", "PRAXION_", "GIT_", "ANTHROPIC_")
-_SCRUBBED_NAMES = frozenset({"GH_TOKEN", "GITHUB_TOKEN"})
 
 _TAIL_CHARS = 300
 
@@ -273,11 +271,7 @@ def _resolve_root(cli_root: str | None) -> Path:
 
 
 def _scrubbed_env(environ: Mapping[str, str]) -> dict[str, str]:
-    return {
-        name: value
-        for name, value in environ.items()
-        if not name.startswith(_SCRUBBED_PREFIXES) and name not in _SCRUBBED_NAMES
-    }
+    return scratch.scrubbed(environ)
 
 
 def _selected(requested: Sequence[str] | None) -> list[GateId]:

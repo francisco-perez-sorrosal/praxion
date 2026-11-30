@@ -20,12 +20,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import _scratch_environment as scratch
 import _shipped_inventory as inv
-
-# A run under any of these would read or speak for the machine's own assistant, project record,
-# git configuration or account. A prefix, not a substring: `GITHUB_TOKEN` is not `GIT_`.
-SCRUBBED_PREFIXES = ("CLAUDE", "PRAXION_", "GIT_", "ANTHROPIC_")
-XDG_HOMES = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
 
 # Onboarding's own rule: a GitHub expression opens with a dollar sign and is never a placeholder.
 PLACEHOLDER = re.compile(r"(?<!\$)\{\{[^{}]*\}\}")
@@ -103,15 +99,16 @@ def render_stacks(
 
 
 def scrubbed_environment(inherited: Mapping[str, str]) -> dict[str, str]:
-    """`inherited` without the names under `SCRUBBED_PREFIXES`, for every process the check starts."""
-    return {
-        name: value for name, value in inherited.items() if not name.startswith(SCRUBBED_PREFIXES)
-    }
+    """`inherited` without the names under the scratch prefixes, for every process the check starts.
+
+    The credential names stay: a render never dropped them, and the tools it runs may need them.
+    """
+    return scratch.scrubbed(inherited, names=())
 
 
 def render_environment(inherited: Mapping[str, str], home: Path) -> dict[str, str]:
     """`inherited` without the scrubbed names, `HOME` and the four `XDG_*` variables under `home`."""
-    homes = {name: str(home / name.lower()) for name in XDG_HOMES}
+    homes = {name: str(home / name.lower()) for name in scratch.XDG_HOMES}
     return {**scrubbed_environment(inherited), "HOME": str(home), **homes}
 
 

@@ -1519,3 +1519,14 @@ tests = [
   "tests/test_installer_scoped_plugin_checks.py",
 ]
 why = "run `install_claude.sh code --check` (directly or through `install.sh`), whose stale-hook warning runs this helper in a child process by a path the script joins, so no path literal in the test names it; the five are the tests that run the installer's check mode"
+
+[[dep]]
+paths = [
+  "eval/tests/**",
+  "task-chronograph-mcp/tests/**",
+]
+tests = [
+  "tests/test_opt_out_census.py",
+  "tests/test_opt_outs_stay_few_and_reasoned.py",
+]
+why = "the opt-out census reads every Python pocket's test files by a directory walk (pockets and their `python_files` discovered, no file named), and the guard checks each pocket holds its canary; a new or edited test in the two outer pockets can add a declaration or remove a canary, which no import or path literal in either test names"

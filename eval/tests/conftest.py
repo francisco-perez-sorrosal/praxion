@@ -19,6 +19,7 @@ closures cannot cross that boundary.
 from __future__ import annotations
 
 import functools
+import importlib.util
 import json
 import os
 import subprocess
@@ -38,6 +39,28 @@ from praxion_evals.live.materialize import (
 )
 from praxion_evals.live.session import SessionRun, SessionSpec
 from tests.adherence_run_support import ROLE, Script
+
+PLUGIN_NAME = "praxion_hermetic"
+HERMETIC_MODULE = "_praxion_hermetic_plugin"
+HERMETIC_PATH = Path(__file__).resolve().parents[2] / "tests" / "support" / "hermetic.py"
+
+
+def _load_hermetic():
+    """The root pocket's test environment, loaded by path: this pocket's own ``tests`` package
+    shadows the root one, so it cannot be imported by name."""
+    if HERMETIC_MODULE in sys.modules:
+        return sys.modules[HERMETIC_MODULE]
+    spec = importlib.util.spec_from_file_location(HERMETIC_MODULE, HERMETIC_PATH)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[HERMETIC_MODULE] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Registered here so ``-p no:praxion_hermetic`` takes the test environment away."""
+    config.pluginmanager.register(_load_hermetic(), PLUGIN_NAME)
+
 
 OMIT_CLAUDE_MD_LINE = "omitClaudeMd:"
 

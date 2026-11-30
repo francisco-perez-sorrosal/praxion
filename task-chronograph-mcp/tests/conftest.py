@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +16,27 @@ from task_chronograph_mcp.events import (
     EventType,
     Interaction,
 )
+
+PLUGIN_NAME = "praxion_hermetic"
+HERMETIC_MODULE = "_praxion_hermetic_plugin"
+HERMETIC_PATH = Path(__file__).resolve().parents[2] / "tests" / "support" / "hermetic.py"
+
+
+def _load_hermetic():
+    """The root pocket's test environment, loaded by path: this pocket's own ``tests`` package
+    shadows the root one, so it cannot be imported by name."""
+    if HERMETIC_MODULE in sys.modules:
+        return sys.modules[HERMETIC_MODULE]
+    spec = importlib.util.spec_from_file_location(HERMETIC_MODULE, HERMETIC_PATH)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[HERMETIC_MODULE] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Registered here so ``-p no:praxion_hermetic`` takes the test environment away."""
+    config.pluginmanager.register(_load_hermetic(), PLUGIN_NAME)
 
 
 @pytest.fixture

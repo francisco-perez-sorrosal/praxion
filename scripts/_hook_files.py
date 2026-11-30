@@ -10,9 +10,10 @@ Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 from _contract_machinery import (
     FINALIZE_HOOK_TEMPLATE,
@@ -84,6 +85,44 @@ def render_wrapper(
     if bare_step not in rendered:
         raise ValueError("the pre-commit wrapper no longer runs the bare template")
     return rendered.replace(bare_step, f'bash "$(dirname "$0")/{GATE_FILENAME}"')
+
+
+def planned_hook_files(
+    blocks: Mapping[str, str],
+    *,
+    hook_names: Collection[str],
+    plugin_root: Path,
+    wrapper_delegate: str | None = None,
+) -> Mapping[str, tuple[bytes, ...]]:
+    """The bytes the hook writer would put in each file of a hooks directory; writes nothing.
+
+    Keyed by file name; each value lists every body the writer may leave there, the one for the
+    project's `blocks` first. The commit gate has two, because the bare installer composes it from
+    no capability at all. `wrapper_delegate` is `None` for git's own hooks directory (the shim and
+    one hook per name) and the delegate a wrapper directory chains to otherwise (the shim, the
+    gate file, and one wrapper per name). It goes through `load_hook_bodies` and `render_wrapper`,
+    the writer's own composition, so a recogniser built on it cannot drift from the writer.
+    """
+    project, bare = load_hook_bodies(blocks), load_hook_bodies({})
+    plan: dict[str, tuple[bytes, ...]] = {SHIM_NAME: (project.shim,)}
+    if wrapper_delegate is None:
+        for name in hook_names:
+            plan[name] = _distinct(body.slot(name) for body in (project, bare))
+        return MappingProxyType(plan)
+    plan[GATE_FILENAME] = _distinct(body.gate for body in (project, bare))
+    for name in hook_names:
+        wrapper = render_wrapper(
+            hook_name=name,
+            delegate_raw=wrapper_delegate,
+            delegate_mode="dir",
+            plugin_root=plugin_root,
+        )
+        plan[name] = (wrapper.encode("utf-8"),)
+    return MappingProxyType(plan)
+
+
+def _distinct(bodies: Iterable[bytes]) -> tuple[bytes, ...]:
+    return tuple(dict.fromkeys(bodies))
 
 
 def write_if_changed(path: Path, body: bytes) -> bool:

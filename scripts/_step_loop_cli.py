@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple, NoReturn
@@ -19,6 +20,7 @@ from typing import Any, NamedTuple, NoReturn
 from _plan_steps import Implementer, PlanStep
 from _step_loop_action import (
     BUDGET_CAUSE,
+    ENVIRONMENT_CAUSE,
     Action,
     Checkpoint,
     Complete,
@@ -337,7 +339,24 @@ def stop_envelope(
 ) -> dict[str, Any]:
     """The loop has stopped: `needs-human`, or `budget-exhausted` for the budget cause."""
     outcome = "budget-exhausted" if stop.cause == BUDGET_CAUSE else "needs-human"
-    return _envelope(frame, outcome, stop=stop_object(frame.slug, stop, invoke, handoff, waiting))
+    stopped = stop_object(frame.slug, stop, invoke, handoff, waiting)
+    recorded = frame.recorded or {}
+    disturbed = recorded.get("disturbance")
+    if stop.cause == ENVIRONMENT_CAUSE and disturbed is not None:
+        stopped |= disturbed_return_parts(frame.slug, recorded, disturbed, invoke)
+    return _envelope(frame, outcome, stop=stopped)
+
+
+def disturbed_return_parts(
+    slug: str, recorded: Mapping[str, Any], disturbed: Mapping[str, Any], invoke: str | Invocation
+) -> dict[str, Any]:
+    """A stop the shared state made at a return points at the disturbance's full report and
+    resumes with the same `record`, which gates the return once the difference is settled."""
+    resume = ["record", slug, "--request", recorded["request"]]
+    resume += ["--agent-id", shlex.quote(recorded["agent_id"]), "--marker", recorded["marker"]]
+    if disturbed["session_exited"]:
+        resume.append("--session-exited")
+    return {"handoff": disturbed["report"], "resume": Invocation.of(invoke).command(*resume)}
 
 
 def error_envelope(frame: Frame, code: str, message: str) -> dict[str, Any]:

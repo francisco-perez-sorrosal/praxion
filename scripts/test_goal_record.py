@@ -377,6 +377,7 @@ def test_an_iteration_after_a_kept_one_that_adds_no_progress_line_commits_nothin
 
 
 DISTURBING_HOOK = "#!/bin/sh\necho disturbed >> README.md\n"
+HARMLESS_HOOK = "#!/bin/sh\nexit 0\n"
 
 
 def disturb_commits(goal: Goal) -> None:
@@ -388,7 +389,9 @@ def disturb_commits(goal: Goal) -> None:
 
 
 def let_commits_be(goal: Goal) -> None:
-    git(goal.root, "config", "core.hooksPath", "/dev/null")
+    """Make the hook harmless where it stands: moving the hook location after the pipeline's
+    reference would be a disturbance of the watched shared state."""
+    put(goal.root.parent / "hooks", "pre-commit", HARMLESS_HOOK)
     for snapshot in goal.task_dir.glob("TREE_SNAPSHOT_*.patch"):
         snapshot.unlink()
 

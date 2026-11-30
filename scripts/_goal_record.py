@@ -31,6 +31,10 @@ Acted on as follows:
   `TREE_SNAPSHOT_<request>.patch` and a refusal line names the paths, which stops the loop for
   a person (the same stop a disturbed commit makes).
 
+Before any of it, once the worker has ended, the shared machine state is compared with the
+pipeline's reference as for an ordinary return: a difference stops the call with nothing gated,
+judged, kept or recorded, and the request still pending.
+
 A worker that left its result file has exited: it is never waited for, only its
 transcript is, for the flush. Its file gives the turn bound, the cost and, for the three
 `error_*` subtypes, the stop reason. Every effect is keyed by the request, so a call cut off
@@ -299,6 +303,8 @@ def record_goal(task: TaskView, spawn: Spawn, agent_id: str, relayed: str) -> or
     step, key = spawn.step, spawn.key
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     ending = take_end(task, asked, agent_id, relayed)
+    if stopped := ordinary.disturbed_return(task, asked, agent_id, relayed):
+        return stopped
     gate = run_gate(task, step, key.id)
     progress = progress_line_count((task.dir / ordinary.WIP_FILE).read_text(encoding="utf-8"))
     settled = (

@@ -96,6 +96,7 @@ def returned(monkeypatch, tmp_path):
         )
         monkeypatch.setattr(rec, "spawn_request", lambda *args: asked)
         monkeypatch.setattr(rec, "declared_max_turns", lambda subagent_type: 100)
+        monkeypatch.setattr(rec, "disturbed_return", lambda *args, **kwargs: None)
         monkeypatch.setattr(
             rec, "await_end", lambda *args, **kwargs: SimpleNamespace(turns=5, final_text=text)
         )
@@ -127,6 +128,7 @@ def returned(monkeypatch, tmp_path):
         )
         monkeypatch.setattr(rec, "spawn_request", lambda *args: asked)
         monkeypatch.setattr(rec, "declared_max_turns", lambda subagent_type: 100)
+        monkeypatch.setattr(rec, "disturbed_return", lambda *args, **kwargs: None)
         monkeypatch.setattr(
             rec, "await_end", lambda *args, **kwargs: SimpleNamespace(turns=5, final_text=text)
         )

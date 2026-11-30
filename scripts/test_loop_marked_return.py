@@ -88,6 +88,7 @@ def returned(monkeypatch, tmp_path):
         monkeypatch.setattr(rec, "spawn_request", the_request)
         monkeypatch.setattr(rec, "declared_max_turns", lambda subagent_type: 100)
         monkeypatch.setattr(rec, "await_end", the_end)
+        monkeypatch.setattr(rec, "disturbed_return", lambda *args, **kwargs: None)
         monkeypatch.setattr(rec, "read_return", the_return)
         monkeypatch.setattr(rec, "run_gate", lambda task, step, request: gate)
         monkeypatch.setattr(

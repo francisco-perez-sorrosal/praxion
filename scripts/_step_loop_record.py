@@ -6,7 +6,11 @@ derived here, in phases:
 1. **End**: the agent's own transcript, found by its id, must open with the request's
    `Spawn request:` line and show that the agent has ended (a final text, its turn cap, or an
    `agent_stop` row), waiting at most `PRAXION_STEP_LOOP_END_WAIT_SECONDS` for it. Until then
-   the call is refused and nothing is written, so the request stays pending.
+   the call is refused and nothing is written, so the request stays pending. Once it has ended,
+   the shared machine state is compared with the pipeline's reference, whatever the marker and
+   whatever kind of return: a difference stops the call there (`environment-disturbed`), with
+   nothing gated, judged, committed, ticked or recorded, and the request still pending, so the
+   same `record` takes the return back once a person has settled the difference.
 2. **Return**: the turns (its distinct API requests; unknown when a line did not parse), the
    agent definition's `maxTurns`, the marker (the transcript's over the relay) and the stop reason.
 3. **Gate**: the derived test scope of the declared files that differ from HEAD, and the
@@ -56,6 +60,7 @@ from _git_runner import GitUnavailableError, run_git  # noqa: E402
 from _loop_fields import GoalBudget, OutstandingAttempt  # noqa: E402
 from _plan_steps import PlanStep  # noqa: E402
 from _step_loop_action import (  # noqa: E402
+    ENVIRONMENT_CAUSE,
     Current,
     Malformed,
     Miscounted,
@@ -66,6 +71,7 @@ from _step_loop_action import (  # noqa: E402
     outstanding_id,
     read_outstanding,
 )
+from _step_loop_environment import Disturbed, check_return  # noqa: E402
 from _step_loop_files import (  # noqa: E402
     STEP_LABEL,
     agent_stopped,
@@ -217,6 +223,8 @@ def record_return(
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     max_turns = declared_max_turns(asked.agent_call.subagent_type)
     seen = await_end(task.repo, request, agent_id, max_turns, exited=exited)
+    if stopped := disturbed_return(task, asked, agent_id, relayed, exited=exited):
+        return stopped
     marker, stop_reason, warnings = read_return(seen, cast(Marker, relayed), asked, max_turns)
     gate = run_gate(task, step, request)
     verdict = read_verdict(task, step.id, request, gate)
@@ -291,6 +299,8 @@ def record_review(
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     max_turns = declared_max_turns(asked.agent_call.subagent_type)
     seen = await_end(task.repo, key.id, agent_id, max_turns, exited=exited)
+    if stopped := disturbed_return(task, asked, agent_id, relayed, exited=exited):
+        return stopped
     marker, stop_reason, warnings = read_return(seen, cast(Marker, relayed), asked, max_turns)
     record = review_record(reviewed, key.id, agent_id, stop_reason, seen.turns, max_turns)
     append_ledger_record(task.dir, record)
@@ -348,6 +358,38 @@ def _line_alone(inputs: LoopInputs, reading: Several, request: str) -> LoopInput
         if step == own or not isinstance(attempt, OutstandingAttempt)
     }
     return replace(inputs, attempts=kept)
+
+
+def disturbed_return(
+    task: TaskView, asked: SpawnRequest, agent_id: str, relayed: str, *, exited: bool = False
+) -> Taken | None:
+    """The return of `asked` taken back as a stop when the shared machine state differs from the
+    pipeline's reference, else None. The library has logged the disturbance and written its full
+    report; a check that cannot read the store or the machine raises, never answers clean."""
+    key = asked.key
+    agent = asked.agent_call.subagent_type.split(":")[-1]
+    found = check_return(task, key.step, key.id, agent)
+    if not isinstance(found, Disturbed):
+        return None
+    return Taken(disturbed_object(key.id, agent_id, relayed, found, exited), key.step)
+
+
+def disturbed_object(
+    request: str, agent_id: str, relayed: str, found: Disturbed, exited: bool
+) -> dict[str, Any]:
+    """The envelope's `recorded` object for a return the shared state stopped: nothing was
+    recorded, and `disturbance` holds what the stop points at and resumes with."""
+    return {
+        **withdrawn_object(request),
+        "agent_id": agent_id,
+        "marker": relayed,
+        "stop_reason": ENVIRONMENT_CAUSE,
+        "disturbance": {
+            "number": found.number,
+            "report": str(found.report_path),
+            "session_exited": exited,
+        },
+    }
 
 
 def withdrawn_object(request: str) -> dict[str, Any]:

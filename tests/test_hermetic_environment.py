@@ -37,6 +37,12 @@ OUTER_VALUES = {
 UV_NAMES = ("UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR")
 _PINNED_BY_SHELL = ("RUSTUP_HOME", "CARGO_HOME", *UV_NAMES)
 _RUN_TIMEOUT_SECONDS = 300
+# Writes whose redirect is the home itself, so the plugin leaves them unset.
+NOT_SET_BY_PLUGIN = (
+    "PRAXION_DISABLE_AUTO_COMPLETE",
+    "PRAXION_DISABLE_SIDECAR_AUTOCOMMIT",
+    "PRAXION_SIDECAR_ROOT",
+)
 
 PROBE_HEADER = """\
 import json, os, pathlib, subprocess, sys, tempfile
@@ -145,6 +151,15 @@ WORKER_PROBE = """
 def test_records_the_developer_identity_per_worker(developer_identity):
     worker = os.environ["PYTEST_XDIST_WORKER"]
     record("identity-" + worker, {"name": developer_identity.name, "email": developer_identity.email})
+"""
+
+SCRATCH_PROBE = """
+def test_records_the_test_identity_per_worker():
+    worker = os.environ["PYTEST_XDIST_WORKER"]
+    email = subprocess.run(
+        ["git", "config", "--get", "user.email"], capture_output=True, text=True
+    ).stdout.strip()
+    record("scratch-" + worker, email)
 """
 
 
@@ -317,12 +332,12 @@ def test_a_commit_succeeds_under_a_test_identity(main_run):
     assert seen["author"].endswith("@example.invalid>")
 
 
-def test_praxion_state_locations_sit_under_the_tests_area(main_run):
-    view = main_run.result("first")
+def test_only_event_posting_is_disabled_and_no_sidecar_root_is_set(main_run):
+    env = main_run.result("first")["env"]
 
-    env = view["env"]
-    assert is_inside(env["PRAXION_SIDECAR_ROOT"], _area_of(view))
-    assert [env[n] for n in hermetic.DISABLED_SIDE_EFFECTS] == ["1"] * 3
+    assert hermetic.DISABLED_SIDE_EFFECTS == ("PRAXION_DISABLE_EVENT_POSTING",)
+    assert env["PRAXION_DISABLE_EVENT_POSTING"] == "1"
+    assert {n: env.get(n) for n in NOT_SET_BY_PLUGIN} == dict.fromkeys(NOT_SET_BY_PLUGIN)
 
 
 # -- No outer session variable reaches a test; the keep-list does -------------------------------
@@ -368,7 +383,7 @@ def test_a_module_scoped_fixture_sees_a_home_inside_the_process_scratch(main_run
 def test_a_child_sees_the_values_the_test_sees(main_run, child):
     seen = main_run.result("children")
 
-    names = (*LOCATION_NAMES, "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "PRAXION_SIDECAR_ROOT")
+    names = (*LOCATION_NAMES, "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")
     assert {n: seen[child]["env"].get(n) for n in names} == {
         n: seen["own"]["env"].get(n) for n in names
     }
@@ -398,6 +413,13 @@ def test_the_developer_identity_reaches_every_xdist_worker(tmp_path, shell):
 
     assert run.result("identity-gw0") == run.result("identity-gw1")
     assert run.result("identity-gw0")["email"] == DEVELOPER.email
+
+
+def test_the_test_identity_token_is_one_across_xdist_workers(tmp_path, shell):
+    run = run_probe(tmp_path, SCRATCH_PROBE, shell, "-n", "2", "--dist", "each")
+
+    assert run.result("scratch-gw0") == run.result("scratch-gw1")
+    assert run.result("scratch-gw0").endswith("@example.invalid")
 
 
 # -- Teardown ---------------------------------------------------------------------------------------

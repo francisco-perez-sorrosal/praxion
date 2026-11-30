@@ -828,6 +828,12 @@ def _drive_main(hook, payload, monkeypatch, raw: str | None = None):
 
 
 class TestMainWiring:
+    @pytest.fixture(autouse=True)
+    def posting_enabled(self, monkeypatch):
+        """The test environment turns event posting off for every test; these drive `main` with
+        `_post` replaced, so posting is on and nothing leaves the process."""
+        monkeypatch.delenv("PRAXION_DISABLE_EVENT_POSTING", raising=False)
+
     def test_observability_opt_out_posts_nothing(self, hook, monkeypatch):
         monkeypatch.setenv("PRAXION_DISABLE_OBSERVABILITY", "1")
         assert _drive_main(hook, {"hook_event_name": "SessionStart"}, monkeypatch) == []

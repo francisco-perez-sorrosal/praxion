@@ -43,11 +43,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 FLOOR_PREFIX = "praxion-hermetic-"
 WORKER_INPUT_KEY = "praxion_developer_identity"
 WORKER_LOCATIONS_KEY = "praxion_developer_locations"
-DISABLED_SIDE_EFFECTS = (
-    "PRAXION_DISABLE_EVENT_POSTING",
-    "PRAXION_DISABLE_AUTO_COMPLETE",
-    "PRAXION_DISABLE_SIDECAR_AUTOCOMMIT",
-)
+WORKER_SCRATCH_KEY = "praxion_scratch_identity"
+# Only the one write no home redirect contains: a hook a test spawns would post to the developer's
+# live event server. The other Praxion writes land under the test's own home.
+DISABLED_SIDE_EFFECTS = ("PRAXION_DISABLE_EVENT_POSTING",)
 _QUERY_TIMEOUT_SECONDS = 30
 REFUSED_TOOLS = ("brew", "npm", "launchctl", "pipx")
 REFUSED_UV_SUBCOMMAND = "tool"
@@ -184,7 +183,7 @@ class Identity:
 
 
 def scratch_identity() -> Identity:
-    """A git identity no committed line holds: its token is new for every process."""
+    """A git identity no committed line holds: its token is new for every call."""
     token = secrets.token_hex(4)
     return Identity(f"Scratch Tester {token}", f"scratch-{token}@example.invalid")
 
@@ -210,7 +209,6 @@ def build_area(area: Path, identity: Identity) -> dict[str, str]:
         **git_isolation(gitconfig),
         "GIT_TERMINAL_PROMPT": "0",
         **dict.fromkeys(DISABLED_SIDE_EFFECTS, "1"),
-        "PRAXION_SIDECAR_ROOT": str(area / "sidecars"),
     }
 
 
@@ -389,6 +387,14 @@ def _developer_identity(config: pytest.Config, outer: Mapping[str, str]) -> Iden
     )
 
 
+def _scratch_identity(config: pytest.Config) -> Identity:
+    """The run's test identity: drawn once in the controller and handed to every xdist worker, so
+    the floor and the per-test identities agree across workers (a run that pins the digest of
+    user instructions carrying the identity needs one token per run)."""
+    handed = getattr(config, "workerinput", {}).get(WORKER_SCRATCH_KEY)
+    return Identity(**handed) if handed is not None else scratch_identity()
+
+
 def _real_locations(config: pytest.Config, outer: Mapping[str, str]) -> dict[str, str]:
     """The developer's home and per-user locations, for a test that opts out of the redirect.
 
@@ -418,7 +424,7 @@ def pytest_configure(config: pytest.Config) -> None:
     uv = _real_uv(outer)
     kept = kept_values(outer, Path.home(), ask_uv(uv, outer))
     scratch = Path(tempfile.mkdtemp(prefix=FLOOR_PREFIX)).resolve()
-    identity = scratch_identity()
+    identity = _scratch_identity(config)
     replace_environment({**scrubbed(outer), **kept, **build_area(scratch, identity)})
     locations = _real_locations(config, outer)
     config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv, locations)
@@ -442,6 +448,10 @@ def pytest_configure_node(node) -> None:
     node.workerinput[WORKER_INPUT_KEY] = {
         "name": floor.developer.name,
         "email": floor.developer.email,
+    }
+    node.workerinput[WORKER_SCRATCH_KEY] = {
+        "name": floor.scratch_identity.name,
+        "email": floor.scratch_identity.email,
     }
     node.workerinput[WORKER_LOCATIONS_KEY] = dict(floor.real_locations)
 

@@ -102,13 +102,17 @@ def render_stacks(
     )
 
 
-def render_environment(inherited: Mapping[str, str], home: Path) -> dict[str, str]:
-    """`inherited` without the scrubbed names, `HOME` and the four `XDG_*` variables under `home`."""
-    kept = {
+def scrubbed_environment(inherited: Mapping[str, str]) -> dict[str, str]:
+    """`inherited` without the names under `SCRUBBED_PREFIXES`, for every process the check starts."""
+    return {
         name: value for name, value in inherited.items() if not name.startswith(SCRUBBED_PREFIXES)
     }
+
+
+def render_environment(inherited: Mapping[str, str], home: Path) -> dict[str, str]:
+    """`inherited` without the scrubbed names, `HOME` and the four `XDG_*` variables under `home`."""
     homes = {name: str(home / name.lower()) for name in XDG_HOMES}
-    return {**kept, "HOME": str(home), **homes}
+    return {**scrubbed_environment(inherited), "HOME": str(home), **homes}
 
 
 def fill(text: str, values: tuple[tuple[str, str], ...]) -> str:

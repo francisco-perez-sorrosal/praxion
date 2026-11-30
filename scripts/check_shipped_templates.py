@@ -99,7 +99,13 @@ def _run(inventory: inv.Inventory, scratch: Path) -> _Run:
         render.render_environment(os.environ, home),
         _run_process,
     )
-    execution = shell.execute(inventory, renders, os.environ, scratch / "canary", _run_process)
+    execution = shell.execute(
+        inventory,
+        renders,
+        render.scrubbed_environment(os.environ),
+        scratch / "canary",
+        _run_process,
+    )
     leftovers = tuple(
         leftover
         for rendered in renders

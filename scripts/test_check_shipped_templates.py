@@ -41,7 +41,13 @@ PASSING = execution(
 @pytest.fixture
 def stages(monkeypatch):
     """Stand-ins for the machine: a recorded scratch directory and a settable run result."""
-    seen = {"scratch": None, "leftovers": (), "execution": PASSING, "fail_with": None}
+    seen = {
+        "scratch": None,
+        "leftovers": (),
+        "execution": PASSING,
+        "fail_with": None,
+        "inherited": None,
+    }
 
     def fake_render(inventory, tree, scratch, env, run):
         seen["scratch"] = scratch.parent
@@ -49,6 +55,7 @@ def stages(monkeypatch):
         return (render.Rendered("python", scratch / "python", seen["leftovers"]),)
 
     def fake_execute(inventory, renders, inherited, canary_dir, run):
+        seen["inherited"] = dict(inherited)
         if seen["fail_with"]:
             raise seen["fail_with"]
         return seen["execution"]
@@ -264,6 +271,28 @@ def test_keep_is_the_only_flag(stages):
         check.main(["--verbose"])
 
     assert refused.value.code == 2
+
+
+# -- What the installers and tools are handed -------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["GIT_DIR", "ANTHROPIC_API_KEY", "CLAUDE_CODE_ENTRYPOINT"])
+def test_a_scrubbed_name_in_the_callers_environment_reaches_no_tool(
+    stages, capsys, monkeypatch, name
+):
+    monkeypatch.setenv(name, "not-for-the-tools")
+
+    run_main(capsys)
+
+    assert name not in stages["inherited"], f"{name} reached the install-and-run stage"
+
+
+def test_the_tools_keep_the_callers_path(stages, capsys, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+
+    run_main(capsys)
+
+    assert stages["inherited"]["PATH"] == "/usr/bin:/bin"
 
 
 # -- Leaving the tree as it was found ---------------------------------------------------------------

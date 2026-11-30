@@ -195,6 +195,11 @@ def test_the_environment_leaves_the_inherited_mapping_as_it_was():
     assert inherited == {"PATH": "/bin", "GIT_DIR": "x", "HOME": "/real"}
 
 
+def test_the_scrubbed_environment_drops_the_prefixes_and_keeps_the_real_home():
+    inherited = {"PATH": "/bin", "HOME": "/real", "GIT_DIR": "x", "ANTHROPIC_API_KEY": "x"}
+    assert render.scrubbed_environment(inherited) == {"PATH": "/bin", "HOME": "/real"}
+
+
 # -- Fill and the placeholder rule ----------------------------------------------------------------
 
 

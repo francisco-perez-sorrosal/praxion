@@ -1,7 +1,8 @@
 ---
-id: dec-draft-3e72dafd
+id: dec-538
+draft_id: dec-draft-3e72dafd
 title: A weekly check renders shipped files through praxion-project into one scratch project per stack and runs their unpinned readers at their latest releases, driven by an inventory held to the contract
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-28
 summary: "scripts/check_shipped_templates.py (stdlib) renders what onboarding writes by running the checked tree's own praxion-project apply --profile all in a fresh scratch project per Stack the contract distinguishes. It does this under a temporary HOME it owns, so nothing reaches the machine's project registry. It fills only placeholders a file says to replace, installs each reader the inventory marks run with uv, npm or rustup at the release a no-version install resolves, and runs it in checking mode. It also runs a derived canary and prints a human report plus one JSON line. scripts/shipped_inventory.toml lists every file under the six shipped directories, with its placement (capability, stacks, destination, or none) and every reader with one standing; a root test holds each placement to praxion-project plan --json per stack, joined to the contract rows, plus the dry run of the installer a row names. A sixth independent Gate liveness job runs it weekly with setup-node at lts/* and the image's rustup."

@@ -1,7 +1,8 @@
 ---
-id: dec-draft-cd93b14c
+id: dec-537
+draft_id: dec-draft-cd93b14c
 title: Three shipped templates are corrected at their source so each reader a managed project installs accepts them, and the contract version moves with them
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-28
 summary: "Three shipped templates are corrected. biome.json loses its \"//\" key and its top-level organizeImports, which latest Biome refuses as configuration, and its linter rules key, whose recommended latest Biome deprecates and which is the default in every Biome release. The fitness meta-citation test template orders its imports as ruff's default isort does, which ruff's defaults otherwise refuse (I001). eslint.config.mjs takes Prettier's layout under the shipped .prettierrc.json. Each file is written into projects by praxion-project (quality, and the aac seed), and each correction is the tool's own output. A template byte is in the contract digest, and v0.70.0 is released, so CONTRACT_VERSION moves to the next unreleased release, the three rows' changed_in move to it, and the version-bump test is re-pinned. Projects already onboarded keep their copies. The earlier draft's onboarding-contract clause (keep the pre-commit Biome hook only on the Biome path) is retired: onboarding writes no pre-commit config."

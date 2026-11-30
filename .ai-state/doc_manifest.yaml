@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-11-29T07:59:23Z'
+generated_at: '2026-11-30T04:08:23Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -133,7 +133,7 @@ surfaces:
   path: docs/architecture.md
   type: markdown
   title: Architecture Guide
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   diataxis: reference
   audience: developer
   renderer: architecture_explorer
@@ -749,7 +749,7 @@ surfaces:
   path: .ai-state/DESIGN.md
   type: markdown
   title: Architecture
-  last_modified: '2026-11-27'
+  last_modified: '2026-11-29'
   diataxis: explanation
   audience: architect
   renderer: architecture_explorer
@@ -780,7 +780,7 @@ surfaces:
   path: .ai-state/TECH_DEBT_LEDGER.md
   type: markdown
   title: Technical Debt Ledger
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
   surfaces_referenced:
   - ai-state-tech-debt-resolved
@@ -794,7 +794,7 @@ surfaces:
   path: .ai-state/calibration_log.md
   type: markdown
   title: Calibration Log
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
 - id: ai-state-design-changelog
   path: .ai-state/DESIGN_CHANGELOG.md
@@ -4033,6 +4033,18 @@ surfaces:
   title: Project removal deletes the record's own ignored logs, and refuses while a seeded mount file holds an unsaved edit
   last_modified: '2026-11-28'
   renderer: adr_card
+- id: ai-state-decisions-537-shipped-baselines-corrected-at-source
+  path: .ai-state/decisions/537-shipped-baselines-corrected-at-source.md
+  type: markdown
+  title: Three shipped templates are corrected at their source so each reader a managed project installs accepts them, and the contract version moves with them
+  last_modified: '2026-11-29'
+  renderer: adr_card
+- id: ai-state-decisions-538-shipped-template-check-inventory-and-job
+  path: .ai-state/decisions/538-shipped-template-check-inventory-and-job.md
+  type: markdown
+  title: A weekly check renders shipped files through praxion-project into one scratch project per stack and runs their unpinned readers at their latest releases, driven by an inventory held to the contract
+  last_modified: '2026-11-29'
+  renderer: adr_card
 - id: ai-state-decisions-decisions-index
   path: .ai-state/decisions/DECISIONS_INDEX.md
   type: markdown
@@ -5096,6 +5108,8 @@ groups:
   - ai-state-decisions-534-session-start-project-line
   - ai-state-decisions-535-held-place-pending-decision
   - ai-state-decisions-536-removal-safety-choices
+  - ai-state-decisions-537-shipped-baselines-corrected-at-source
+  - ai-state-decisions-538-shipped-template-check-inventory-and-job
   - ai-state-decisions-decisions-index
   - ai-state-design-changelog
   - ai-state-idea-ledgers-idea-ledger

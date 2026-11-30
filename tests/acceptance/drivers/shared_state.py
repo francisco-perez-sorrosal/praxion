@@ -20,9 +20,12 @@ Bound here, because the base commit or the harness fixes it:
 * an earlier release's hook bytes are the commit gate v0.8.0 wrote
   (`tests/acceptance/fixtures/past_releases/no-stamp/hooks/pre-commit`).
 
-Unbound, raising until a binding step names the interface: recording the intake's restore
-authorisation, accepting a reported change, the exit comparison and the comparison on an
-out-of-loop agent's return.
+Bound to the interface the design fixes, before the production side exists: recording the
+intake's restore authorisation (`shared_state.py authorise <slug>`), accepting a reported change
+(`accept <slug>`), the exit comparison (`check <slug> --at exit`, exit 0 clean, 1 disturbed) and
+the comparison on an out-of-loop agent's return (the PostToolUse `Agent` hook
+`hooks/compare_shared_state_on_return.py`, exit 2 with its report on a disturbance). A command or
+hook the production side has not built yet fails the scenario by name, never reads as a state.
 """
 
 from __future__ import annotations
@@ -557,28 +560,11 @@ def shell_commit(
     return ShellCommit(refused, "\n".join(texts))
 
 
-# -- Unbound: the intake answer, acceptance, the exit and out-of-loop returns ---------------------
+# -- The intake answer, acceptance, the exit and out-of-loop returns -------------------------------
 
-
-class UnboundDriverError(NotImplementedError):
-    """A boundary the scenarios rely on that no step has bound to the designed interface yet."""
-
-
-def authorise_unattended_restores(watched: Watched) -> None:
-    """Record, for this pipeline, the user's intake answer authorising unattended restores of
-    the git common directory."""
-    raise UnboundDriverError(
-        "The pipeline records the user's intake answer authorising unattended restores of the "
-        "git common directory; no binding to where and how that answer is recorded exists yet."
-    )
-
-
-def accept_reported_change(watched: Watched, report: sl.Envelope) -> None:
-    """The user accepts the change `report` named as intended."""
-    raise UnboundDriverError(
-        "The user accepts a reported change as intended, making it the reference for the "
-        "changed entries only; no binding to how an acceptance is given exists yet."
-    )
+SHARED_STATE_COMMAND = REPO_ROOT / "scripts" / "shared_state.py"
+RETURN_HOOK = REPO_ROOT / "hooks" / "compare_shared_state_on_return.py"
+_COMMAND_TIMEOUT = 300
 
 
 @dataclass(frozen=True)
@@ -587,18 +573,119 @@ class Comparison:
     text: str
 
 
+def _require_built(path: Path) -> None:
+    """A missing command is a missing production file, not a clean or a disturbed state."""
+    if not path.is_file():
+        raise AssertionError(f"{path.relative_to(REPO_ROOT)} does not exist yet")
+
+
+def _shared_state_command(
+    watched: Watched, verb: str, *extra: str
+) -> subprocess.CompletedProcess[str]:
+    """`shared_state.py <verb> <slug>` run in the task's checkout under the fixture's machine."""
+    _require_built(SHARED_STATE_COMMAND)
+    task = watched.task
+    return subprocess.run(
+        [
+            sys.executable,
+            str(SHARED_STATE_COMMAND),
+            verb,
+            task.slug,
+            "--repo-root",
+            str(task.root),
+            *extra,
+        ],
+        cwd=task.root,
+        capture_output=True,
+        text=True,
+        timeout=_COMMAND_TIMEOUT,
+        env=task.env,
+    )
+
+
+def _must_succeed(done: subprocess.CompletedProcess[str], what: str) -> None:
+    if done.returncode != 0:
+        raise AssertionError(f"{what} exited {done.returncode}:\n{done.stdout}{done.stderr}")
+
+
+def _compared(done: subprocess.CompletedProcess[str], what: str) -> Comparison:
+    """Exit 0 is clean and 1 disturbed; anything else is the command failing, not a reading."""
+    if done.returncode not in (0, 1):
+        raise AssertionError(f"{what} exited {done.returncode}:\n{done.stdout}{done.stderr}")
+    return Comparison(done.returncode == 1, done.stdout + done.stderr)
+
+
+def authorise_unattended_restores(watched: Watched) -> None:
+    """Record, for this pipeline, the user's intake answer authorising unattended restores of
+    the git common directory."""
+    done = _shared_state_command(watched, "authorise")
+    _must_succeed(done, "`shared_state.py authorise`")
+
+
+def accept_reported_change(watched: Watched, report: sl.Envelope) -> None:
+    """The user accepts the change `report` named as intended."""
+    done = _shared_state_command(watched, "accept")
+    _must_succeed(done, "`shared_state.py accept`")
+
+
 def exit_comparison(watched: Watched) -> Comparison:
     """The pipeline exit procedure's comparison with the intake reference, before any merge."""
-    raise UnboundDriverError(
-        "The exit procedure compares the watched state with the intake reference before "
-        "anything is merged; no binding to the command the exit procedure runs exists yet."
+    done = _shared_state_command(watched, "check", "--at", "exit")
+    return _compared(done, "`shared_state.py check --at exit`")
+
+
+def _agent_return_payload(watched: Watched, agent: str) -> str:
+    """A foreground `Agent` call's PostToolUse payload, as the harness sends it to a hook: the
+    subagent type names the agent, the prompt carries the task slug, and the call has returned."""
+    root = watched.task.root
+    prompt = f"Task slug: {watched.task.slug}\n\nDo the work of the {agent} and report."
+    return json.dumps(
+        {
+            "session_id": "session-acceptance",
+            "transcript_path": str(watched.home / "transcript.jsonl"),
+            "cwd": str(root),
+            "permission_mode": "default",
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Agent",
+            "tool_use_id": "toolu_acceptance_agent_return",
+            "tool_input": {
+                "subagent_type": agent,
+                "description": f"Run the {agent}",
+                "prompt": prompt,
+            },
+            "tool_response": {
+                "status": "completed",
+                "agentId": f"agent-{agent}",
+                "agentType": f"praxion:{agent}",
+                "prompt": prompt,
+                "content": [{"type": "text", "text": f"{agent} finished.\n[COMPLETE]"}],
+            },
+        }
     )
 
 
 def out_of_loop_return(watched: Watched, agent: str) -> Comparison:
     """The comparison run when an agent started outside the step loop (named `agent`) ends."""
-    raise UnboundDriverError(
-        "An agent the orchestrator started outside the step loop ends and its return is "
-        "compared with the reference, naming that agent; no binding to how that comparison is "
-        "reached exists yet."
+    _require_built(RETURN_HOOK)
+    root = watched.task.root
+    env = {
+        **watched.task.env,
+        "CLAUDE_PLUGIN_ROOT": str(REPO_ROOT),
+        "CLAUDE_PROJECT_DIR": str(root),
+    }
+    done = subprocess.run(
+        [sys.executable, str(RETURN_HOOK)],
+        input=_agent_return_payload(watched, agent),
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=_COMMAND_TIMEOUT,
+        env=env,
     )
+    # A PostToolUse hook cannot block a call that already ran: it reports by exiting 2 with the
+    # report on stderr, and exits 0 when it has nothing to say.
+    if done.returncode not in (0, 2):
+        raise AssertionError(
+            f"the return hook exited {done.returncode}:\n{done.stdout}{done.stderr}"
+        )
+    return Comparison(done.returncode == 2, done.stdout + done.stderr)

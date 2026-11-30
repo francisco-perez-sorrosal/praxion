@@ -18,8 +18,15 @@ Bound here, because the base commit fixes it:
   `scc`, `go`, and `claude`) is a stand-in on the developer shell's search path that records the
   call in a log and changes nothing; `uv` itself is run by its absolute path.
 
-Unbound, raising until a binding step names the interface: how a test declares an opt-out, the
-opt-out count check, and the canary of each pocket.
+Bound to the interface the design fixes, before the production side exists:
+
+* an opt-out is a marker above the test, named for the one protection it lifts
+  (`uses_real_host_tools(reason=...)`, `uses_real_home(reason=...)`);
+* the opt-out count check is `python -m tests.support.opt_out_census --repo-root DIR --also DIR`,
+  run from the checkout under a scratch home over a scratch repository that holds only the
+  declarations a scenario adds, so the suite's own declarations never enter a scenario's count;
+* a pocket's canary is its committed `test_environment_canary.py`, run through the pocket's
+  default command, the environment taken away with `-p no:praxion_hermetic`.
 """
 
 from __future__ import annotations
@@ -29,6 +36,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 import uuid
 from dataclasses import dataclass, field
@@ -209,6 +217,8 @@ import subprocess
 import sys
 import tempfile
 
+import pytest
+
 RESULTS = pathlib.Path({results!r})
 REAL_UV = {real_uv!r}
 LIFECYCLE_TOOL = {tool!r}
@@ -372,25 +382,24 @@ def refusal_problems(call: dict[str, Any], tool: str) -> list[str]:
     return problems
 
 
-# -- Unbound: opt-outs and canaries ---------------------------------------------------------------
-
-
-class UnboundDriverError(NotImplementedError):
-    """A boundary the scenarios rely on that no step has bound to the designed interface yet."""
-
+# -- Opt-outs and canaries ------------------------------------------------------------------------
 
 HOST_TOOL_REFUSAL = "host-tool refusal"
 HOME_REDIRECT = "home and configuration redirect"
+_OPT_OUT_MARKER = {HOST_TOOL_REFUSAL: "uses_real_host_tools", HOME_REDIRECT: "uses_real_home"}
+CENSUS_MODULE = "tests.support.opt_out_census"
+CENSUS_FILE = REPO_ROOT / "tests" / "support" / "opt_out_census.py"
+CANARY_FILE = "test_environment_canary.py"
+_CENSUS_PYPROJECT = '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
 
 
 def opt_out_declaration(protection: str, reason: str) -> str:
-    """The source line(s) that, placed directly above a test function, declare an opt-out of
-    `protection` with `reason`."""
-    raise UnboundDriverError(
-        "A test declares an opt-out that names the one protection it lifts (the host-tool "
-        "refusal, or the home and configuration redirect) and a reason; no binding to the "
-        "declaration's designed form exists yet."
-    )
+    """The source line that, placed directly above a test function, declares an opt-out of
+    `protection` with `reason`; the probe module and the census probes import `pytest`."""
+    marker = _OPT_OUT_MARKER.get(protection)
+    if marker is None:
+        raise ValueError(f"no protection {protection!r}; one of {sorted(_OPT_OUT_MARKER)}")
+    return f"@pytest.mark.{marker}(reason={reason!r})"
 
 
 @dataclass(frozen=True)
@@ -399,21 +408,76 @@ class CheckRun:
     output: str
 
 
-def run_opt_out_count_check(scratch: Path, declarations: list[tuple[str, str]]) -> CheckRun:
-    """Run the opt-out count check over the suite with `declarations` (protection, reason)
-    added, one probe test each."""
-    raise UnboundDriverError(
-        "The opt-out count check runs in the root pocket's default run over every Python "
-        "pocket and lists each opt-out with its protection, reason and covered tests; no "
-        "binding to how it is selected and fed extra declarations exists yet."
+def _require_built(path: Path) -> None:
+    """A check that is not built yet is a missing production file, never a non-zero verdict."""
+    if not path.is_file():
+        raise AssertionError(f"{path.relative_to(REPO_ROOT)} does not exist yet")
+
+
+def _checkout_run(argv: list[str], cwd: Path, scratch: Path) -> CheckRun:
+    """Run `argv` from `cwd` in a developer shell whose home, locations and host tools are
+    `scratch`'s own, so nothing it does reaches the machine."""
+    shell = developer_shell(scratch)
+    done = subprocess.run(
+        argv,
+        cwd=cwd,
+        env=shell.env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=_RUN_TIMEOUT,
     )
+    return CheckRun(done.returncode, done.stdout + done.stderr)
+
+
+def _census_probe(index: int, protection: str, reason: str) -> str:
+    return (
+        "import pytest\n\n\n"
+        f"{opt_out_declaration(protection, reason)}\n"
+        f"def test_probe_{index}():\n    pass\n"
+    )
+
+
+def run_opt_out_count_check(scratch: Path, declarations: list[tuple[str, str]]) -> CheckRun:
+    """Run the opt-out count check over a repository that holds only `declarations`
+    (protection, reason), one probe test each, in a directory of the scratch area."""
+    _require_built(CENSUS_FILE)
+    repository = scratch / "census-repository"
+    _write(repository / "pyproject.toml", _CENSUS_PYPROJECT)
+    (repository / "tests").mkdir(parents=True, exist_ok=True)
+    probes = scratch / "census-declarations"
+    probes.mkdir(parents=True, exist_ok=True)
+    for index, (protection, reason) in enumerate(declarations):
+        _write(probes / f"test_probe_{index}.py", _census_probe(index, protection, reason))
+    argv = [
+        sys.executable,
+        "-m",
+        CENSUS_MODULE,
+        "--repo-root",
+        str(repository),
+        "--also",
+        str(probes),
+    ]
+    return _checkout_run(argv, REPO_ROOT, scratch / "census-shell")
+
+
+def _canary_command(pocket: Pocket, *, environment_present: bool) -> list[str]:
+    canary = pocket.tests_dir / CANARY_FILE
+    _require_built(canary)
+    options = [str(canary), "-p", "no:cacheprovider", "-q"]
+    if not environment_present:
+        options += ["-p", "no:praxion_hermetic"]
+    if not pocket.uses_uv:
+        return [sys.executable, "-m", "pytest", *options, "-n", "2"]
+    uv = real_uv()
+    if uv is None:
+        raise AssertionError("uv is not installed; the pocket's default command cannot run")
+    return [uv, "run", "--project", str(pocket.root), "pytest", *options]
 
 
 def run_pocket_canary(pocket: Pocket, *, environment_present: bool) -> CheckRun:
     """Run `pocket`'s canary through its default command, with the test environment present or
     absent."""
-    raise UnboundDriverError(
-        "Each Python pocket's default run carries a canary that passes only under the test "
-        "environment; no binding to the canary's selection, or to running the pocket with the "
-        "environment taken away, exists yet."
-    )
+    command = _canary_command(pocket, environment_present=environment_present)
+    with tempfile.TemporaryDirectory(prefix="pocket-canary-") as scratch:
+        return _checkout_run(command, pocket.root, Path(scratch))

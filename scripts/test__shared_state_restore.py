@@ -25,6 +25,7 @@ from _hook_files import GATE_FILENAME, PLUGIN_ROOT, planned_hook_files  # noqa: 
 from _project_renders import read_past_digests  # noqa: E402
 from _shared_state import (  # noqa: E402
     HOOKS_PATH_KEY,
+    MERGE_ARGUMENTS,
     MERGE_DRIVER_KEY,
     MERGE_SCRIPT,
     Absent,
@@ -67,8 +68,8 @@ SLUG = "pipeline"
 BLOCKS = {"quality": "echo quality\n"}
 OLD_GATE = b"#!/bin/sh\n# an earlier release's commit gate\n"
 CHANGED = b"#!/bin/sh\n# written during the step\n"
-DRIVER = '"/elsewhere/praxion-run" merge_driver_observations.py %O %A %B'
-OLD_DRIVER = "python3 scripts/merge_driver_observations.py %O %A %B"
+DRIVER = f'"/elsewhere/praxion-run" {MERGE_SCRIPT} {MERGE_ARGUMENTS}'
+OLD_DRIVER = f"python3 scripts/{MERGE_SCRIPT} {MERGE_ARGUMENTS}"
 WRAPPER_DELEGATE = "/somewhere/husky"
 
 HOOK = Entry(Surface.HOOKS, COMPOSED_SLOT)

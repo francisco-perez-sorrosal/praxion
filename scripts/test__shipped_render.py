@@ -422,8 +422,11 @@ def test_every_file_the_render_writes_or_reads_is_utf_8_whatever_the_machines_lo
 # -- What the module is not --------------------------------------------------------------------------
 
 
-def imported_modules() -> set[str]:
-    tree = ast.parse(Path(render.__file__).read_text(encoding="utf-8"))
+PROCESS_MODULES = frozenset({"subprocess", "os", "shutil"})
+
+
+def imported_modules(source: str | None = None) -> set[str]:
+    tree = ast.parse(source if source is not None else Path(render.__file__).read_text("utf-8"))
     found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -433,9 +436,21 @@ def imported_modules() -> set[str]:
     return found
 
 
+def top_level(modules: set[str]) -> set[str]:
+    """Each import by its first segment, so `import os.path` counts as `os`."""
+    return {module.split(".")[0] for module in modules}
+
+
 def test_the_module_imports_none_of_onboardings_private_modules():
     assert [m for m in imported_modules() if m.startswith(("_project", "_contract"))] == []
 
 
 def test_the_module_starts_no_process_of_its_own():
-    assert imported_modules().isdisjoint({"subprocess", "os", "shutil"})
+    assert top_level(imported_modules()).isdisjoint(PROCESS_MODULES)
+
+
+@pytest.mark.parametrize(
+    "source", ["import os.path", "from os import path", "import subprocess as run"]
+)
+def test_the_process_guard_catches_a_dotted_from_or_renamed_import(source: str):
+    assert not top_level(imported_modules(source)).isdisjoint(PROCESS_MODULES)

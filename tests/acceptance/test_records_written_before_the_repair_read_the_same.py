@@ -29,6 +29,11 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "records_before_repair
 FROZEN = json.loads((FIXTURES / "read_by_the_base_driver.json").read_text(encoding="utf-8"))
 CASES = sorted(FROZEN["cases"])
 ROOT_MARK = "<ROOT>"
+# The driver takes a shared-state reference at its first call over a pipeline that holds none,
+# says so with this one warning and keeps its store under this directory of the task. Neither
+# is a record the earlier driver wrote, so neither is part of what is frozen here.
+FIRST_CALL_REFERENCE_WARNING = "reference-taken-now"
+REFERENCE_STORE = "shared-state"
 
 
 def _restore(tmp_path: Path, case: str) -> Path:
@@ -82,10 +87,19 @@ def _read_back(tmp_path: Path, root: Path, case: str):
     return _normalized(run("status", "--json"), *roots), _normalized(run("next"), *roots)
 
 
+def _without_first_call_reference(envelope: dict) -> dict:
+    """The envelope without the one warning that says the first call took a reference."""
+    kept = [w for w in envelope["warnings"] if w["code"] != FIRST_CALL_REFERENCE_WARNING]
+    return {**envelope, "warnings": kept}
+
+
 def _records(root: Path) -> dict[str, bytes]:
+    """Every file of the task directory with its bytes, the reference store left out."""
     task = root / ".ai-work" / FROZEN["slug"]
     return {
-        str(p.relative_to(task)): p.read_bytes() for p in sorted(task.rglob("*")) if p.is_file()
+        str(p.relative_to(task)): p.read_bytes()
+        for p in sorted(task.rglob("*"))
+        if p.is_file() and p.relative_to(task).parts[0] != REFERENCE_STORE
     }
 
 
@@ -113,7 +127,8 @@ def test_records_the_earlier_driver_wrote_read_as_they_did(tmp_path, case):
     state, envelope = _read_back(tmp_path, root, case)
 
     assert state == _frozen(case, "status"), json.dumps(state, indent=1)
-    assert envelope == _frozen(case, "next"), json.dumps(envelope, indent=1)
+    reading = _without_first_call_reference(envelope)
+    assert reading == _frozen(case, "next"), json.dumps(envelope, indent=1)
 
 
 @pytest.mark.parametrize("case", CASES)

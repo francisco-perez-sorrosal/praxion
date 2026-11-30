@@ -23,6 +23,22 @@ from tests.acceptance.drivers.pocket_gate import gate_block
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FAST_PROBES = ("mutation-sensor", "observation-hooks", "spawn-count")
+# The driver takes a shared-state reference at its first call over a pipeline that holds none,
+# says so with this one warning and keeps its store under this directory of the task. Neither
+# is a record the base commit's driver wrote, so neither is part of what is frozen here.
+FIRST_CALL_REFERENCE_WARNING = "reference-taken-now"
+REFERENCE_STORE = "shared-state"
+
+
+def _without_first_call_reference(envelope: dict) -> dict:
+    """The envelope without the one warning that says the first call took a reference."""
+    kept = [w for w in envelope["warnings"] if w["code"] != FIRST_CALL_REFERENCE_WARNING]
+    return {**envelope, "warnings": kept}
+
+
+def _without_reference_store(records: dict[str, bytes]) -> dict[str, bytes]:
+    """The task directory's files, the reference store left out."""
+    return {name: data for name, data in records.items() if name.split("/")[0] != REFERENCE_STORE}
 
 
 # -- A goal step's gate is unchanged ----------------------------------------------------------------
@@ -56,7 +72,8 @@ def test_records_the_base_driver_wrote_over_a_widened_step_read_as_they_did(tmp_
     state, envelope = base_records.read_back(tmp_path, case)
 
     assert state == base_records.frozen(case, "status"), json.dumps(state, indent=1)
-    assert envelope == base_records.frozen(case, "next"), json.dumps(envelope, indent=1)
+    reading = _without_first_call_reference(envelope)
+    assert reading == base_records.frozen(case, "next"), json.dumps(envelope, indent=1)
 
 
 @pytest.mark.parametrize("case", base_records.CASES)
@@ -66,7 +83,7 @@ def test_reading_the_base_drivers_records_runs_no_checkpoint_and_rewrites_none(t
 
     base_records.read_back(tmp_path, case)
 
-    assert base_records.task_records(tmp_path) == before
+    assert _without_reference_store(base_records.task_records(tmp_path)) == before
 
 
 # -- The fast gate probes still bite ------------------------------------------------------------------

@@ -527,15 +527,15 @@ draft's `## User disposition`.
 
   | Proposal | Draft id | File (in `adr-drafts/`) |
   |---|---|---|
-  | S1 | `dec-draft-cd5d9333` | `20261129-0102-fperezsorrosal-main-environment-safety-by-construction.md` |
-  | S2 | `dec-draft-864c8ff1` | `20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones.md` |
-  | S3 | `dec-draft-403e84dc` | `20261129-0102-fperezsorrosal-main-staged-merge-spike.md` |
-  | S4 | `dec-draft-6f094bd1` | `20261129-0102-fperezsorrosal-main-records-written-through-their-tools.md` |
-  | S5 | `dec-draft-e4d0e188` | `20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende.md` |
-  | S6 | `dec-draft-ef5b8da8` | `20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first.md` |
-  | S7 | `dec-draft-119e50c5` | `20261129-0102-fperezsorrosal-main-duration-aware-shard-placement.md` |
-  | S8 | `dec-draft-13fb22ec` | `20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike.md` |
-  | S9 | `dec-draft-316cd763` | `20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps.md` |
+  | S1 | `dec-draft-cd5d9333` | `20261129-0102-environment-safety-by-construction.md` |
+  | S2 | `dec-draft-864c8ff1` | `20261129-0102-branch-ci-by-dispatch-at-milestones.md` |
+  | S3 | `dec-draft-403e84dc` | `20261129-0102-staged-merge-spike.md` |
+  | S4 | `dec-draft-6f094bd1` | `20261129-0102-records-written-through-their-tools.md` |
+  | S5 | `dec-draft-e4d0e188` | `20261129-0102-acceptance-design-order-kept-with-amende.md` |
+  | S6 | `dec-draft-ef5b8da8` | `20261129-0102-gate-selection-precision-measured-first.md` |
+  | S7 | `dec-draft-119e50c5` | `20261129-0102-duration-aware-shard-placement.md` |
+  | S8 | `dec-draft-13fb22ec` | `20261129-0102-loop-overlap-replay-spike.md` |
+  | S9 | `dec-draft-316cd763` | `20261129-0102-merge-small-adjacent-unreviewed-steps.md` |
 - Scripts ran locally from `tmp/process-agility-study/scripts/` (e1, e2, e3, orch, lens-*, adversary-*). They read
   this machine's session transcripts, so they are not committed. Each table names its producing script, and
   `EVIDENCE.md` gives the run order.

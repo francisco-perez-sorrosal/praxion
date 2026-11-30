@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-11-30T04:08:23Z'
+generated_at: '2026-11-30T08:52:01Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -508,59 +508,59 @@ surfaces:
   title: "SYNTHESIS \u2014 process-agility study (Phase 3, orchestrator)"
   last_modified: '2026-11-28'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-acceptance-design-order-kept-with-amende
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-acceptance-design-order-kept-with-amende.md
   type: markdown
   title: Acceptance design keeps its place between the spec and design phases; its resume falsifier records a fired cost leg and gains an observable harm leg
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-branch-ci-by-dispatch-at-milestones
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-branch-ci-by-dispatch-at-milestones.md
   type: markdown
   title: CI runs on the pipeline branch at milestone boundaries, by workflow_dispatch only, with a green run required before merge
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-duration-aware-shard-placement
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-duration-aware-shard-placement.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-duration-aware-shard-placement
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-duration-aware-shard-placement.md
   type: markdown
   title: Place root-suite tests on CI shards by recorded duration (longest first), closing td-712
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-environment-safety-by-construction
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-environment-safety-by-construction.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-environment-safety-by-construction
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-environment-safety-by-construction.md
   type: markdown
   title: 'Pipeline environment safety by construction: hermetic tests, a shared-state digest at every commit path, a scoped restore'
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-gate-selection-precision-measured-first
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-gate-selection-precision-measured-first.md
   type: markdown
   title: Narrow the step gate's propagated path-literal selection only after measuring the selection trigger in its own units
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-loop-overlap-replay-spike
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-loop-overlap-replay-spike.md
   type: markdown
   title: Measure, by replay, whether overlapping the next agent with the current gate is worth a step-loop change
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-merge-small-adjacent-unreviewed-steps
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-merge-small-adjacent-unreviewed-steps.md
   type: markdown
   title: The planner may merge small adjacent unreviewed steps within a milestone (deferred)
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-records-written-through-their-tools
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-records-written-through-their-tools.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-records-written-through-their-tools
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-records-written-through-their-tools.md
   type: markdown
   title: Pipeline records are written through their tools and validated when written, on every commit path
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
-- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-staged-merge-spike
-  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-fperezsorrosal-main-staged-merge-spike.md
+- id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-staged-merge-spike
+  path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-staged-merge-spike.md
   type: markdown
   title: Run a spike to design staged merges for large scopes before offering a slicing decision at the pre-mortem gate
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-tables-e3-baseline-table
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/tables/e3_baseline_table.md
@@ -4049,7 +4049,7 @@ surfaces:
   path: .ai-state/decisions/DECISIONS_INDEX.md
   type: markdown
   title: Decisions Index
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-29'
   renderer: default_markdown
 - id: ai-state-idea-ledgers-idea-ledger
   path: .ai-state/idea_ledgers/IDEA_LEDGER.md
@@ -5214,15 +5214,15 @@ groups:
   - docs-independent-analysis-research-evidence-2026-10-11-startup-context-diet-research-findings-practitioner-patterns
   - docs-independent-analysis-research-evidence-2026-10-11-startup-context-diet-research-findings-research-literature
   - docs-independent-analysis-research-evidence-2026-10-11-startup-context-diet-task-brief
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-acceptance-design-order-kept-with-amende
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-branch-ci-by-dispatch-at-milestones
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-duration-aware-shard-placement
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-environment-safety-by-construction
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-gate-selection-precision-measured-first
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-loop-overlap-replay-spike
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-merge-small-adjacent-unreviewed-steps
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-records-written-through-their-tools
-  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-fperezsorrosal-main-staged-merge-spike
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-acceptance-design-order-kept-with-amende
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-branch-ci-by-dispatch-at-milestones
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-duration-aware-shard-placement
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-environment-safety-by-construction
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-gate-selection-precision-measured-first
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-loop-overlap-replay-spike
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-merge-small-adjacent-unreviewed-steps
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-records-written-through-their-tools
+  - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-staged-merge-spike
   - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adversary-numbers
   - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adversary-quality
   - docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-evidence

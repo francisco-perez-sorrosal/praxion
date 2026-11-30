@@ -71,7 +71,7 @@ from _step_loop_action import (  # noqa: E402
     outstanding_id,
     read_outstanding,
 )
-from _step_loop_environment import Disturbed, check_return  # noqa: E402
+from _step_loop_environment import Disturbed, check_commit, check_return  # noqa: E402
 from _step_loop_files import (  # noqa: E402
     STEP_LABEL,
     agent_stopped,
@@ -205,10 +205,29 @@ def gate_running_refusal(request: str, running: GateStillRunningError) -> Record
     )
 
 
+class CommitDisturbedError(Exception):
+    """The shared machine state differs from the pipeline's reference at the moment of a driver
+    commit: nothing was committed. Carries the check's answer for `record_return` to stop on."""
+
+    def __init__(self, step: str, request: str, found: Disturbed) -> None:
+        super().__init__(f"the shared state changed while the gate of {request} ran")
+        self.step, self.request, self.found = step, request, found
+
+
 def record_return(
     task: TaskView, request: str, agent_id: str, relayed: str, *, exited: bool = False
 ) -> Taken:
-    """Take back the agent's return for `request`, or replay the record it already has."""
+    """Take back the agent's return for `request`, or replay the record it already has. A driver
+    commit that finds the shared state disturbed is a stop (`environment-disturbed`), whichever
+    kind of step committed: the gate's block stays written, so the same record commits after it."""
+    try:
+        return _take_back(task, request, agent_id, relayed, exited)
+    except CommitDisturbedError as refused:
+        recorded = disturbed_object(refused.request, agent_id, relayed, refused.found, exited)
+        return Taken(recorded, refused.step)
+
+
+def _take_back(task: TaskView, request: str, agent_id: str, relayed: str, exited: bool) -> Taken:
     done = next((r for r in task.inputs.records if r.request == request), None)
     if done is not None:
         return _replayed(task, done, request)
@@ -679,10 +698,14 @@ class Committing(NamedTuple):
 def commit_attempt(
     task: TaskView, step: PlanStep, asked: SpawnRequest, deciding: str
 ) -> Committing:
-    """Commit the step's declared files, unless HEAD already is the request's commit."""
+    """Commit the step's declared files, unless HEAD already is the request's commit. The shared
+    state is compared first: a difference refuses the commit (`CommitDisturbedError`)."""
     sha = head_commit_for(task.repo, asked.key.id)
     if sha is not None:
         return Committing(sha, None)
+    found = check_commit(task, step.id, asked.key.id)
+    if isinstance(found, Disturbed):
+        raise CommitDisturbedError(step.id, asked.key.id, found)
     earlier_kept = any(r.commit for r in task.inputs.driver_records(step.id))
     message = commit_message(step, task.slug, asked, deciding, earlier_kept)
     read_only = tuple(entry for s in task.inputs.steps for entry in s.read_only)

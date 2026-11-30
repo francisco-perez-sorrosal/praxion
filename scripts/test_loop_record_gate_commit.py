@@ -17,6 +17,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 import _step_loop_record as rec  # noqa: E402
 from _loop_fields import ATTEMPT_CAP  # noqa: E402
 from _plan_steps import parse_plan_steps  # noqa: E402
+from _step_loop_environment import Clean  # noqa: E402
 from _step_loop_io import (  # noqa: E402
     CommitInterrupted,
     CommitRefused,
@@ -99,9 +100,10 @@ def test_a_commit_that_could_not_run_leaves_a_snapshot_naming_why_and_no_sha(
         raise error
 
     monkeypatch.setattr(rec, "commit_paths", raising)
+    monkeypatch.setattr(rec, "check_commit", lambda *_: Clean())
     step = parse_plan_steps(PLAN)[0]
     task = SimpleNamespace(
-        dir=repo, repo=repo, slug=SLUG, inputs=LoopInputs.read((step,), {}, (), ())
+        dir=repo, repo=repo, work=repo, slug=SLUG, inputs=LoopInputs.read((step,), {}, (), ())
     )
     asked = spawn_request(SLUG, step, RequestKey("1", 2, "implement", 1), ATTEMPT_CAP, str(repo))
 
@@ -139,9 +141,10 @@ def subject_committed(repo, monkeypatch, records):
         return NothingToCommit(())
 
     monkeypatch.setattr(rec, "commit_paths", capturing)
+    monkeypatch.setattr(rec, "check_commit", lambda *_: Clean())
     step = parse_plan_steps(TYPED_PLAN)[0]
     inputs = LoopInputs.read((step,), {}, records, ())
-    task = SimpleNamespace(dir=repo, repo=repo, slug=SLUG, inputs=inputs)
+    task = SimpleNamespace(dir=repo, repo=repo, work=repo, slug=SLUG, inputs=inputs)
     asked = spawn_request(SLUG, step, RequestKey("1", 2, "implement", 1), ATTEMPT_CAP, str(repo))
     rec.commit_attempt(task, step, asked, GREEN_LINE)
     return sent[0].splitlines()[0]

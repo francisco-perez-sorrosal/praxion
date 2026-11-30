@@ -42,6 +42,10 @@ agent-not-for-request, agent-running, gate-running, record-running, worker-not-s
 internal.
 
 Guarantees:
+* A `next` or `record` of a pipeline that holds no shared-state reference takes one first
+  (`status` never does), prints one stderr line and adds the warning `reference-taken-now`; a
+  change made before that call is no disturbance. A disturbance open in the pipeline's store
+  stops `next` with the cause `environment-disturbed`.
 * A spawn that is new has its attempt written to `WIP.md` (`- Attempts: Step <id> count=<n>
   request=<id>`) and its prompt file `PROMPT_<id>.md` written before it is printed; an
   implement request counts an attempt, a review or revise request leaves the count alone. The
@@ -100,10 +104,12 @@ from _step_loop_action import (
 from _step_loop_checkpoint import WaitingPocket, waiting_pockets
 from _step_loop_checkpoint_run import CheckpointRed, CheckpointRunning, run_checkpoint
 from _step_loop_cli import CallerError
+from _step_loop_environment import ensure_reference
 from _step_loop_files import (
     iteration_patches,
     latest_gate_evidence,
     latest_reading,
+    read_open_disturbance,
     snapshot_requests,
     with_attempts_line,
     with_checklist_line,
@@ -154,6 +160,7 @@ HANDOFF_NOT_WRITTEN = "handoff-not-written"
 CHECKPOINT_RED = "checkpoint-red"
 CHECKPOINT_DUE = "checkpoint-due"
 GATE_RUNNING = "gate-running"
+REFERENCE_TAKEN_NOW = "reference-taken-now"
 
 
 @dataclass(frozen=True)
@@ -213,6 +220,7 @@ def read_task(args: argparse.Namespace) -> Task:
     )
     inputs = replace(inputs, uncommitted=uncommitted_files(repo, inputs))
     inputs = replace(inputs, outside_work=outside_work(repo, inputs, base_ref))
+    inputs = replace(inputs, disturbance=read_open_disturbance(args.slug, work))
     results = directory / RESULTS_FILE
     results_text = results.read_text("utf-8") if results.is_file() else ""
     inputs = replace(inputs, waiting=waiting_pockets(results_text, ledger.records))
@@ -472,6 +480,7 @@ def run_record(task: Task, args: argparse.Namespace, invoke: Invocation) -> Repl
 def _record_holding_lock(task: Task, args: argparse.Namespace, invoke: Invocation) -> Reply:
     try:
         rec.require_known(task.inputs, args.request)
+        notice = ensure_reference(task)  # after the refusals that write nothing
         took = rec.take_back(
             task, args.request, args.agent_id, args.marker, session_exited=args.session_exited
         )
@@ -480,8 +489,8 @@ def _record_holding_lock(task: Task, args: argparse.Namespace, invoke: Invocatio
     if args.not_started is not None:  # nothing is issued: the plan may be amended before `next`
         frame = cli.Frame(task.slug, cli.iterations_of(task.inputs), took.warnings, took.recorded)
         doc = cli.withdrawn_envelope(frame, invoke)
-        return Reply(doc, (cli.withdrawn_line(args.request, doc["then"]),))
-    return run_next(read_task(args), args, invoke, took)
+        return _with_notice(Reply(doc, (cli.withdrawn_line(args.request, doc["then"]),)), notice)
+    return _with_notice(run_next(read_task(args), args, invoke, took), notice)
 
 
 def _refusal(task: Task, refused: rec.RecordRefusedError) -> CallerError:
@@ -502,6 +511,7 @@ def execute(argv: Sequence[str], *, echo: Sequence[str] = ()) -> Reply:
     """Run one call; every failure becomes the one envelope its code names. The commands it
     prints end with `echo`, the options this call was given that the person should repeat."""
     args = None
+    notice = None
     try:
         args = cli.parse(argv, __doc__)
         program = cli.invocation(sys.argv[0], os.environ.get("PATH", ""))
@@ -510,12 +520,25 @@ def execute(argv: Sequence[str], *, echo: Sequence[str] = ()) -> Reply:
             return Reply(*scaffold(args))
         if args.verb == cli.RUN_VERB:
             return run_goal(args)
-        return _VERBS[args.verb](read_task(args), args, invoke)
+        task = read_task(args)
+        if args.verb == "next":
+            notice = ensure_reference(task)
+        return _with_notice(_VERBS[args.verb](task, args, invoke), notice)
     except CallerError as error:
-        return _failure(args, error.code, error.message, error.counts)
+        return _with_notice(_failure(args, error.code, error.message, error.counts), notice)
     except Exception:  # noqa: BLE001 -- the contract: any failure is one internal envelope
         trace = traceback.format_exc().rstrip()  # the envelope carries it: `drive` keeps no lines
         return _failure(args, cli.INTERNAL, f"step_loop failed unexpectedly:\n{trace}", None)
+
+
+def _with_notice(reply: Reply, notice: str | None) -> Reply:
+    """`reply` carrying, as a warning, that the pipeline's reference was taken by this call."""
+    if notice is None:
+        return reply
+    entry = {"code": REFERENCE_TAKEN_NOW, "message": notice}
+    doc = {**reply.doc, "warnings": [*reply.doc.get("warnings", ()), entry]}
+    lines = (*reply.lines, *cli.warning_lines(((REFERENCE_TAKEN_NOW, notice),)))
+    return replace(reply, doc=doc, lines=lines)
 
 
 def _failure(

@@ -25,6 +25,7 @@ import _step_loop_settle as settle  # noqa: E402
 import step_loop  # noqa: E402
 from _loop_fields import ATTEMPT_CAP, Attempt, OutstandingAttempt  # noqa: E402
 from _plan_steps import parse_plan_steps  # noqa: E402
+from _step_loop_environment import ensure_reference  # noqa: E402
 from _step_loop_render import RequestKey  # noqa: E402
 from _step_loop_state import LoopInputs  # noqa: E402
 from iteration_ledger import IterationRecord, append_record  # noqa: E402
@@ -284,6 +285,7 @@ def disturbed_task(tmp_path):
     first = record(1, commit=COMMIT)
     root = build(tmp_path, ledger=[first])
     task = task_of(root)
+    ensure_reference(task)  # so the repeated stop is compared whole, not against a first call
     task.dir.joinpath(f"TREE_SNAPSHOT_{first.request}.patch").write_text("# held\n", "utf-8")
     return root, first
 

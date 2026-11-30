@@ -9,6 +9,7 @@ subprocess, because what it pins is how the interpreter reports its own start.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -23,6 +24,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 import _step_loop_cli as cli  # noqa: E402
 import step_loop  # noqa: E402
+from _step_loop_environment import ensure_reference  # noqa: E402
 from iteration_ledger import IterationRecord, append_record  # noqa: E402
 
 STEP = "Step "
@@ -92,6 +94,16 @@ def where(root):
 
 def call(root, verb, *more):
     return step_loop.execute([verb, SLUG, *more, *where(root)])
+
+
+def with_reference(root):
+    """The pipeline's shared-state reference, taken as the loop's first call would take it."""
+    ensure_reference(step_loop.read_task(_namespace(root)))
+    return root
+
+
+def _namespace(root):
+    return argparse.Namespace(repo_root=str(root), worktree_root=None, base_ref="HEAD", slug=SLUG)
 
 
 def snapshot(root):
@@ -207,6 +219,7 @@ def test_a_complete_plan_carries_neither_a_request_nor_a_stop(tmp_path):
         "# Plan\n\n## Steps\n\n" + plan_block(1, "**Files**: none", assignee="orchestrator"),
         done,
     )
+    with_reference(root)
 
     reply = call(root, "next")
 
@@ -297,7 +310,7 @@ def test_a_reissue_restores_a_prompt_file_that_has_gone(tmp_path):
 
 
 def test_a_stop_repeats_byte_for_byte_and_rewrites_the_handoff_only_when_it_changes(tmp_path):
-    root = build(tmp_path, STUCK_PLAN)
+    root = with_reference(build(tmp_path, STUCK_PLAN))
     first = call(root, "next")
     handoff = root / ".ai-work" / SLUG / "HANDOFF.md"
     written = snapshot(root)
@@ -310,7 +323,7 @@ def test_a_stop_repeats_byte_for_byte_and_rewrites_the_handoff_only_when_it_chan
 
 
 def test_a_stop_over_a_handoff_the_composer_did_not_write_stays_a_stop_with_a_warning(tmp_path):
-    root = build(tmp_path, STUCK_PLAN)
+    root = with_reference(build(tmp_path, STUCK_PLAN))
     handoff = root / ".ai-work" / SLUG / "HANDOFF.md"
     handoff.write_text("hand-written intake notes\n", encoding="utf-8")
 
@@ -449,7 +462,7 @@ def test_a_record_refused_after_a_step_block_revision_names_the_cause_and_the_wa
         f"- [ ] {STEP}1: Do it\n",
         f"- [ ] {STEP}1: Do it\n  - Attempts: {STEP}1 count=2 request=s1-a2-implement\n",
     )
-    root = build(tmp_path, TWO_STEP_PLAN, wip, [first])
+    root = with_reference(build(tmp_path, TWO_STEP_PLAN, wip, [first]))
     written = snapshot(root)
 
     reply = call(root, "record", "--request", "s1-a2-implement", *RELAY)

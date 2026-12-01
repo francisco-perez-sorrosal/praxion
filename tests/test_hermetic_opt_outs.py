@@ -435,6 +435,10 @@ def test_a_placeholder_module_opt_out_leaves_the_environment_and_its_fixtures_al
     done, record = placeholder_probe_run
 
     assert not record.exists(), "a module fixture ran although the opt-out was refused"
+    # Only the next module's own fixture can see a leaked lift: each test's fixture rebuilds
+    # the home, so a test-level check would pass over a leak.
     assert _passed(
-        done, "test_a_test_after_an_opted_out_module_sees_the_floor", "test_2_after_placeholder"
-    )
+        done,
+        "test_module_fixture_after_an_opted_out_module_sees_the_floor",
+        "test_2_after_placeholder",
+    ), _detail(done)

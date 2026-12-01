@@ -517,13 +517,13 @@ def _decode_link(entry: Entry, body: dict[str, Any]) -> Link:
                 f"{entry.label} is marked not recorded but holds the digest {digest!r}"
             )
     else:
-        recorded = digest is not None or not _read_before_recording(entry)
+        recorded = digest is not None or _base_release_read_the_target(entry)
     return Link(target, digest if recorded else TargetNotRecorded())
 
 
-def _read_before_recording(entry: Entry) -> bool:
-    """Whether a link stored without the flag, with no digest, is one whose bytes were never read."""
-    return entry.surface is Surface.CLAUDE and entry.name != CLAUDE_INSTRUCTIONS
+def _base_release_read_the_target(entry: Entry) -> bool:
+    """Whether the release before the flag read this link's target bytes, so a null digest meant no bytes."""
+    return entry.surface is not Surface.CLAUDE or entry.name == CLAUDE_INSTRUCTIONS
 
 
 def _as_tuple(values: Optional[list[str]]) -> Optional[tuple[str, ...]]:  # noqa: UP045

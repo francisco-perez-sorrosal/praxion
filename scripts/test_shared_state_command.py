@@ -314,6 +314,51 @@ def test_a_later_check_that_finds_the_reference_again_logs_cleared(machine: Mach
     assert machine.event_names()[-1] == "cleared"
 
 
+@pytest.mark.parametrize("name", ["settings.json", "plugins/installed_plugins.json"])
+def test_a_write_behind_a_linked_claude_file_is_a_disturbance_that_clears(
+    machine: Machine, tmp_path: Path, name: str
+) -> None:
+    target = tmp_path / "dotfiles" / "target.json"
+    target.parent.mkdir()
+    target.write_bytes(b"first")
+    link = machine.home / ".claude" / name
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.unlink(missing_ok=True)
+    link.symlink_to(target)
+    started(machine)
+
+    target.write_bytes(b"second")
+    disturbed = run(machine, "check")
+    target.write_bytes(b"first")
+    cleared = run(machine, "check")
+
+    assert disturbed.returncode == EXIT_DISTURBED
+    assert f"claude:{name}" in disturbed.stdout
+    assert "bytes-changed" in disturbed.stdout
+    assert cleared.returncode == EXIT_DONE
+    assert machine.event_names()[-1] == "cleared"
+
+
+def test_a_reference_stored_before_the_change_reads_clean_on_an_unchanged_linked_machine(
+    machine: Machine, tmp_path: Path
+) -> None:
+    target = tmp_path / "dotfiles" / "settings.json"
+    target.parent.mkdir()
+    target.write_bytes(b"{}")
+    settings = machine.home / ".claude" / "settings.json"
+    settings.unlink()
+    settings.symlink_to(target)
+    started(machine)
+    stored = machine.store / "reference.json"
+    reference = json.loads(stored.read_text(encoding="utf-8"))
+    entry = next(e for e in reference["entries"] if e["entry"] == "claude:settings.json")
+    entry["state"].pop("target_recorded")
+    entry["state"]["target_digest"] = None
+    stored.write_text(json.dumps(reference), encoding="utf-8")
+
+    assert run(machine, "check").returncode == EXIT_DONE
+
+
 def test_an_agent_return_check_names_the_agent(machine: Machine) -> None:
     started(machine)
     add_foreign_hook(machine)

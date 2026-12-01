@@ -246,6 +246,12 @@ def test_a_surface_the_judge_does_not_know_is_refused_loudly():
         pytest.param(HOME_FILE, file_of(b"{}"), Refusal.PRAXION_HOME, id="a Praxion home file"),
         pytest.param(CLAUDE_MD, Link("/x", "d"), Refusal.CLAUDE_FILE, id="a Claude file"),
         pytest.param(
+            Entry(Surface.CLAUDE, "settings.json"),
+            Link("/x", "d"),
+            Refusal.CLAUDE_FILE,
+            id="a Claude link stays detect-only",
+        ),
+        pytest.param(
             HOOK_PRE_COMMIT, Unreadable("denied"), Refusal.UNREADABLE, id="an unreadable hook"
         ),
         pytest.param(

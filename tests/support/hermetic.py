@@ -14,6 +14,12 @@ The environment is `os.environ` itself, not patched lookups, so every child proc
 whether or not the test passes an `env`. A declared keep-list pins the few tool locations that must
 stay the developer's real ones, so the redirect costs no download or rebuild.
 
+The run's `uv` comes from `UV` when it names an executable (`uv run` exports it), else from the
+first `uv` on the search path the run started with, else there is none. The floor pins it as `UV`
+for every test, child and nested run, so what a test reaches by name and what a child run launched
+from it uses are the one executable. The declared limit: a bare run from a shell whose first `uv`
+is a stand-in takes that stand-in, so set `UV` to the real one.
+
 The fixture `environment_canary` reports what is wrong with the environment a test runs in, so each
 pocket can hold one test that fails where the plugin is absent.
 
@@ -48,6 +54,7 @@ WORKER_SCRATCH_KEY = "praxion_scratch_identity"
 # live event server. The other Praxion writes land under the test's own home.
 DISABLED_SIDE_EFFECTS = ("PRAXION_DISABLE_EVENT_POSTING",)
 _QUERY_TIMEOUT_SECONDS = 30
+UV_VARIABLE = "UV"
 REFUSED_TOOLS = ("brew", "npm", "launchctl", "pipx")
 REFUSED_UV_SUBCOMMAND = "tool"
 REFUSAL_EXIT_CODE = 126
@@ -407,10 +414,9 @@ def _real_locations(config: pytest.Config, outer: Mapping[str, str]) -> dict[str
 
 
 def _real_uv(outer: Mapping[str, str]) -> str | None:
-    """The absolute path of the `uv` this run uses: the one that started it (`uv run` exports it as
-    `UV`), else the first on the search path. Without the first source a stand-in for `uv` that
-    sits earlier on the developer's path would be taken for the real one."""
-    launcher = outer.get("UV")
+    """The absolute path of the `uv` this run uses: `UV` when it names an executable (`uv run`
+    exports it), else the first `uv` on the search path the run started with, else none."""
+    launcher = outer.get(UV_VARIABLE)
     if launcher and os.access(launcher, os.X_OK):
         return os.path.abspath(launcher)
     found = shutil.which("uv", path=outer.get("PATH"))
@@ -425,7 +431,15 @@ def pytest_configure(config: pytest.Config) -> None:
     kept = kept_values(outer, Path.home(), ask_uv(uv, outer))
     scratch = Path(tempfile.mkdtemp(prefix=FLOOR_PREFIX)).resolve()
     identity = _scratch_identity(config)
-    replace_environment({**scrubbed(outer), **kept, **build_area(scratch, identity)})
+    floor_uv = {UV_VARIABLE: uv} if uv is not None else {}
+    replace_environment(
+        {
+            **scrubbed(outer, (*_leaf.SCRUBBED_NAMES, UV_VARIABLE)),
+            **kept,
+            **floor_uv,
+            **build_area(scratch, identity),
+        }
+    )
     locations = _real_locations(config, outer)
     config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv, locations)
     for name, protection in OPT_OUTS.items():

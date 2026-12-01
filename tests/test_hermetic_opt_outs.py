@@ -172,8 +172,13 @@ def _detail(done: subprocess.CompletedProcess[str]) -> str:
     return done.stdout[-3000:] + done.stderr[-1000:]
 
 
+# One worker runs the whole collection in order, so a module after an opted-out one meets the same
+# process; with two, xdist can hand it to a worker that never entered the opted-out module.
+WORKER_COUNTS = {"serial": "0", "one worker": "1", "two workers": "2"}
+
+
 def _workers(label: str) -> tuple[str, str]:
-    return ("-n", "0") if label == "serial" else ("-n", "2")
+    return ("-n", WORKER_COUNTS[label])
 
 
 def _summary_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
@@ -370,13 +375,13 @@ PLACEHOLDER_MODULES = {
 }
 
 
-@pytest.fixture(scope="module", params=["serial", "two workers"])
+@pytest.fixture(scope="module", params=["serial", "one worker"])
 def module_probe_run(request, tmp_path_factory):
     probe = tmp_path_factory.mktemp("module-probe-run")
     return _run_probe(probe, OPT_OUT_MODULES, *_workers(request.param))
 
 
-@pytest.fixture(scope="module", params=["serial", "two workers"])
+@pytest.fixture(scope="module", params=["serial", "one worker"])
 def placeholder_probe_run(request, tmp_path_factory):
     probe = tmp_path_factory.mktemp("placeholder-probe-run")
     return _run_probe(probe, PLACEHOLDER_MODULES, *_workers(request.param)), probe / RECORD_NAME

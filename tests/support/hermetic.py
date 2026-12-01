@@ -429,8 +429,9 @@ def _real_uv(outer: Mapping[str, str]) -> str | None:
 
 _OPT_OUT_REACH = (
     " for each test the declaration covers (a module's tests, a class's tests, or one function), and"
-    " the run lists each; on a module, the home marker also covers its module-scoped fixtures, never"
-    " a session- or package-scoped one"
+    " the run lists each; on a module, the home marker also covers its module-scoped fixtures. A"
+    " session- or package-scoped fixture first created inside an opted-out module is built under the"
+    " real home and outlives it"
 )
 
 

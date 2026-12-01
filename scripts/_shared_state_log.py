@@ -13,7 +13,8 @@ it summarises.
 A line never holds a watched entry's contents: a change is logged as the entry, the kind of change
 and whether it is Praxion's own, so the log is as safe to print as the report. `render_event` and
 `parse_event` read each other back, and a line whose version is not 1 is refused rather than
-guessed at. `fold` refuses a log no run could have written (an event for a disturbance that is not
+guessed at. A key added later is optional under that version (`RestoreRan.at`, the restore's
+time): a line without it still reads, and an event without it renders without it. `fold` refuses a log no run could have written (an event for a disturbance that is not
 open, a number out of sequence, anything after a clean exit), so a damaged log never reads as a
 state.
 
@@ -109,6 +110,7 @@ class RestoreRan:
     mode: RestoreMode
     reference_fp: str
     disturbed_fp: str
+    at: Optional[str] = None  # noqa: UP045  (UTC time of the restore; a log from before it has none)
 
     def __post_init__(self) -> None:
         _require_number(self.n)
@@ -288,6 +290,11 @@ def _encode_change(change: LoggedChange) -> dict[str, str]:
     }
 
 
+def check_point_name(check_point: CheckPoint) -> str:
+    """The name the log gives a check point's kind, for the lines that report it."""
+    return _CHECK_POINT_NAMES[type(check_point)]
+
+
 def _encode_check_point(check_point: CheckPoint) -> dict[str, str]:
     named = {f.name: getattr(check_point, f.name) for f in fields(check_point)}
     return {"at": _CHECK_POINT_NAMES[type(check_point)], **named}
@@ -317,6 +324,7 @@ def _field_codecs() -> Mapping[str, _Codec]:
         "changes": _list_codec(_Codec(_encode_change, _decode_change)),
         "post_fingerprint": text,
         "mode": _enum_codec(RestoreMode),
+        "at": text,
         "reference_fp": text,
         "disturbed_fp": text,
         "reason": text,
@@ -331,7 +339,12 @@ def render_event(event: Event) -> str:
     line: dict[str, Any] = {"v": LOG_VERSION, "event": _EVENT_NAMES[type(event)]}
     codecs = _field_codecs()
     for each in fields(event):
-        line[each.name] = codecs[each.name].encode(getattr(event, each.name))
+        value = getattr(event, each.name)
+        if (
+            value is None
+        ):  # an optional key left unset is not written, so an old line stays as it was
+            continue
+        line[each.name] = codecs[each.name].encode(value)
     return json.dumps(line, separators=(",", ":"))
 
 
@@ -350,11 +363,12 @@ def parse_event(line: str) -> Event:
     cls = _EVENT_CLASSES.get(name) if isinstance(name, str) else None
     if cls is None:
         raise LogError(f"{name!r} is not an event")
-    names = [each.name for each in fields(cls)]
-    body = _mapping(raw, ("v", "event", *names))
+    required = [each.name for each in fields(cls) if each.default is not None]
+    optional = [each.name for each in fields(cls) if each.default is None and each.name in raw]
+    body = _mapping(raw, ("v", "event", *required, *optional))
     try:
         codecs = _field_codecs()
-        values = {each: codecs[each].decode(body[each]) for each in names}
+        values = {each: codecs[each].decode(body[each]) for each in (*required, *optional)}
     except LogError as error:
         raise LogError(f"{name} event: {error}") from error
     return cls(**values)
@@ -386,6 +400,7 @@ class Restored:
     mode: RestoreMode
     reference_fp: str
     disturbed_fp: str
+    at: Optional[str] = None  # noqa: UP045
 
 
 @dataclass(frozen=True)
@@ -544,7 +559,7 @@ def _resolved(
     event: Union[RestoreRan, RestoreDidNotTake, ChangeAccepted, ReferenceFound],  # noqa: UP007
 ) -> Status:
     if isinstance(event, RestoreRan):
-        return Restored(event.mode, event.reference_fp, event.disturbed_fp)
+        return Restored(event.mode, event.reference_fp, event.disturbed_fp, event.at)
     if isinstance(event, RestoreDidNotTake):
         return RestoreFailed(event.reason)
     if isinstance(event, ChangeAccepted):

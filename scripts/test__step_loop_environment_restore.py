@@ -181,6 +181,24 @@ def test_a_restored_disturbance_leaves_nothing_open_and_counts_an_unattended_res
     assert "unattended-restores=1" in capsys.readouterr().out
 
 
+def test_status_prints_one_restored_line_for_an_unattended_restore_and_no_content(
+    authorised: Machine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    add_praxion_hook(authorised)
+    verdict = returned(authorised)
+    assert isinstance(verdict, Restored)
+    capsys.readouterr()
+
+    shared_state.main(["status", SLUG, "--repo-root", str(authorised.repo)])
+    lines = [x for x in capsys.readouterr().out.splitlines() if x.startswith("restored ")]
+
+    assert lines == [
+        f"restored n=1 at=step-return when={verdict.at} entries=hooks:{FINALIZE_HOOK_NAMES[0]} "
+        f"reference={verdict.reference_fp} disturbed={verdict.disturbed_fp} mode=unattended"
+    ]
+    assert "#!/bin" not in lines[0]
+
+
 def test_a_gate_composed_from_the_capabilities_the_stamp_chose_is_restored(
     authorised: Machine,
 ) -> None:

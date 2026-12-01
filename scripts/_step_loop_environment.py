@@ -198,6 +198,10 @@ def open_disturbance(task: EnvironmentTask) -> OpenDisturbance | None:
     )
 
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _store(task: EnvironmentTask) -> PipelineStore:
     return PipelineStore.for_task(task.work, task.slug)
 
@@ -224,10 +228,11 @@ def _check(task: EnvironmentTask, check_point: CheckPoint) -> Verdict:
         reported = _judged(task.work, stored, changes)
         lifecycle, record = _logged(store, lifecycle, reported, check_point)
         if _may_restore_unattended(lifecycle, record, reported, check_point):
-            lifecycle = _restored(store, stored, record, reported)
+            at = _utc_now()
+            lifecycle = _restored(store, stored, record, reported, at)
             record = lifecycle.records[record.number - 1]
             if not record.is_open:
-                return _told(store, stored, record, reported)
+                return _told(store, stored, record, reported, at)
         return _disturbed(store, stored, lifecycle, record, reported)
 
 
@@ -290,6 +295,7 @@ def _restored(
     stored: StoredReference,
     record: Record,
     reported: tuple[ReportedChange, ...],
+    at: str,
 ) -> Lifecycle:
     """Put the disturbance back from the reference and log what became of it. The library reads
     the machine again after writing and answers `Restored` only when it equals the reference."""
@@ -301,6 +307,7 @@ def _restored(
                 RestoreMode.UNATTENDED,
                 reference_fingerprint(stored.reference),
                 record.disturbance.post_fingerprint,
+                at,
             )
         )
     return store.append_event(
@@ -313,13 +320,14 @@ def _told(
     stored: StoredReference,
     record: Record,
     reported: tuple[ReportedChange, ...],
+    at: str,
 ) -> Restored:
     """Record a restore that took in the pipeline's learnings and tell the user in one line."""
     restored = Restored(
         record.number,
         tuple(visible_name(item.change.entry) for item in reported),
         describe_check_point(record.disturbance.check_point),
-        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        at,
         reference_fingerprint(stored.reference),
         record.disturbance.post_fingerprint,
     )

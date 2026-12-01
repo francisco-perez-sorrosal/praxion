@@ -199,6 +199,33 @@ def test_status_prints_the_counts_and_the_authorisation_and_writes_nothing(
     assert tree(machine.repo / ".ai-work") == before
 
 
+def restored_lines(machine: Machine) -> list[str]:
+    return [x for x in run(machine, "status").stdout.splitlines() if x.startswith("restored ")]
+
+
+def test_status_with_no_restore_prints_the_counts_and_no_restored_line(machine: Machine) -> None:
+    started(machine)
+    add_foreign_hook(machine)
+    run(machine, "check")
+    assert restored_lines(machine) == []
+
+
+def test_status_prints_one_attended_restored_line_after_the_counts_line(machine: Machine) -> None:
+    started(machine)
+    hook = add_praxion_hook(machine)
+    run(machine, "check")
+    run(machine, "restore")
+    restored = machine.events()[-1]
+
+    lines = run(machine, "status").stdout.splitlines()
+    assert lines[1].startswith("shared-state: disturbances=1")
+    assert lines[2:] == [
+        f"restored n=1 at=recheck when={restored['at']} entries=hooks:{hook.name} "
+        f"reference={restored['reference_fp']} disturbed={restored['disturbed_fp']} mode=attended"
+    ]
+    assert "#!/bin" not in lines[2]
+
+
 # --- authorise ----------------------------------------------------------------------------------
 
 

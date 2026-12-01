@@ -13,7 +13,8 @@ later compares the machine against it. This is the command line over the library
     shared_state.py accept <slug>         make the reported state the reference for its entries
     shared_state.py restore <slug>        put Praxion's own common-directory changes back, byte
                                           for byte (attended: a person asked for it)
-    shared_state.py status <slug>         read-only: the counts line and the authorisation
+    shared_state.py status <slug>         read-only: the counts line, the authorisation
+                                          and a line per restore
 
 `check` compares and logs; it never restores, at the exit least of all (a restore there would
 hide the miss). A later `check` that finds the machine equal to the reference logs `cleared`. At
@@ -88,9 +89,11 @@ try:
         LoggedChange,
         Record,
         ReferenceFound,
+        Restored,
         RestoreDidNotTake,
         RestoreMode,
         RestoreRan,
+        check_point_name,
     )
     from _shared_state_report import DisturbanceReport, Report, ReportedChange, render_report
     from _shared_state_restore import Restored as RestoreDone
@@ -281,6 +284,8 @@ def _verb_status(ctx: Context) -> int:
     authorised = "yes" if lifecycle.authorised else "no"
     print(f"reference {state}, taken {stored.reference.taken_at}")
     print(f"{counts_line(lifecycle)} restores-authorised={authorised}")
+    for line in restored_lines(lifecycle):
+        print(line)
     return EXIT_DONE
 
 
@@ -291,6 +296,30 @@ def counts_line(lifecycle: Lifecycle) -> str:
         f"shared-state: disturbances={counts.disturbances} "
         f"unattended-restores={counts.unattended_restores} "
         f"attended-restores={counts.attended_restores} false-stops={counts.false_stops}"
+    )
+
+
+def restored_lines(lifecycle: Lifecycle) -> tuple[str, ...]:
+    """One greppable line per restore the log holds, entries by name and fingerprints only: the
+    lines the calibration entry copies after the counts line."""
+    return tuple(
+        _restored_line(record, record.status)
+        for record in lifecycle.records
+        if isinstance(record.status, Restored)
+    )
+
+
+def _restored_line(record: Record, status: Restored) -> str:
+    own = (
+        change.entry.label
+        for change in record.disturbance.changes
+        if isinstance(change.eligibility, PraxionOwn)
+    )
+    return (
+        f"restored n={record.number} "
+        f"at={check_point_name(record.disturbance.check_point)} when={status.at or 'unknown'} "
+        f"entries={','.join(own)} reference={status.reference_fp} "
+        f"disturbed={status.disturbed_fp} mode={status.mode.value}"
     )
 
 
@@ -503,7 +532,8 @@ def _restore_and_log(
         reference_fp = reference_fingerprint(stored.reference)
         disturbed_fp = record.disturbance.post_fingerprint
         mode = RestoreMode.ATTENDED
-        ctx.store.append_event(RestoreRan(record.number, mode, reference_fp, disturbed_fp))
+        at = _utc_now()
+        ctx.store.append_event(RestoreRan(record.number, mode, reference_fp, disturbed_fp, at))
         print(f"restored {len(outcome.entries)} entries of disturbance {record.number}")
         return EXIT_DONE
     ctx.store.append_event(RestoreDidNotTake(record.number, outcome.reason))

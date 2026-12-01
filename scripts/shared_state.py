@@ -21,7 +21,9 @@ the exit, a difference no open disturbance covers is reported as one the per-ste
 and a clean exit closes the reference and prints the counts line the calibration entry copies.
 
 Exit 0 clean or done, 1 disturbed, 2 cannot read or usage error (a check that could not read the
-state never reports it clean). The repository root is `--repo-root`, else git's toplevel of the
+state never reports it clean). Started with no arguments under `PRAXION_COMMIT_PAYLOAD=1`, it is
+the commit gate's judge instead (`_shared_state_gate.py`): it checks every pipeline of the working
+directory's checkout that holds an active reference and exits 1 on a disturbance. The repository root is `--repo-root`, else git's toplevel of the
 working directory, never this file's location: managed projects run this through a `~/.local/bin`
 link, where the file's location is the plugin. A plugin-cache root is refused.
 
@@ -33,6 +35,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import io
 import json
 import os
 import sys
@@ -57,6 +60,7 @@ from _shared_state import (
     PraxionOwn,
     Recheck,
     Reference,
+    ShellCommit,
     Snapshot,
     TakenBy,
     UnreadableReferenceError,
@@ -70,6 +74,7 @@ from _shared_state_capture import (
     capture,
     resolve_locations,
 )
+from _shared_state_gate import judge_commit
 from _shared_state_log import (
     Authorised,
     ChangeAccepted,
@@ -104,6 +109,8 @@ AT_RECHECK = "recheck"
 AT_AGENT_RETURN = "agent-return"
 AT_EXIT = "exit"
 CHECK_POINTS = (AT_RECHECK, AT_AGENT_RETURN, AT_EXIT)
+AT_SHELL_COMMIT = "shell-commit"  # the commit gate's check point: no verb names it
+COMMIT_PAYLOAD_ENV = "PRAXION_COMMIT_PAYLOAD"
 
 # The script's own release: it names the plugin whose templates and history the recognisers read,
 # the way `install_git_hooks.py` names its plugin root.
@@ -135,6 +142,9 @@ class Context:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:  # noqa: UP045
+    given = sys.argv[1:] if argv is None else argv
+    if not given and os.environ.get(COMMIT_PAYLOAD_ENV) == "1":
+        return judge_commit(check_shell_commit)
     args = _parser().parse_args(argv)
     try:
         ctx = _context(args)
@@ -280,6 +290,31 @@ def _verb_check(ctx: Context) -> int:
         return _report_disturbed(ctx, stored, lifecycle, changes)
 
 
+def check_shell_commit(root: Path, slug: str) -> tuple[int, str]:
+    """The commit gate's check of one pipeline: the exit code and the short report it printed.
+
+    The same comparison as `check`, logged as found at a shell commit. A refusal to proceed
+    (a reference a clean exit just closed, one that was never taken) is a `StoreError`: the gate
+    reads it as a state that cannot be read.
+    """
+    ctx = Context(
+        slug=slug,
+        root=root,
+        store=PipelineStore.for_task(root, slug),
+        plugin_root=PLUGIN_ROOT,
+        at=AT_SHELL_COMMIT,
+        agent=None,
+        as_json=False,
+    )
+    printed = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(printed):
+            code = _verb_check(ctx)
+    except CannotProceedError as refusal:
+        raise StoreError(str(refusal)) from refusal
+    return code, printed.getvalue()
+
+
 def _report_clean(ctx: Context, stored: StoredReference, lifecycle: Lifecycle) -> int:
     if ctx.at == AT_EXIT:
         lifecycle = ctx.store.append_event(ExitChecked(ExitOutcome.CLEAN, ()))
@@ -344,6 +379,8 @@ def _missed_by_per_step_checks(
 def _check_point(ctx: Context) -> CheckPoint:
     if ctx.at == AT_EXIT:
         return Exit()
+    if ctx.at == AT_SHELL_COMMIT:
+        return ShellCommit()
     if ctx.at == AT_AGENT_RETURN and ctx.agent:
         return AgentReturn(ctx.agent)
     return Recheck()

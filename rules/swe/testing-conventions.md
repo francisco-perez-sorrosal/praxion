@@ -40,6 +40,8 @@ Each test runs independently. No shared mutable state between tests. No ordering
 
 **Parallel safety is enforced by running in parallel, not by declaring it.** There is no marker or per-test flag asserting a test is safe for concurrent execution — the suite runs parallel by default, and a test that shares mutable state fails there, not in a separate serial pass. `large` (see Markers below) is the only marker this convention requires.
 
+A test's child process gets the test's scratch `HOME` and config locations, never the ambient ones: one that inherits them reads and writes the developer's real machine. A pipeline's shared-state check reports a test that reaches it.
+
 ### Markers
 
 `large` (live external services) is the only marker required by this convention; it is deselected by default and run explicitly (`-m large`). No other marker convention (e.g., a general "integration" marker) is required or enforced here.

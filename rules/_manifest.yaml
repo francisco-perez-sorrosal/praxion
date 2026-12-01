@@ -3,7 +3,7 @@
 #
 # Schema version: 1
 version: 1
-generated_at: '2026-11-28T00:34:33Z'
+generated_at: '2026-12-01T08:08:08Z'
 rules:
 - id: swe/adr-conventions
   path: rules/swe/adr-conventions.md
@@ -235,7 +235,7 @@ rules:
   load: path_scoped
   core: false
   install: symlink
-  chars: 11615
+  chars: 11850
   paths:
   - tests/**
   - test_*

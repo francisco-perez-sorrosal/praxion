@@ -79,3 +79,11 @@ The warning `outer-loop-edit` is different: an outer-loop test file is never com
 ## A gate that fails on a test the step did not touch
 
 A gate that reds on a test outside the step's `Files:` is not yet the step's fault: the machine, a load-sensitive test or a changed tool can fail it as well. Run that test alone on the step's tree, read the gate's own log under `.ai-work/<task-slug>/gate/<request>/` (`<n>.log`, with the command in `command.txt`), and stress the test (repeat it, and run it under load) before blaming the step or editing the plan.
+
+## An environment-disturbed stop
+
+The report on screen offers the choices (accept, restore, root-cause step); this adds only what it cannot say. Run the report's commands as `shared_state.py <verb> <slug>` in a managed project, `python3 scripts/shared_state.py <verb> <slug>` in the Praxion checkout.
+
+- Resume with the same `record` command the stop printed, never `next`: the stop is at a return, and `next` would issue past it.
+- Restores: the exit check never restores (a difference found there is a miss of the per-step checks, to accept or repair by hand); an unattended one happens once, only for Praxion's own writes after the intake authorisation, and a second disturbance restores nothing and asks for a root-cause step.
+- A plugin update changes the installed hooks and the Praxion home once: `accept` it, and the next check compares against the new reference.

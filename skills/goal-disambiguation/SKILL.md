@@ -67,7 +67,7 @@ Capture calibration rides the existing tier:
 |---|---|
 | Direct | Nothing — skip the brief entirely |
 | Lightweight | Intent + 1–2 Key Signals inline; Health Guards as a checklist |
-| Standard / Full | Full shape in `.ai-work/<task-slug>/TASK_BRIEF.md`, **mandatory before the first agent spawn regardless of clarity**; one Key Signal per discrete acceptance criterion; explicit Uncertainty Flags. The 2×2 decides only ask-vs-proceed, not whether to write the brief. |
+| Standard / Full | Full shape in `.ai-work/<task-slug>/TASK_BRIEF.md`, **mandatory before the first agent spawn regardless of clarity**; one Key Signal per discrete acceptance criterion; explicit Uncertainty Flags. The 2×2 decides only ask-vs-proceed, not whether to write the brief. The intake's one `AskUserQuestion` call also carries the restore-authorisation question ([Entry](../software-planning/references/agent-pipeline-details.md#entry)). |
 
 Write `TASK_BRIEF.md` *before* spawning the researcher/architect so it is their first input. It carries the user's success definition **verbatim** — distinct from the researcher's synthesis (provenance hygiene). Downstream: the architect constrains designs to satisfy the Key Signals; the planner turns each into a step acceptance test and each Uncertainty Flag into a spike; the test-engineer maps each signal to a test node; the verifier uses Key Signals as its **primary rubric** (binary) and Health Guards as the regression checklist.
 

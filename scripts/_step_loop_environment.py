@@ -1,8 +1,8 @@
 """The step-loop driver's adapter to the shared-state library: the reference and the check points.
 
 The driver watches the machine state every checkout shares (see `_shared_state.py`) at three
-moments of a pipeline it drives, and this module is how it asks, so `_step_loop_record.py` and
-`step_loop.py` gain calls and no comparison logic:
+moments of a pipeline it drives, and this module is how it asks, so `_step_loop_record.py`,
+`_step_loop_record_commit.py` and `step_loop.py` gain calls and no comparison logic:
 
     ensure_reference(task)         the driver's first call: take the reference when none exists
     check_return(task, ...)        an agent returned, before anything is gated or judged

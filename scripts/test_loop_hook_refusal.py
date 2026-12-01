@@ -20,7 +20,7 @@ import pytest
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-import _step_loop_record as rec  # noqa: E402
+import _step_loop_record_commit as rec_commit  # noqa: E402
 from _git_runner import run_git  # noqa: E402
 from _step_loop_io import CommitRefused, commit_paths, hook_words  # noqa: E402
 from test_goal_record import (  # noqa: E402,F401
@@ -237,7 +237,7 @@ def test_a_multi_line_over_long_git_failure_is_recorded_as_one_bounded_line(tmp_
     detail = "\n".join(["fatal: could not stage the file " + "x" * LIMIT] * 3)
     task = SimpleNamespace(dir=tmp_path, repo=tmp_path)
 
-    failure = rec.judge_commit(task, "s1-a1-implement", CommitRefused(detail)).failure
+    failure = rec_commit.judge_commit(task, "s1-a1-implement", CommitRefused(detail)).failure
 
     start = failure.index(": ") + 2
     words = failure[start : failure.index(f". {THE_FIX}")]
@@ -248,6 +248,6 @@ def test_a_git_failure_before_the_commit_is_not_blamed_on_the_hooks(tmp_path: Pa
     task = SimpleNamespace(dir=tmp_path, repo=tmp_path)
 
     refusal = CommitRefused("git add failed: index.lock exists", before_commit=True)
-    failure = rec.judge_commit(task, "s1-a1-implement", refusal).failure
+    failure = rec_commit.judge_commit(task, "s1-a1-implement", refusal).failure
 
     assert (failure.startswith(GIT_FAILED_FIRST), "hook" in failure.lower()) == (True, False)

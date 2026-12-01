@@ -23,9 +23,10 @@ and a clean exit closes the reference and prints the counts line the calibration
 Exit 0 clean or done, 1 disturbed, 2 cannot read or usage error (a check that could not read the
 state never reports it clean). Started with no arguments under `PRAXION_COMMIT_PAYLOAD=1`, it is
 the commit gate's judge instead (`_shared_state_gate.py`): it checks every pipeline of the working
-directory's checkout that holds an active reference and exits 1 on a disturbance. The repository root is `--repo-root`, else git's toplevel of the
-working directory, never this file's location: managed projects run this through a `~/.local/bin`
-link, where the file's location is the plugin. A plugin-cache root is refused.
+directory's checkout that holds an active reference and exits 1 on a disturbance. The repository
+root is `--repo-root`, else git's toplevel of the working directory, never this file's location:
+managed projects run this through a `~/.local/bin` link, where the file's location is the plugin.
+A plugin-cache root is refused.
 
 Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`.
 """

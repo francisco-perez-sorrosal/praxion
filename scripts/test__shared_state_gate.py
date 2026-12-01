@@ -167,6 +167,19 @@ def test_a_state_that_cannot_be_read_refuses_like_a_disturbance(
     assert "cannot be read" in out
 
 
+@pytest.mark.parametrize("answer", [(1, ""), (2, ""), (1, "\n")], ids=["one", "two", "newline"])
+def test_a_check_that_refuses_without_a_report_still_refuses_naming_the_pipeline(
+    monkeypatch, capsys, tmp_path, answer
+):
+    holding(monkeypatch, tmp_path, (SLUG,))
+
+    code, out, _ = judged(capsys, Spy({SLUG: answer}))
+
+    assert code == gate.EXIT_REFUSE
+    assert CAUSE in out
+    assert SLUG in out
+
+
 def test_a_defect_in_the_check_of_an_active_reference_is_not_hidden(monkeypatch, capsys, tmp_path):
     holding(monkeypatch, tmp_path, (SLUG,))
 

@@ -19,6 +19,11 @@ The split between failing open and failing closed is the point of the module:
 A refusal is the short report on stdout, which `commit_gate.sh` replays on stderr, kept under
 `REFUSAL_LINE_CAP` lines (the wrapper shows 40). It names entries, never their contents.
 
+Declared limit: the fail-open wrap starts in `judge_commit`, after Python has imported
+`shared_state.py` and its module-level imports. A defect that raises while those import (a module
+missing from an install) exits 1 with a traceback, which `--blocking` turns into a refusal; the
+command line, the verbs and the gate share that one file, so the gate cannot be split from it.
+
 Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`.
 """
 
@@ -63,7 +68,8 @@ def judge_commit(check: CheckPipeline) -> int:
             f"cannot tell whether this checkout holds a shared-state reference ({error}); passing."
         )
         return EXIT_PASS
-    refusals = [text for text in (_check_one(check, root, slug) for slug in slugs) if text]
+    outcomes = (_check_one(check, root, slug) for slug in slugs)
+    refusals = [text for text in outcomes if text is not None]
     if not refusals:
         return EXIT_PASS
     sys.stdout.write(_capped("\n".join(refusals)) + "\n")
@@ -84,7 +90,10 @@ def _check_one(check: CheckPipeline, root: Path, slug: str) -> Optional[str]:  #
         code, text = check(root, slug)
     except CANNOT_READ as error:
         return f"{CAUSE}: the shared state of {slug} cannot be read ({error}); it is not passed."
-    return text.rstrip("\n") if code != EXIT_PASS else None
+    if code == EXIT_PASS:
+        return None
+    # The exit code decides, never the text: a check that refuses without a word still refuses.
+    return text.rstrip("\n") or f"{CAUSE}: the check of {slug} exited {code} and printed no report."
 
 
 def _capped(text: str) -> str:

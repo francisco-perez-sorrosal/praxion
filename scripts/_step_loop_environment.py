@@ -145,6 +145,13 @@ class Restored:
 
 Verdict = Union[Clean, Restored, Disturbed]  # noqa: UP007
 
+RESTORED_UNATTENDED = "restored-unattended"  # the envelope warning code of a restore that took
+
+
+def restored_warnings(found: Verdict) -> tuple[tuple[str, str], ...]:
+    """The envelope warnings a check's answer carries: the restore's notice, else none."""
+    return ((RESTORED_UNATTENDED, found.notice),) if isinstance(found, Restored) else ()
+
 
 @dataclass(frozen=True)
 class OpenDisturbance:

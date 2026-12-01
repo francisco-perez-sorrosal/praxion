@@ -303,7 +303,8 @@ def record_goal(task: TaskView, spawn: Spawn, agent_id: str, relayed: str) -> or
     step, key = spawn.step, spawn.key
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     ending = take_end(task, asked, agent_id, relayed)
-    if stopped := ordinary.disturbed_return(task, asked, agent_id, relayed):
+    restored: list[tuple[str, str]] = []
+    if stopped := ordinary.disturbed_return(task, asked, agent_id, relayed, restored=restored):
         return stopped
     gate = run_gate(task, step, key.id)
     progress = progress_line_count((task.dir / ordinary.WIP_FILE).read_text(encoding="utf-8"))
@@ -313,7 +314,7 @@ def record_goal(task: TaskView, spawn: Spawn, agent_id: str, relayed: str) -> or
         else settle_iteration(task, step, asked, gate, progress)
     )
     verdict = read_verdict(task, step.id, key.id, settled.gate)
-    sha, failure = settled.committing
+    sha, failure = settled.committing.sha, settled.committing.failure
     if sha is not None and failure is None and verdict["verdict"] == VERIFIED:
         tick_step(task.dir / ordinary.WIP_FILE, step.id)
     record = IterationRecord(
@@ -337,7 +338,8 @@ def record_goal(task: TaskView, spawn: Spawn, agent_id: str, relayed: str) -> or
     settle_replan(task.dir / ordinary.WIP_FILE, ended, step, key.id)
     said = f"appended {record.step} attempt {record.attempt}: {record.verdict}"
     said += f" ({record.decided_by}); {describe(settled.judgement, ending.worker)}"
-    warnings = ending.warnings + edit_warnings(task, step, key.id)
+    warnings = ending.warnings + tuple(restored) + settled.committing.warnings
+    warnings += edit_warnings(task, step, key.id)
     return ordinary.Taken(ordinary.recorded_object(record, ending.marker, said), step.id, warnings)
 
 

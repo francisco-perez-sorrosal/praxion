@@ -71,7 +71,12 @@ from _step_loop_action import (  # noqa: E402
     outstanding_id,
     read_outstanding,
 )
-from _step_loop_environment import Disturbed, check_commit, check_return  # noqa: E402
+from _step_loop_environment import (  # noqa: E402
+    Disturbed,
+    check_commit,
+    check_return,
+    restored_warnings,
+)
 from _step_loop_files import (  # noqa: E402
     STEP_LABEL,
     agent_stopped,
@@ -242,14 +247,19 @@ def _take_back(task: TaskView, request: str, agent_id: str, relayed: str, exited
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     max_turns = declared_max_turns(asked.agent_call.subagent_type)
     seen = await_end(task.repo, request, agent_id, max_turns, exited=exited)
-    if stopped := disturbed_return(task, asked, agent_id, relayed, exited=exited):
+    restored: list[tuple[str, str]] = []
+    if stopped := disturbed_return(
+        task, asked, agent_id, relayed, exited=exited, restored=restored
+    ):
         return stopped
     marker, stop_reason, warnings = read_return(seen, cast(Marker, relayed), asked, max_turns)
+    warnings += tuple(restored)
     gate = run_gate(task, step, request)
     verdict = read_verdict(task, step.id, request, gate)
     committing = Committing(None, None)
     if commits_work(verdict["verdict"], stop_reason):
         committing = commit_attempt(task, step, asked, gate.deciding)
+        warnings += committing.warnings
         if committing.failure is not None:
             gate = add_refusal(task, step.id, request, gate, committing.failure)
         else:
@@ -380,15 +390,24 @@ def _line_alone(inputs: LoopInputs, reading: Several, request: str) -> LoopInput
 
 
 def disturbed_return(
-    task: TaskView, asked: SpawnRequest, agent_id: str, relayed: str, *, exited: bool = False
+    task: TaskView,
+    asked: SpawnRequest,
+    agent_id: str,
+    relayed: str,
+    *,
+    exited: bool = False,
+    restored: list[tuple[str, str]] | None = None,
 ) -> Taken | None:
     """The return of `asked` taken back as a stop when the shared machine state differs from the
     pipeline's reference, else None. The library has logged the disturbance and written its full
-    report; a check that cannot read the store or the machine raises, never answers clean."""
+    report; a check that cannot read the store or the machine raises, never answers clean. A
+    restore that took is no stop: its warning is appended to `restored` when one is given."""
     key = asked.key
     agent = asked.agent_call.subagent_type.split(":")[-1]
     found = check_return(task, key.step, key.id, agent)
     if not isinstance(found, Disturbed):
+        if restored is not None:
+            restored.extend(restored_warnings(found))
         return None
     return Taken(disturbed_object(key.id, agent_id, relayed, found, exited), key.step)
 
@@ -689,10 +708,12 @@ def commits_work(verdict_word: str, stop_reason: StopReason) -> bool:
 
 
 class Committing(NamedTuple):
-    """The commit's sha (None: none holds the work) and why no commit holds it."""
+    """The commit's sha (None: none holds the work), why no commit holds it, and the warnings
+    the shared-state comparison before it gave."""
 
     sha: str | None
     failure: str | None
+    warnings: Warnings = ()
 
 
 def commit_attempt(
@@ -706,6 +727,7 @@ def commit_attempt(
     found = check_commit(task, step.id, asked.key.id)
     if isinstance(found, Disturbed):
         raise CommitDisturbedError(step.id, asked.key.id, found)
+    notes = restored_warnings(found)
     earlier_kept = any(r.commit for r in task.inputs.driver_records(step.id))
     message = commit_message(step, task.slug, asked, deciding, earlier_kept)
     read_only = tuple(entry for s in task.inputs.steps for entry in s.read_only)
@@ -714,8 +736,8 @@ def commit_attempt(
     except (GitCommandError, GitUnavailableError, OutsideRepoError) as exc:
         why = f"the step-loop driver could not commit: {_first_line(str(exc))}"
         _save_snapshot(task, asked.key.id, "", why)  # the repository could not be read
-        return Committing(None, why)
-    return judge_commit(task, asked.key.id, outcome)
+        return Committing(None, why, notes)
+    return judge_commit(task, asked.key.id, outcome)._replace(warnings=notes)
 
 
 def judge_commit(task: TaskView, request: str, outcome: CommitOutcome) -> Committing:

@@ -9,16 +9,19 @@ moments of a pipeline it drives, and this module is how it asks, so `_step_loop_
     check_commit(task, ...)        the gate passed, before the commit
     open_disturbance(task)         what `next` reads: the disturbance still waiting for a person
 
-A check answers `Clean` or `Disturbed(report)`. A disturbance is logged as the `disturbance` event
+A check answers `Clean`, `Restored` or `Disturbed(report)`. A disturbance is logged as the `disturbance` event
 and its full report is written to `DISTURBANCE_<n>.md` before the answer is returned, so the stop
 that follows always has something to point at. The same disturbed state found again re-reports the
 open disturbance instead of opening a new number; a different one takes the next.
 
 A first disturbance whose every change is Praxion's own is put back unattended when the pipeline
 authorised it (`restore_unattended` decides, the library restores and reads the machine back): a
-restore that took is logged `restored` and the check answers `Clean`, as if it had found nothing;
-one that did not take is logged `restore-failed` and the check answers `Disturbed`, its report
-saying the restore failed. Anything else restores nothing. The adapter adds no judgement of its
+restore that took is logged `restored` and the check answers `Restored`, which the caller treats
+as it treats `Clean` and which carries what was put back; the adapter also appends that record to
+the pipeline's `LEARNINGS.md` and prints one line naming it on stderr. A restore that did not take
+is logged `restore-failed` and the check answers `Disturbed`, its report saying the restore
+failed. A disturbance found when one was found before restores nothing, whatever its kind, and its
+report names the first and asks for a root-cause step. Anything else restores nothing. The adapter adds no judgement of its
 own: the store, the lock, the reference, the decision and the restore are the library's. A store,
 log or machine it cannot read raises (`StoreError`, `CommonDirUnresolvedError`); a check that
 cannot tell is never reported clean. A reference a clean exit closed is no longer watched, so a
@@ -29,7 +32,9 @@ check against one is `Clean`.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol, Union
 
@@ -55,7 +60,14 @@ from _shared_state_log import (
     RestoreMode,
     RestoreRan,
 )
-from _shared_state_report import DisturbanceReport, Report, ReportedChange, render_report
+from _shared_state_report import (
+    DisturbanceReport,
+    Report,
+    ReportedChange,
+    describe_check_point,
+    render_report,
+    visible_name,
+)
 from _shared_state_restore import Restored as RestoreDone
 from _shared_state_restore import gather_recognisers, restore
 from _shared_state_store import NoReferenceError, PipelineStore, StoredReference, existing_stores
@@ -92,7 +104,46 @@ class Disturbed:
     report_path: Path
 
 
-Verdict = Union[Clean, Disturbed]  # noqa: UP007
+NOTICE_ENTRY_CAP = 3  # entries the one-line notice names before it counts the rest
+
+
+@dataclass(frozen=True)
+class Restored:
+    """A restore ran and the machine now equals the reference: what was put back, where it was
+    found, when, and the fingerprints of the reference and of the disturbed state. The check
+    that answers it has already logged, recorded and told it; the caller goes on as for `Clean`."""
+
+    number: int
+    entries: tuple[str, ...]
+    check_point: str
+    at: str
+    reference_fp: str
+    disturbed_fp: str
+
+    @property
+    def notice(self) -> str:
+        """The one line that tells the user."""
+        shown = ", ".join(self.entries[:NOTICE_ENTRY_CAP])
+        more = len(self.entries) - NOTICE_ENTRY_CAP
+        named = f"{shown} and {more} more" if more > 0 else shown
+        return (
+            f"shared-state: restored {named} to the pipeline's reference after disturbance "
+            f"{self.number} (found at {self.check_point})"
+        )
+
+    @property
+    def learnings_entry(self) -> str:
+        """The entry appended to the pipeline's `LEARNINGS.md`."""
+        return (
+            f"- **[step-loop driver] Unattended restore of disturbance {self.number}**: put back "
+            f"{', '.join(self.entries)}, found at {self.check_point}, restored at {self.at}. "
+            f"Reference fingerprint {self.reference_fp}; disturbed state fingerprint "
+            f"{self.disturbed_fp}. A second disturbance restores nothing and asks for a "
+            "root-cause step."
+        )
+
+
+Verdict = Union[Clean, Restored, Disturbed]  # noqa: UP007
 
 
 @dataclass(frozen=True)
@@ -169,7 +220,7 @@ def _check(task: EnvironmentTask, check_point: CheckPoint) -> Verdict:
             lifecycle = _restored(store, stored, record, reported)
             record = lifecycle.records[record.number - 1]
             if not record.is_open:
-                return Clean()
+                return _told(store, stored, record, reported)
         return _disturbed(store, stored, lifecycle, record, reported)
 
 
@@ -248,6 +299,26 @@ def _restored(
     return store.append_event(
         RestoreDidNotTake(record.number, f"the unattended restore failed: {outcome.reason}")
     )
+
+
+def _told(
+    store: PipelineStore,
+    stored: StoredReference,
+    record: Record,
+    reported: tuple[ReportedChange, ...],
+) -> Restored:
+    """Record a restore that took in the pipeline's learnings and tell the user in one line."""
+    restored = Restored(
+        record.number,
+        tuple(visible_name(item.change.entry) for item in reported),
+        describe_check_point(record.disturbance.check_point),
+        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        reference_fingerprint(stored.reference),
+        record.disturbance.post_fingerprint,
+    )
+    store.append_learnings(restored.learnings_entry)
+    print(restored.notice, file=sys.stderr)
+    return restored
 
 
 def _disturbed(

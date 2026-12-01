@@ -150,13 +150,13 @@ def _headline(report: DisturbanceReport) -> str:
     return "\n".join(
         (
             f"{CAUSE}: the machine state shared by every checkout changed (disturbance {report.n}).",
-            f"Found at: {_describe_check_point(report.check_point)}.",
+            f"Found at: {describe_check_point(report.check_point)}.",
             f"The reference was taken at {report.reference_taken_at}.",
         )
     )
 
 
-def _describe_check_point(check_point: CheckPoint) -> str:
+def describe_check_point(check_point: CheckPoint) -> str:
     if isinstance(check_point, StepReturn):
         return (
             f"step {check_point.step}, when the {check_point.agent} agent returned, "
@@ -203,7 +203,7 @@ def _changes(report: DisturbanceReport, form: Form) -> str:
 def _entry_lines(item: ReportedChange) -> list[str]:
     change = item.change
     lines = [
-        f"  - {_visible_name(change.entry)}: {change.kind.value}. "
+        f"  - {visible_name(change.entry)}: {change.kind.value}. "
         f"{_eligibility_text(item.eligibility)}"
     ]
     values = _praxion_key_values(change)
@@ -214,7 +214,7 @@ def _entry_lines(item: ReportedChange) -> list[str]:
     return lines
 
 
-def _visible_name(entry: Entry) -> str:
+def visible_name(entry: Entry) -> str:
     """The entry's label with any userinfo of a key's subsection (`url.<base>.insteadof`) masked."""
     return _USERINFO.sub(r"\1***@", entry.label)
 
@@ -274,7 +274,7 @@ def _describe_status(status: Status) -> str:
             "the disturbance is still open."
         )
     if isinstance(status, Accepted):
-        entries = ", ".join(_visible_name(entry) for entry in status.entries)
+        entries = ", ".join(visible_name(entry) for entry in status.entries)
         return f"no restore ran; the change was accepted as intended for {entries}."
     if isinstance(status, Cleared):
         return "no restore ran; the machine was found equal to the reference again."
@@ -321,9 +321,9 @@ def _earlier(report: DisturbanceReport, form: Form) -> str:
 
 def _earlier_detail(record: Record) -> list[str]:
     disturbance = record.disturbance
-    lines = [f"  found at: {_describe_check_point(disturbance.check_point)}"]
+    lines = [f"  found at: {describe_check_point(disturbance.check_point)}"]
     lines.extend(
-        f"  - {_visible_name(each.entry)}: {each.kind.value}" for each in disturbance.changes
+        f"  - {visible_name(each.entry)}: {each.kind.value}" for each in disturbance.changes
     )
     return lines
 

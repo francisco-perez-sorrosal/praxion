@@ -31,6 +31,7 @@ from _project_surface import Capability, Mode, Placement  # noqa: E402
 from _step_loop_environment import (  # noqa: E402
     Clean,
     Disturbed,
+    Restored,
     check_commit,
     check_return,
     ensure_reference,
@@ -140,7 +141,7 @@ def stamp_choosing_arch_only(machine: Machine) -> None:
     path.write_bytes(render_stamp(stamp))
 
 
-def returned(machine: Machine) -> Clean | Disturbed:
+def returned(machine: Machine) -> Clean | Restored | Disturbed:
     return check_return(machine.task, STEP, REQUEST, AGENT)
 
 
@@ -152,7 +153,7 @@ def test_an_authorised_first_disturbance_of_praxions_own_write_is_restored_at_th
 ) -> None:
     hook = add_praxion_hook(authorised)
 
-    assert returned(authorised) == Clean()
+    assert isinstance(returned(authorised), Restored)
     assert not hook.exists()
     assert authorised.event_names()[-2:] == ["disturbance", "restored"]
     assert authorised.events()[-1]["mode"] == "unattended"
@@ -163,7 +164,7 @@ def test_an_authorised_first_disturbance_is_restored_at_the_commit_too(
 ) -> None:
     hook = add_praxion_hook(authorised)
 
-    assert check_commit(authorised.task, STEP, REQUEST) == Clean()
+    assert isinstance(check_commit(authorised.task, STEP, REQUEST), Restored)
     assert not hook.exists()
 
 
@@ -186,7 +187,7 @@ def test_a_gate_composed_from_the_capabilities_the_stamp_chose_is_restored(
     stamp_choosing_arch_only(authorised)
     gate = write_hook(authorised, COMPOSED_SLOT, arch_only_gate())
 
-    assert returned(authorised) == Clean()
+    assert isinstance(returned(authorised), Restored)
     assert not gate.exists()
 
 
@@ -214,7 +215,7 @@ def test_praxions_own_write_beside_a_foreign_one_restores_neither(authorised: Ma
 
 def test_a_second_disturbance_of_praxions_own_write_is_not_restored(authorised: Machine) -> None:
     add_praxion_hook(authorised)
-    assert returned(authorised) == Clean()
+    assert isinstance(returned(authorised), Restored)
     again = add_praxion_hook(authorised)
 
     found = returned(authorised)

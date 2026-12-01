@@ -17,6 +17,8 @@ Bound here, because the base commit fixes it:
 * every host tool a scenario could reach by name (`brew`, `npm`, `launchctl`, `pipx`, `uv`,
   `scc`, `go`, and `claude`) is a stand-in on the developer shell's search path that records the
   call in a log and changes nothing; `uv` itself is run by its absolute path.
+* the developer shell a scenario builds carries the outer run's `UV`, which the plugin pins, and the
+  recording `uv` on its search path stands for the host's `uv`.
 
 Bound to the interface the design fixes, before the production side exists:
 

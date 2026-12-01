@@ -174,6 +174,14 @@ def test_a_comparison_that_cannot_read_the_state_fails_open_with_one_line(tree):
     assert "cannot read the reference" in done.stderr
 
 
+def test_a_comparison_that_crashed_with_no_report_fails_open_with_one_line(tree):
+    done = _run(tree, _payload(tree), exit_code=1, report="")
+
+    assert done.returncode == 0
+    assert len(done.stderr.splitlines()) == 1
+    assert "could not run" in done.stderr
+
+
 @pytest.mark.parametrize("raw", ["not json", "[]", ""])
 def test_a_payload_the_hook_cannot_read_fails_open_with_one_line(tree, raw):
     done = _run(tree, raw, exit_code=1)

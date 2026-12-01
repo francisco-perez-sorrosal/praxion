@@ -130,8 +130,11 @@ def _compare(call: Return) -> int:
     )
     if done.returncode == EXIT_CLEAN:
         return EXIT_CLEAN
-    if done.returncode == COMPARISON_DISTURBED:
-        sys.stderr.write(done.stdout.rstrip("\n") + "\n")
+    # Exit 1 is also what an uncaught crash of the comparison leaves, with a traceback on stderr
+    # and nothing on stdout: only a report on stdout makes it a disturbance.
+    report = done.stdout.strip()
+    if done.returncode == COMPARISON_DISTURBED and report:
+        sys.stderr.write(report + "\n")
         return EXIT_DISTURBED
     reason = " ".join((done.stderr or done.stdout).split()) or f"exit {done.returncode}"
     return _gave_up(f"the comparison of {call.slug} could not run ({reason})")

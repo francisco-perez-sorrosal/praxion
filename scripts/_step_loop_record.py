@@ -206,6 +206,14 @@ def _take_back(task: TaskView, request: str, agent_id: str, relayed: str, exited
         from _goal_record import record_goal
 
         return record_goal(task, spawn, agent_id, relayed)
+    return record_step(task, spawn, request, agent_id, relayed, exited=exited)
+
+
+def record_step(
+    task: TaskView, spawn: Spawn, request: str, agent_id: str, relayed: str, *, exited: bool = False
+) -> Taken:
+    """Record an ordinary step's return: check, gate, ledger, commit, tick."""
+    step, key = spawn.step, spawn.key
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     max_turns = declared_max_turns(asked.agent_call.subagent_type)
     seen = await_end(task.repo, request, agent_id, max_turns, exited=exited)

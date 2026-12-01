@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-11-30T08:52:01Z'
+generated_at: '2026-12-01T17:16:28Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -133,7 +133,7 @@ surfaces:
   path: docs/architecture.md
   type: markdown
   title: Architecture Guide
-  last_modified: '2026-11-29'
+  last_modified: '2026-12-01'
   diataxis: reference
   audience: developer
   renderer: architecture_explorer
@@ -385,7 +385,7 @@ surfaces:
   path: docs/independent-analysis/process-agility-study.md
   type: markdown
   title: 'Process-agility study: was project-lifecycle''s ceremony proportionate?'
-  last_modified: '2026-11-28'
+  last_modified: '2026-11-30'
   diataxis: explanation
   audience: developer
   renderer: explanation_shell
@@ -512,55 +512,55 @@ surfaces:
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-acceptance-design-order-kept-with-amende.md
   type: markdown
   title: Acceptance design keeps its place between the spec and design phases; its resume falsifier records a fired cost leg and gains an observable harm leg
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-branch-ci-by-dispatch-at-milestones
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-branch-ci-by-dispatch-at-milestones.md
   type: markdown
   title: CI runs on the pipeline branch at milestone boundaries, by workflow_dispatch only, with a green run required before merge
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-duration-aware-shard-placement
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-duration-aware-shard-placement.md
   type: markdown
   title: Place root-suite tests on CI shards by recorded duration (longest first), closing td-712
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-environment-safety-by-construction
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-environment-safety-by-construction.md
   type: markdown
   title: 'Pipeline environment safety by construction: hermetic tests, a shared-state digest at every commit path, a scoped restore'
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-gate-selection-precision-measured-first
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-gate-selection-precision-measured-first.md
   type: markdown
   title: Narrow the step gate's propagated path-literal selection only after measuring the selection trigger in its own units
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-loop-overlap-replay-spike
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-loop-overlap-replay-spike.md
   type: markdown
   title: Measure, by replay, whether overlapping the next agent with the current gate is worth a step-loop change
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-merge-small-adjacent-unreviewed-steps
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-merge-small-adjacent-unreviewed-steps.md
   type: markdown
   title: The planner may merge small adjacent unreviewed steps within a milestone (deferred)
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-records-written-through-their-tools
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-records-written-through-their-tools.md
   type: markdown
   title: Pipeline records are written through their tools and validated when written, on every commit path
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-adr-drafts-20261129-0102-staged-merge-spike
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/adr-drafts/20261129-0102-staged-merge-spike.md
   type: markdown
   title: Run a spike to design staged merges for large scopes before offering a slicing decision at the pre-mortem gate
-  last_modified: '2026-11-29'
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: docs-independent-analysis-research-evidence-2026-11-28-process-agility-study-tables-e3-baseline-table
   path: docs/independent-analysis/research-evidence/2026-11-28-process-agility-study/tables/e3_baseline_table.md
@@ -749,7 +749,7 @@ surfaces:
   path: .ai-state/DESIGN.md
   type: markdown
   title: Architecture
-  last_modified: '2026-11-29'
+  last_modified: '2026-12-01'
   diataxis: explanation
   audience: architect
   renderer: architecture_explorer
@@ -780,7 +780,7 @@ surfaces:
   path: .ai-state/TECH_DEBT_LEDGER.md
   type: markdown
   title: Technical Debt Ledger
-  last_modified: '2026-11-29'
+  last_modified: '2026-12-01'
   renderer: default_markdown
   surfaces_referenced:
   - ai-state-tech-debt-resolved
@@ -794,7 +794,7 @@ surfaces:
   path: .ai-state/calibration_log.md
   type: markdown
   title: Calibration Log
-  last_modified: '2026-11-29'
+  last_modified: '2026-12-01'
   renderer: default_markdown
 - id: ai-state-design-changelog
   path: .ai-state/DESIGN_CHANGELOG.md
@@ -4045,6 +4045,12 @@ surfaces:
   title: A weekly check renders shipped files through praxion-project into one scratch project per stack and runs their unpinned readers at their latest releases, driven by an inventory held to the contract
   last_modified: '2026-11-29'
   renderer: adr_card
+- id: ai-state-decisions-539-environment-safety-by-construction
+  path: .ai-state/decisions/539-environment-safety-by-construction.md
+  type: markdown
+  title: 'Pipeline environment safety by construction: a hermetic test environment, one shared-state check at every check point, a scoped byte-exact restore'
+  last_modified: '2026-12-01'
+  renderer: adr_card
 - id: ai-state-decisions-decisions-index
   path: .ai-state/decisions/DECISIONS_INDEX.md
   type: markdown
@@ -5110,6 +5116,7 @@ groups:
   - ai-state-decisions-536-removal-safety-choices
   - ai-state-decisions-537-shipped-baselines-corrected-at-source
   - ai-state-decisions-538-shipped-template-check-inventory-and-job
+  - ai-state-decisions-539-environment-safety-by-construction
   - ai-state-decisions-decisions-index
   - ai-state-design-changelog
   - ai-state-idea-ledgers-idea-ledger

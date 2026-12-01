@@ -1,7 +1,8 @@
 ---
-id: dec-draft-c9d48a98
+id: dec-539
+draft_id: dec-draft-c9d48a98
 title: "Pipeline environment safety by construction: a hermetic test environment, one shared-state check at every check point, a scoped byte-exact restore"
-status: proposed
+status: accepted
 category: architectural
 date: 2026-11-29
 summary: "Praxion's Python pockets run every test under a home, per-user locations and git configuration of its own, with outer-session variables scrubbed and five host tools refused, through one pytest plugin built on one scratch-environment leaf; one shared-state component (library plus shared_state.py) watches the git common dir's hooks and configuration by key, the Praxion home by store and three Claude files, and is called by the step-loop driver before the gate and before the commit, by the commit gate on a shell commit, by a PostToolUse hook on an out-of-loop agent's return and by the exit procedure; a first disturbance made only of Praxion's own common-dir writes is restored byte-exact under an intake authorisation; the Praxion home and the Claude files are detect-only."

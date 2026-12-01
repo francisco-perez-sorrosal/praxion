@@ -564,6 +564,21 @@ def test_a_not_recorded_marker_with_a_digest_is_refused_naming_the_entry(
         store.read_reference()
 
 
+@pytest.mark.parametrize("label", ["claude:CLAUDE.md", "hooks:pre-push", "praxion-home:sidecars/q"])
+def test_a_not_recorded_marker_on_a_link_whose_target_is_always_read_is_refused(
+    store: PipelineStore, kept: Reference, label: str
+) -> None:
+    def mark_not_recorded(document: dict) -> None:
+        document["entries"] = [item for item in document["entries"] if item["entry"] != label]
+        state = {"kind": "link", "target": TARGET, "target_digest": None, "target_recorded": False}
+        document["entries"].append({"entry": label, "state": state})
+
+    edit_reference(store, mark_not_recorded)
+
+    with pytest.raises(StoreError, match=label):
+        store.read_reference()
+
+
 @pytest.mark.parametrize(
     ("name", "now", "moved"),
     [

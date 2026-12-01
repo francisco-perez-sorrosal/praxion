@@ -516,6 +516,9 @@ def _decode_link(entry: Entry, body: dict[str, Any]) -> Link:
             raise StoreError(
                 f"{entry.label} is marked not recorded but holds the digest {digest!r}"
             )
+        if not recorded and _base_release_read_the_target(entry):
+            # Writing no for these would silently switch off a comparison every release made.
+            raise StoreError(f"{entry.label} is marked not recorded, but its target is always read")
     else:
         recorded = digest is not None or _base_release_read_the_target(entry)
     return Link(target, digest if recorded else TargetNotRecorded())

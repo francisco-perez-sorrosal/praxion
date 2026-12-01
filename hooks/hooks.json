@@ -341,6 +341,17 @@
             "async": false
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/compare_shared_state_on_return.py",
+            "timeout": 20,
+            "async": false
+          }
+        ]
       }
     ],
     "PreToolUse": [

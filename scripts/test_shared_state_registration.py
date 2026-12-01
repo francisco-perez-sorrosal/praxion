@@ -46,6 +46,18 @@ def test_the_judge_is_the_fourth_blocking_entry_of_the_bash_group_with_its_timeo
     assert entries[-1]["timeout"] == 20
 
 
+def test_the_return_comparison_is_the_one_synchronous_hook_of_the_agent_post_tool_group():
+    registry = json.loads((REPO_ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))
+    groups = [g for g in registry["hooks"]["PostToolUse"] if g.get("matcher") == "Agent|Task"]
+
+    (group,) = groups
+    (entry,) = group["hooks"]
+    assert entry["command"] == f"python3 {PLUGIN_ROOT_VAR}/hooks/compare_shared_state_on_return.py"
+    assert entry["async"] is False
+    assert entry["timeout"] == 20
+    assert (REPO_ROOT / "hooks/compare_shared_state_on_return.py").is_file()
+
+
 @pytest.mark.parametrize("relative", EXECUTABLES)
 def test_a_registered_command_is_executable(relative):
     assert os.access(REPO_ROOT / relative, os.X_OK), f"{relative} is not executable"

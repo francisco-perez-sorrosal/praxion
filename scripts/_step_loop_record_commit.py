@@ -32,11 +32,10 @@ from _step_loop_io import (
     commit_paths,
 )
 from _step_loop_record_gate import TaskView
-from _step_loop_render import SpawnRequest, commit_message
+from _step_loop_render import TRAILER, SpawnRequest, commit_message
 from _step_loop_settle import Warnings
 from _step_loop_state import MARKED_STOPS, VERIFIED
 
-TRAILER = "Step-Loop-Request: "
 _COMMIT_REFUSED = (
     "the gate passed, but the step-loop driver's commit was refused "
     "by the repository's hooks or by git itself"

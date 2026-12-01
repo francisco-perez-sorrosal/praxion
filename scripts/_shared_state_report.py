@@ -263,7 +263,7 @@ def _handling(report: DisturbanceReport) -> str:
     return "\n".join(lines)
 
 
-def _describe_status(status: Status) -> str:
+def _describe_status(status: Status, form: Form = Form.FULL) -> str:
     if isinstance(status, Open):
         return "no restore ran; the disturbance is open."
     if isinstance(status, Restored):
@@ -274,6 +274,8 @@ def _describe_status(status: Status) -> str:
             "the disturbance is still open."
         )
     if isinstance(status, Accepted):
+        if form is Form.SHORT:
+            return "no restore ran; the change was accepted as intended."
         entries = ", ".join(visible_name(entry) for entry in status.entries)
         return f"no restore ran; the change was accepted as intended for {entries}."
     if isinstance(status, Cleared):
@@ -308,7 +310,7 @@ def _earlier(report: DisturbanceReport, form: Form) -> str:
         f"This is disturbance {report.n}; {len(report.earlier)} came before it in this pipeline."
     ]
     for record in report.earlier:
-        lines.append(f"Disturbance {record.number}: {_describe_status(record.status)}")
+        lines.append(f"Disturbance {record.number}: {_describe_status(record.status, form)}")
         if form is Form.FULL:
             lines.extend(_earlier_detail(record))
     lines.append(

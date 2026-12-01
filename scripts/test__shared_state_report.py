@@ -301,7 +301,7 @@ def test_the_full_form_lists_the_entries_of_an_earlier_disturbance() -> None:
 def test_the_short_form_names_an_earlier_disturbance_by_number_not_by_entry() -> None:
     earlier = earlier_record(1, Accepted((PRE_REBASE,)), entry=PRE_REBASE)
     report = rendered(reported(SETTINGS, eligibility=NOT_OWN), n=2, earlier=(earlier,))
-    assert "pre-rebase" not in report.short.replace("hooks:pre-rebase", "")
+    assert "pre-rebase" not in report.short
     assert "pre-rebase" in report.full
     assert "accepted as intended" in report.short
 

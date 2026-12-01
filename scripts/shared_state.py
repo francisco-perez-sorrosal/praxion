@@ -23,7 +23,8 @@ and a clean exit closes the reference and prints the counts line the calibration
 Exit 0 clean or done, 1 disturbed, 2 cannot read or usage error (a check that could not read the
 state never reports it clean). Started with no arguments under `PRAXION_COMMIT_PAYLOAD=1`, it is
 the commit gate's judge instead (`_shared_state_gate.py`): it checks every pipeline of the working
-directory's checkout that holds an active reference and exits 1 on a disturbance. The repository
+directory's checkout that holds an active reference and exits 1 on a disturbance; if the library
+modules fail to load it passes with one stderr line instead (the other entries raise). The repository
 root is `--repo-root`, else git's toplevel of the working directory, never this file's location:
 managed projects run this through a `~/.local/bin` link, where the file's location is the plugin.
 A plugin-cache root is refused.
@@ -46,61 +47,75 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from _contract_quality import detect_stacks
-from _project_apply_local import chosen_blocks
-from _project_contract import Contract, load_contract
-from _project_stamp import STAMP_PATH, Stamp, StampReading, StampUnreadable, parse_stamp
-from _repo_root import git_toplevel_from_cwd, is_plugin_cache_path
-from _shared_state import (
-    Absent,
-    AgentReturn,
-    Change,
-    CheckPoint,
-    Entry,
-    Exit,
-    PraxionOwn,
-    Recheck,
-    Reference,
-    ShellCommit,
-    Snapshot,
-    TakenBy,
-    UnreadableReferenceError,
-    compare,
-    judge,
-    take_reference,
-)
-from _shared_state_capture import (
-    STORES_DIRNAME,
-    CommonDirUnresolvedError,
-    capture,
-    resolve_locations,
-)
-from _shared_state_gate import judge_commit
-from _shared_state_log import (
-    Authorised,
-    ChangeAccepted,
-    DisturbanceFound,
-    ExitChecked,
-    ExitOutcome,
-    Lifecycle,
-    LoggedChange,
-    Record,
-    ReferenceFound,
-    RestoreDidNotTake,
-    RestoreMode,
-    RestoreRan,
-)
-from _shared_state_report import DisturbanceReport, Report, ReportedChange, render_report
-from _shared_state_restore import Restored as RestoreDone
-from _shared_state_restore import gather_recognisers, restore
-from _shared_state_store import (
-    AI_WORK_DIRNAME,
-    PipelineStore,
-    StoredReference,
-    StoreError,
-    existing_stores,
-    gather_blobs,
-)
+try:
+    from _contract_quality import detect_stacks
+    from _project_apply_local import chosen_blocks
+    from _project_contract import Contract, load_contract
+    from _project_stamp import STAMP_PATH, Stamp, StampReading, StampUnreadable, parse_stamp
+    from _repo_root import git_toplevel_from_cwd, is_plugin_cache_path
+    from _shared_state import (
+        Absent,
+        AgentReturn,
+        Change,
+        CheckPoint,
+        Entry,
+        Exit,
+        PraxionOwn,
+        Recheck,
+        Reference,
+        ShellCommit,
+        Snapshot,
+        TakenBy,
+        UnreadableReferenceError,
+        compare,
+        judge,
+        take_reference,
+    )
+    from _shared_state_capture import (
+        STORES_DIRNAME,
+        CommonDirUnresolvedError,
+        capture,
+        resolve_locations,
+    )
+    from _shared_state_gate import judge_commit
+    from _shared_state_log import (
+        Authorised,
+        ChangeAccepted,
+        DisturbanceFound,
+        ExitChecked,
+        ExitOutcome,
+        Lifecycle,
+        LoggedChange,
+        Record,
+        ReferenceFound,
+        RestoreDidNotTake,
+        RestoreMode,
+        RestoreRan,
+    )
+    from _shared_state_report import DisturbanceReport, Report, ReportedChange, render_report
+    from _shared_state_restore import Restored as RestoreDone
+    from _shared_state_restore import gather_recognisers, restore
+    from _shared_state_store import (
+        AI_WORK_DIRNAME,
+        PipelineStore,
+        StoredReference,
+        StoreError,
+        existing_stores,
+        gather_blobs,
+    )
+except Exception as error:  # noqa: BLE001  # whatever fails to load, the commit entry hears of it
+    # The commit gate runs this file with `--blocking`, where a traceback exits 1 and becomes a
+    # refusal: a library that cannot load would block commits in every managed project. The
+    # commit entry passes with one line instead; every other entry raises as it always did.
+    if not (
+        __name__ == "__main__"
+        and not sys.argv[1:]
+        and os.environ.get("PRAXION_COMMIT_PAYLOAD") == "1"  # COMMIT_PAYLOAD_ENV, below
+    ):
+        raise
+    detail = " ".join(f"{type(error).__name__}: {error}".split())
+    print(f"shared_state gate: cannot load its code ({detail}); passing.", file=sys.stderr)
+    sys.exit(0)
 
 EXIT_DONE = 0
 EXIT_DISTURBED = 1

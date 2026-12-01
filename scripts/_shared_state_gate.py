@@ -19,10 +19,14 @@ The split between failing open and failing closed is the point of the module:
 A refusal is the short report on stdout, which `commit_gate.sh` replays on stderr, kept under
 `REFUSAL_LINE_CAP` lines (the wrapper shows 40). It names entries, never their contents.
 
-Declared limit: the fail-open wrap starts in `judge_commit`, after Python has imported
-`shared_state.py` and its module-level imports. A defect that raises while those import (a module
-missing from an install) exits 1 with a traceback, which `--blocking` turns into a refusal; the
-command line, the verbs and the gate share that one file, so the gate cannot be split from it.
+Failing open reaches the loading too: `shared_state.py` guards its first-party imports, so a module
+that raises while they load (one missing from an install, a syntax error in a sibling) passes the
+commit with one stderr line, while every other entry of that file still fails loudly.
+
+Declared limit: a defect in `shared_state.py` itself, before that guard (a syntax error in the file,
+a stdlib module that cannot import), exits 1 with a traceback, which `--blocking` turns into a
+refusal; the command line, the verbs and the gate share that one file, so the gate cannot be split
+from it.
 
 Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`.
 """

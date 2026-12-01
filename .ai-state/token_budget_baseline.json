@@ -10,13 +10,6 @@
   },
   "samples": [
     {
-      "date": "2026-10-26",
-      "governed_tokens": 23652,
-      "governed_bytes": 63575,
-      "basis": "tokenizer",
-      "ruler": "claude-sonnet-5-5"
-    },
-    {
       "date": "2026-10-27",
       "governed_tokens": 23652,
       "governed_bytes": 63575,
@@ -249,6 +242,20 @@
     },
     {
       "date": "2026-11-29",
+      "governed_tokens": 20185,
+      "governed_bytes": 55665,
+      "basis": "tokenizer",
+      "ruler": "claude-sonnet-5-5"
+    },
+    {
+      "date": "2026-11-30",
+      "governed_tokens": 20185,
+      "governed_bytes": 55665,
+      "basis": "tokenizer",
+      "ruler": "claude-sonnet-5-5"
+    },
+    {
+      "date": "2026-12-01",
       "governed_tokens": 20185,
       "governed_bytes": 55665,
       "basis": "tokenizer",

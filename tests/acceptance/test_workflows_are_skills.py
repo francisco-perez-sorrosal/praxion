@@ -91,7 +91,10 @@ def test_the_plugin_manifest_neither_registers_nor_mentions_commands():
 # The pre-existing warning set: hook quoting anywhere, and the missing-frontmatter warnings of
 # the root guidance file and the agents directory's two prose files. Nothing else is tolerated.
 _HOOK_QUOTING = r"Shell command uses \$\{CLAUDE_PLUGIN_ROOT\} without quotes"
-_INVENTORY_HEADING = "Provides:"
+# Inventory listings the validator prints with the same `❯` bullet as a finding: `Provides:` always,
+# and `Runs:` since Claude Code 2.1.333, which names each MCP server's environment variables
+# (`mcpServerEnv: <server> [<NAMES>]`). They describe what the plugin declares, not a problem.
+_INVENTORY_HEADINGS = ("Provides:", "Runs:")
 _PRE_EXISTING_FILES = ("/CLAUDE.md", "/agents/README.md", "/agents/CLAUDE.md")
 # Plugin-directory advisories the validator added in Claude Code 2.1.310, about no component: the
 # plugin has no icon, and its system-file scan stops at a size limit.
@@ -102,10 +105,10 @@ _DIRECTORY_ADVISORIES = (
 
 
 def _findings(lines: list[str]) -> list[str]:
-    """The `❯` lines that are findings: under `Provides:` the validator lists, with the same bullet, what a file provides."""
+    """The `❯` lines that are findings: under an inventory heading the validator lists, with the same bullet, what a file provides or runs."""
     findings, listing = [], False
     for line in (ln.strip() for ln in lines):
-        if line == _INVENTORY_HEADING:
+        if line in _INVENTORY_HEADINGS:
             listing = True
         elif line.startswith("❯"):
             if not listing:
@@ -140,6 +143,20 @@ def test_a_listing_of_what_a_file_provides_is_not_read_as_findings():
     ]
 
     assert _findings(section) == ["❯ hooks.Stop: a finding", "❯ a finding after the listing"]
+
+
+def test_a_listing_of_what_a_plugin_runs_is_not_read_as_findings():
+    section = [
+        "Validating hooks: /plugin/hooks/hooks.json",
+        "Runs:",
+        "",
+        '  ❯ mcpServerEnv: some-server ["SOME_FLAG"]',
+        "",
+        "Hosts not read for: hooks (9)",
+        "  ❯ a finding after the listing",
+    ]
+
+    assert _findings(section) == ["❯ a finding after the listing"]
 
 
 def _tolerated(header: str, warning: str) -> bool:

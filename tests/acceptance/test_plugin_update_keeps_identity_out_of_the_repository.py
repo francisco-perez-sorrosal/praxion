@@ -3,7 +3,9 @@
 No line the change adds since its base revision, in any tracked or new file, holds the operator's
 email address or a copy of the identity values the installer falls back to. The values are
 derived at run time, never written down here: the operator's from their git configuration, the
-fallbacks from what a clone relink renders in a home that has no identity at all.
+fallbacks from what a clone relink renders in a home that has no identity at all. The
+operator's identity is the session fixture `developer_identity`, read before the test
+environment replaced the home: under it, git reports only a test identity.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ def _added_lines() -> list[tuple[str, str]]:
 
 
 @pytest.fixture(scope="module")
-def identity_values(tmp_path_factory) -> set[str]:
+def identity_values(tmp_path_factory, developer_identity) -> set[str]:
     scratch = tmp_path_factory.mktemp("identity")
     clone = pu.as_git_repository(pu.shipped_tree(scratch / "clone"))
     machine = pu.Machine(scratch / "machine")
@@ -49,7 +51,7 @@ def identity_values(tmp_path_factory) -> set[str]:
     assert (clone / pu.RENDER).exists(), result.stdout[-1500:] + result.stderr[-1500:]
     template = (clone / pu.TEMPLATE).read_text(encoding="utf-8")
     fallbacks = pu.values_in((clone / pu.RENDER).read_text(encoding="utf-8"), template)
-    operator = _git("config", "user.email").stdout.strip()
+    operator = developer_identity.email.strip()
     values = {*fallbacks.values(), operator, operator.split("@")[0]}
     values |= {v.lstrip("@") for v in fallbacks.values()}
     return {v for v in values if len(v) >= MIN_VALUE_LENGTH and token not in v}

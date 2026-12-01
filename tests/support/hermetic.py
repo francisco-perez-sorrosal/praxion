@@ -24,7 +24,11 @@ The fixture `environment_canary` reports what is wrong with the environment a te
 pocket can hold one test that fails where the plugin is absent.
 
 Two markers, `uses_real_host_tools(reason=...)` and `uses_real_home(reason=...)`, lift one protection
-each for the marked test only; the run's summary lists every opted-out test with its reason.
+each; the run's summary lists every opted-out test with its reason. A marker reaches what its
+declaration site covers: on a module, each test and, for the home marker, the module's module-scoped
+fixtures (a module-scoped autouse fixture lifts the floor around them and puts it back); on a class
+or a function, each covered test only. The declared limit: a session- or package-scoped fixture first
+created lazily inside an opted-out module is built under the lifted home and outlives it.
 """
 
 from __future__ import annotations
@@ -301,7 +305,7 @@ def validate_reason(text: object) -> str:
     return reason
 
 
-def declared_opt_outs(node: pytest.Item) -> dict[str, str]:
+def declared_opt_outs(node: pytest.Node) -> dict[str, str]:
     """Each opt-out marker on `node` with its validated reason; `ValueError` names a bad one."""
     declared = {}
     for name in OPT_OUTS:
@@ -423,6 +427,13 @@ def _real_uv(outer: Mapping[str, str]) -> str | None:
     return os.path.abspath(found) if found else None
 
 
+_OPT_OUT_REACH = (
+    " for each test the declaration covers (a module's tests, a class's tests, or one function), and"
+    " the run lists each; on a module, the home marker also covers its module-scoped fixtures, never"
+    " a session- or package-scoped one"
+)
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
     outer = dict(os.environ)
@@ -444,7 +455,7 @@ def pytest_configure(config: pytest.Config) -> None:
     config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv, locations)
     for name, protection in OPT_OUTS.items():
         config.addinivalue_line(
-            "markers", f"{name}(reason): lifts the {protection} for this test; the run lists it"
+            "markers", f"{name}(reason): lifts the {protection}{_OPT_OUT_REACH}"
         )
 
 
@@ -486,6 +497,23 @@ def developer_identity(request: pytest.FixtureRequest) -> Identity:
 def host_tool_bin(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The read-only stand-ins for the host tools, one directory per worker."""
     return write_host_tool_bin(tmp_path_factory.getbasetemp(), request.config.stash[_FLOOR].uv)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def opted_out_module_home(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Lifts the home redirect around a module that declares `uses_real_home`, so its
+    module-scoped fixtures see the developer's home too; the environment is put back afterwards.
+
+    The one validating read of the module's declarations comes first: a reason that says nothing
+    errors the module's tests here, before the environment changes.
+    """
+    if HOME_OPT_OUT not in declared_opt_outs(request.node):
+        yield
+        return
+    before = dict(os.environ)
+    lift_home_redirect(request.config.stash[_FLOOR].real_locations)
+    yield
+    replace_environment(before)
 
 
 @pytest.fixture(autouse=True)

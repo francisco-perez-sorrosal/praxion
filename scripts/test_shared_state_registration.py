@@ -58,6 +58,21 @@ def test_the_return_comparison_is_the_one_synchronous_hook_of_the_agent_post_too
     assert (REPO_ROOT / "hooks/compare_shared_state_on_return.py").is_file()
 
 
+def test_the_background_end_comparison_is_a_synchronous_subagent_stop_entry_of_its_own():
+    registry = json.loads((REPO_ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))
+    command = f"python3 {PLUGIN_ROOT_VAR}/hooks/compare_shared_state_on_return.py"
+    groups = [
+        g
+        for g in registry["hooks"]["SubagentStop"]
+        if any(h["command"] == command for h in g["hooks"])
+    ]
+
+    (group,) = groups
+    (entry,) = group["hooks"]
+    assert group["matcher"] == ""
+    assert (entry["async"], entry["timeout"]) == (False, 10)
+
+
 @pytest.mark.parametrize("relative", EXECUTABLES)
 def test_a_registered_command_is_executable(relative):
     assert os.access(REPO_ROOT / relative, os.X_OK), f"{relative} is not executable"

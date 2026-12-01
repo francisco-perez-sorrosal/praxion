@@ -305,6 +305,17 @@
             "async": true
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/compare_shared_state_on_return.py",
+            "timeout": 10,
+            "async": false
+          }
+        ]
       }
     ],
     "PostToolUse": [

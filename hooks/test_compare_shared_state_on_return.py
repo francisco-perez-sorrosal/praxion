@@ -1,9 +1,11 @@
-"""`compare_shared_state_on_return.py` compares the shared state at a foreground agent's return.
+"""`compare_shared_state_on_return.py` compares the shared state when an agent ends.
 
 The comparison itself is judged in `scripts/test_shared_state_command.py` and the acceptance
 scenarios; this file judges the adapter's decisions. Each test runs the real hook as a subprocess
 inside a scratch plugin tree whose `scripts/shared_state.py` is a stand-in that records how it was
 called and exits as told, so the tests see what the hook asks for and how it relays the answer.
+The background mode reads the pipeline's store through the real `_*.py` modules of `scripts/`,
+copied beside the stand-in.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from pathlib import Path
 import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent
+SCRIPTS_DIR = HOOKS_DIR.parent / "scripts"
 HOOK_FILES = ("compare_shared_state_on_return.py", "_hook_utils.py")
 HOOK_TIMEOUT_SECONDS = 60
 
@@ -60,6 +63,8 @@ def tree(tmp_path: Path) -> Tree:
         directory.mkdir(parents=True)
     for name in HOOK_FILES:
         shutil.copy(HOOKS_DIR / name, hooks / name)
+    for module in SCRIPTS_DIR.glob("_*.py"):
+        shutil.copy(module, scripts / module.name)
     (scripts / "shared_state.py").write_text(STAND_IN, encoding="utf-8")
     return Tree(root=tmp_path, checkout=checkout)
 
@@ -209,3 +214,82 @@ def test_a_missing_comparison_command_fails_open_with_one_line(tree):
 
     assert done.returncode == 0
     assert len(done.stderr.splitlines()) == 1
+
+
+# --- the background end: SubagentStop ---------------------------------------------------------
+
+ACTIVE_REFERENCE_TEXT = "not json"  # a reference nobody can read counts as active
+
+
+def _hold_a_reference(tree: Tree, slug: str) -> None:
+    store = tree.checkout / ".ai-work" / slug / "shared-state"
+    store.mkdir(parents=True)
+    (store / "reference.json").write_text(ACTIVE_REFERENCE_TEXT, encoding="utf-8")
+
+
+def _stop_payload(tree: Tree, **fields) -> dict:
+    payload = {
+        "hook_event_name": "SubagentStop",
+        "cwd": str(tree.checkout),
+        "agent_id": "agent-1",
+        "agent_type": "researcher",
+    }
+    payload.update(fields)
+    return payload
+
+
+def test_a_background_end_is_compared_for_the_one_pipeline_holding_a_reference(tree):
+    _hold_a_reference(tree, SLUG)
+
+    done = _run(tree, _stop_payload(tree))
+
+    (call,) = tree.calls
+    assert call["argv"] == ["check", SLUG, "--at", "agent-return", "--agent", "researcher"]
+    assert Path(call["cwd"]).resolve() == tree.checkout.resolve()
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+
+
+def test_a_background_end_in_a_checkout_with_no_reference_is_not_compared(tree):
+    done = _run(tree, _stop_payload(tree), exit_code=1, report=DISTURBANCE_REPORT)
+
+    assert (done.returncode, done.stderr) == (0, "")
+    assert tree.calls == []
+
+
+def test_a_background_end_with_several_active_references_is_not_compared(tree):
+    _hold_a_reference(tree, SLUG)
+    _hold_a_reference(tree, "other-task")
+
+    done = _run(tree, _stop_payload(tree), exit_code=1, report=DISTURBANCE_REPORT)
+
+    assert (done.returncode, done.stderr) == (0, "")
+    assert tree.calls == []
+
+
+def test_a_background_disturbance_is_left_to_the_comparison_and_exits_0_silently(tree):
+    _hold_a_reference(tree, SLUG)
+
+    done = _run(tree, _stop_payload(tree), exit_code=1, report=DISTURBANCE_REPORT)
+
+    assert len(tree.calls) == 1
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+
+
+def test_a_background_end_the_payload_does_not_name_is_compared_under_a_generic_name(tree):
+    _hold_a_reference(tree, SLUG)
+    payload = _stop_payload(tree)
+    payload.pop("agent_type")
+
+    _run(tree, payload)
+
+    assert tree.calls[0]["argv"][-2:] == ["--agent", "agent"]
+
+
+def test_a_background_comparison_that_cannot_read_the_state_fails_open_with_one_line(tree):
+    _hold_a_reference(tree, SLUG)
+
+    done = _run(tree, _stop_payload(tree), exit_code=2, report="cannot read the reference")
+
+    assert done.returncode == 0
+    assert len(done.stderr.splitlines()) == 1
+    assert "cannot read the reference" in done.stderr

@@ -176,6 +176,83 @@ class TestHealInvocation:
         assert "restored" in buf[0]
 
 
+def _keep_reference(checkout: Path, slug: str = "pipeline", *, closed: bool = False) -> None:
+    """Give ``checkout`` a pipeline store holding a reference, optionally closed by a clean exit."""
+    sys.path.insert(0, str(MODULE_PATH.parent.parent / "scripts"))
+    from _shared_state import Locations, Reference, Snapshot, TakenBy
+    from _shared_state_log import ExitChecked, ExitOutcome
+    from _shared_state_store import Blobs, PipelineStore
+
+    locations = Locations(checkout, checkout / ".git", checkout / "praxion", checkout / "claude")
+    reference = Reference(Snapshot(locations, {}), "2026-11-30T10:00:00Z", TakenBy.INTAKE)
+    store = PipelineStore.for_task(checkout, slug)
+    store.create_reference(reference, Blobs({}))
+    if closed:
+        store.append_event(ExitChecked(ExitOutcome.CLEAN, ()))
+
+
+class _HealSpy:
+    """Stands in for the heal and the emit, recording whether either ran."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.heals: list[Path] = []
+        self.emitted: list[str] = []
+        monkeypatch.setattr(heal, "_run_heal", lambda cwd, root: self.heals.append(cwd) or "healed")
+        monkeypatch.setattr(heal, "_emit", self.emitted.append)
+
+
+class TestDefersWhileReferenceActive:
+    def test_active_reference_writes_nothing_and_prints_nothing(self, repo, monkeypatch):
+        (repo / ".git" / heal.WRAPPER_DIRNAME).mkdir(parents=True)
+        _keep_reference(repo)
+        spy = _HealSpy(monkeypatch)
+        monkeypatch.setattr(sys, "stdin", _StdinStub(json.dumps({"cwd": str(repo)})))
+        heal.main()
+        assert spy.heals == []
+        assert spy.emitted == []
+
+    def test_no_reference_heals_as_before(self, repo, monkeypatch):
+        (repo / ".git" / heal.WRAPPER_DIRNAME).mkdir(parents=True)
+        spy = _HealSpy(monkeypatch)
+        monkeypatch.setattr(sys, "stdin", _StdinStub(json.dumps({"cwd": str(repo)})))
+        heal.main()
+        assert spy.heals == [repo]
+        assert spy.emitted == ["praxion: git hook chain self-heal -- healed"]
+
+    def test_closed_reference_does_not_defer(self, repo, monkeypatch):
+        (repo / ".git" / heal.WRAPPER_DIRNAME).mkdir(parents=True)
+        _keep_reference(repo, closed=True)
+        spy = _HealSpy(monkeypatch)
+        monkeypatch.setattr(sys, "stdin", _StdinStub(json.dumps({"cwd": str(repo)})))
+        heal.main()
+        assert spy.heals == [repo]
+
+    def test_unreadable_store_defers(self, repo, monkeypatch):
+        (repo / ".git" / heal.WRAPPER_DIRNAME).mkdir(parents=True)
+        _keep_reference(repo)
+        (repo / ".ai-work" / "pipeline" / "shared-state" / "reference.json").write_text("{")
+        spy = _HealSpy(monkeypatch)
+        monkeypatch.setattr(sys, "stdin", _StdinStub(json.dumps({"cwd": str(repo)})))
+        heal.main()
+        assert spy.heals == []
+
+    def test_reference_in_a_worktree_does_not_defer_the_main_checkout(self, repo, monkeypatch):
+        (repo / "README.md").write_text("x\n")
+        _git(repo, "add", "README.md")
+        _git(repo, "commit", "-q", "-m", "init")
+        wt = repo.parent / "wt"
+        _git(repo, "worktree", "add", str(wt), "-b", "wtbranch")
+        (repo / ".git" / heal.WRAPPER_DIRNAME).mkdir(parents=True)
+        _keep_reference(wt)
+        spy = _HealSpy(monkeypatch)
+        monkeypatch.setattr(sys, "stdin", _StdinStub(json.dumps({"cwd": str(repo)})))
+        heal.main()
+        assert spy.heals == [repo]
+        monkeypatch.setattr(sys, "stdin", _StdinStub(json.dumps({"cwd": str(wt)})))
+        heal.main()
+        assert spy.heals == [repo]
+
+
 class _StdinStub:
     def __init__(self, text: str) -> None:
         self._text = text

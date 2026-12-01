@@ -27,6 +27,13 @@ Behavior contract:
   confirmed present.
 - **At most one line of output**, and only when the heal actually wrote
   something -- a no-op heal (chain already current) is silent.
+- **Defers while a reference is active**: when the session's checkout holds
+  an active shared-state reference (``.ai-work/<slug>/shared-state``), the
+  heal writes nothing and prints nothing, so a repair cannot start the
+  repair-then-restore cycle and no line is paid in context at every session
+  start. The reference lives in the checkout's own ``.ai-work``, so a heal
+  run from another checkout (the main one) is not deferred. A store that
+  cannot be read counts as active: deferring writes nothing, which is safe.
 """
 
 from __future__ import annotations
@@ -104,6 +111,21 @@ def _resolve_plugin_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def _holds_active_reference(cwd: Path, plugin_root: Path) -> bool:
+    """True iff ``cwd``'s checkout holds an active shared-state reference.
+
+    The store module is imported here, not at module load, so the fast exit
+    never pays for it.
+    """
+    sys.path.insert(0, str(plugin_root / "scripts"))
+    from _shared_state_store import StoreError, active_references
+
+    try:
+        return bool(active_references(cwd))
+    except StoreError:
+        return True
+
+
 def _run_heal(cwd: Path, plugin_root: Path) -> str | None:
     """Invoke ``install_git_hooks.py --heal``; return its one-line summary
     iff the run performed a write, else None. Any failure is swallowed."""
@@ -156,7 +178,11 @@ def main() -> None:
     if wrapper_dir is None:
         return  # fast-exit: no Praxion wrapper directory -- nothing to heal
 
-    summary = _run_heal(cwd, _resolve_plugin_root())
+    plugin_root = _resolve_plugin_root()
+    if _holds_active_reference(cwd, plugin_root):
+        return  # a legitimate writer holds a reference: a repair would only be undone
+
+    summary = _run_heal(cwd, plugin_root)
     if summary:
         _emit(f"praxion: git hook chain self-heal -- {summary}")
 

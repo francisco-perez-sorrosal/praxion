@@ -57,6 +57,7 @@ GLOBAL_CONFIG_MARKER = "global-config-marker"
 XDG_CONFIG_MARKER = "xdg-config-marker"
 OUTER_VALUE_MARKER = "outer-session-marker"
 AMBIENT_PREFIXES = ("CLAUDE", "GIT_", "PRAXION_")
+RUNNER_PINS = ("UV_PYTHON", "VIRTUAL_ENV")
 _RUN_TIMEOUT = 600
 
 
@@ -176,6 +177,11 @@ def developer_shell(scratch: Path, *, inside_session: bool = False) -> Shell:
     _seed_developer_home(dev_home)
     env = {k: v for k, v in os.environ.items() if not k.startswith(AMBIENT_PREFIXES)}
     env.pop("PYTEST_ADDOPTS", None)
+    # A developer's terminal has no interpreter pin of the run that drives this suite: CI's
+    # setup-uv exports UV_PYTHON for its own job, and `uv run` exports VIRTUAL_ENV, so a pocket
+    # this shell starts would otherwise be asked for the outer run's Python, not its own.
+    for name in RUNNER_PINS:
+        env.pop(name, None)
     env.update(
         HOME=str(dev_home),
         XDG_CONFIG_HOME=str(dev_home / ".config"),

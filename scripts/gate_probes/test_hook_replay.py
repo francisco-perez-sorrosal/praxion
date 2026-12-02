@@ -46,6 +46,10 @@ RECORDER = """\
 """
 
 
+# Writes the whole environment it was started with beside the session's working directory.
+ENV_DUMP = "import json, os; json.dump(dict(os.environ), open('seen.json', 'w'))\n"
+
+
 def _registration(tmp_path: Path, hooks: dict) -> Path:
     """A stand-in plugin root holding `hooks.json` and the recording hook."""
     repo = tmp_path / "plugin"
@@ -175,6 +179,32 @@ def test_session_credential_and_git_variables_never_reach_the_hook(tmp_path):
 
     (record,) = _records(home)
     assert record["leaked"] == []
+
+
+def test_the_hook_sees_exactly_the_unscrubbed_names_with_their_base_values(tmp_path):
+    hooks = {"SubagentStart": [{"matcher": "", "hooks": [_command(script="dump.py")]}]}
+    repo = _registration(tmp_path, hooks)
+    (repo / "hooks" / "dump.py").write_text(ENV_DUMP)
+    dropped = ("CLAUDE_X", "PRAXION_X", "GIT_DIR", "ANTHROPIC_API_KEY", "GH_TOKEN", "GITHUB_TOKEN")
+    kept = ("NOT_GIT_DIR", "MY_CLAUDE", "XDG_CONFIG_HOME", "UNRELATED")
+    base_env = {"PATH": "/usr/bin:/bin"} | {name: f"base-{name}" for name in dropped + kept}
+
+    _, _, cwd, project = _deliver(
+        repo, tmp_path, "SubagentStart", {"hook_event_name": "SubagentStart"}, base_env=base_env
+    )
+
+    seen = json.loads((cwd / "seen.json").read_text())
+    assert not set(dropped) & set(seen)
+    assert {name: seen[name] for name in kept} == {name: f"base-{name}" for name in kept}
+    assert seen["CLAUDE_PLUGIN_ROOT"] == str(repo)
+    assert seen["CLAUDE_PROJECT_DIR"] == str(project)
+    assert seen["HOME"] == str(tmp_path / "home")
+    assert {seen[k] for k in seen if k.startswith("PRAXION_DISABLE_")} == {"1"}
+    assert sorted(k for k in seen if k.startswith("PRAXION_")) == [
+        "PRAXION_DISABLE_AUTO_COMPLETE",
+        "PRAXION_DISABLE_EVENT_POSTING",
+        "PRAXION_DISABLE_SIDECAR_AUTOCOMMIT",
+    ]
 
 
 def test_a_bare_python3_in_a_hook_command_is_the_probes_own_interpreter(tmp_path):

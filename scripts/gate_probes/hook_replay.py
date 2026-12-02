@@ -8,9 +8,9 @@ from the registration at delivery time, so a hook added or removed by a change
 is delivered to without touching it. It imports no hook.
 
 Isolation: a scratch `HOME`, a `python3` first on `PATH` that is this
-interpreter (the registered commands say `python3`), no inherited `CLAUDE*`,
-`PRAXION_*`, `GIT_*`, `ANTHROPIC_*`, `GH_TOKEN` or `GITHUB_TOKEN` (no credential
-reaches a hook, so none makes a network call), and the opt-outs that stop sibling
+interpreter (the registered commands say `python3`), none of the names
+`_scratch_environment.py` lists as not inherited (no session, credential or git
+variable reaches a hook, so none makes a network call), and the opt-outs that stop sibling
 hooks from reaching outside the scratch area: event posting to a live server, the
 first-run installer, sidecar commits.
 
@@ -32,12 +32,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+# A bare-name import: `scripts/` is on the path wherever this module is importable
+# (the package rule, or `check_gates_bite.py` putting it there).
+import _scratch_environment as scratch
+
 REGISTRATION = Path("hooks") / "hooks.json"
 DEFAULT_TIMEOUT_S = 60  # the harness's own default for a hook with no `timeout`
 TIMEOUT_GRACE_S = 30  # the registered timeout is the hook's; the replay waits a little longer
 
-_SCRUBBED_PREFIXES = ("CLAUDE", "PRAXION_", "GIT_", "ANTHROPIC_")
-_SCRUBBED_NAMES = frozenset({"GH_TOKEN", "GITHUB_TOKEN"})
 _OPT_OUTS = {
     "PRAXION_DISABLE_EVENT_POSTING": "1",
     "PRAXION_DISABLE_AUTO_COMPLETE": "1",
@@ -159,11 +161,7 @@ def _hook_environment(
     base: Mapping[str, str], repo: Path, project: Path, home: Path
 ) -> dict[str, str]:
     shim = _python3_shim(home)
-    env = {
-        name: value
-        for name, value in base.items()
-        if not name.startswith(_SCRUBBED_PREFIXES) and name not in _SCRUBBED_NAMES
-    }
+    env = scratch.scrubbed(base)
     env.update(_OPT_OUTS)
     env["HOME"] = str(home)
     env["PATH"] = f"{shim}{os.pathsep}{env.get('PATH', '')}"

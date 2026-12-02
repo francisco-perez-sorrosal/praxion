@@ -125,7 +125,7 @@ In a session, `/offboard-project` shows the dry run, says what becomes of the re
 Remove each project first. `praxion-project list` shows the ones still registered. Then use the entry that matches how Praxion was installed:
 
 - **Clone install:** `./install.sh --uninstall` from the Praxion checkout.
-- **Marketplace install:** `/praxion-complete-uninstall` checks the symlinks Praxion created and prints the exact `install.sh` command for you to run in your terminal. Run `claude plugin uninstall praxion` to remove the plugin itself.
+- **Marketplace install:** `/praxion-complete-uninstall` checks the symlinks Praxion created and prints the exact `install.sh` command for you to run in your terminal. That command removes the plugin last, so no `claude plugin uninstall praxion` follows.
 
 ## The answers
 

@@ -46,19 +46,37 @@ Other targets: `./install.sh desktop` (Claude Desktop), `./install.sh cursor` (C
 
 ### Onboard a Project
 
-`praxion-project` sets Praxion up in a project, keeps it current and removes it. In a session, `/onboard-project` asks the questions only a person can answer, then calls it.
+Praxion is installed once and set up per project. A project you never set up keeps only Praxion's core conventions (the behavioral contract and git conventions) and your personal instructions. The agent pipeline, its procedures and the project record (`.ai-state/`) arrive only in projects you set up.
 
-```bash
-praxion-project init <dir>   # create a project in <dir> and set Praxion up in it
-praxion-project status       # is this project current?
-praxion-project plan         # what apply would change; changes nothing
-praxion-project apply        # bring this project to the current contract
-praxion-project upgrade      # apply for a project already set up, keeping its answers
-praxion-project remove       # remove Praxion's machinery; archive .ai-state/ to git history
-praxion-project list         # projects registered on this machine and their state
-```
+**1. Choose who gets the plugin** (its skills, agents and hooks):
 
-See [Project Onboarding](docs/onboarding.md) for the journeys and the contract.
+| Scope | Command | Who gets it |
+| --- | --- | --- |
+| `user` (recommended) | `./install.sh`, or `claude plugin install praxion@bit-agora --scope user` | You, in every project |
+| `project` | `claude plugin install praxion@bit-agora --scope project`, run in the project | Everyone working in the repository: commit `.claude/settings.json`, and each person runs the same command once per clone |
+| `local` | `claude plugin install praxion@bit-agora --scope local`, run in the project | You, in that repository only |
+
+The `claude plugin` commands need the marketplace added once: `claude plugin marketplace add francisco-perez-sorrosal/bit-agora`.
+
+> [!NOTE]
+> Run the `project` and `local` installs from the project's own directory: the project-scope option of `install.sh` applies to the directory `install.sh` runs in. With either scope, the first session in the project still links the `praxion-project` command into `~/.local/bin/` and Praxion's rules into `~/.claude/rules/` for your user, so the behavioral contract loads in all your sessions.
+
+**2. Set the project up**, from the terminal with `praxion-project` or in a Claude Code session with the skill. `/praxion:onboard-project` covers every case: it reads where the project stands, then sets it up or names the command that does.
+
+| Your project | Terminal | Claude Code session |
+| --- | --- | --- |
+| New, from scratch | `praxion-project init ~/dev/my-app --brief "What it is for"` | `/praxion:onboard-project` in an empty directory |
+| Existing repository, not yet on Praxion | `praxion-project plan`, then `praxion-project apply` | `/praxion:onboard-project` |
+| Fresh clone of a repository already on Praxion | `praxion-project apply --local-only` | `/praxion:onboard-project` |
+| Set up by an earlier Praxion, after you update Praxion | `praxion-project upgrade`, or `praxion-project upgrade --all` for every project that is behind | `/praxion:upgrade-project` (`check` only previews) |
+| Taking Praxion out | `praxion-project remove` | `/praxion:offboard-project` |
+
+- `praxion-project status` says where a project stands (exit `0` when current). `plan` shows what `apply` would change and changes nothing.
+- Nothing is committed or staged. Review with `git status`, then commit.
+- An existing project must be a git repository: run `git init` first. `apply` refuses uncommitted edits; commit them first or pass `--allow-dirty`.
+- `--profile minimal|standard|all` and `--with`/`--without <capability>` choose what is installed. `--mode hackathon` (`/praxion:onboard-project hackathon`) sets up a [hackathon project](#project-archetypes); `apply --mode full` (`/praxion:onboard-project promote`) promotes it later.
+
+See [Project Onboarding](docs/onboarding.md) for each journey in full, the answers, sidecar placement and the contract.
 
 ## Core Concepts
 

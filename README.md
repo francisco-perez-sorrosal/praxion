@@ -53,13 +53,13 @@ Praxion is installed once and set up per project. A project you never set up kee
 | Scope | Command | Who gets it |
 | --- | --- | --- |
 | `user` (recommended) | `./install.sh`, or `claude plugin install praxion@bit-agora --scope user` | You, in every project |
-| `project` | `claude plugin install praxion@bit-agora --scope project`, run in the project | Everyone working in the repository: commit `.claude/settings.json`, and each person runs the same command once per clone |
-| `local` | `claude plugin install praxion@bit-agora --scope local`, run in the project | You, in that repository only |
+| `project` | `./install.sh` (choose project scope, then name the project), or `claude plugin install praxion@bit-agora --scope project` run in the project | Everyone working in the repository: commit `.claude/settings.json`, and each person runs the same command once per clone |
+| `local` | `./install.sh` (choose local scope, then name the project), or `claude plugin install praxion@bit-agora --scope local` run in the project | You, in that repository only |
 
 The `claude plugin` commands need the marketplace added once: `claude plugin marketplace add francisco-perez-sorrosal/bit-agora`.
 
 > [!NOTE]
-> Run the `project` and `local` installs from the project's own directory: the project-scope option of `install.sh` applies to the directory `install.sh` runs in. With either scope, the first session in the project still links the `praxion-project` command into `~/.local/bin/` and Praxion's rules into `~/.claude/rules/` for your user, so the behavioral contract loads in all your sessions.
+> With the `project` or `local` scope, the first session in the project still links the `praxion-project` command into `~/.local/bin/` and Praxion's rules into `~/.claude/rules/` for your user, so the behavioral contract loads in all your sessions.
 
 **2. Set the project up**, from the terminal with `praxion-project` or in a Claude Code session with the skill. `/praxion:onboard-project` covers every case: it reads where the project stands, then sets it up or names the command that does.
 

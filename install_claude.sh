@@ -463,6 +463,26 @@ marketplace_is_registered() {
     [ -f "$known_file" ] && grep -q "${MARKETPLACE_NAME}" "$known_file"
 }
 
+# Asks which project a project- or local-scope install is for and sets PLUGIN_PROJECT_DIR to its
+# absolute path. The installer itself runs from the Praxion checkout, so the current directory is
+# offered as the default only when it is somewhere else, and the checkout is refused as a project.
+prompt_plugin_project_dir() {
+    local checkout default="" answer dir
+    checkout="$(cd "$SCRIPT_DIR" && pwd -P)"
+    if [ "$(pwd -P)" != "$checkout" ]; then
+        default="$(pwd -P)"
+    fi
+    printf "\n"
+    read -rp "  Project directory${default:+ [${default}]}: " answer
+    dir="${answer:-$default}"
+    [ -n "$dir" ] || fail "No project directory given: name the project to install Praxion in, or choose user scope"
+    dir="${dir/#\~/$HOME}"
+    [ -d "$dir" ] || fail "Not a directory: ${dir}"
+    dir="$(cd "$dir" && pwd -P)"
+    [ "$dir" != "$checkout" ] || fail "${dir} is the Praxion checkout, not a project: name the project to install Praxion in, or choose user scope"
+    PLUGIN_PROJECT_DIR="$dir"
+}
+
 # Returns 0 if plugin was installed, 1 if skipped.
 prompt_plugin_install() {
     header "Step 3 — praxion Plugin"
@@ -492,22 +512,40 @@ EOF
   ${B}Plugin scope:${R}
 
   ${B}[1] User scope (recommended)${R}
-      ${D}Available in every Claude Code session. Install once, use everywhere.${R}
+      ${D}You, in every project. Install once, use everywhere.${R}
 
   ${B}[2] Project scope${R}
-      ${D}Only in a specific project directory. Useful for testing or isolation.${R}
+      ${D}Everyone working in one repository: written to its .claude/settings.json,${R}
+      ${D}which you commit. Each teammate installs once per clone.${R}
+
+  ${B}[3] Local scope${R}
+      ${D}You, in one repository only: written to its .claude/settings.local.json.${R}
 EOF
-    ask 1 2
-    local scope
-    if [ "$REPLY" -eq 1 ]; then scope="user"; else scope="project"; fi
+    ask 1 3
+    local scope project_dir=""
+    case "$REPLY" in
+        1) scope="user" ;;
+        2) scope="project" ;;
+        *) scope="local" ;;
+    esac
+    if [ "$scope" != "user" ]; then
+        prompt_plugin_project_dir
+        project_dir="$PLUGIN_PROJECT_DIR"
+    fi
 
     # Register marketplace + install
     step "Registering marketplace..."
     claude plugin marketplace add "$MARKETPLACE_SOURCE" 2>/dev/null || true
 
-    step "Installing ${PLUGIN_NAME} (${scope} scope)..."
-    if ! claude plugin install "${PLUGIN_NAME}@${MARKETPLACE_NAME}" --scope "$scope" 2>&1; then
+    step "Installing ${PLUGIN_NAME} (${scope} scope${project_dir:+ in ${project_dir}})..."
+    # Claude Code writes a project or local scope into the settings of the directory it runs in.
+    if ! (cd "${project_dir:-.}" && claude plugin install "${PLUGIN_NAME}@${MARKETPLACE_NAME}" --scope "$scope") 2>&1; then
         fail "Plugin installation failed"
+    fi
+    if [ "$scope" = "project" ]; then
+        info "Commit ${project_dir}/.claude/settings.json; each teammate runs, in their clone:"
+        step "claude plugin marketplace add ${MARKETPLACE_SOURCE}"
+        step "claude plugin install ${PLUGIN_NAME}@${MARKETPLACE_NAME} --scope project"
     fi
 
     # A reinstall can reuse a version directory Claude Code marked orphaned

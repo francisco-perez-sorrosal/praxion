@@ -26,8 +26,9 @@ Bound here, because the specification or the base commit fixes them:
   positional arguments (repository root, output directory).
 
 Isolation: every process runs with its own HOME, a `python3`/`python` on PATH (a
-shell shim exec-ing this suite's interpreter, so its venv resolves), and no inherited `CLAUDE*`, `PRAXION_*`, `GIT_*` or
-`ANTHROPIC_*` variables, so no gate can reach a tokenizer API or the user's files.
+shell shim exec-ing this suite's interpreter, so its venv resolves), and none of the variables
+the shared scrub list drops (`CLAUDE*`, `PRAXION_*`, `GIT_*`, `ANTHROPIC_*`) nor `XDG_CONFIG_HOME`,
+so no gate can reach a tokenizer API or the user's files.
 """
 
 from __future__ import annotations
@@ -47,6 +48,8 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
+
+from tests.support.hermetic import scrubbed
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -136,15 +139,13 @@ def isolated_env(scratch: Path, **extra: str) -> dict[str, str]:
             # base interpreter, so the venv's site-packages (PyYAML) would be lost.
             shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
             shim.chmod(0o755)
-    # XDG_CONFIG_HOME goes too: a host that sets it would point a sandboxed run's
+    # The shared scrub drops the assistant, Praxion, git and Anthropic prefixes. `names` replaces
+    # its default credential list: this sandbox never dropped `GH_TOKEN` or `GITHUB_TOKEN`, so
+    # they stay. XDG_CONFIG_HOME goes instead: a host that sets it would point a sandboxed run's
     # configuration (Praxion's launcher recipes, the purge) at the machine's real directory,
     # outside the scratch home. The cache and data directories stay, so `uv` keeps its cache
     # and managed interpreters.
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if not k.startswith(("CLAUDE", "PRAXION_", "GIT_", "ANTHROPIC_")) and k != "XDG_CONFIG_HOME"
-    }
+    env = scrubbed(os.environ, names=("XDG_CONFIG_HOME",))
     env.update(
         HOME=str(home),
         PATH=f"{shims}{os.pathsep}{env.get('PATH', '')}",

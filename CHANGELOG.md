@@ -1,3 +1,82 @@
+## v0.71.0 (2026-12-02)
+
+### Feat
+
+- Keep a durable record of every unattended restore in the calibration entry
+- Let the session-start hook-chain heal defer, silently, while a checkout holds an active reference
+- Record a background agent's disturbance on SubagentStop so the next commit refuses
+- Compare on a foreground out-of-loop agent's return through a PostToolUse Agent|Task hook
+- Refuse a shell commit after a disturbance through a fourth blocking commit-gate entry
+- Carry the restore notice into the driver's envelope as a warning
+- Log and tell every restore, and stop a second disturbance for a root cause
+- Restore a first disturbance of Praxion's own writes unattended and go on
+- Compare again before every driver commit and prove the end-to-end scenarios
+- Compare before the gate on every driven return and stop with environment-disturbed
+- Take the reference at the driver's first call when the pipeline has none
+- Teach the pure stop decision and its rendering the cause environment-disturbed
+- Add the driver's adapter to the shared-state library for the first-call reference and the two check points
+- Add the shared-state command with its verbs and the catalog row
+- Restore Praxion's own writes byte-exact and verify the restore
+- Keep the pipeline's reference, byte copies and event log in a locked store
+- Read the machine into a snapshot, failing closed on anything it cannot read
+- Render the disturbance report: a short form for hooks and a full form for the stored file
+- Define the append-only event log and the disturbance lifecycle as a fold over it
+- Decide which changes are Praxion's own and when a restore may run unattended
+- Define the shared-state entry, snapshot and change types and the comparison
+- Expose the bytes the hook writer would write for each slot, without writing
+- Add the opt-out census, its root-pocket guard and the declared dependency it needs
+- Register the plugin in the eval and chronograph pockets with a canary each
+- Register the plugin in the root conftest, add the canary fixture and the root canary
+- Add the two opt-out markers, their one reason check and the run summary of opted-out tests
+- Put read-only refusing stand-ins for the host tools first on every test's search path
+- Give each test its own home, per-user locations and git configuration through the process environment
+- Add the weekly `shipped-templates` job, sized from the measured run, and record the built component
+- Run the check on live registries and fix what it shows
+- The command: load, render, run, report, clean up
+- Write the run's shell: install each reader at its latest release and run it
+- Write the pure core of the run: outcomes, versions, deprecations, the canary's verdict
+- Render each stack through onboarding itself, in a project outside the checkout
+- Complete the inventory and fail the suite when it falls behind
+- Enter the contract's templates and the remaining architecture-as-code templates
+- Hold the inventory to what onboarding writes, and enter the files whose readers are run or pinned
+- Write the run side of the inventory: invocations, stand-in projects, the canary
+- Define the inventory's typed model and its parser
+
+### Fix
+
+- Leave the runner's interpreter pin out of the developer shell
+- Install a project-scope plugin in the named project
+- Refuse a not-recorded mark on an always-read link
+- Read the target's bytes behind every watched Claude link
+- Write `target_recorded` on every stored link and read a reference stored before it by the legacy rule
+- Add the typed `TargetNotRecorded` link value and compare it by target alone
+- Tolerate an exited group in the hand-path kill
+- Take UV only when it names an executable file
+- State the lazy-fixture limit and prove the restore
+- Reach a module's scoped fixtures with its home opt-out through a module-scoped fixture in the plugin
+- Pin the run's real uv as UV in the floor and state where it comes from
+- Load the test environment in the root conftest by path, so a stray installed tests package cannot break it
+- Let the commit gate pass when its own code cannot load
+- Leave an accepted entry out of a later disturbance's short report
+- Close the judge over every surface and refuse a disabled hook
+- Fix or opt out the tests the environment broke, as Step 10 lists them
+- Keep the job token from the shipped-template job
+- Type the command's runner by the protocol it serves
+- Scrub the tools' environment as the renders' is
+- Replace the deprecated `recommended` in the shipped Biome configuration
+- Type the CI capability's seeded files
+- Correct the three shipped baselines at their source and move the contract version
+- Name the inventory parser's commands key once
+
+### Refactor
+
+- Give the step-loop commit trailer one source
+- Split the router from the ordinary step's recorder in the record path
+- Move the commit phase of the record path into its own module
+- Scrub the kernel sandbox through the shared leaf
+- Scrub the hook replay through the shared leaf
+- Move the scrub list and XDG names into one leaf and import it from the two existing helpers
+
 ## v0.70.0 (2026-11-28)
 
 ### Feat

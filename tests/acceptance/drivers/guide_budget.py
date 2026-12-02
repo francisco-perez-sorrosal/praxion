@@ -6,8 +6,11 @@ scenario needs, then runs `scripts/measure_token_budget.py --repo-root <scratch>
 key, so every reading is an estimate and no request leaves the machine.
 
 The text output is read as a reader reads it: the line that names a guide's path. The `--json`
-shape of the on-touch reading is not bound yet: `on_touch_readings` and `without_on_touch`
-raise until a binding step names where the report carries it.
+report carries the reading under one additive key, `on_touch`:
+`{"basis": ..., "ruler": ... | null, "guides": [{"path", "bytes", "tokens"} | {"path", "reason"}]}`,
+paths POSIX and relative to the repository root, sorted by path, the key absent under
+`--ratchet`. `on_touch_readings` maps it to `GuideReading`s and `without_on_touch` takes the key
+out so the rest of a report can be compared.
 """
 
 from __future__ import annotations
@@ -196,21 +199,30 @@ def differential(scratch: Scratch, guides: dict[str, str], args: tuple[str, ...]
     )
 
 
-# -- The --json shape of the on-touch reading (not bound yet) --------------------------------
+# -- The --json shape of the on-touch reading -----------------------------------------------
+
+ON_TOUCH_KEY = "on_touch"
 
 
 def on_touch_readings(report: dict) -> list[GuideReading]:
-    """The on-touch reading the `--json` report carries, one `GuideReading` per guide."""
-    raise NotImplementedError(
-        "the --json shape of the on-touch reading is not bound yet: where the report carries, "
-        "for each directory guide, its path, bytes, tokens and basis, or the reason it could "
-        "not be read"
-    )
+    """The on-touch reading the `--json` report carries, one `GuideReading` per guide.
+
+    A readable guide has bytes, tokens and the run's basis; an unreadable one has its reason
+    and none of those (not even a basis, since it was never counted)."""
+    if ON_TOUCH_KEY not in report:
+        raise AssertionError(
+            f"the --json report has no {ON_TOUCH_KEY!r} key; keys: {sorted(report)}"
+        )
+    on_touch = report[ON_TOUCH_KEY]
+    return [_reading_of(guide, on_touch["basis"]) for guide in on_touch["guides"]]
+
+
+def _reading_of(guide: dict, basis: str) -> GuideReading:
+    if "reason" in guide:
+        return GuideReading(guide["path"], None, None, None, guide["reason"])
+    return GuideReading(guide["path"], guide["bytes"], guide["tokens"], basis, None)
 
 
 def without_on_touch(report: dict) -> dict:
     """The `--json` report with the on-touch reading taken out, every other key as it is."""
-    raise NotImplementedError(
-        "the --json shape of the on-touch reading is not bound yet: which keys of the report "
-        "carry the on-touch reading, so the rest can be compared with a run that has no guides"
-    )
+    return {key: value for key, value in report.items() if key != ON_TOUCH_KEY}

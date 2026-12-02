@@ -70,6 +70,7 @@ from _step_loop_files import (
 )
 from _step_loop_gate import Marker, derive_stop_reason, parse_marker
 from _step_loop_io import paths_differing_from_head, restore_paths, tree_patch
+from _step_loop_record_commit import Committing, commit_attempt, head_commit_for
 from _step_loop_record_gate import (
     RESULTS_FILE,
     Gate,
@@ -293,7 +294,7 @@ class Settled(NamedTuple):
     """What acting on the judgement left: the gate (refused or not), the commit and the word."""
 
     gate: Gate
-    committing: ordinary.Committing
+    committing: Committing
     judgement: Judgement | Stopped
 
 
@@ -309,7 +310,7 @@ def record_goal(task: TaskView, spawn: Spawn, agent_id: str, relayed: str) -> or
     gate = run_gate(task, step, key.id)
     progress = progress_line_count((task.dir / ordinary.WIP_FILE).read_text(encoding="utf-8"))
     settled = (
-        Settled(gate, ordinary.Committing(None, None), Stopped(MARKED_STOPS[ending.stop_reason]))
+        Settled(gate, Committing(None, None), Stopped(MARKED_STOPS[ending.stop_reason]))
         if ending.stop_reason in MARKED_STOPS
         else settle_iteration(task, step, asked, gate, progress)
     )
@@ -441,7 +442,7 @@ def settle_iteration(
     request = asked.key.id
     judgement = settled_before(task, request) or judge(gather_evidence(task, step, gate, progress))
     if isinstance(judgement, Progressing):
-        committing = ordinary.commit_attempt(task, step, asked, gate.deciding)
+        committing = commit_attempt(task, step, asked, gate.deciding)
         if committing.failure is not None:
             gate = add_refusal(task, step.id, request, gate, committing.failure)
         return Settled(gate, committing, judgement)
@@ -451,14 +452,14 @@ def settle_iteration(
         write_tree_snapshot(task.dir, request, f"# {why}\n{tree_patch(task.repo)}")
     else:
         gate = leave_as_patch(task, step, request, gate, judgement.reason)
-    return Settled(gate, ordinary.Committing(None, None), judgement)
+    return Settled(gate, Committing(None, None), judgement)
 
 
 def settled_before(task: TaskView, request: str) -> Judgement | None:
     """The judgement an earlier, cut-off call already acted on: a commit with the request's
     trailer is `Progressing`, a patch named by the request is `Unkept`. Judging again would
     read the tree those effects changed."""
-    if ordinary.head_commit_for(task.repo, request) is not None:
+    if head_commit_for(task.repo, request) is not None:
         return Progressing()
     if iteration_patch(task, request).exists():
         return Unkept(PATCH_KEPT)

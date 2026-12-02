@@ -11,7 +11,7 @@ made_by: agent
 agent_type: systems-architect
 branch: worktree-environment-safety
 pipeline_tier: standard
-superseded_in_part_by: [dec-draft-419cc76c]
+superseded_in_part_by: [dec-541]
 affected_files:
   - scripts/_scratch_environment.py
   - scripts/_shipped_render.py

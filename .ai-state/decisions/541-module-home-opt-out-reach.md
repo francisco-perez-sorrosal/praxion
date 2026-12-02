@@ -1,7 +1,8 @@
 ---
-id: dec-draft-419cc76c
+id: dec-541
+draft_id: dec-draft-419cc76c
 title: A module's home opt-out reaches the module's own scoped fixtures, and the real uv travels as UV
-status: proposed
+status: accepted
 category: behavioral
 date: 2026-12-01
 summary: "A module whose pytestmark declares uses_real_home now runs its module-scoped fixtures under the developer's home, per-user locations and git configuration, lifted by the test-environment plugin for the module's scope and restored after it; a function or class declaration still lifts per test. The census unit (declaration sites, at most five) is unchanged. Alongside, the plugin pins the run's real uv as UV in the floor, so a nested run resolves the same uv whichever runner started the outer one. Every other clause of dec-539 stands."

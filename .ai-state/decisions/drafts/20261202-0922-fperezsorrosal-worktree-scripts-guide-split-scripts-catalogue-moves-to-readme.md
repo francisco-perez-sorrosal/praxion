@@ -79,7 +79,7 @@ Zero risk to discovery. Keeps paying 49,183 tokens per touch while the file grow
   - a helper is re-implemented that the catalogue would have named, the failure class `_git_runner.py` once consolidated.
 - **Steelmanned runner-up.** Family guides. They keep full depth on touch for exactly the family an agent works in, at about 10% of today's cost per family, and they need no extra read. The case against them is artifact count and unverified glob behaviour, not quality.
 - **Reversal trigger.** Decided by the after-reading, taken over the transcripts of the first Standard or Full pipeline that runs on the new guide (primary and worktree directories, read with `context_baseline.py --include-worktrees` for the spawn set). Revert the move, or adopt family guides for the affected family, if any of these holds:
-  1. Among spawns that received the guide and ran a catalogued script, fewer than half opened the script's README entry, docstring or `--help` before its first run.
+  1. Among first runs of a catalogued script whose command the spawn was not already given (by its own definition, its prompt or a usage shape on the script's index line), fewer than half were preceded by a read of the script's README entry, docstring or `--help`. First runs the spawn was given the command for are left out: the usage shapes exist so those need no read, and at the baseline only 59 of 575 first runs were a help read with the whole catalogue attached.
   2. Two or more first runs of a catalogued script ended in a usage error (an argparse `usage:` exit 2, or an unknown-option message) that the base catalogue entry's text would have prevented.
   3. A script's purpose was asked of the user or re-derived by reading its whole source, where its index line was the answer.
 
@@ -91,4 +91,5 @@ Zero risk to discovery. Keeps paying 49,183 tokens per touch while the file grow
 | Tokens per attachment | 49,183 (`claude-sonnet-5-5`) | FC-01 final |
 | First reach of a catalogued script through the guide | 81 (bare name) to 102 (file name) of 382 | same method, counting the index as the guide |
 | README opens or docstring reads before first run | n/a | count and share |
-| First-use usage errors of catalogued scripts | to be counted on the baseline window by the same method before the after-reading is judged | count |
+| First-use usage errors of catalogued scripts | 6 of 575 first runs, in 5 of the 294 spawns that ran a catalogued script after receiving the guide (383 of 955 spawns received it), over the 30 days to 2026-12-02T07:33Z. A first run is the first command line in a spawn that starts a given catalogued script; a usage error is an output line `<script>: error:` naming an argument problem. The six: `check_id_citation_discipline.py` three times (paths given without its files option), `step_loop.py`, `check_shipped_artifact_isolation.py` and `reconcile_pipeline_state.py` once each. All six happened with the whole catalogue attached | count, by the same method |
+| First runs that were a help read | 59 of the same 575 | count and share |

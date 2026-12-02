@@ -9,8 +9,8 @@ that begins with the primary's.
 
 The scenarios build a scratch repository with worktrees, a scratch home holding those
 directories, and run `scripts/context_baseline.py` against them with every other location out
-of reach. How a caller asks for the combined reading is not bound yet:
-`combined_reading_options` raises until a binding step names the option.
+of reach. A caller asks for the combined reading with `--include-worktrees`, a boolean used
+beside `--project-root` and `--json`; `combined_reading_options` returns it.
 """
 
 from __future__ import annotations
@@ -163,14 +163,10 @@ def plain_options(m: Machine) -> tuple[str, ...]:
     return ("--project-root", str(m.root), "--json")
 
 
-# -- How a caller asks for the combined reading (not bound yet) ------------------------------
+# -- How a caller asks for the combined reading ---------------------------------------------
 
 
 def combined_reading_options() -> tuple[str, ...]:
     """The command-line options that ask the instrument to read the worktree sessions with the
     primary checkout's in one invocation."""
-    raise NotImplementedError(
-        "the combined reading is not bound yet: the option that asks the context instrument to "
-        "include the transcripts of the repository's worktree sessions with the primary "
-        "checkout's in one invocation"
-    )
+    return ("--include-worktrees",)

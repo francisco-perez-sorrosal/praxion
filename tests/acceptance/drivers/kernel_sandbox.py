@@ -27,8 +27,10 @@ Bound here, because the specification or the base commit fixes them:
 
 Isolation: every process runs with its own HOME, a `python3`/`python` on PATH (a
 shell shim exec-ing this suite's interpreter, so its venv resolves), and none of the variables
-the shared scrub list drops (`CLAUDE*`, `PRAXION_*`, `GIT_*`, `ANTHROPIC_*`) nor `XDG_CONFIG_HOME`,
-so no gate can reach a tokenizer API or the user's files.
+under the prefixes of `scripts/_scratch_environment.py` nor `XDG_CONFIG_HOME`, so no gate can
+reach a tokenizer API or the user's files. The leaf's two credential names are not dropped here
+(the hermetic plugin has already removed them from every test process), so a name added to the
+leaf's names later does not reach this driver; a prefix added there does.
 """
 
 from __future__ import annotations

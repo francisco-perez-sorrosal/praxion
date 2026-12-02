@@ -1,8 +1,9 @@
 """The architecture documents describe the step-loop driver and the turn-budget reminder.
 
 The developer guide describes both as built components and every path it names for them
-exists; the scripts guide has entries for the driver's command and the modules behind it;
-the design target marks both rows of their section Built.
+exists; the scripts catalogue (`scripts/README.md`, and the files its coverage record names
+once statements move out of it) has entries for the driver's command and the modules behind
+it; the design target marks both rows of their section Built.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import re
 
 import pytest
 
+from tests.acceptance.drivers.scripts_catalogue import catalogue_text
 from tests.acceptance.drivers.shipped_texts import (
     REPO_ROOT,
     lines_containing,
@@ -20,7 +22,7 @@ from tests.acceptance.drivers.shipped_texts import (
 )
 
 DEVELOPER_GUIDE = "docs/architecture.md"
-SCRIPTS_GUIDE = "scripts/CLAUDE.md"
+SCRIPTS_CATALOGUE = "scripts/README.md"
 DESIGN_TARGET = ".ai-state/DESIGN.md"
 
 DRIVER = r"step_loop\.py"
@@ -30,6 +32,10 @@ NAMED_PATH = re.compile(r"`([\w./-]+/[\w.-]+\.(?:py|md|json|sh|jsonl))`")
 # The metadata table's dated history of what past checks found on disk: a record of
 # earlier dates, not a description of the loop, so a path it names may since be gone.
 PROVENANCE_ROW = re.compile(r"^\|\s*\*\*Last verified against code\*\*\s*\|")
+
+
+def _text_of(guide: str) -> str:
+    return catalogue_text(LOOP_TOPIC) if guide == SCRIPTS_CATALOGUE else read(guide)
 
 
 def _lines_describing_the_loop(text: str) -> list[str]:
@@ -46,9 +52,9 @@ def _paths_named_for_the_loop_that_do_not_exist(relative: str) -> list[str]:
 
 
 @pytest.mark.parametrize("component", [DRIVER, REMINDER], ids=["driver", "reminder"])
-@pytest.mark.parametrize("guide", [DEVELOPER_GUIDE, SCRIPTS_GUIDE])
+@pytest.mark.parametrize("guide", [DEVELOPER_GUIDE, SCRIPTS_CATALOGUE])
 def test_the_guide_describes_the_component(guide, component):
-    assert lines_containing(read(guide), component), f"{guide} never names {component}"
+    assert lines_containing(_text_of(guide), component), f"{guide} never names {component}"
 
 
 def test_every_path_the_developer_guide_names_for_the_loop_exists():
@@ -60,7 +66,7 @@ def _modules_behind_the_driver() -> list[str]:
 
 
 def _modules_the_scripts_guide_does_not_name() -> list[str]:
-    guide = read(SCRIPTS_GUIDE)
+    guide = _text_of(SCRIPTS_CATALOGUE)
     return [name for name in _modules_behind_the_driver() if name not in guide]
 
 

@@ -7,7 +7,9 @@ missing `Mutation:` line may still describe a non-blocking disposition, but
 only for the `not-flat-layout` refusal, or alongside the block itself.
 
 The documents read are the ones that describe the mutation tag, the sensor's
-line, or the verifier's disposition of it.
+line, or the verifier's disposition of it. For the scripts catalog that is the
+directory guide that once held it, `scripts/README.md`, and every file its
+coverage record names for a statement about the sensor.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import re
 import pytest
 
 from tests.acceptance.drivers.gate_liveness import REPO_ROOT
+from tests.acceptance.drivers.scripts_catalogue import catalogue_text
 
 MUTATION_DOCUMENTS = (
     "agents/verifier.md",
@@ -25,6 +28,7 @@ MUTATION_DOCUMENTS = (
     "agents/implementation-planner.md",
     "docs/architecture.md",
     "scripts/CLAUDE.md",
+    "scripts/README.md",
     ".ai-state/DESIGN.md",
     "skills/software-planning/references/agent-pipeline-details.md",
     "skills/software-planning/references/decomposition-guide.md",
@@ -66,9 +70,19 @@ def _lets_a_missing_reading_through(statement: str) -> bool:
     )
 
 
+SCRIPTS_CATALOGUE = "scripts/README.md"
+MUTATION_SUBJECT = r"Mutation|mutation"
+
+
+def _read(relpath: str) -> str:
+    if relpath == SCRIPTS_CATALOGUE:
+        return catalogue_text(MUTATION_SUBJECT)
+    return (REPO_ROOT / relpath).read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("relpath", MUTATION_DOCUMENTS)
 def test_document_states_no_non_blocking_disposition_for_a_missing_reading(relpath):
-    text = (REPO_ROOT / relpath).read_text(encoding="utf-8")
+    text = _read(relpath)
 
     offending = [
         f"{relpath}:{number}: {line.strip()[:200]}"

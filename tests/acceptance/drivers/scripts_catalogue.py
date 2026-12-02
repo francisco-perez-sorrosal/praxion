@@ -254,6 +254,34 @@ def coverage_records() -> dict[str, Record]:
     )
 
 
+def _dedupe_started() -> bool:
+    lines = set(readme_lines())
+    return any(entry not in lines for entry in base_entries())
+
+
+def catalogue_files(subject: str) -> list[str]:
+    """The files that carry the catalogue's statements on a subject: the README, and once the
+    dedupe has taken any entry text out of it, every file the coverage record names for a part
+    whose text matches the subject (a regular expression)."""
+    if not (REPO_ROOT / README).is_file():
+        raise AssertionError(f"{README} does not exist: the catalogue has no home yet")
+    files = [README]
+    if not _dedupe_started():
+        return files
+    for record in coverage_records().values():
+        for part in record.parts:
+            if part.file and part.file not in files and re.search(subject, part.text):
+                files.append(part.file)
+    return files
+
+
+def catalogue_text(subject: str, *, with_guide: bool = False) -> str:
+    """What a standing text guard reads for the catalogue: the files carrying its statements on
+    the subject, and the guide too when the guard forbids a statement rather than requires it."""
+    files = ([GUIDE] if with_guide else []) + catalogue_files(subject)
+    return "\n".join(read(path) or "" for path in files)
+
+
 def joins_back(parts: list[str], entry: str) -> bool:
     """Whether the parts, in order with only whitespace between them, give the entry back
     (with or without its leading list marker)."""

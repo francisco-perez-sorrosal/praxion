@@ -5,7 +5,9 @@ new coverage (a merge finished by `git commit` after a conflict or `--no-commit`
 and a rebase that brings worktrees in, `git pull --rebase` included) and the one
 remaining limit (a squash merge, left to `/merge-worktree` and P14); every
 document that enumerates the finalize hooks lists `post-rewrite` and none still
-counts three; and one architectural decision record partially supersedes dec-424.
+counts three (for the scripts catalog: `scripts/README.md` and the files its coverage
+record names once statements move out of it, and, for the count, the directory guide
+that once held it); and one architectural decision record partially supersedes dec-424.
 
 These are text-presence checks: the behaviour they pin is documentary.
 """
@@ -19,7 +21,11 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.acceptance.drivers.scripts_catalogue import catalogue_text
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
+HOOK_SUBJECT = r"post-(?:merge|commit|checkout|rewrite)|finalize hook"
+
 DECISIONS = REPO_ROOT / ".ai-state" / "decisions"
 PARTIALLY_SUPERSEDED = "dec-424"
 
@@ -124,7 +130,7 @@ HOOK_ENUMERATIONS = {
     # skills/upgrade-project/SKILL.md no longer names the hooks: the decision loop hands every
     # surface to `praxion-project`, whose hook writer is listed below.
     "README_DEV.md": lambda: _read("README_DEV.md"),
-    "scripts/CLAUDE.md": lambda: _read("scripts/CLAUDE.md"),
+    "scripts/README.md": lambda: catalogue_text(HOOK_SUBJECT),
     "docs/architecture.md": lambda: _read("docs/architecture.md"),
     "scripts/git-finalize-hook.sh": lambda: _read("scripts/git-finalize-hook.sh"),
     # install_claude.sh no longer names the hooks: it hands Praxion's own checkout to
@@ -132,6 +138,11 @@ HOOK_ENUMERATIONS = {
     "scripts/install_git_hooks.py": lambda: _read("scripts/install_git_hooks.py"),
     # scripts/upgrade_project_pins.sh is gone: `praxion-project upgrade` repairs a managed
     # project's hooks through the same hook writer, which is listed above.
+}
+# A count of three is looked for in the guide the catalog left as well as where it went.
+THREE_COUNT_TEXTS = {
+    **HOOK_ENUMERATIONS,
+    "scripts/CLAUDE.md": lambda: _read("scripts/CLAUDE.md"),
 }
 THREE_FINALIZE_HOOKS = re.compile(
     r"\b(three|3)\s+(finalize[- ]hooks?|finalize-hook symlinks|triggers|git hooks|symlinks"
@@ -147,9 +158,9 @@ def test_each_document_that_lists_the_finalize_hooks_lists_the_rewrite_hook(docu
     assert "post-rewrite" in text, f"{document} does not list post-rewrite"
 
 
-@pytest.mark.parametrize("document", list(HOOK_ENUMERATIONS))
+@pytest.mark.parametrize("document", list(THREE_COUNT_TEXTS))
 def test_no_document_still_counts_three_finalize_hooks(document: str) -> None:
-    text = _flat(HOOK_ENUMERATIONS[document]())
+    text = _flat(THREE_COUNT_TEXTS[document]())
 
     assert THREE_FINALIZE_HOOKS.search(text) is None, THREE_FINALIZE_HOOKS.search(text)
 

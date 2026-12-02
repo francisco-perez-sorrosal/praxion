@@ -114,8 +114,14 @@ jobs:
     # cannot finish in 15 min. The project-lifecycle merge added installer
     # tests, so four shards overran (run 46183385687); five put all five
     # heavy tests in shard 3 (run 46185997502); seven puts each in a shard of
-    # its own. The hash is blind to duration: when a shard overruns again,
-    # check where the heavy tests land before raising the count.
+    # its own. EIGHT since 2026-12-02: the environment-safety merge grew every
+    # shard, and shard 2 (the 7.6-min eval-suite test with a 2.9-min adherence
+    # session, 35 min of test time) ran its pytest step 14:48 against the
+    # 15-min job limit (run 46820092756). From that run's junit times, eight
+    # shards cut the heaviest shard from 39.4 to 31.2 min and give each of the
+    # three 8-min tests a shard of its own; nine would pair two heavy tests
+    # for little further gain. The hash is blind to duration: when a shard
+    # overruns again, check where the heavy tests land before raising the count.
     # If you change this count, re-check that spread (CRC-32 of each heavy
     # node id, modulo the count).
     name: Test root suite (shard ${{ matrix.shard }})
@@ -125,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
     concurrency:
       group: test-root-${{ github.ref }}-${{ matrix.shard }}

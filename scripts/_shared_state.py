@@ -9,11 +9,13 @@ elsewhere turns the machine into a `Snapshot`, so everything here trusts the typ
 
     EntryState = Absent | File | Link | Directory | Store | Values | Unreadable
 
-Two invariants live here. An `Unreadable` current state is always a disturbance, and a reference
+Three invariants live here. An `Unreadable` current state is always a disturbance, and a reference
 holding one is refused (`take_reference` and `compare` both), so a check that could not read an
 entry never reports a clean comparison it did not make. And git's own bookkeeping (the `branch.*`
 and `remote.*` keys, including the `branch.<name>.vscode-merge-base` an editor writes per branch)
-is dropped before comparing, so it never stops a pipeline.
+is dropped before comparing, so it never stops a pipeline. And a reference is compared only with
+what it recorded: a link whose target bytes the stored reference never recorded compares by its
+target and kind alone.
 
 The other half is the decision a comparison feeds: `judge` says, per change, whether it is a write
 Praxion itself makes (`Eligibility`), and `restore_unattended` whether a restore may run without
@@ -87,11 +89,29 @@ class File:
 
 
 @dataclass(frozen=True)
+class TargetNotRecorded:
+    """A link from a reference stored before every Claude link's target bytes were read.
+
+    Only the store's decoder builds it; a capture never does.
+    """
+
+
+# `Union`, not `X | Y`, for the same 3.9 reason as `EntryState` below.
+TargetBytes = Union[str, None, TargetNotRecorded]  # noqa: UP007
+
+
+@dataclass(frozen=True)
 class Link:
-    """A symbolic link; `target_digest` is the target's bytes, read only for `CLAUDE.md`."""
+    """A symbolic link and, for the entries that read it, the bytes it leads to.
+
+    A `str` `target_digest` is the target's sha256, read. `None` means no target bytes belong to
+    this record: on the Claude surface the target is gone, in the hook directories and the Praxion
+    home the surface watches the target path only. The two readings never meet, because an entry's
+    surface is fixed. `TargetNotRecorded` is a stored link whose bytes an earlier release never read.
+    """
 
     target: str
-    target_digest: Optional[str]  # noqa: UP045
+    target_digest: TargetBytes
 
 
 @dataclass(frozen=True)
@@ -255,9 +275,19 @@ def compare(reference: Reference, snapshot: Snapshot) -> tuple[Change, ...]:
     for entry in sorted(entries, key=_order_key):
         before = reference.snapshot.state(entry)
         after = snapshot.state(entry)
-        if before != after or isinstance(after, Unreadable):
+        if _differs(before, after) or isinstance(after, Unreadable):
             changes.append(Change(entry, before, after, _kind(before, after)))
     return tuple(changes)
+
+
+def _differs(before: EntryState, after: EntryState) -> bool:
+    if (
+        isinstance(before, Link)
+        and isinstance(before.target_digest, TargetNotRecorded)
+        and isinstance(after, Link)
+    ):
+        return before.target != after.target
+    return before != after
 
 
 def _refuse_unreadable(snapshot: Snapshot) -> None:

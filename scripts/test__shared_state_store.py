@@ -33,8 +33,10 @@ from _shared_state import (  # noqa: E402
     StepReturn,
     Surface,
     TakenBy,
+    TargetNotRecorded,
     Unreadable,
     Values,
+    compare,
 )
 from _shared_state import Store as ProjectStateStore  # noqa: E402
 from _shared_state_log import (  # noqa: E402
@@ -457,3 +459,146 @@ def test_restore_records_are_appended_to_the_pipelines_learnings(
 def test_an_empty_learnings_entry_is_refused(store: PipelineStore, kept: Reference) -> None:
     with pytest.raises(StoreError, match="some text"):
         store.append_learnings("\n\n")
+
+
+# --- the target bytes of a stored link -------------------------------------------------------------
+
+SETTINGS = Entry(Surface.CLAUDE, "settings.json")
+INSTRUCTIONS = Entry(Surface.CLAUDE, "CLAUDE.md")
+TARGET = "/t"
+
+
+def store_links_as_before_the_marker(store: PipelineStore, links: dict[str, str | None]) -> None:
+    """Replace entries, by label, with the shape a release that never wrote `target_recorded` wrote."""
+
+    def edit(document: dict) -> None:
+        document["entries"] = [item for item in document["entries"] if item["entry"] not in links]
+        for label, digest in links.items():
+            state = {"kind": "link", "target": TARGET, "target_digest": digest}
+            document["entries"].append({"entry": label, "state": state})
+
+    edit_reference(store, edit)
+
+
+def link_of(store: PipelineStore, entry: Entry) -> Link:
+    state = store.read_reference().reference.snapshot.state(entry)
+    assert isinstance(state, Link)
+    return state
+
+
+@pytest.mark.parametrize(
+    ("label", "digest", "expected"),
+    [
+        ("claude:settings.json", None, TargetNotRecorded()),
+        ("claude:plugins/installed_plugins.json", None, TargetNotRecorded()),
+        ("claude:CLAUDE.md", "d", "d"),
+        ("claude:CLAUDE.md", None, None),
+        ("hooks:pre-push", None, None),
+        ("praxion-home:sidecars/q", None, None),
+    ],
+)
+def test_a_link_state_stored_without_the_marker_decodes_by_its_surface_and_name(
+    store: PipelineStore, kept: Reference, label: str, digest: str | None, expected: object
+) -> None:
+    store_links_as_before_the_marker(store, {label: digest})
+
+    stored = store.read_reference().reference.snapshot.states
+    surface, _, name = label.partition(":")
+    assert stored[Entry(Surface(surface), name)] == Link(TARGET, expected)
+
+
+@pytest.mark.parametrize(
+    ("digest", "recorded", "written"),
+    [("d", True, "d"), (None, True, None), (TargetNotRecorded(), False, None)],
+)
+def test_every_stored_link_says_whether_its_target_bytes_were_recorded(
+    tmp_path: Path, store: PipelineStore, digest: object, recorded: bool, written: str | None
+) -> None:
+    reference = reference_of(tmp_path, {SETTINGS: Link(TARGET, digest)})
+    store.create_reference(reference, gather_blobs(reference))
+
+    entries = json.loads(store.reference_path.read_text())["entries"]
+    state = next(item["state"] for item in entries if item["entry"] == SETTINGS.label)
+    assert state["target_recorded"] is recorded
+    assert state["target_digest"] == written
+
+
+def unrecorded(tmp_path: Path, store: PipelineStore) -> Reference:
+    reference = reference_of(tmp_path, {SETTINGS: Link(TARGET, TargetNotRecorded())})
+    store.create_reference(reference, gather_blobs(reference))
+    return reference
+
+
+def test_an_unrecorded_link_survives_an_acceptance(tmp_path: Path, store: PipelineStore) -> None:
+    reference = unrecorded(tmp_path, store)
+
+    store.replace_reference(reference, gather_blobs(reference))
+
+    assert link_of(store, SETTINGS) == Link(TARGET, TargetNotRecorded())
+
+
+def test_accepting_an_unrecorded_link_replaces_it_with_the_bytes_read(
+    tmp_path: Path, store: PipelineStore
+) -> None:
+    unrecorded(tmp_path, store)
+    accepted = reference_of(tmp_path, {SETTINGS: Link(TARGET, "d")})
+
+    store.replace_reference(accepted, gather_blobs(accepted))
+
+    assert link_of(store, SETTINGS) == Link(TARGET, "d")
+
+
+def test_a_not_recorded_marker_with_a_digest_is_refused_naming_the_entry(
+    tmp_path: Path, store: PipelineStore
+) -> None:
+    unrecorded(tmp_path, store)
+
+    def contradict(document: dict) -> None:
+        for item in document["entries"]:
+            if item["entry"] == SETTINGS.label:
+                item["state"]["target_digest"] = "d"
+
+    edit_reference(store, contradict)
+
+    with pytest.raises(StoreError, match=SETTINGS.label):
+        store.read_reference()
+
+
+@pytest.mark.parametrize("label", ["claude:CLAUDE.md", "hooks:pre-push", "praxion-home:sidecars/q"])
+def test_a_not_recorded_marker_on_a_link_whose_target_is_always_read_is_refused(
+    store: PipelineStore, kept: Reference, label: str
+) -> None:
+    def mark_not_recorded(document: dict) -> None:
+        document["entries"] = [item for item in document["entries"] if item["entry"] != label]
+        state = {"kind": "link", "target": TARGET, "target_digest": None, "target_recorded": False}
+        document["entries"].append({"entry": label, "state": state})
+
+    edit_reference(store, mark_not_recorded)
+
+    with pytest.raises(StoreError, match=label):
+        store.read_reference()
+
+
+@pytest.mark.parametrize(
+    ("name", "now", "moved"),
+    [
+        ("settings.json", Link(TARGET, "now-read"), ()),
+        ("CLAUDE.md", Link(TARGET, "other"), ((INSTRUCTIONS, ChangeKind.BYTES_CHANGED),)),
+        (
+            "settings.json",
+            Link("/elsewhere", "now-read"),
+            ((SETTINGS, ChangeKind.LINK_RETARGETED),),
+        ),
+    ],
+)
+def test_a_reference_stored_before_the_change_compares_as_the_machine_it_recorded(
+    store: PipelineStore, kept: Reference, name: str, now: Link, moved: tuple
+) -> None:
+    store_links_as_before_the_marker(store, {SETTINGS.label: None, INSTRUCTIONS.label: "d"})
+    reference = store.read_reference().reference
+    snapshot = reference.snapshot
+    states = {**snapshot.states, Entry(Surface.CLAUDE, name): now}
+
+    changes = compare(reference, Snapshot(snapshot.locations, states))
+
+    assert tuple((change.entry, change.kind) for change in changes) == moved

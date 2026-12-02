@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-12-01T17:16:28Z'
+generated_at: '2026-12-02T04:10:32Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -4051,11 +4051,17 @@ surfaces:
   title: 'Pipeline environment safety by construction: a hermetic test environment, one shared-state check at every check point, a scoped byte-exact restore'
   last_modified: '2026-12-01'
   renderer: adr_card
+- id: ai-state-decisions-540-read-through-every-watched-claude-link
+  path: .ai-state/decisions/540-read-through-every-watched-claude-link.md
+  type: markdown
+  title: Read through every watched Claude link, and mark a stored link whose target bytes were never recorded
+  last_modified: '2026-12-01'
+  renderer: adr_card
 - id: ai-state-decisions-decisions-index
   path: .ai-state/decisions/DECISIONS_INDEX.md
   type: markdown
   title: Decisions Index
-  last_modified: '2026-11-29'
+  last_modified: '2026-12-01'
   renderer: default_markdown
 - id: ai-state-idea-ledgers-idea-ledger
   path: .ai-state/idea_ledgers/IDEA_LEDGER.md
@@ -5117,6 +5123,7 @@ groups:
   - ai-state-decisions-537-shipped-baselines-corrected-at-source
   - ai-state-decisions-538-shipped-template-check-inventory-and-job
   - ai-state-decisions-539-environment-safety-by-construction
+  - ai-state-decisions-540-read-through-every-watched-claude-link
   - ai-state-decisions-decisions-index
   - ai-state-design-changelog
   - ai-state-idea-ledgers-idea-ledger

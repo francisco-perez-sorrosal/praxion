@@ -19,6 +19,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 import _goal_record as goal  # noqa: E402
 import _step_loop_record as rec  # noqa: E402
+import _step_loop_record_commit as rec_commit  # noqa: E402
 from _agent_transcript import Final, Read  # noqa: E402
 from _loop_fields import ATTEMPT_CAP  # noqa: E402
 from _plan_steps import parse_plan_steps  # noqa: E402
@@ -68,7 +69,7 @@ def view(tmp_path, plan=PLAN):
 
 @pytest.fixture
 def no_commit_yet(monkeypatch):
-    monkeypatch.setattr(rec, "head_commit_for", lambda *_: None)
+    monkeypatch.setattr(rec_commit, "head_commit_for", lambda *_: None)
 
 
 # --- commit_attempt compares first ------------------------------------------------------------
@@ -79,8 +80,8 @@ def test_a_disturbance_found_before_the_commit_refuses_it_and_carries_the_report
 ):
     task, step, asked = view(tmp_path)
     found = disturbed(tmp_path)
-    monkeypatch.setattr(rec, "check_commit", lambda *_: found)
-    monkeypatch.setattr(rec, "commit_paths", _refuse)
+    monkeypatch.setattr(rec_commit, "check_commit", lambda *_: found)
+    monkeypatch.setattr(rec_commit, "commit_paths", _refuse)
 
     with pytest.raises(rec.CommitDisturbedError) as refused:
         rec.commit_attempt(task, step, asked, GREEN_LINE)
@@ -94,10 +95,10 @@ def test_the_comparison_names_the_step_and_request_and_precedes_the_commit(
     task, step, asked = view(tmp_path)
     calls = []
     monkeypatch.setattr(
-        rec, "check_commit", lambda *args: calls.append(("check", *args[1:])) or Clean()
+        rec_commit, "check_commit", lambda *args: calls.append(("check", *args[1:])) or Clean()
     )
     monkeypatch.setattr(
-        rec, "commit_paths", lambda *_: calls.append(("commit",)) or NothingToCommit(())
+        rec_commit, "commit_paths", lambda *_: calls.append(("commit",)) or NothingToCommit(())
     )
 
     rec.commit_attempt(task, step, asked, GREEN_LINE)
@@ -107,8 +108,10 @@ def test_the_comparison_names_the_step_and_request_and_precedes_the_commit(
 
 def test_an_undisturbed_comparison_commits_as_before(tmp_path, monkeypatch, no_commit_yet):
     task, step, asked = view(tmp_path)
-    monkeypatch.setattr(rec, "check_commit", lambda *_: Clean())
-    monkeypatch.setattr(rec, "commit_paths", lambda *_: rec.Committed("abc1234", ("a.py",), ()))
+    monkeypatch.setattr(rec_commit, "check_commit", lambda *_: Clean())
+    monkeypatch.setattr(
+        rec_commit, "commit_paths", lambda *_: rec_commit.Committed("abc1234", ("a.py",), ())
+    )
 
     committing = rec.commit_attempt(task, step, asked, GREEN_LINE)
 
@@ -117,8 +120,8 @@ def test_an_undisturbed_comparison_commits_as_before(tmp_path, monkeypatch, no_c
 
 def test_a_commit_already_made_for_the_request_is_not_compared_again(tmp_path, monkeypatch):
     task, step, asked = view(tmp_path)
-    monkeypatch.setattr(rec, "head_commit_for", lambda *_: SHA)
-    monkeypatch.setattr(rec, "check_commit", _refuse)
+    monkeypatch.setattr(rec_commit, "head_commit_for", lambda *_: SHA)
+    monkeypatch.setattr(rec_commit, "check_commit", _refuse)
 
     committing = rec.commit_attempt(task, step, asked, GREEN_LINE)
 
@@ -131,12 +134,12 @@ def test_a_comparison_that_cannot_read_the_machine_is_never_taken_as_clean(
     task, step, asked = view(tmp_path)
 
     def unreadable(*_):
-        raise rec.GitUnavailableError("the common directory could not be read")
+        raise rec_commit.GitUnavailableError("the common directory could not be read")
 
-    monkeypatch.setattr(rec, "check_commit", unreadable)
-    monkeypatch.setattr(rec, "commit_paths", _refuse)
+    monkeypatch.setattr(rec_commit, "check_commit", unreadable)
+    monkeypatch.setattr(rec_commit, "commit_paths", _refuse)
 
-    with pytest.raises(rec.GitUnavailableError):
+    with pytest.raises(rec_commit.GitUnavailableError):
         rec.commit_attempt(task, step, asked, GREEN_LINE)
 
 
@@ -189,9 +192,9 @@ def test_a_goal_iterations_commit_is_compared_and_refused_the_same_way(tmp_path,
     monkeypatch.setattr(goal, "settled_before", lambda *_: None)
     monkeypatch.setattr(goal, "gather_evidence", lambda *_: None)
     monkeypatch.setattr(goal, "judge", lambda *_: goal.Progressing())
-    monkeypatch.setattr(rec, "head_commit_for", lambda *_: None)
-    monkeypatch.setattr(rec, "check_commit", lambda *_: found)
-    monkeypatch.setattr(rec, "commit_paths", _refuse)
+    monkeypatch.setattr(rec_commit, "head_commit_for", lambda *_: None)
+    monkeypatch.setattr(rec_commit, "check_commit", lambda *_: found)
+    monkeypatch.setattr(rec_commit, "commit_paths", _refuse)
     (tmp_path / "WIP.md").write_text("# WIP\n", encoding="utf-8")
 
     taken = rec.record_return(task, REQUEST, AGENT, "none")

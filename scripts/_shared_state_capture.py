@@ -10,8 +10,8 @@ them into the immutable snapshot that `_shared_state.compare` trusts. What it re
                            spells it; values are kept only for the two keys a restore reads
     praxion-home           every file and directory, except a state store's inside (a store is one
                            `Store` entry) and the registry's write lock
-    claude                 `settings.json`, `CLAUDE.md` (link, target and the target's bytes) and
-                           `plugins/installed_plugins.json`
+    claude                 `settings.json`, `CLAUDE.md` and `plugins/installed_plugins.json`, each
+                           read as a link to its target's bytes: a write behind a link is a change
 
 It fails closed. An entry it cannot read becomes `Unreadable(reason)`, which a comparison always
 reports and a reference refuses; a common directory it cannot resolve raises
@@ -300,8 +300,6 @@ def _values_state(key: str, values: list[Optional[str]]) -> EntryState:  # noqa:
 
 def _claude_states(claude_dir: Path) -> dict[Entry, EntryState]:
     return {
-        Entry(Surface.CLAUDE, name): _read_path(
-            claude_dir / name, target_digest=name == CLAUDE_INSTRUCTIONS
-        )
+        Entry(Surface.CLAUDE, name): _read_path(claude_dir / name, target_digest=True)
         for name in CLAUDE_FILES
     }

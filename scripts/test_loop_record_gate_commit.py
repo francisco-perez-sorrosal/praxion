@@ -15,6 +15,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import _step_loop_record as rec  # noqa: E402
+import _step_loop_record_commit as rec_commit  # noqa: E402
 from _loop_fields import ATTEMPT_CAP  # noqa: E402
 from _plan_steps import parse_plan_steps  # noqa: E402
 from _step_loop_environment import Clean  # noqa: E402
@@ -61,7 +62,7 @@ def test_each_commit_outcome_says_what_holds_the_work_and_whether_to_stop(
 ):
     task = SimpleNamespace(dir=tmp_path, repo=tmp_path)
 
-    taken = rec.judge_commit(task, REQUEST, outcome)
+    taken = rec_commit.judge_commit(task, REQUEST, outcome)
 
     assert (taken.sha, taken.failure is not None, snapshot_of(tmp_path).exists()) == (
         sha,
@@ -74,7 +75,9 @@ def test_a_disturbed_tree_saves_the_earlier_state_beside_the_task(tmp_path):
     before = TreeSnapshot(staged=(("notes.txt", "row"),), unstaged=(), untracked=())
     task = SimpleNamespace(dir=tmp_path, repo=tmp_path)
 
-    taken = rec.judge_commit(task, REQUEST, TreeDisturbed(before, before, ("notes.txt",), None))
+    taken = rec_commit.judge_commit(
+        task, REQUEST, TreeDisturbed(before, before, ("notes.txt",), None)
+    )
 
     saved = snapshot_of(tmp_path)
     assert (taken.failure in saved.read_text(), "notes.txt" in saved.read_text()) == (True, True)
@@ -87,9 +90,9 @@ def snapshot_of(task_dir):
 @pytest.mark.parametrize(
     "error",
     [
-        rec.GitCommandError("fatal: bad object"),
-        rec.GitUnavailableError("git is not on PATH"),
-        rec.OutsideRepoError("../x leaves the repository"),
+        rec_commit.GitCommandError("fatal: bad object"),
+        rec_commit.GitUnavailableError("git is not on PATH"),
+        rec_commit.OutsideRepoError("../x leaves the repository"),
     ],
     ids=["git-refused", "git-unavailable", "path-outside-the-repository"],
 )
@@ -99,8 +102,8 @@ def test_a_commit_that_could_not_run_leaves_a_snapshot_naming_why_and_no_sha(
     def raising(*_):
         raise error
 
-    monkeypatch.setattr(rec, "commit_paths", raising)
-    monkeypatch.setattr(rec, "check_commit", lambda *_: Clean())
+    monkeypatch.setattr(rec_commit, "commit_paths", raising)
+    monkeypatch.setattr(rec_commit, "check_commit", lambda *_: Clean())
     step = parse_plan_steps(PLAN)[0]
     task = SimpleNamespace(
         dir=repo, repo=repo, work=repo, slug=SLUG, inputs=LoopInputs.read((step,), {}, (), ())
@@ -140,8 +143,8 @@ def subject_committed(repo, monkeypatch, records):
         sent.append(message)
         return NothingToCommit(())
 
-    monkeypatch.setattr(rec, "commit_paths", capturing)
-    monkeypatch.setattr(rec, "check_commit", lambda *_: Clean())
+    monkeypatch.setattr(rec_commit, "commit_paths", capturing)
+    monkeypatch.setattr(rec_commit, "check_commit", lambda *_: Clean())
     step = parse_plan_steps(TYPED_PLAN)[0]
     inputs = LoopInputs.read((step,), {}, records, ())
     task = SimpleNamespace(dir=repo, repo=repo, work=repo, slug=SLUG, inputs=inputs)
@@ -176,13 +179,13 @@ def git(repo, *args):
 def repo(tmp_path):
     git(tmp_path, "init", "-q")
     git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
-        "-m", f"subject\n\n{rec.TRAILER}{REQUEST}")  # fmt: skip
+        "-m", f"subject\n\n{rec_commit.TRAILER}{REQUEST}")  # fmt: skip
     return tmp_path
 
 
 @pytest.mark.parametrize(("request_id", "found"), [(REQUEST, True), ("s1-a2-implement", False)])
 def test_a_head_commit_naming_the_request_is_reused(repo, request_id, found):
-    sha = rec.head_commit_for(repo, request_id)
+    sha = rec_commit.head_commit_for(repo, request_id)
 
     assert (sha == git(repo, "rev-parse", "HEAD")) is found
 
@@ -190,7 +193,7 @@ def test_a_head_commit_naming_the_request_is_reused(repo, request_id, found):
 def test_a_left_index_lock_is_named_in_the_stop_text(repo):
     (repo / ".git" / "index.lock").write_text("", encoding="utf-8")
 
-    assert "index.lock exists" in rec._lock_note(repo)
+    assert "index.lock exists" in rec_commit._lock_note(repo)
 
 
 # --- The checklist ----------------------------------------------------------------------------

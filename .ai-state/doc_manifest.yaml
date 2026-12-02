@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-12-02T04:11:44Z'
+generated_at: '2026-12-02T05:50:14Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -8,7 +8,7 @@ surfaces:
   path: README.md
   type: markdown
   title: Praxion
-  last_modified: '2026-11-28'
+  last_modified: '2026-12-01'
   renderer: default_markdown
   surfaces_referenced:
   - ai-state-tech-debt-ledger
@@ -699,7 +699,7 @@ surfaces:
   path: docs/onboarding.md
   type: markdown
   title: Project Onboarding
-  last_modified: '2026-11-27'
+  last_modified: '2026-12-01'
   diataxis: how-to
   audience: developer
   renderer: how_to_shell
@@ -4135,12 +4135,6 @@ surfaces:
   title: Sentinel Report
   last_modified: '2026-10-31'
   renderer: default_markdown
-- id: ai-state-metrics-reports-metrics-report-2026-09-21-12-04-57
-  path: .ai-state/metrics_reports/METRICS_REPORT_2026-09-21_12-04-57.json
-  type: json
-  title: METRICS_REPORT_2026-09-21_12-04-57.json
-  last_modified: '2026-09-21'
-  renderer: metrics_view
 - id: ai-state-metrics-reports-metrics-report-2026-09-23-16-09-26
   path: .ai-state/metrics_reports/METRICS_REPORT_2026-09-23_16-09-26.json
   type: json
@@ -4195,12 +4189,12 @@ surfaces:
   title: METRICS_REPORT_2026-11-23_17-28-14.json
   last_modified: '2026-11-23'
   renderer: metrics_view
-- id: ai-state-metrics-reports-metrics-report-2026-09-21-12-04-57
-  path: .ai-state/metrics_reports/METRICS_REPORT_2026-09-21_12-04-57.md
-  type: markdown
-  title: Project Metrics Report
-  last_modified: '2026-09-21'
-  renderer: default_markdown
+- id: ai-state-metrics-reports-metrics-report-2026-11-30-18-27-01
+  path: .ai-state/metrics_reports/METRICS_REPORT_2026-11-30_18-27-01.json
+  type: json
+  title: METRICS_REPORT_2026-11-30_18-27-01.json
+  last_modified: '2026-11-30'
+  renderer: metrics_view
 - id: ai-state-metrics-reports-metrics-report-2026-09-23-16-09-26
   path: .ai-state/metrics_reports/METRICS_REPORT_2026-09-23_16-09-26.md
   type: markdown
@@ -4254,6 +4248,12 @@ surfaces:
   type: markdown
   title: Project Metrics Report
   last_modified: '2026-11-23'
+  renderer: default_markdown
+- id: ai-state-metrics-reports-metrics-report-2026-11-30-18-27-01
+  path: .ai-state/metrics_reports/METRICS_REPORT_2026-11-30_18-27-01.md
+  type: markdown
+  title: Project Metrics Report
+  last_modified: '2026-11-30'
   renderer: default_markdown
 - id: ai-state-specs-spec-adherence-eval-2026-10-12
   path: .ai-state/specs/SPEC_adherence-eval_2026-10-12.md
@@ -5135,8 +5135,6 @@ groups:
   - ai-state-design-changelog
   - ai-state-idea-ledgers-idea-ledger
   - ai-state-landscape-watchlist
-  - ai-state-metrics-reports-metrics-report-2026-09-21-12-04-57
-  - ai-state-metrics-reports-metrics-report-2026-09-21-12-04-57
   - ai-state-metrics-reports-metrics-report-2026-09-23-16-09-26
   - ai-state-metrics-reports-metrics-report-2026-09-23-16-09-26
   - ai-state-metrics-reports-metrics-report-2026-09-28-13-00-11
@@ -5155,6 +5153,8 @@ groups:
   - ai-state-metrics-reports-metrics-report-2026-11-16-14-52-59
   - ai-state-metrics-reports-metrics-report-2026-11-23-17-28-14
   - ai-state-metrics-reports-metrics-report-2026-11-23-17-28-14
+  - ai-state-metrics-reports-metrics-report-2026-11-30-18-27-01
+  - ai-state-metrics-reports-metrics-report-2026-11-30-18-27-01
   - ai-state-sentinel-reports-sentinel-report-2026-08-24-21-04-27
   - ai-state-sentinel-reports-sentinel-report-2026-08-30-20-15-49
   - ai-state-sentinel-reports-sentinel-report-2026-09-04-22-41-32

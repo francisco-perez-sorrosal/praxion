@@ -418,10 +418,10 @@ def _real_locations(config: pytest.Config, outer: Mapping[str, str]) -> dict[str
 
 
 def _real_uv(outer: Mapping[str, str]) -> str | None:
-    """The absolute path of the `uv` this run uses: `UV` when it names an executable (`uv run`
+    """The absolute path of the `uv` this run uses: `UV` when it names an executable file (`uv run`
     exports it), else the first `uv` on the search path the run started with, else none."""
     launcher = outer.get(UV_VARIABLE)
-    if launcher and os.access(launcher, os.X_OK):
+    if launcher and os.path.isfile(launcher) and os.access(launcher, os.X_OK):
         return os.path.abspath(launcher)
     found = shutil.which("uv", path=outer.get("PATH"))
     return os.path.abspath(found) if found else None
@@ -430,7 +430,7 @@ def _real_uv(outer: Mapping[str, str]) -> str | None:
 _OPT_OUT_REACH = (
     " for each test the declaration covers (a module's tests, a class's tests, or one function), and"
     " the run lists each; on a module, the home marker also covers its module-scoped fixtures. A"
-    " session- or package-scoped fixture first created inside an opted-out module is built under the"
+    " session- or package-scoped fixture first created lazily inside an opted-out module is built under the"
     " real home and outlives it"
 )
 

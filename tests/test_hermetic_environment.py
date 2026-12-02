@@ -523,6 +523,16 @@ def test_a_uv_that_names_no_executable_is_not_passed_on(tmp_path, shell):
     assert seen == {"pinned": str(on_path), "output": "path-uv"}
 
 
+def test_a_uv_that_names_a_directory_is_not_passed_on(tmp_path, shell):
+    on_path = _uv_stand_in(tmp_path / "on-path", "path-uv")
+    directory = tmp_path / "a-directory"
+    directory.mkdir()
+
+    seen = _uv_pin_run(tmp_path, shell, [on_path.parent], directory).result("uv-pin")
+
+    assert seen == {"pinned": str(on_path), "output": "path-uv"}
+
+
 def test_a_test_carries_no_uv_when_the_run_has_none(tmp_path, shell):
     empty = tmp_path / "empty"
     empty.mkdir()

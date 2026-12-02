@@ -1,4 +1,5 @@
-"""The two opt-out markers lift one protection each, for the marked test only, and the run says so.
+"""The two opt-out markers lift one protection each, for the tests the declaration covers (on a
+module, the home marker also covers its module-scoped fixtures), and the run says so.
 
 The reason check is a plain function, tested directly. The rest runs probe modules in a pytest
 subprocess that loads the plugin, from a developer shell built here: its home and its `brew` are

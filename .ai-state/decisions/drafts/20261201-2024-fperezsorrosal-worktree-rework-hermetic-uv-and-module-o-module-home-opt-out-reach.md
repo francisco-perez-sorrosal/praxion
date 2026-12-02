@@ -8,12 +8,14 @@ summary: "A module whose pytestmark declares uses_real_home now runs its module-
 tags: [environment-safety, hermetic-tests, opt-out, pytest-plugin, uv]
 made_by: agent
 agent_type: systems-architect
-branch: worktree-rework-hermetic-uv-and-module-o
+branch: worktree-rework-hermetic-uv-and-module-opt-out
 pipeline_tier: lightweight
 supersedes_in_part: [dec-539]
 affected_files:
   - tests/support/hermetic.py
   - tests/test_hermetic_opt_outs.py
+  - tests/test_hermetic_environment.py
+  - tests/acceptance/drivers/hermetic_environment.py
   - tests/acceptance/test_writer_kits_run_confined.py
   - tests/acceptance/test_confined_kits_stay_inside_their_sandbox.py
 affected_reqs: []

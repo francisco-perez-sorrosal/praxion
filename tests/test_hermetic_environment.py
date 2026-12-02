@@ -13,7 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -127,6 +127,15 @@ def test_records_uv_locations():
     uv = {uv!r}
     asked = lambda *args: subprocess.run([uv, *args], capture_output=True, text=True).stdout.strip()
     record("uv", {"cache": asked("cache", "dir"), "pythons": asked("python", "dir")})
+"""
+
+UV_PIN_PROBE = """
+def test_records_the_uv_a_test_reaches():
+    try:
+        output = subprocess.run(["uv", "--version"], capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:
+        output = None
+    record("uv-pin", {"pinned": os.environ.get("UV"), "output": output})
 """
 
 TEARDOWN_PROBE = """
@@ -464,3 +473,70 @@ def test_a_scratch_identity_lives_under_the_invalid_domain_with_a_fresh_token():
 
     assert first.email.endswith("@example.invalid")
     assert first != second
+
+
+# -- The run's real uv, pinned as UV --------------------------------------------------------------
+
+
+def _uv_stand_in(directory: Path, name: str) -> Path:
+    """An executable `uv` that logs each call beside itself and prints `name`."""
+    log = directory / "calls.log"
+    stand_in = _write(directory / "uv", f'#!/bin/sh\necho "$*" >> {log}\necho {name}\n')
+    stand_in.chmod(0o755)
+    return stand_in
+
+
+def _uv_pin_run(scratch: Path, shell: Shell, search_path: list[Path], uv: Path | None) -> ProbeRun:
+    """The pin probe, run from `shell` without its own `UV` and with only `search_path` to search;
+    `uv` is the `UV` the run starts with, when there is one."""
+    env = {name: value for name, value in shell.env.items() if name != "UV"}
+    env["PATH"] = os.pathsep.join(map(str, search_path))
+    if uv is not None:
+        env["UV"] = str(uv)
+    return run_probe(scratch, UV_PIN_PROBE, replace(shell, env=env))
+
+
+def test_a_test_sees_the_first_uv_on_the_starting_search_path_as_uv(tmp_path, shell):
+    first = _uv_stand_in(tmp_path / "first", "first-uv")
+    second = _uv_stand_in(tmp_path / "second", "second-uv")
+
+    seen = _uv_pin_run(tmp_path, shell, [first.parent, second.parent], None).result("uv-pin")
+
+    assert seen == {"pinned": str(first), "output": "first-uv"}
+
+
+def test_a_uv_the_run_starts_with_wins_over_an_earlier_uv_on_the_search_path(tmp_path, shell):
+    decoy = _uv_stand_in(tmp_path / "decoy", "decoy-uv")
+    real = _uv_stand_in(tmp_path / "real", "real-uv")
+
+    seen = _uv_pin_run(tmp_path, shell, [decoy.parent], real).result("uv-pin")
+
+    assert seen == {"pinned": str(real), "output": "real-uv"}
+    assert not (decoy.parent / "calls.log").exists()
+
+
+def test_a_uv_that_names_no_executable_is_not_passed_on(tmp_path, shell):
+    on_path = _uv_stand_in(tmp_path / "on-path", "path-uv")
+
+    seen = _uv_pin_run(tmp_path, shell, [on_path.parent], tmp_path / "gone" / "uv").result("uv-pin")
+
+    assert seen == {"pinned": str(on_path), "output": "path-uv"}
+
+
+def test_a_uv_that_names_a_directory_is_not_passed_on(tmp_path, shell):
+    on_path = _uv_stand_in(tmp_path / "on-path", "path-uv")
+    directory = tmp_path / "a-directory"
+    directory.mkdir()
+
+    seen = _uv_pin_run(tmp_path, shell, [on_path.parent], directory).result("uv-pin")
+
+    assert seen == {"pinned": str(on_path), "output": "path-uv"}
+
+
+def test_a_test_carries_no_uv_when_the_run_has_none(tmp_path, shell):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+
+    seen = _uv_pin_run(tmp_path, shell, [empty], None).result("uv-pin")
+
+    assert seen == {"pinned": None, "output": None}

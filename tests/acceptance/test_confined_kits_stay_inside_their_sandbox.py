@@ -12,9 +12,6 @@ environment carries no session credential, while the session's own environment i
 
 from __future__ import annotations
 
-import os
-import pwd
-
 import pytest
 
 from tests.acceptance.drivers import adherence_eval
@@ -47,19 +44,11 @@ pytestmark = pytest.mark.uses_real_home(
 )
 
 
-def _operators_home() -> str:
-    """The account's own home, from the password database: a module-scoped fixture runs under the
-    run's floor home, before the module's opt-out gives each test the operator's real one back."""
-    return pwd.getpwuid(os.getuid()).pw_dir
-
-
 @pytest.fixture(scope="module")
 def printed(tmp_path_factory) -> kits.DryRun:
     workspace = tmp_path_factory.mktemp("confined-dry-run")
     token = kits.write_token_file(workspace / "operator-token")
-    with pytest.MonkeyPatch.context() as env:
-        env.setenv("HOME", _operators_home())
-        return kits.dry_run(workspace, CONFINED_ROLES, token_file=token)
+    return kits.dry_run(workspace, CONFINED_ROLES, token_file=token)
 
 
 @pytest.fixture(scope="module", params=CONFINED_ROLES)

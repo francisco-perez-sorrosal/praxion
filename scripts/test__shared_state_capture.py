@@ -579,12 +579,61 @@ def test_the_instructions_as_a_plain_file_are_a_file(common, home):
     assert read(common, home)[in_claude("CLAUDE.md")] == File(sha(b"mine"), False)
 
 
-def test_the_settings_link_is_recorded_without_its_targets_bytes(common, home, tmp_path):
-    target = write(tmp_path / "dotfiles" / "settings.json", b"{}")
-    (home / ".claude").mkdir()
-    (home / ".claude" / "settings.json").symlink_to(target)
+WATCHED_CLAUDE_LINKS = ("settings.json", "plugins/installed_plugins.json")
 
-    assert read(common, home)[in_claude("settings.json")] == Link(str(target), None)
+
+def link_in_claude(home: Path, name: str, target: Path) -> None:
+    link = home / ".claude" / name
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(target)
+
+
+def test_the_settings_link_carries_its_target_and_the_targets_bytes(common, home, tmp_path):
+    target = write(tmp_path / "dotfiles" / "settings.json", b"{}")
+    link_in_claude(home, "settings.json", target)
+
+    assert read(common, home)[in_claude("settings.json")] == Link(str(target), sha(b"{}"))
+
+
+def test_the_plugin_registry_link_carries_its_target_and_the_targets_bytes(common, home, tmp_path):
+    target = write(tmp_path / "dotfiles" / "installed_plugins.json", b"{}")
+    link_in_claude(home, "plugins/installed_plugins.json", target)
+
+    state = read(common, home)[in_claude("plugins/installed_plugins.json")]
+
+    assert state == Link(str(target), sha(b"{}"))
+
+
+@pytest.mark.parametrize("name", WATCHED_CLAUDE_LINKS)
+def test_a_write_behind_a_watched_claude_link_changes_its_digest(common, home, tmp_path, name):
+    target = write(tmp_path / "dotfiles" / "target.json", b"first")
+    link_in_claude(home, name, target)
+    before = read(common, home)[in_claude(name)]
+
+    target.write_bytes(b"second")
+    after = read(common, home)[in_claude(name)]
+
+    assert before == Link(str(target), sha(b"first"))
+    assert after == Link(str(target), sha(b"second"))
+
+
+@pytest.mark.parametrize("name", WATCHED_CLAUDE_LINKS)
+def test_a_watched_claude_link_to_a_missing_target_keeps_the_link_with_no_bytes(
+    common, home, tmp_path, name
+):
+    target = tmp_path / "dotfiles" / "nowhere.json"
+    link_in_claude(home, name, target)
+
+    assert read(common, home)[in_claude(name)] == Link(str(target), None)
+
+
+@pytest.mark.parametrize("name", WATCHED_CLAUDE_LINKS)
+def test_a_watched_claude_link_to_a_directory_is_unreadable(common, home, tmp_path, name):
+    target = tmp_path / "dotfiles" / "a-directory"
+    target.mkdir(parents=True)
+    link_in_claude(home, name, target)
+
+    assert isinstance(read(common, home)[in_claude(name)], Unreadable)
 
 
 def test_a_claude_directory_elsewhere_is_the_one_read(common, home, tmp_path):

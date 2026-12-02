@@ -27,6 +27,9 @@ from _step_loop_ownership import own_node_permissions
 from _step_loop_review import SUPERSEDED_HEADING
 from _step_schema import STEP_ID_RE
 
+# The commit trailer that names a step commit's request: written here, read back by the commit phase.
+TRAILER = "Step-Loop-Request: "
+
 if TYPE_CHECKING:  # the checkpoint module imports the files module, which imports this one
     from _step_loop_checkpoint import WaitingPocket
 
@@ -557,4 +560,4 @@ def commit_message(
     if isinstance(step.bound, GoalBudget):
         turn, kept = f"iteration {key.attempt}", _KEPT_AS_PROGRESS
     sentence = f"Step {step.id} of {slug}, {turn}: {kept}"
-    return f"{subject}\n\n{sentence}\n{result_line}\n\nStep-Loop-Request: {key.id}"
+    return f"{subject}\n\n{sentence}\n{result_line}\n\n{TRAILER}{key.id}"

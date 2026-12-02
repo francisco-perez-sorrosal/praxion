@@ -45,7 +45,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, NamedTuple, cast
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 from _agent_transcript import (  # noqa: E402 (after sys.path injection)
@@ -56,7 +56,6 @@ from _agent_transcript import (  # noqa: E402 (after sys.path injection)
     request_count,
 )
 from _follow_ups import FOLLOW_UPS_FILE, append_open, return_items  # noqa: E402
-from _git_runner import GitUnavailableError, run_git  # noqa: E402
 from _loop_fields import GoalBudget, OutstandingAttempt  # noqa: E402
 from _plan_steps import PlanStep  # noqa: E402
 from _step_loop_action import (  # noqa: E402
@@ -71,12 +70,7 @@ from _step_loop_action import (  # noqa: E402
     outstanding_id,
     read_outstanding,
 )
-from _step_loop_environment import (  # noqa: E402
-    Disturbed,
-    check_commit,
-    check_return,
-    restored_warnings,
-)
+from _step_loop_environment import Disturbed, check_return, restored_warnings  # noqa: E402
 from _step_loop_files import (  # noqa: E402
     STEP_LABEL,
     agent_stopped,
@@ -86,7 +80,6 @@ from _step_loop_files import (  # noqa: E402
     meta_warnings,
     names_request,
     read_agent,
-    write_tree_snapshot,
 )
 from _step_loop_gate import (  # noqa: E402
     Marker,
@@ -96,16 +89,11 @@ from _step_loop_gate import (  # noqa: E402
     parse_marker,
     resolve_marker,
 )
-from _step_loop_io import (  # noqa: E402
-    HOOK_WORDS_LIMIT,
-    CommitInterrupted,
-    CommitOutcome,
-    CommitRefused,
-    Committed,
-    GitCommandError,
-    NothingToCommit,
-    OutsideRepoError,
-    commit_paths,
+from _step_loop_record_commit import (  # noqa: E402
+    CommitDisturbedError,
+    Committing,
+    commit_attempt,
+    commits_work,
 )
 from _step_loop_record_gate import (  # noqa: E402
     GateStillRunningError,
@@ -114,12 +102,7 @@ from _step_loop_record_gate import (  # noqa: E402
     read_verdict,
     run_gate,
 )
-from _step_loop_render import (  # noqa: E402
-    RequestKey,
-    SpawnRequest,
-    commit_message,
-    spawn_request,
-)
+from _step_loop_render import RequestKey, SpawnRequest, spawn_request  # noqa: E402
 from _step_loop_review import file_verdict, review_record  # noqa: E402
 from _step_loop_settle import (  # noqa: E402
     PROMPT_FILE,
@@ -130,7 +113,6 @@ from _step_loop_settle import (  # noqa: E402
     withdraw_line,
 )
 from _step_loop_state import (  # noqa: E402
-    MARKED_STOPS,
     VERIFIED,
     LoopInputs,
     bare_id,
@@ -145,17 +127,6 @@ DEFAULT_END_WAIT_SECONDS = 20.0
 POLL_SECONDS = 0.5
 AGENTS_DIR = Path(__file__).resolve().parent.parent / "agents"
 WIP_FILE = "WIP.md"
-TRAILER = "Step-Loop-Request: "
-_COMMIT_REFUSED = (
-    "the gate passed, but the step-loop driver's commit was refused "
-    "by the repository's hooks or by git itself"
-)
-_COMMIT_FIX = (
-    "To fix: make the declared files pass the hook or clear what git names; "
-    "they stay staged as the attempt left them"
-)
-_GIT_FAILED_FIRST = "the gate passed, but git failed before the step-loop driver's commit"
-_GIT_FAILED_FIX = "To fix: clear what git names; the declared files stay as the attempt left them"
 _MAX_TURNS_RE = re.compile(r"^maxTurns:\s*(\d+)\s*$", re.MULTILINE)
 _MARKER_OF_STOP = {"completed": "complete", **{m: m for m in ("blocked", "conflict", "partial")}}
 
@@ -210,15 +181,6 @@ def gate_running_refusal(request: str, running: GateStillRunningError) -> Record
     )
 
 
-class CommitDisturbedError(Exception):
-    """The shared machine state differs from the pipeline's reference at the moment of a driver
-    commit: nothing was committed. Carries the check's answer for `record_return` to stop on."""
-
-    def __init__(self, step: str, request: str, found: Disturbed) -> None:
-        super().__init__(f"the shared state changed while the gate of {request} ran")
-        self.step, self.request, self.found = step, request, found
-
-
 def record_return(
     task: TaskView, request: str, agent_id: str, relayed: str, *, exited: bool = False
 ) -> Taken:
@@ -244,6 +206,14 @@ def _take_back(task: TaskView, request: str, agent_id: str, relayed: str, exited
         from _goal_record import record_goal
 
         return record_goal(task, spawn, agent_id, relayed)
+    return record_step(task, spawn, request, agent_id, relayed, exited=exited)
+
+
+def record_step(
+    task: TaskView, spawn: Spawn, request: str, agent_id: str, relayed: str, *, exited: bool = False
+) -> Taken:
+    """Record an ordinary step's return: check, gate, commit, tick, then the ledger record."""
+    step, key = spawn.step, spawn.key
     asked = spawn_request(task.slug, step, key, step_cap(step), str(task.dir))
     max_turns = declared_max_turns(asked.agent_call.subagent_type)
     seen = await_end(task.repo, request, agent_id, max_turns, exited=exited)
@@ -696,100 +666,3 @@ def read_return(
     fidelity = (w.split(": ", 1) for w in meta_warnings(seen.path, asked.agent_call) if ": " in w)
     warnings += [(code, message) for code, message in fidelity]
     return marker.marker, reason, tuple(warnings)
-
-
-# --- 4. Commit: by explicit path, once per request -------------------------------------------
-
-
-def commits_work(verdict_word: str, stop_reason: StopReason) -> bool:
-    """Whether the attempt's work is committed and its step ticked: it verified, and its agent
-    did not call the scope incomplete. [PARTIAL] is not such a call: the check decides."""
-    return verdict_word == VERIFIED and stop_reason not in MARKED_STOPS
-
-
-class Committing(NamedTuple):
-    """The commit's sha (None: none holds the work), why no commit holds it, and the warnings
-    the shared-state comparison before it gave."""
-
-    sha: str | None
-    failure: str | None
-    warnings: Warnings = ()
-
-
-def commit_attempt(
-    task: TaskView, step: PlanStep, asked: SpawnRequest, deciding: str
-) -> Committing:
-    """Commit the step's declared files, unless HEAD already is the request's commit. The shared
-    state is compared first: a difference refuses the commit (`CommitDisturbedError`)."""
-    sha = head_commit_for(task.repo, asked.key.id)
-    if sha is not None:
-        return Committing(sha, None)
-    found = check_commit(task, step.id, asked.key.id)
-    if isinstance(found, Disturbed):
-        raise CommitDisturbedError(step.id, asked.key.id, found)
-    notes = restored_warnings(found)
-    earlier_kept = any(r.commit for r in task.inputs.driver_records(step.id))
-    message = commit_message(step, task.slug, asked, deciding, earlier_kept)
-    read_only = tuple(entry for s in task.inputs.steps for entry in s.read_only)
-    try:
-        outcome = commit_paths(task.repo, step.files, message, read_only)
-    except (GitCommandError, GitUnavailableError, OutsideRepoError) as exc:
-        why = f"the step-loop driver could not commit: {_first_line(str(exc))}"
-        _save_snapshot(task, asked.key.id, "", why)  # the repository could not be read
-        return Committing(None, why, notes)
-    return judge_commit(task, asked.key.id, outcome)._replace(warnings=notes)
-
-
-def judge_commit(task: TaskView, request: str, outcome: CommitOutcome) -> Committing:
-    """What each commit outcome means for the attempt (see `Committing`)."""
-    if isinstance(outcome, Committed):
-        return Committing(outcome.sha, None)
-    if isinstance(outcome, NothingToCommit):
-        return Committing(None, None)
-    if isinstance(outcome, CommitRefused):
-        what, fix = (
-            (_GIT_FAILED_FIRST, _GIT_FAILED_FIX)
-            if outcome.before_commit
-            else (_COMMIT_REFUSED, _COMMIT_FIX)
-        )
-        return Committing(None, f"{what}: {_one_line(outcome.detail)}. {fix}")
-    if isinstance(outcome, CommitInterrupted):
-        why = f"the step-loop driver's commit did not finish: {_first_line(outcome.detail)}"
-        _save_snapshot(task, request, outcome.after.patch_text(), why)
-        return Committing(None, why)
-    why = f"the step-loop driver's commit met files outside its paths: {', '.join(outcome.paths)}"
-    _save_snapshot(task, request, outcome.before.patch_text(), why)
-    return Committing(outcome.sha, why)
-
-
-def _save_snapshot(task: TaskView, request: str, patch_text: str, why: str) -> None:
-    """Write `TREE_SNAPSHOT_<request>.patch`, headed by why and the lock when one stands.
-
-    The file is the stop: `next` and `status` stop while it exists, until a person deletes it.
-    """
-    write_tree_snapshot(task.dir, request, f"# {why}{_lock_note(task.repo)}\n{patch_text}")
-
-
-def head_commit_for(repo: Path, request: str) -> str | None:
-    """HEAD's sha when its message carries the request's trailer: the commit already made."""
-    shown = run_git(repo, "log", "-1", "--format=%H%n%B")
-    if shown.returncode != 0:
-        return None
-    sha, _, body = shown.stdout.partition("\n")
-    return sha.strip() if f"{TRAILER}{request}" in body.splitlines() else None
-
-
-def _lock_note(repo: Path) -> str:
-    found = run_git(repo, "rev-parse", "--git-path", "index.lock")
-    lock = repo / found.stdout.strip() if found.returncode == 0 else None
-    return f"; {lock} exists: remove it once no git is running" if lock and lock.exists() else ""
-
-
-def _one_line(text: str) -> str:
-    """The text as one line of at most the hook-words limit (git's own failures run longer)."""
-    line = " ".join(text.split()) or "no detail"
-    return line if len(line) <= HOOK_WORDS_LIMIT else line[: HOOK_WORDS_LIMIT - 1] + "…"
-
-
-def _first_line(text: str) -> str:
-    return " ".join((text.strip().splitlines() or ["no detail"])[0].split())

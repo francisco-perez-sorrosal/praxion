@@ -20,6 +20,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import _step_loop_record as rec  # noqa: E402
+import _step_loop_record_commit as rec_commit  # noqa: E402
 import step_loop  # noqa: E402
 from _agent_transcript import Final, Read  # noqa: E402
 from _loop_fields import ATTEMPT_CAP  # noqa: E402
@@ -148,9 +149,9 @@ def commit_view(tmp_path):
 )
 def test_a_commit_carries_the_restore_its_comparison_made(tmp_path, monkeypatch, answer, expected):
     task, step, asked = commit_view(tmp_path)
-    monkeypatch.setattr(rec, "head_commit_for", lambda *_: None)
-    monkeypatch.setattr(rec, "check_commit", lambda *_: answer)
-    monkeypatch.setattr(rec, "commit_paths", lambda *_: NothingToCommit(()))
+    monkeypatch.setattr(rec_commit, "head_commit_for", lambda *_: None)
+    monkeypatch.setattr(rec_commit, "check_commit", lambda *_: answer)
+    monkeypatch.setattr(rec_commit, "commit_paths", lambda *_: NothingToCommit(()))
 
     committing = rec.commit_attempt(task, step, asked, GREEN_LINE)
 

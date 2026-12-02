@@ -1,4 +1,5 @@
-"""The two opt-out markers lift one protection each, for the marked test only, and the run says so.
+"""The two opt-out markers lift one protection each, for the tests the declaration covers (on a
+module, the home marker also covers its module-scoped fixtures), and the run says so.
 
 The reason check is a plain function, tested directly. The rest runs probe modules in a pytest
 subprocess that loads the plugin, from a developer shell built here: its home and its `brew` are
@@ -11,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,8 @@ SYSTEM_PATH = "/usr/bin:/bin"
 LEAKED_NAME = "CLAUDE_OPT_OUT_PROBE"
 HOST_REASON = "it reaches the host brew through a stand-in of its own"
 HOME_REASON = "it reads the home the installer resolves"
+XDG_KINDS = ("config", "data", "state")
+RECORD_NAME = "module-fixture-ran"
 REFUSED = hermetic.REFUSAL_EXIT_CODE
 
 
@@ -110,6 +114,8 @@ def _shell(tmp_path: Path) -> dict[str, str]:
     return {
         **hermetic.scrubbed(os.environ),
         "HOME": str(home),
+        **{f"XDG_{kind.upper()}_HOME": str(home / "xdg" / kind) for kind in XDG_KINDS},
+        "PROBE_RECORD": str(tmp_path / RECORD_NAME),
         "PATH": os.pathsep.join([str(host), SYSTEM_PATH]),
         "PROBE_DEVELOPER_HOME": str(home),
         LEAKED_NAME: "leaked",
@@ -118,10 +124,15 @@ def _shell(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def _run_probe(tmp_path: Path, source: str, *options: str) -> subprocess.CompletedProcess[str]:
+def _run_probe(
+    tmp_path: Path, source: str | Mapping[str, str], *options: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the probe: one module (`test_probe.py`) or each of `source`'s modules by file name."""
+    modules = {"test_probe.py": source} if isinstance(source, str) else source
     probe_dir = tmp_path / "probe"
     probe_dir.mkdir()
-    (probe_dir / "test_probe.py").write_text(source, encoding="utf-8")
+    for file_name, text in modules.items():
+        (probe_dir / file_name).write_text(text, encoding="utf-8")
     return subprocess.run(
         [
             sys.executable,
@@ -150,8 +161,25 @@ def _run_probe(tmp_path: Path, source: str, *options: str) -> subprocess.Complet
     )
 
 
-def _passed(done: subprocess.CompletedProcess[str], test: str) -> bool:
-    return re.search(rf"^PASSED \S*test_probe\.py::{test}$", done.stdout, re.MULTILINE) is not None
+def _passed(done: subprocess.CompletedProcess[str], test: str, module: str = "test_probe") -> bool:
+    return re.search(rf"^PASSED \S*{module}\.py::{test}$", done.stdout, re.MULTILINE) is not None
+
+
+def _errored(done: subprocess.CompletedProcess[str], test: str, module: str) -> bool:
+    return re.search(rf"^ERROR \S*{module}\.py::{test}", done.stdout, re.MULTILINE) is not None
+
+
+def _detail(done: subprocess.CompletedProcess[str]) -> str:
+    return done.stdout[-3000:] + done.stderr[-1000:]
+
+
+# One worker runs the whole collection in order, so a module after an opted-out one meets the same
+# process; with two, xdist can hand it to a worker that never entered the opted-out module.
+WORKER_COUNTS = {"serial": "0", "one worker": "1", "two workers": "2"}
+
+
+def _workers(label: str) -> tuple[str, str]:
+    return ("-n", WORKER_COUNTS[label])
 
 
 def _summary_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
@@ -167,8 +195,7 @@ def _summary_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
 
 @pytest.fixture(scope="module", params=["serial", "two workers"])
 def probe_run(request, tmp_path_factory):
-    workers = ("-n", "0") if request.param == "serial" else ("-n", "2")
-    return _run_probe(tmp_path_factory.mktemp("probe-run"), PROBE, *workers)
+    return _run_probe(tmp_path_factory.mktemp("probe-run"), PROBE, *_workers(request.param))
 
 
 @pytest.mark.parametrize(
@@ -246,3 +273,173 @@ def test_a_run_without_an_opt_out_prints_no_summary(tmp_path):
 
     assert done.returncode == 0, done.stdout[-3000:]
     assert hermetic.OPT_OUT_SUMMARY_TITLE not in done.stdout
+
+
+# -- A module's own declaration reaches its module-scoped fixtures --------------------------------
+
+MODULE_PROBE_HEADER = """
+import os
+from pathlib import Path
+
+import pytest
+
+DEVELOPER_HOME = os.environ["PROBE_DEVELOPER_HOME"]
+KINDS = ("config", "data", "state")
+DEVELOPER = (DEVELOPER_HOME, tuple(os.path.join(DEVELOPER_HOME, "xdg", k) for k in KINDS), False)
+
+
+def seen():
+    locations = tuple(os.environ.get("XDG_" + kind.upper() + "_HOME") for kind in KINDS)
+    return (os.environ["HOME"], locations, "GIT_CONFIG_GLOBAL" in os.environ)
+
+
+def assert_floor(environment):
+    home, locations, git_cut_off = environment
+    assert home != DEVELOPER_HOME
+    assert git_cut_off
+    assert set(locations).isdisjoint(DEVELOPER[1])
+
+
+@pytest.fixture(scope="module")
+def seen_by_module_fixture():
+    return seen()
+"""
+MODULE_REASON_LINE = f"REASON = {HOME_REASON!r}\n"
+
+OPTED_OUT_MODULE = (
+    MODULE_PROBE_HEADER
+    + MODULE_REASON_LINE
+    + """
+pytestmark = pytest.mark.uses_real_home(reason=REASON)
+
+
+def test_module_fixture_sees_the_developer_home(seen_by_module_fixture):
+    assert seen_by_module_fixture == DEVELOPER
+
+
+def test_a_test_in_the_module_sees_the_developer_home():
+    assert seen() == DEVELOPER
+"""
+)
+
+FUNCTION_OPT_OUT_MODULE = (
+    MODULE_PROBE_HEADER
+    + MODULE_REASON_LINE
+    + """
+@pytest.mark.uses_real_home(reason=REASON)
+def test_function_opt_out_leaves_the_module_fixture_under_the_floor(seen_by_module_fixture):
+    assert_floor(seen_by_module_fixture)
+    assert seen() == DEVELOPER
+"""
+)
+
+AFTER_MODULE = (
+    MODULE_PROBE_HEADER
+    + """
+def test_module_fixture_after_an_opted_out_module_sees_the_floor(seen_by_module_fixture):
+    assert_floor(seen_by_module_fixture)
+
+
+def test_a_test_after_an_opted_out_module_sees_the_floor():
+    assert_floor(seen())
+"""
+)
+
+PLACEHOLDER_MODULE = (
+    MODULE_PROBE_HEADER
+    + """
+pytestmark = pytest.mark.uses_real_home(reason="TODO")
+
+
+@pytest.fixture(scope="module")
+def records_that_it_ran():
+    Path(os.environ["PROBE_RECORD"]).write_text("ran", encoding="utf-8")
+
+
+def test_first_in_the_placeholder_module(records_that_it_ran):
+    pass
+
+
+def test_second_in_the_placeholder_module(records_that_it_ran):
+    pass
+"""
+)
+
+OPT_OUT_MODULES = {
+    "test_1_module_opt_out.py": OPTED_OUT_MODULE,
+    "test_2_function_opt_out.py": FUNCTION_OPT_OUT_MODULE,
+    "test_3_after_opt_outs.py": AFTER_MODULE,
+}
+PLACEHOLDER_MODULES = {
+    "test_1_placeholder_module.py": PLACEHOLDER_MODULE,
+    "test_2_after_placeholder.py": AFTER_MODULE,
+}
+
+
+@pytest.fixture(scope="module", params=["serial", "one worker"])
+def module_probe_run(request, tmp_path_factory):
+    probe = tmp_path_factory.mktemp("module-probe-run")
+    return _run_probe(probe, OPT_OUT_MODULES, *_workers(request.param))
+
+
+@pytest.fixture(scope="module", params=["serial", "one worker"])
+def placeholder_probe_run(request, tmp_path_factory):
+    probe = tmp_path_factory.mktemp("placeholder-probe-run")
+    return _run_probe(probe, PLACEHOLDER_MODULES, *_workers(request.param)), probe / RECORD_NAME
+
+
+@pytest.mark.parametrize(
+    "test",
+    [
+        "test_module_fixture_sees_the_developer_home",
+        "test_a_test_in_the_module_sees_the_developer_home",
+    ],
+)
+def test_a_module_opt_out_gives_its_module_fixtures_and_tests_the_developer_home(
+    module_probe_run, test
+):
+    assert _passed(module_probe_run, test, "test_1_module_opt_out"), _detail(module_probe_run)
+
+
+def test_a_function_level_opt_out_leaves_the_module_fixtures_under_the_floor(module_probe_run):
+    test = "test_function_opt_out_leaves_the_module_fixture_under_the_floor"
+
+    assert _passed(module_probe_run, test, "test_2_function_opt_out"), _detail(module_probe_run)
+
+
+@pytest.mark.parametrize(
+    "test",
+    [
+        "test_module_fixture_after_an_opted_out_module_sees_the_floor",
+        "test_a_test_after_an_opted_out_module_sees_the_floor",
+    ],
+)
+def test_the_module_after_an_opted_out_one_is_back_under_the_floor(module_probe_run, test):
+    assert _passed(module_probe_run, test, "test_3_after_opt_outs"), _detail(module_probe_run)
+
+
+@pytest.mark.parametrize(
+    "test", ["test_first_in_the_placeholder_module", "test_second_in_the_placeholder_module"]
+)
+def test_a_module_opt_out_with_a_placeholder_reason_errors_the_module_at_setup(
+    placeholder_probe_run, test
+):
+    done, _ = placeholder_probe_run
+
+    assert _errored(done, test, "test_1_placeholder_module"), _detail(done)
+    assert "says nothing about why" in done.stdout
+
+
+def test_a_placeholder_module_opt_out_leaves_the_environment_and_its_fixtures_alone(
+    placeholder_probe_run,
+):
+    done, record = placeholder_probe_run
+
+    assert not record.exists(), "a module fixture ran although the opt-out was refused"
+    # Only the next module's own fixture can see a leaked lift: each test's fixture rebuilds
+    # the home, so a test-level check would pass over a leak.
+    assert _passed(
+        done,
+        "test_module_fixture_after_an_opted_out_module_sees_the_floor",
+        "test_2_after_placeholder",
+    ), _detail(done)

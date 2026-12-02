@@ -14,11 +14,21 @@ The environment is `os.environ` itself, not patched lookups, so every child proc
 whether or not the test passes an `env`. A declared keep-list pins the few tool locations that must
 stay the developer's real ones, so the redirect costs no download or rebuild.
 
+The run's `uv` comes from `UV` when it names an executable (`uv run` exports it), else from the
+first `uv` on the search path the run started with, else there is none. The floor pins it as `UV`
+for every test, child and nested run, so what a test reaches by name and what a child run launched
+from it uses are the one executable. The declared limit: a bare run from a shell whose first `uv`
+is a stand-in takes that stand-in, so set `UV` to the real one.
+
 The fixture `environment_canary` reports what is wrong with the environment a test runs in, so each
 pocket can hold one test that fails where the plugin is absent.
 
 Two markers, `uses_real_host_tools(reason=...)` and `uses_real_home(reason=...)`, lift one protection
-each for the marked test only; the run's summary lists every opted-out test with its reason.
+each; the run's summary lists every opted-out test with its reason. A marker reaches what its
+declaration site covers: on a module, each test and, for the home marker, the module's module-scoped
+fixtures (a module-scoped autouse fixture lifts the floor around them and puts it back); on a class
+or a function, each covered test only. The declared limit: a session- or package-scoped fixture first
+created lazily inside an opted-out module is built under the lifted home and outlives it.
 """
 
 from __future__ import annotations
@@ -48,6 +58,7 @@ WORKER_SCRATCH_KEY = "praxion_scratch_identity"
 # live event server. The other Praxion writes land under the test's own home.
 DISABLED_SIDE_EFFECTS = ("PRAXION_DISABLE_EVENT_POSTING",)
 _QUERY_TIMEOUT_SECONDS = 30
+UV_VARIABLE = "UV"
 REFUSED_TOOLS = ("brew", "npm", "launchctl", "pipx")
 REFUSED_UV_SUBCOMMAND = "tool"
 REFUSAL_EXIT_CODE = 126
@@ -294,7 +305,7 @@ def validate_reason(text: object) -> str:
     return reason
 
 
-def declared_opt_outs(node: pytest.Item) -> dict[str, str]:
+def declared_opt_outs(node: pytest.Node) -> dict[str, str]:
     """Each opt-out marker on `node` with its validated reason; `ValueError` names a bad one."""
     declared = {}
     for name in OPT_OUTS:
@@ -407,14 +418,21 @@ def _real_locations(config: pytest.Config, outer: Mapping[str, str]) -> dict[str
 
 
 def _real_uv(outer: Mapping[str, str]) -> str | None:
-    """The absolute path of the `uv` this run uses: the one that started it (`uv run` exports it as
-    `UV`), else the first on the search path. Without the first source a stand-in for `uv` that
-    sits earlier on the developer's path would be taken for the real one."""
-    launcher = outer.get("UV")
-    if launcher and os.access(launcher, os.X_OK):
+    """The absolute path of the `uv` this run uses: `UV` when it names an executable file (`uv run`
+    exports it), else the first `uv` on the search path the run started with, else none."""
+    launcher = outer.get(UV_VARIABLE)
+    if launcher and os.path.isfile(launcher) and os.access(launcher, os.X_OK):
         return os.path.abspath(launcher)
     found = shutil.which("uv", path=outer.get("PATH"))
     return os.path.abspath(found) if found else None
+
+
+_OPT_OUT_REACH = (
+    " for each test the declaration covers (a module's tests, a class's tests, or one function), and"
+    " the run lists each; on a module, the home marker also covers its module-scoped fixtures. A"
+    " session- or package-scoped fixture first created lazily inside an opted-out module is built under the"
+    " real home and outlives it"
+)
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -425,12 +443,20 @@ def pytest_configure(config: pytest.Config) -> None:
     kept = kept_values(outer, Path.home(), ask_uv(uv, outer))
     scratch = Path(tempfile.mkdtemp(prefix=FLOOR_PREFIX)).resolve()
     identity = _scratch_identity(config)
-    replace_environment({**scrubbed(outer), **kept, **build_area(scratch, identity)})
+    floor_uv = {UV_VARIABLE: uv} if uv is not None else {}
+    replace_environment(
+        {
+            **scrubbed(outer, (*_leaf.SCRUBBED_NAMES, UV_VARIABLE)),
+            **kept,
+            **floor_uv,
+            **build_area(scratch, identity),
+        }
+    )
     locations = _real_locations(config, outer)
     config.stash[_FLOOR] = Floor(scratch, developer, identity, outer, uv, locations)
     for name, protection in OPT_OUTS.items():
         config.addinivalue_line(
-            "markers", f"{name}(reason): lifts the {protection} for this test; the run lists it"
+            "markers", f"{name}(reason): lifts the {protection}{_OPT_OUT_REACH}"
         )
 
 
@@ -472,6 +498,23 @@ def developer_identity(request: pytest.FixtureRequest) -> Identity:
 def host_tool_bin(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The read-only stand-ins for the host tools, one directory per worker."""
     return write_host_tool_bin(tmp_path_factory.getbasetemp(), request.config.stash[_FLOOR].uv)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def opted_out_module_home(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Lifts the home redirect around a module that declares `uses_real_home`, so its
+    module-scoped fixtures see the developer's home too; the environment is put back afterwards.
+
+    The one validating read of the module's declarations comes first: a reason that says nothing
+    errors the module's tests here, before the environment changes.
+    """
+    if HOME_OPT_OUT not in declared_opt_outs(request.node):
+        yield
+        return
+    before = dict(os.environ)
+    lift_home_redirect(request.config.stash[_FLOOR].real_locations)
+    yield
+    replace_environment(before)
 
 
 @pytest.fixture(autouse=True)

@@ -12,8 +12,6 @@ model session.
 
 from __future__ import annotations
 
-import os
-import pwd
 import re
 
 import pytest
@@ -42,12 +40,6 @@ pytestmark = pytest.mark.uses_real_home(
 )
 
 
-def _operators_home() -> str:
-    """The account's own home, from the password database: a module-scoped fixture runs under the
-    run's floor home, before the module's opt-out gives each test the operator's real one back."""
-    return pwd.getpwuid(os.getuid()).pw_dir
-
-
 FORMS = [(role, mode, form) for role in WRITER_ROLES for mode, form in kits.prescribed(role)]
 SCRIPTS = [(role, script) for role in WRITER_ROLES for script in NAMED_SCRIPTS[role]]
 
@@ -61,12 +53,9 @@ def operator_token(tmp_path_factory):
 @pytest.fixture(scope="module")
 def printed(tmp_path_factory, operator_token) -> dict[str, kits.Plan]:
     workspace = tmp_path_factory.mktemp("writer-confined")
-    with pytest.MonkeyPatch.context() as env:
-        env.setenv("HOME", _operators_home())
-        return {
-            role: kits.plan(workspace / role, role, token_file=operator_token)
-            for role in WRITER_ROLES
-        }
+    return {
+        role: kits.plan(workspace / role, role, token_file=operator_token) for role in WRITER_ROLES
+    }
 
 
 @pytest.fixture(scope="module", params=WRITER_ROLES)

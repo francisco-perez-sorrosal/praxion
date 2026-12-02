@@ -18,6 +18,16 @@ active reference" (a `reference.json` whose log holds no clean exit), shared by 
 so they cannot disagree. A store this module cannot read counts as active: a check that cannot
 tell must not step aside.
 
+Evolution of the link states. A link carries `target_recorded`: false for a link whose target bytes
+were never read (`TargetNotRecorded`, `target_digest` null), true otherwise. A reference stored
+before the flag existed has none, and the decoder reads it by one legacy rule, applied once: a link
+on the Claude surface other than `CLAUDE.md` with a null digest was a link whose bytes that release
+never read, so it decodes as `TargetNotRecorded`; every other link decodes as written. `v` stays 1
+because the flag is an added key an older reader ignores and the legacy rule fills its absence. The
+compatibility rule is that a reference is compared only with what it recorded. The residual: under
+a reference stored before the change, the bytes behind a linked `settings.json` or plugin registry
+go uncompared for the rest of that pipeline, or until that entry is accepted.
+
 POSIX only (`fcntl`). Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`.
 """
 
@@ -49,12 +59,18 @@ from _shared_state import (
     Snapshot,
     Surface,
     TakenBy,
+    TargetNotRecorded,
     UnreadableReferenceError,
     Values,
     take_reference,
 )
 from _shared_state import Store as ProjectStateStore
-from _shared_state_capture import CONFIG_FILENAME, HOOKS_DIRNAME, PRAXION_HOOKS_DIRNAME
+from _shared_state_capture import (
+    CLAUDE_INSTRUCTIONS,
+    CONFIG_FILENAME,
+    HOOKS_DIRNAME,
+    PRAXION_HOOKS_DIRNAME,
+)
 from _shared_state_log import (
     Event,
     Lifecycle,
@@ -403,7 +419,21 @@ def _encode_state(state: EntryState) -> dict[str, Any]:
     kind = _STATE_KINDS.get(type(state))
     if kind is None:
         raise StoreError(f"a reference cannot keep a state of {type(state).__name__}")
+    if isinstance(state, Link):
+        return _encode_link(state)
     return {"kind": kind, **{each.name: getattr(state, each.name) for each in fields(state)}}
+
+
+def _encode_link(link: Link) -> dict[str, Any]:
+    # `TargetNotRecorded` is not JSON, so it is written as a null digest the flag explains.
+    digest = link.target_digest
+    recorded = not isinstance(digest, TargetNotRecorded)
+    return {
+        "kind": _STATE_KINDS[Link],
+        "target": link.target,
+        "target_digest": digest if recorded else None,
+        "target_recorded": recorded,
+    }
 
 
 def _decode_reference(text: str) -> StoredReference:
@@ -441,7 +471,7 @@ def _decode_entries(items: list[Any]) -> dict[Entry, EntryState]:
         entry = _entry_from_label(_get(body, "entry", _is_text, "text"))
         if entry in states:
             raise StoreError(f"{entry.label} is kept twice")
-        states[entry] = _decode_state(body.get("state"))
+        states[entry] = _decode_state(entry, body.get("state"))
     return states
 
 
@@ -455,7 +485,7 @@ def _entry_from_label(label: str) -> Entry:
     raise StoreError(f"{label!r} is not a surface:name label")
 
 
-def _decode_state(value: Any) -> EntryState:
+def _decode_state(entry: Entry, value: Any) -> EntryState:
     body = _object(value, "state")
     kind = _get(body, "kind", _is_text, "text")
     if kind == "absent":
@@ -465,10 +495,7 @@ def _decode_state(value: Any) -> EntryState:
             _get(body, "digest", _is_text, "text"), _get(body, "executable", _is_flag, "a flag")
         )
     if kind == "link":
-        return Link(
-            _get(body, "target", _is_text, "text"),
-            _get(body, "target_digest", _is_optional_text, "text or null"),
-        )
+        return _decode_link(entry, body)
     if kind == "directory":
         return Directory()
     if kind == "store":
@@ -477,6 +504,29 @@ def _decode_state(value: Any) -> EntryState:
         values = _get(body, "values", _is_optional_texts, "a list of text or null")
         return Values(_get(body, "fingerprint", _is_text, "text"), _as_tuple(values))
     raise StoreError(f"{kind!r} is not a kept state")
+
+
+def _decode_link(entry: Entry, body: dict[str, Any]) -> Link:
+    """The one place a `TargetNotRecorded` is built: from the flag, or by the legacy rule without it."""
+    target = _get(body, "target", _is_text, "text")
+    digest = _get(body, "target_digest", _is_optional_text, "text or null")
+    if "target_recorded" in body:
+        recorded = _get(body, "target_recorded", _is_flag, "a flag")
+        if not recorded and digest is not None:
+            raise StoreError(
+                f"{entry.label} is marked not recorded but holds the digest {digest!r}"
+            )
+        if not recorded and _base_release_read_the_target(entry):
+            # Writing no for these would silently switch off a comparison every release made.
+            raise StoreError(f"{entry.label} is marked not recorded, but its target is always read")
+    else:
+        recorded = digest is not None or _base_release_read_the_target(entry)
+    return Link(target, digest if recorded else TargetNotRecorded())
+
+
+def _base_release_read_the_target(entry: Entry) -> bool:
+    """Whether the release before the flag read this link's target bytes, so a null digest meant no bytes."""
+    return entry.surface is not Surface.CLAUDE or entry.name == CLAUDE_INSTRUCTIONS
 
 
 def _as_tuple(values: Optional[list[str]]) -> Optional[tuple[str, ...]]:  # noqa: UP045

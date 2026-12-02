@@ -29,6 +29,7 @@ from _shared_state import (  # noqa: E402
     Store,
     Surface,
     TakenBy,
+    TargetNotRecorded,
     Unreadable,
     UnreadableReferenceError,
     Values,
@@ -126,6 +127,24 @@ def test_each_difference_is_named_by_exactly_its_kind(
 ) -> None:
     change = only_change(before, after)
     assert (change.entry, change.before, change.after, change.kind) == (HOOK, before, after, kind)
+
+
+@pytest.mark.parametrize(
+    ("after", "kinds"),
+    [
+        pytest.param(Link("/a", "d1"), (), id="same target, bytes read now"),
+        pytest.param(Link("/a", None), (), id="same target, no bytes now"),
+        pytest.param(Link("/b", "d1"), (ChangeKind.LINK_RETARGETED,), id="another target"),
+        pytest.param(File("aa", False), (ChangeKind.BECAME_FILE,), id="became a file"),
+        pytest.param(Absent(), (ChangeKind.REMOVED,), id="removed"),
+        pytest.param(Unreadable("denied"), (ChangeKind.UNREADABLE,), id="unreadable"),
+    ],
+)
+def test_a_link_whose_bytes_were_not_recorded_is_compared_by_target_alone(
+    after: ss.EntryState, kinds: tuple[ChangeKind, ...]
+) -> None:
+    changes = compare(reference({HOOK: Link("/a", TargetNotRecorded())}), snapshot({HOOK: after}))
+    assert tuple(change.kind for change in changes) == kinds
 
 
 def test_every_kind_is_produced_by_some_difference() -> None:

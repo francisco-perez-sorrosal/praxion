@@ -12,8 +12,9 @@ Shapes read here:
   (`` `a.py` / `b.py` ``), the names written before the dash that opens the description.
 - The guide's *index region* runs from after its opening line to its `## Conventions` heading;
   any other text there is guidance.
-- The *coverage record* is not bound yet: `coverage_records` raises until a binding step
-  reads the committed record into `Part`s.
+- The *coverage record* is `.ai-state/scripts_catalogue_coverage.json`; `coverage_records`
+  reads it into `Record`s of `Part`s, and `passages_missing` names the quoted passages a file
+  does not hold verbatim.
 """
 
 from __future__ import annotations
@@ -31,6 +32,8 @@ GUIDE = "scripts/CLAUDE.md"
 README = "scripts/README.md"
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "scripts_guide_split"
 CLOSING_HEADING = "## Conventions"
+COVERAGE_RECORD = ".ai-state/scripts_catalogue_coverage.json"
+COVERAGE_SCHEMA = 1
 
 _HEAD = re.compile(r"^- ((?:`[^`]+`)(?:\s*/\s*`[^`]+`)*)")
 _CODE_SPAN = re.compile(r"`([^`]+)`")
@@ -215,7 +218,7 @@ def tracked_files() -> list[str]:
     return [path for path in listing.split("\0") if path]
 
 
-# -- The coverage record (not bound yet) ----------------------------------------------------
+# -- The coverage record ---------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -225,7 +228,8 @@ class Part:
     `disposition` is `carried`, `kept` or `superseded`. A carried part names `file`, a verbatim
     `passage` of it and `origin` (`added` by the step or `existing` before it); a superseded
     part names the `file` and `passage` stating the current behaviour; a kept part names its
-    `reason` (`spans-scripts` or `line-ceiling`)."""
+    `reason` (`spans-scripts` or `line-ceiling`) and the passage it keeps in the README, held
+    here as `passage` with `file` left `None`."""
 
     text: str
     disposition: str
@@ -244,14 +248,95 @@ class Record:
     parts: tuple[Part, ...]
 
 
+# The fields each disposition carries, exactly: a part with more or fewer is a record defect.
+_PART_FIELDS = {
+    "carried": {"text", "disposition", "file", "passage", "origin"},
+    "kept": {"text", "disposition", "reason", "readme_passage"},
+    "superseded": {"text", "disposition", "file", "passage"},
+}
+
+
 def coverage_records() -> dict[str, Record]:
-    """Every committed coverage record, keyed by the head of the base entry it splits."""
-    raise NotImplementedError(
-        "the coverage record is not bound yet: a record kept in the repository that splits "
-        "each base catalogue entry the dedupe reduces into consecutive parts, each carried "
-        "(file, verbatim passage, added or existing), kept (spans several scripts, or the "
-        "line ceiling) or superseded (file and verbatim passage stating the current behaviour)"
+    """Every coverage record on disk, keyed by the head of the base entry it splits; none
+    when the record file does not exist yet."""
+    path = REPO_ROOT / COVERAGE_RECORD
+    if not path.is_file():
+        return {}
+    return parse_records(json.loads(path.read_text(encoding="utf-8")))
+
+
+def parse_records(data: dict) -> dict[str, Record]:
+    """The records of a coverage file's content. A malformed record raises `AssertionError`
+    naming its head: an unknown disposition, or a part whose fields are not exactly its
+    disposition's own."""
+    if data.get("schema") != COVERAGE_SCHEMA:
+        raise AssertionError(f"coverage record schema {data.get('schema')!r}, expected 1")
+    records: dict[str, Record] = {}
+    for raw in data["records"]:
+        head = raw["head"]
+        if head in records:
+            raise AssertionError(f"coverage record {head}: two records for one head")
+        parts = tuple(_part_of(head, part) for part in raw["parts"])
+        records[head] = Record(head, COVERAGE_RECORD, parts)
+    return records
+
+
+def _part_of(head: str, raw: dict) -> Part:
+    disposition = raw.get("disposition")
+    fields = _PART_FIELDS.get(disposition)
+    if fields is None:
+        raise AssertionError(f"coverage record {head}: unknown disposition {disposition!r}")
+    if set(raw) != fields:
+        raise AssertionError(
+            f"coverage record {head}: a {disposition} part carries exactly {sorted(fields)}, "
+            f"this one {sorted(raw)}"
+        )
+    kept = disposition == "kept"
+    return Part(
+        text=raw["text"],
+        disposition=disposition,
+        file=raw.get("file"),
+        passage=raw["readme_passage"] if kept else raw["passage"],
+        origin=raw.get("origin"),
+        reason=raw.get("reason"),
     )
+
+
+def passages_missing(records: dict[str, Record], root: Path) -> list[tuple[str, int, str, str]]:
+    """Each quoted passage that is not verbatim in its file under `root`, as
+    `(head, part index from 0, file, passage)`. A kept part's passage is checked against the
+    README. No whitespace is folded: a paraphrase is a missing passage."""
+    missing = []
+    for head, record in records.items():
+        for index, part in enumerate(record.parts):
+            file = part.file or README
+            if not part.passage or part.passage not in _text_under(root, file):
+                missing.append((head, index, file, part.passage or ""))
+    return missing
+
+
+def _text_under(root: Path, relative: str) -> str:
+    path = root / relative
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def committed_records() -> dict[str, Record]:
+    """The coverage records as `HEAD` holds them; none when `HEAD` has no record file. Any
+    other git failure also reads as none, which makes every record count as open: it checks
+    more, never less."""
+    shown = subprocess.run(
+        ["git", "show", f"HEAD:{COVERAGE_RECORD}"], cwd=REPO_ROOT, capture_output=True
+    )
+    if shown.returncode != 0:
+        return {}
+    return parse_records(json.loads(shown.stdout.decode("utf-8")))
+
+
+def open_records() -> dict[str, Record]:
+    """The records in the working tree that are new or changed against `HEAD`: the ones a
+    step has written and not yet landed."""
+    landed = committed_records()
+    return {head: r for head, r in coverage_records().items() if landed.get(head) != r}
 
 
 def _dedupe_started() -> bool:

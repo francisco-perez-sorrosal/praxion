@@ -26,6 +26,7 @@ The scratch machine, its cache and the update from N to N+1 are `plugin_update`'
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import os
@@ -234,7 +235,10 @@ def run_command(
     finally:
         os.close(master)
         if proc.poll() is None:
-            os.killpg(proc.pid, signal.SIGKILL)
+            # The leader can exit between the poll and the kill; macOS then answers EPERM for the
+            # group instead of ESRCH. Either way nothing is left to kill.
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
             proc.wait()
     report = _clean(raw[marks[-1] :] if marks else raw)
     return CommandRun(

@@ -1,7 +1,8 @@
 ---
-id: dec-draft-f13bd19e
+id: dec-540
+draft_id: dec-draft-f13bd19e
 title: "Read through every watched Claude link, and mark a stored link whose target bytes were never recorded"
-status: proposed
+status: accepted
 category: behavioral
 date: 2026-12-01
 summary: "The shared-state check reads the target's bytes behind a symlinked settings.json and plugin registry as it already did for CLAUDE.md; a link from a reference stored before this change is marked TargetNotRecorded by the store's decoder (an additive per-link target_recorded key, version kept at 1) and compared by its target alone, so the format change never stops a pipeline."

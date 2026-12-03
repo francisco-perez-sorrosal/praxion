@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic pipeline step-completion reconciler.
+"""Deterministic pipeline step-completion reconciler for truncation recovery.
 
 Answers "did this pipeline step actually complete?" from **ground truth**, not
 from the agent-authored `WIP.md` checkbox. A subagent hard-truncated at its
@@ -19,6 +19,11 @@ Reliability hierarchy (the spine):
                             *overrides* a Tier-1 verdict.
   Tier 3 (never trusted)  — the `WIP.md` checkbox itself, validated here.
 
+The arbiter is `git diff` over each step's attributable `Files:` plus that step's own
+`TEST_RESULTS.md` runs. The `WIP.md` claim and `Result:` grammar come from the private sibling
+`_step_schema.py`. The verdict state machine itself lives in the sibling `_step_verdict.py`. The
+WAL is the project's observation log, kept in the `.ai-state/` directory.
+
 Entry point: ``reconcile(slug, repo_root, base_ref) -> list[verdict]`` is a pure,
 side-effect-free function (no writes, no git mutation) — trivially unit-testable
 via the ``_*_override`` hooks, and safe to run read-only at any pipeline seam.
@@ -31,6 +36,13 @@ localization, never certify work. `blocked` is an otherwise-done step the plan
 tags `mutation: on` whose results carry no usable mutation reading;
 `attempts-exhausted` is a step that used its fresh attempts (its `WIP.md`
 `Attempts:` count) without being verified complete.
+
+A `partial` verdict is written `partial@<last write>`. An `attempts-exhausted` step carries the
+verdict it replaced and a replan request, and is never auto-resumed. A `blocked` reading is the
+latest green run's missing `Mutation:` line, or a refusal other than `not-flat-layout`. The step
+is blocked: never auto-marked or resumed, and cleared only when the sensor is restored and re-run
+or the plan drops the tag with a recorded reason. A tag the fail-closed grammar in
+`_step_schema.py` cannot read also blocks.
 
 A step's plan `Check:` line is judged against the `Result:` recorded for that
 step in `TEST_RESULTS.md` — only read, never run; a step with none is decided by
@@ -60,6 +72,11 @@ modes, and exits 2. The JSON output on stdout is the verdict array in every case
 Exit codes: 0 nothing to recover; 1 >=1 step needs recovery
 (mismatch/partial/in-flight); 2 >=1 unknown, blocked or attempts-exhausted
 (needs human), or an `Attempts:` line naming no step; 3 reconcile error.
+
+Resolves the repo root from `--repo-root` / `git rev-parse`, never `__file__`, and refuses
+plugin-cache paths.
+
+Tests, with the gate-liveness canary, in `scripts/test_reconcile_pipeline_state.py`.
 """
 
 from __future__ import annotations

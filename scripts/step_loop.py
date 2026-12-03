@@ -69,6 +69,69 @@ table's last line) echoes how this command was started, `step_loop.py` when its 
 `PATH` entry, else `python3 scripts/step_loop.py`, and ends with the `--repo-root`,
 `--worktree-root` and `--base-ref` options that call was given, so a printed command run as
 printed reads the same repository and base.
+
+The driver keeps no state of its own: every call re-derives from the plan, `WIP.md`,
+`ITERATION_LEDGER.jsonl`, `TEST_RESULTS.md` and git, and commits a verified step by explicit path,
+the first commit it keeps for a step carrying the plan's `Change type` as a conventional subject
+(`feat: <title>`; grammar in `_plan_steps.py`). `record` refuses a gate run still inside its
+pocket's bound (`gate-running`, the request stays pending: call it again at once); a run past its
+bound is red and keeps its evidence for the next attempt's prompt (its `Failed:` lines, the
+`Check:` run's too, name each node as the repository does, pocket first); one call waits at most
+`PRAXION_STEP_LOOP_GATE_WAIT_SECONDS` seconds for the scope's runs (default 480; a value that is
+not a finite number falls back to it), each run being held to its pocket's bound from
+`PRAXION_STEP_LOOP_POCKET_TIMEOUTS` (`<pocket root>=<seconds>`, comma-joined), else the pocket's
+`pyproject.toml`, else 540 s, and the step's `Check:` run held the same way to the bound of the
+pocket its `--project`/`--directory` option names (the root's when none); a `[CONFLICT]` or
+`[BLOCKED]` return commits and ticks nothing, keeps its edits and stops naming the uncommitted
+files; `status` reads the series state `next` acts on and reports each step's `attempt_cap`.
+Procedure: `skills/step-loop/SKILL.md`. Goal mode: `skills/ralph-lite/SKILL.md`.
+
+Modules behind it: `_goal_record.py` (judges a goal iteration), `_goal_run.py` (what `run` checks
+before every worker starts: the deny rules, the inherited pre-approvals, the tree outside the
+goal's paths and the goal step's block; the start marker beside each worker file; and the line it
+prints per iteration), `_goal_scaffold.py` (scaffolds a goal plan), `_goal_worker.py` (starts the
+headless worker under a write allow-list of the goal's paths and only its own pre-approvals),
+`_step_loop_action.py` (pure decision: spawn, complete, stop), `_step_loop_cli.py` (envelopes and
+exit codes), `_step_loop_environment.py` (the adapter to the shared-state library:
+`ensure_reference` takes the pipeline's reference at the driver's first call, `check_return` and
+`check_commit` compare through the library and answer `Clean`, `Restored` or `Disturbed(report)`
+after logging the `disturbance` event and writing `DISTURBANCE_<n>.md`, `open_disturbance` reads
+the one still waiting for a person; a first disturbance of Praxion's own writes under a
+pipeline's authorisation is put back and answered `Restored` (the entries, the check point, the
+time and the reference's and the disturbed state's fingerprints), which the adapter has appended
+to the pipeline's `LEARNINGS.md` and printed as one stderr line, and which the caller treats as
+`Clean`; a disturbance found after an earlier one restores nothing and its report names the first
+and asks for a root-cause step), `_step_loop_files.py` (file and transcript adapters),
+`_step_loop_gate.py` (pytest output reading), `_step_loop_io.py` (git and command adapters),
+`_step_loop_ownership.py` (the one rule for what a `Read-only:` entry owns and what a commit
+withholds, read by the gate, the commit and the prompt), `_step_loop_record_gate.py` (test run,
+result block), `_step_loop_record_commit.py` (the commit of a verified attempt by explicit path,
+once per request: the shared-state comparison before it, what each outcome means, the snapshot
+that stops the loop), `_step_loop_record.py` (takes back an agent's return),
+`_step_loop_recording.py` (the OS lock a `record` call holds on `gate/<request>/record.lock` for
+its whole run, removed as the call lets go only while it is still the file the call holds, so a
+second `record` of the request is refused as `record-running` and the Stop guard's probe reads
+the record as in flight), `_step_loop_render.py` (request ids, prompt text),
+`_step_loop_review.py` (light-review state), `_step_loop_settle.py` (what record leaves behind),
+`_step_loop_pocket_runs.py` (each pocket's gate bound, from the environment override, the
+pocket's `pyproject.toml` or the default, and the detached, re-attachable run of one scope
+invocation under it, whose command keeps the launcher's foreground while a background watchdog
+writes the cut file and stops the run's group at its recorded bound; gate pytest runs pass
+`--verbosity=1` with `-rfE`), `_step_loop_outstanding.py` (read-only: the issued requests whose
+agent of this session has ended unrecorded, judged by `record`'s own end evidence; read by the
+Stop guard, which bounds its work per Stop at 64 transcripts, 16 MiB read and 5 s and lets the
+stop through at a bound), `_step_loop_checkpoint.py` (pure leaf: the pockets whose whole suite
+waits for the checkpoint, derived from the `Deferred:` lines of `TEST_RESULTS.md` and the
+ledger's committed records and cleared by a green checkpoint block, and the checkpoint block's
+heading and `Covers:` line; read by `_step_loop_state.py`, `_step_loop_action.py` and
+`step_loop.py`), `_step_loop_checkpoint_run.py` (the checkpoint run: with every step done, `next`
+runs each waiting pocket's whole suite once, from `resolve_test_scope.py --full --json`, detached
+and re-attachable under the pocket's bound in `gate/checkpoint-<root>-<head7>-<digest>/`, read
+with the gate's own reader and written once as a `## Checkpoint <root> at <head7>` block; green
+prints `complete`, red stops with `checkpoint-red`, a run inside its bound answers
+`gate-running`; imports the gate, which never imports it), `_step_loop_state.py` (per-step series
+state; its review-state and bound-and-stall unit tests share builders in `_loop_state_testkit.py`,
+not a test module); the plan reader is `_plan_steps.py`.
 """
 
 from __future__ import annotations

@@ -634,6 +634,526 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`step_loop.py`",
+   "parts": [
+    {
+     "text": "`step_loop.py` — The step-loop driver: says which agent the orchestrator starts next.",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "The step-loop driver: the command that tells an orchestrator which agent to start next.",
+     "origin": "existing"
+    },
+    {
+     "text": "Five verbs, `next`, `record`, the read-only `status`",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`record` takes back\nwhat an agent left. `status` reports without writing.",
+     "origin": "existing"
+    },
+    {
+     "text": "(each printing one JSON envelope),",
+     "disposition": "superseded",
+     "file": "scripts/step_loop.py",
+     "passage": "stdout: `next`, `record` and `run` print one JSON envelope on one line, errors included (one\nconstructor per outcome in `_step_loop_cli.py`; `record` adds `recorded` unless it is an error).\n`status` prints a table, or with `--json` its own object."
+    },
+    {
+     "text": "`goal` (scaffolds a one-step goal plan, run from the repository root)",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`goal` scaffolds a one-step goal plan in\nthe repository it is run from (no location options)",
+     "origin": "existing"
+    },
+    {
+     "text": "and `run` (the terminal form of a goal loop: `drive` over",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "The terminal form of the goal loop: `drive` with a headless worker; its last envelope.",
+     "origin": "existing"
+    },
+    {
+     "text": "one fresh headless `claude -p` worker per iteration, one stderr line per iteration, every printed command carrying the base and roots it was given;",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`run` repeats `next`, a fresh headless `claude -p`\nworker (each bounded by `--max-turns` and `--max-budget-usd`) and `record` until the outcome is\nnot a spawn, then prints that envelope. It prints a stderr line per iteration (commit or why\nnone, turns, cost, denials), and every command it prints carries the base and roots it was\ngiven.",
+     "origin": "existing"
+    },
+    {
+     "text": "refuses a plan with no goal step or a missing deny rule before any worker);",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "Exit 4, no worker started: no goal step, no deny rule in `.claude/settings.local.json`\nfor a protected path, or a worker that cannot start.",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 spawn or complete / 1 driver failure / 2 a human decides / 3 iteration budget used up / 4 caller error.",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "Outcome and exit code: spawn, withdrawn or complete 0; needs-human 2 (a stalled goal among its\ncauses); budget-exhausted 3; an error 4, or 1 for the code `internal`.",
+     "origin": "existing"
+    },
+    {
+     "text": "Keeps no state of its own: every call re-derives from the plan, `WIP.md`, `ITERATION_LEDGER.jsonl`, `TEST_RESULTS.md` and git,",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "The driver keeps no state of its own: every call re-derives from the plan, `WIP.md`,\n`ITERATION_LEDGER.jsonl`, `TEST_RESULTS.md` and git,",
+     "origin": "added"
+    },
+    {
+     "text": "and commits a verified step by explicit path, the first commit it keeps for a step carrying the plan's `Change type` as a conventional subject (`feat: <title>`; grammar in `_plan_steps.py`).",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "and commits a verified step by explicit path,\nthe first commit it keeps for a step carrying the plan's `Change type` as a conventional subject\n(`feat: <title>`; grammar in `_plan_steps.py`).",
+     "origin": "added"
+    },
+    {
+     "text": "`record` refuses a gate run still inside its pocket's bound (`gate-running`, the request stays pending: call it again at once);",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`record` refuses a gate run still inside its\npocket's bound (`gate-running`, the request stays pending: call it again at once)",
+     "origin": "added"
+    },
+    {
+     "text": "a run past its bound is red and keeps its evidence for the next attempt's prompt (its `Failed:` lines, the `Check:` run's too, name each node as the repository does, pocket first);",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "a run past its\nbound is red and keeps its evidence for the next attempt's prompt (its `Failed:` lines, the\n`Check:` run's too, name each node as the repository does, pocket first)",
+     "origin": "added"
+    },
+    {
+     "text": "one call waits at most `PRAXION_STEP_LOOP_GATE_WAIT_SECONDS` seconds for the scope's runs (default 480; a value that is not a finite number falls back to it),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "one call waits at most\n`PRAXION_STEP_LOOP_GATE_WAIT_SECONDS` seconds for the scope's runs (default 480; a value that is\nnot a finite number falls back to it)",
+     "origin": "added"
+    },
+    {
+     "text": "each run being held to its pocket's bound from `PRAXION_STEP_LOOP_POCKET_TIMEOUTS` (`<pocket root>=<seconds>`, comma-joined), else the pocket's `pyproject.toml`, else 540 s,",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "each run being held to its pocket's bound from\n`PRAXION_STEP_LOOP_POCKET_TIMEOUTS` (`<pocket root>=<seconds>`, comma-joined), else the pocket's\n`pyproject.toml`, else 540 s",
+     "origin": "added"
+    },
+    {
+     "text": "and the step's `Check:` run held the same way to the bound of the pocket its `--project`/`--directory` option names (the root's when none);",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "and the step's `Check:` run held the same way to the bound of the\npocket its `--project`/`--directory` option names (the root's when none)",
+     "origin": "added"
+    },
+    {
+     "text": "a `[CONFLICT]` or `[BLOCKED]` return commits and ticks nothing, keeps its edits and stops naming the uncommitted files;",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "a `[CONFLICT]` or\n`[BLOCKED]` return commits and ticks nothing, keeps its edits and stops naming the uncommitted\nfiles",
+     "origin": "added"
+    },
+    {
+     "text": "`status` reads the series state `next` acts on and reports each step's `attempt_cap`.",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`status` reads the series state `next` acts on and reports each step's `attempt_cap`.",
+     "origin": "added"
+    },
+    {
+     "text": "`record --not-started` takes the request back whatever the plan says",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`record --not-started` takes the outstanding request back whatever\n  the plan now says and issues none",
+     "origin": "existing"
+    },
+    {
+     "text": "and prints the outcome `withdrawn` (exit 0, `then` names `next`).",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`withdrawn` is printed by\n`record --not-started` alone: it carries `recorded` and a `then` naming `next`, and no request.",
+     "origin": "existing"
+    },
+    {
+     "text": "Procedure: `skills/step-loop/SKILL.md`.",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "Procedure: `skills/step-loop/SKILL.md`.",
+     "origin": "added"
+    },
+    {
+     "text": "Goal mode: `skills/ralph-lite/SKILL.md`.",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "Goal mode: `skills/ralph-lite/SKILL.md`.",
+     "origin": "added"
+    },
+    {
+     "text": "Modules behind it: `_goal_record.py` (judges a goal iteration),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "Modules behind it: `_goal_record.py` (judges a goal iteration)",
+     "origin": "added"
+    },
+    {
+     "text": "`_goal_run.py` (what `run` checks before every worker starts: the deny rules, the inherited pre-approvals, the tree outside the goal's paths and the goal step's block; the start marker beside each worker file; and the line it prints per iteration),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_goal_run.py` (what `run` checks\nbefore every worker starts: the deny rules, the inherited pre-approvals, the tree outside the\ngoal's paths and the goal step's block; the start marker beside each worker file; and the line it\nprints per iteration)",
+     "origin": "added"
+    },
+    {
+     "text": "`_goal_scaffold.py` (scaffolds a goal plan),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_goal_scaffold.py` (scaffolds a goal plan)",
+     "origin": "added"
+    },
+    {
+     "text": "`_goal_worker.py` (starts the headless worker under a write allow-list of the goal's paths and only its own pre-approvals),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_goal_worker.py` (starts the\nheadless worker under a write allow-list of the goal's paths and only its own pre-approvals)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_action.py` (pure decision: spawn, complete, stop),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_action.py` (pure decision: spawn, complete, stop)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_cli.py` (envelopes and exit codes),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_cli.py` (envelopes and\nexit codes)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_environment.py` (the adapter to the shared-state library: `ensure_reference` takes the pipeline's reference at the driver's first call, `check_return` and `check_commit` compare through the library and answer `Clean`, `Restored` or `Disturbed(report)` after logging the `disturbance` event and writing `DISTURBANCE_<n>.md`, `open_disturbance` reads the one still waiting for a person; a first disturbance of Praxion's own writes under a pipeline's authorisation is put back and answered `Restored` (the entries, the check point, the time and the reference's and the disturbed state's fingerprints), which the adapter has appended to the pipeline's `LEARNINGS.md` and printed as one stderr line, and which the caller treats as `Clean`; a disturbance found after an earlier one restores nothing and its report names the first and asks for a root-cause step),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_environment.py` (the adapter to the shared-state library:\n`ensure_reference` takes the pipeline's reference at the driver's first call, `check_return` and\n`check_commit` compare through the library and answer `Clean`, `Restored` or `Disturbed(report)`\nafter logging the `disturbance` event and writing `DISTURBANCE_<n>.md`, `open_disturbance` reads\nthe one still waiting for a person; a first disturbance of Praxion's own writes under a\npipeline's authorisation is put back and answered `Restored` (the entries, the check point, the\ntime and the reference's and the disturbed state's fingerprints), which the adapter has appended\nto the pipeline's `LEARNINGS.md` and printed as one stderr line, and which the caller treats as\n`Clean`; a disturbance found after an earlier one restores nothing and its report names the first\nand asks for a root-cause step)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_files.py` (file and transcript adapters),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_files.py` (file and transcript adapters)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_gate.py` (pytest output reading),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_gate.py` (pytest output reading)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_io.py` (git and command adapters),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_io.py` (git and command adapters)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_ownership.py` (the one rule for what a `Read-only:` entry owns and what a commit withholds, read by the gate, the commit and the prompt),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_ownership.py` (the one rule for what a `Read-only:` entry owns and what a commit\nwithholds, read by the gate, the commit and the prompt)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_record_gate.py` (test run, result block),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_record_gate.py` (test run,\nresult block)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_record_commit.py` (the commit of a verified attempt by explicit path, once per request: the shared-state comparison before it, what each outcome means, the snapshot that stops the loop),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_record_commit.py` (the commit of a verified attempt by explicit path,\nonce per request: the shared-state comparison before it, what each outcome means, the snapshot\nthat stops the loop)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_record.py` (takes back an agent's return),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_record.py` (takes back an agent's return)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_recording.py` (the OS lock a `record` call holds on `gate/<request>/record.lock` for its whole run, removed as the call lets go only while it is still the file the call holds, so a second `record` of the request is refused as `record-running` and the Stop guard's probe reads the record as in flight),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_recording.py` (the OS lock a `record` call holds on `gate/<request>/record.lock` for\nits whole run, removed as the call lets go only while it is still the file the call holds, so a\nsecond `record` of the request is refused as `record-running` and the Stop guard's probe reads\nthe record as in flight)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_render.py` (request ids, prompt text),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_render.py` (request ids, prompt text)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_review.py` (light-review state),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_review.py` (light-review state)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_settle.py` (what record leaves behind),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_settle.py` (what record leaves behind)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_pocket_runs.py` (each pocket's gate bound, from the environment override, the pocket's `pyproject.toml` or the default, and the detached, re-attachable run of one scope invocation under it, whose command keeps the launcher's foreground while a background watchdog writes the cut file and stops the run's group at its recorded bound; gate pytest runs pass `--verbosity=1` with `-rfE`),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_pocket_runs.py` (each pocket's gate bound, from the environment override, the\npocket's `pyproject.toml` or the default, and the detached, re-attachable run of one scope\ninvocation under it, whose command keeps the launcher's foreground while a background watchdog\nwrites the cut file and stops the run's group at its recorded bound; gate pytest runs pass\n`--verbosity=1` with `-rfE`)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_outstanding.py` (read-only: the issued requests whose agent of this session has ended unrecorded, judged by `record`'s own end evidence; read by the Stop guard, which bounds its work per Stop at 64 transcripts, 16 MiB read and 5 s and lets the stop through at a bound),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_outstanding.py` (read-only: the issued requests whose\nagent of this session has ended unrecorded, judged by `record`'s own end evidence; read by the\nStop guard, which bounds its work per Stop at 64 transcripts, 16 MiB read and 5 s and lets the\nstop through at a bound)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_checkpoint.py` (pure leaf: the pockets whose whole suite waits for the checkpoint, derived from the `Deferred:` lines of `TEST_RESULTS.md` and the ledger's committed records and cleared by a green checkpoint block, and the checkpoint block's heading and `Covers:` line; read by `_step_loop_state.py`, `_step_loop_action.py` and `step_loop.py`),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_checkpoint.py` (pure leaf: the pockets whose whole suite\nwaits for the checkpoint, derived from the `Deferred:` lines of `TEST_RESULTS.md` and the\nledger's committed records and cleared by a green checkpoint block, and the checkpoint block's\nheading and `Covers:` line; read by `_step_loop_state.py`, `_step_loop_action.py` and\n`step_loop.py`)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_checkpoint_run.py` (the checkpoint run: with every step done, `next` runs each waiting pocket's whole suite once, from `resolve_test_scope.py --full --json`, detached and re-attachable under the pocket's bound in `gate/checkpoint-<root>-<head7>-<digest>/`, read with the gate's own reader and written once as a `## Checkpoint <root> at <head7>` block; green prints `complete`, red stops with `checkpoint-red`, a run inside its bound answers `gate-running`; imports the gate, which never imports it),",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_checkpoint_run.py` (the checkpoint run: with every step done, `next`\nruns each waiting pocket's whole suite once, from `resolve_test_scope.py --full --json`, detached\nand re-attachable under the pocket's bound in `gate/checkpoint-<root>-<head7>-<digest>/`, read\nwith the gate's own reader and written once as a `## Checkpoint <root> at <head7>` block; green\nprints `complete`, red stops with `checkpoint-red`, a run inside its bound answers\n`gate-running`; imports the gate, which never imports it)",
+     "origin": "added"
+    },
+    {
+     "text": "`_step_loop_state.py` (per-step series state; its review-state and bound-and-stall unit tests share builders in `_loop_state_testkit.py`, not a test module);",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "`_step_loop_state.py` (per-step series\nstate; its review-state and bound-and-stall unit tests share builders in `_loop_state_testkit.py`,\nnot a test module)",
+     "origin": "added"
+    },
+    {
+     "text": "the plan reader is `_plan_steps.py`",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "the plan reader is `_plan_steps.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`reconcile_pipeline_state.py`",
+   "parts": [
+    {
+     "text": "`reconcile_pipeline_state.py` — Pipeline step-completion reconciler",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Deterministic pipeline step-completion reconciler",
+     "origin": "existing"
+    },
+    {
+     "text": "for truncation recovery.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "for truncation recovery.",
+     "origin": "added"
+    },
+    {
+     "text": "Side-effect-free reader:",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "``reconcile(slug, repo_root, base_ref) -> list[verdict]`` is a pure,\nside-effect-free function (no writes, no git mutation)",
+     "origin": "existing"
+    },
+    {
+     "text": "classifies every `WIP.md` step against ground truth",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Answers \"did this pipeline step actually complete?\" from **ground truth**, not\nfrom the agent-authored `WIP.md` checkbox.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`git diff` over each step's attributable `Files:` + that step's own `TEST_RESULTS.md` runs is the arbiter",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The arbiter is `git diff` over each step's attributable `Files:` plus that step's own\n`TEST_RESULTS.md` runs.",
+     "origin": "added"
+    },
+    {
+     "text": "-- a file declared by several steps is evidence only for its earliest declarer,",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The declared files of ``step`` that no *earlier* step (by\n    ``step_sort_key``) also declares. Steps sharing a file are assumed to\n    execute in that order; when real work happens out of order, the earliest\n    declarer still absorbs the file",
+     "origin": "existing"
+    },
+    {
+     "text": "and the WIP claim and `Result:` grammar come from the private sibling `_step_schema.py`;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The `WIP.md` claim and `Result:` grammar come from the private sibling\n`_step_schema.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "`.ai-state/observations.jsonl`",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The\nWAL is the project's observation log, kept in the `.ai-state/` directory.",
+     "origin": "added"
+    },
+    {
+     "text": "WAL is a localization hint)",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Tier 2 (localization)   — the observation log (the harness WAL, owned by\n                            `_observation_log`): which agent stopped, where it\n                            last wrote. Only ever *adds* a hint",
+     "origin": "existing"
+    },
+    {
+     "text": "into per-step verdicts (`verified-complete` / `mismatch` /",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Verdict ∈ {verified-complete, mismatch, partial, in-flight, unknown, pending,\nblocked, attempts-exhausted}.",
+     "origin": "existing"
+    },
+    {
+     "text": "`partial@<pt>`",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "A `partial` verdict is written `partial@<last write>`.",
+     "origin": "added"
+    },
+    {
+     "text": "/ `in-flight` / `unknown` / `pending` / `blocked` / `attempts-exhausted`),",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Verdict ∈ {verified-complete, mismatch, partial, in-flight, unknown, pending,\nblocked, attempts-exhausted}.",
+     "origin": "existing"
+    },
+    {
+     "text": "emitting JSON on stdout",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The JSON output on stdout is the verdict array in every case.",
+     "origin": "existing"
+    },
+    {
+     "text": "(exit 0 clean / 1 recovery-needed / 2 unknown, blocked or attempts-exhausted, a human decides / 3 error);",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Exit codes: 0 nothing to recover; 1 >=1 step needs recovery\n(mismatch/partial/in-flight); 2 >=1 unknown, blocked or attempts-exhausted\n(needs human), or an `Attempts:` line naming no step; 3 reconcile error.",
+     "origin": "existing"
+    },
+    {
+     "text": "each verdict names `decided_by` (`check` / `fallback` / `none`), plus `outcome_source` when a check decided and `attempt` when `WIP.md` records a count.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Each verdict also carries `decided_by` (`check`, `fallback`\nor `none`), `outcome_source` (only when a check decided: `run` when the deciding\n`Result:` line is the step-loop driver's own run, else `recorded`) and `attempt`\n(only when `WIP.md` records a count).",
+     "origin": "existing"
+    },
+    {
+     "text": "`attempts-exhausted` is a step that is not verified complete and has used its fresh attempts (the `Attempts:` count in `WIP.md`):",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "`attempts-exhausted` is a step that used its fresh attempts (its `WIP.md`\n`Attempts:` count) without being verified complete.",
+     "origin": "existing"
+    },
+    {
+     "text": "it carries the verdict it replaced and a replan request, and is never auto-resumed.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "An `attempts-exhausted` step carries the\nverdict it replaced and a replan request, and is never auto-resumed.",
+     "origin": "added"
+    },
+    {
+     "text": "The verdict state machine itself lives in the sibling `_step_verdict.py`.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The verdict state machine itself lives in the sibling `_step_verdict.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "`blocked` is an otherwise-done step tagged `mutation: on` whose",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "`blocked` is an otherwise-done step the plan\ntags `mutation: on` whose",
+     "origin": "existing"
+    },
+    {
+     "text": "latest green run carries no `Mutation:` line, or a refusal other than `not-flat-layout`:",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "A `blocked` reading is the\nlatest green run's missing `Mutation:` line, or a refusal other than `not-flat-layout`.",
+     "origin": "added"
+    },
+    {
+     "text": "it blocks the step, is never auto-marked or resumed, and clears only when the sensor is restored and re-run or the plan drops the tag with a recorded reason;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "The step\nis blocked: never auto-marked or resumed, and cleared only when the sensor is restored and re-run\nor the plan drops the tag with a recorded reason.",
+     "origin": "added"
+    },
+    {
+     "text": "a tag the fail-closed grammar in `_step_schema.py` cannot read also blocks.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "A tag the fail-closed grammar in\n`_step_schema.py` cannot read also blocks.",
+     "origin": "added"
+    },
+    {
+     "text": "Ground truth — not the checkbox — drives `verified-complete`, so a step whose files are all changed but still `- [ ]` is caught (the died-before-checkbox case);",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "A subagent hard-truncated at its\ncontext ceiling can finish real work but die before flipping its checkbox (or\nleave a stale `[COMPLETE]` claim).",
+     "origin": "existing"
+    },
+    {
+     "text": "ambiguous correlation degrades to `unknown`, never a guessed verdict.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "when correlation is\nambiguous or the WAL dropped a line, a step degrades to `unknown` (surfaced to\nthe user) — never to a guessed `verified-complete`.",
+     "origin": "existing"
+    },
+    {
+     "text": "Resolves repo root from `--repo-root` / `git rev-parse`, never `__file__`;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Resolves the repo root from `--repo-root` / `git rev-parse`, never `__file__`",
+     "origin": "added"
+    },
+    {
+     "text": "refuses plugin-cache paths.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "refuses\nplugin-cache paths.",
+     "origin": "added"
+    },
+    {
+     "text": "Driven by `/resume-pipeline`.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "emits a per-step verdict that\n`/resume-pipeline` consumes.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests + gate-liveness canary in `scripts/test_reconcile_pipeline_state.py`",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Tests, with the gate-liveness canary, in `scripts/test_reconcile_pipeline_state.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

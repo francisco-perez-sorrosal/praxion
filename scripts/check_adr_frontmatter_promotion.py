@@ -22,10 +22,11 @@ Two read modes:
 
   default   reads the working tree (what is currently on disk).
   --staged  reads git index blobs via ``git show :<path>`` -- the mode wired
-            into the pre-commit hook, and the one that actually catches the
-            shipped defect: ``git mv`` stages the destination against the
-            *pre-rewrite* blob, so the working tree can be correct while the
-            index (what the commit will actually contain) is not.
+            into the pre-commit hook (``.pre-commit-config.yaml``), and the one
+            that actually catches the shipped defect: ``git mv`` stages the
+            destination against the *pre-rewrite* blob, so the working tree can
+            be correct while the index (what the commit will actually contain)
+            is not.
 
 A ``.md`` file directly under ``.ai-state/decisions/`` that matches neither
 the finalized-ADR filename shape (``<NNN>-<slug>.md``) nor a known exemption
@@ -35,7 +36,12 @@ documented scope. Files under ``.ai-state/decisions/drafts/`` are out of
 scope entirely; drafts are governed by the ADR-drafts lifecycle, not this
 gate.
 
+``--json`` is for machine output and ``--repo-root`` is for tests. The gate resolves the
+repo root via ``_repo_root.resolve_repo_root``, never ``__file__``. It is stdlib-only.
+
 Exit codes: 0 clean, 1 violations found, 2 script error.
+
+Tests + canaries in ``scripts/test_check_adr_frontmatter_promotion.py``.
 
 Usage:
     python3 scripts/check_adr_frontmatter_promotion.py

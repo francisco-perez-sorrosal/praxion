@@ -2524,6 +2524,350 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`regenerate_adr_index.py`",
+   "parts": [
+    {
+     "text": "`regenerate_adr_index.py` — Regenerate `.ai-state/decisions/DECISIONS_INDEX.md` from ADR file frontmatter",
+     "disposition": "carried",
+     "file": "scripts/regenerate_adr_index.py",
+     "passage": "Regenerate .ai-state/decisions/DECISIONS_INDEX.md from ADR file frontmatter.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`finalize_adrs.py`",
+   "parts": [
+    {
+     "text": "`finalize_adrs.py` — Promote fragment ADRs under `.ai-state/decisions/drafts/` to stable `<NNN>-<slug>.md`,",
+     "disposition": "carried",
+     "file": "scripts/finalize_adrs.py",
+     "passage": "Promote draft ADRs to finalized `<NNN>-<slug>.md` records at merge-to-main.\n\nReads `.ai-state/decisions/drafts/<YYYYMMDD-HHMM>-<user>-<branch>-<slug>.md`\nfragments, assigns the next sequential `<NNN>`, renames each file, rewrites\nits `id:` frontmatter,",
+     "origin": "existing"
+    },
+    {
+     "text": "rewrite `dec-draft-<hash>` cross-references across one bounded citation net,",
+     "disposition": "carried",
+     "file": "scripts/finalize_adrs.py",
+     "passage": "and propagates the old `dec-draft-<hash>` -> `dec-NNN`\nrewrite across a bounded set of cross-reference locations.",
+     "origin": "existing"
+    },
+    {
+     "text": "and regenerate the index.",
+     "disposition": "carried",
+     "file": "scripts/finalize_adrs.py",
+     "passage": "Regenerate the index last.",
+     "origin": "existing"
+    },
+    {
+     "text": "**The net is defined once, in `rules/swe/adr-conventions.md` § Finalize Protocol — not restated here.**",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "**The net is defined once, in `rules/swe/adr-conventions.md` § Finalize Protocol — not restated here.**"
+    },
+    {
+     "text": "A copy here is exactly how the scope drifted before (a prior enumeration in this file omitted `.ai-state/idea_ledgers/` and the `CONSULT_*` trio); the rule is the single source of truth for what the walk covers.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "A copy here is exactly how the scope drifted before (a prior enumeration in this file omitted `.ai-state/idea_ledgers/` and the `CONSULT_*` trio); the rule is the single source of truth for what the walk covers."
+    },
+    {
+     "text": "The rewriter and its post-condition detector (`detect_unrewritten_ids()`) share that one definition (`finalize_adrs_crossrefs.citation_net`),",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "The rewriter and its post-condition detector (`detect_unrewritten_ids()`) share that one definition (`finalize_adrs_crossrefs.citation_net`),"
+    },
+    {
+     "text": "so a survivor after the rewrite can only mean the rewrite of that one file failed — the run logs a WARNING naming it for a human to inspect — never that the net is missing a location;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "so a survivor after the rewrite can only mean the rewrite of that one file failed — the run logs a WARNING naming it for a human to inspect — never that the net is missing a location;"
+    },
+    {
+     "text": "the enumerated allowlist it replaced failed silently by construction, which is why it was replaced.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "the enumerated allowlist it replaced failed silently by construction, which is why it was replaced."
+    },
+    {
+     "text": "Non-blocking;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Non-blocking;"
+    },
+    {
+     "text": "matching concrete ids rather than the `dec-draft-<hash>` shape keeps teaching placeholders out of the findings.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "matching concrete ids rather than the `dec-draft-<hash>` shape keeps teaching placeholders out of the findings."
+    },
+    {
+     "text": "Resolves the repo root from `--repo-root` (passed by the chain) or `git rev-parse --show-toplevel`, never from `__file__`,",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Resolves the repo root from `--repo-root` (passed by the chain) or `git rev-parse --show-toplevel`, never from `__file__`,"
+    },
+    {
+     "text": "and refuses to run against a plugin-cache path.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "and refuses to run against a plugin-cache path."
+    },
+    {
+     "text": "Per-draft skip-with-warning on a malformed id.",
+     "disposition": "carried",
+     "file": "scripts/finalize_adrs.py",
+     "passage": "a single malformed fragment (bad\n        # filename, empty slug, or non-conforming `id:`) is skipped with a\n        # warning rather than aborting the batch.",
+     "origin": "existing"
+    },
+    {
+     "text": "Idempotent;",
+     "disposition": "carried",
+     "file": "scripts/finalize_adrs.py",
+     "passage": "0 -- success, or no drafts to promote (idempotent no-op)",
+     "origin": "existing"
+    },
+    {
+     "text": "advisory file lock.",
+     "disposition": "carried",
+     "file": "scripts/finalize_adrs.py",
+     "passage": "Acquire an exclusive advisory lock for the duration of the context.",
+     "origin": "existing"
+    },
+    {
+     "text": "Invoked by the finalize hook chain (post-merge / post-commit / post-checkout) and `/merge-worktree`",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Invoked by the finalize hook chain (post-merge / post-commit / post-checkout) and `/merge-worktree`"
+    }
+   ]
+  },
+  {
+   "head": "`check_adr_frontmatter_promotion.py`",
+   "parts": [
+    {
+     "text": "`check_adr_frontmatter_promotion.py` — Flags a finalized ADR under `.ai-state/decisions/<NNN>-<slug>.md` whose frontmatter `id` disagrees with its filename `NNN`, or whose `status` is still `proposed`",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "A finalized ADR at ``.ai-state/decisions/<NNN>-<slug>.md`` must self-identify\nas ``dec-<NNN>`` in its frontmatter ``id`` and must have left the ``proposed``\nlifecycle state. ``scripts/finalize_adrs.py`` is responsible for both, but a\nstaging defect in its ``git mv`` sequence let a promoted draft ship with its\ndraft frontmatter still intact -- a finalized ADR reading\n``id: dec-draft-<hash>``, ``status: proposed``.",
+     "origin": "existing"
+    },
+    {
+     "text": "— the exact shape a `finalize_adrs.py` staging defect (td-103) shipped once.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "``scripts/finalize_adrs.py`` is responsible for both, but a\nstaging defect in its ``git mv`` sequence let a promoted draft ship with its\ndraft frontmatter still intact -- a finalized ADR reading\n``id: dec-draft-<hash>``, ``status: proposed``. See\n``rules/swe/gate-liveness.md`` clause 5 and td-103 in\n``.ai-state/TECH_DEBT_LEDGER.md``.",
+     "origin": "existing"
+    },
+    {
+     "text": "STATE gate (current file bytes, not history),",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "This is a STATE gate -- its input is the current bytes of tracked files, not\nrepository history",
+     "origin": "existing"
+    },
+    {
+     "text": "so it lives here rather than `fitness/tests/`,",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "so it lives in ``scripts/`` rather than\n``fitness/tests/``.",
+     "origin": "existing"
+    },
+    {
+     "text": "reaching CI via `test.yml`'s unfiltered `test-root` job.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "It reaches CI through ``test.yml``'s\n``test-root`` job, which has no ``paths:`` filter and therefore fires even on",
+     "origin": "existing"
+    },
+    {
+     "text": "`--staged` reads git index blobs (`git show :<path>`) instead of the working tree",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "Two read modes:\n\n  default   reads the working tree (what is currently on disk).\n  --staged  reads git index blobs via ``git show :<path>`` -- the mode wired\n            into the pre-commit hook",
+     "origin": "existing"
+    },
+    {
+     "text": "— the mode wired into `.pre-commit-config.yaml`,",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "--staged  reads git index blobs via ``git show :<path>`` -- the mode wired\n            into the pre-commit hook (``.pre-commit-config.yaml``),",
+     "origin": "added"
+    },
+    {
+     "text": "since the defect ships a correct working tree over a stale staged blob.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "and the one\n            that actually catches the shipped defect: ``git mv`` stages the\n            destination against the *pre-rewrite* blob, so the working tree can\n            be correct while the index (what the commit will actually contain)\n            is not.",
+     "origin": "existing"
+    },
+    {
+     "text": "An unrecognized `.md` file under the directory is reported unclassified rather than silently skipped.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "A ``.md`` file directly under ``.ai-state/decisions/`` that matches neither\nthe finalized-ADR filename shape (``<NNN>-<slug>.md``) nor a known exemption\n(``DECISIONS_INDEX.md``, ``CLAUDE.md``) is reported unclassified rather than\nsilently skipped",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json` for machine output, `--repo-root` for tests.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "``--json`` is for machine output and ``--repo-root`` is for tests.",
+     "origin": "added"
+    },
+    {
+     "text": "Resolves the repo root via `_repo_root.resolve_repo_root`, never `__file__`.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "The gate resolves the\nrepo root via ``_repo_root.resolve_repo_root``, never ``__file__``.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "It is stdlib-only.",
+     "origin": "added"
+    },
+    {
+     "text": "Exit codes: 0 clean, 1 violations, 2 script error.",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "Exit codes: 0 clean, 1 violations found, 2 script error.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests + canaries in `scripts/test_check_adr_frontmatter_promotion.py`",
+     "disposition": "carried",
+     "file": "scripts/check_adr_frontmatter_promotion.py",
+     "passage": "Tests + canaries in ``scripts/test_check_adr_frontmatter_promotion.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`finalize_tech_debt_ledger.py`",
+   "parts": [
+    {
+     "text": "`finalize_tech_debt_ledger.py` — Collapse duplicate rows in `.ai-state/TECH_DEBT_LEDGER.md` by `dedup_key`.",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "Reconcile the tech-debt ledger pair (`TECH_DEBT_LEDGER.md` + `TECH_DEBT_RESOLVED.md`).\n\nReads both files' Markdown tables (14 row fields + structural `dedup_key` per table row), groups rows across the pair by\n`dedup_key`, picks one survivor per group",
+     "origin": "existing"
+    },
+    {
+     "text": "Status precedence on collapse is `resolved > in-flight > open > wontfix`;",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "with status precedence (`resolved >\nin-flight > open > wontfix`)",
+     "origin": "existing"
+    },
+    {
+     "text": "tie-break by newer `last-seen`;",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "and tie-break by newer `last-seen`",
+     "origin": "existing"
+    },
+    {
+     "text": "non-conflicting fields merged (earliest `first-seen`; notes concatenated with ` // `; locations union-sorted).",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "- Non-conflicting fields are merged (earliest `first-seen`; notes concatenated with\n  ` // `; locations union-sorted).",
+     "origin": "added"
+    },
+    {
+     "text": "Idempotent;",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "Idempotent; an advisory file\nlock serializes concurrent post-merge invocations.",
+     "origin": "existing"
+    },
+    {
+     "text": "advisory file lock;",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "Idempotent; an advisory file\nlock serializes concurrent post-merge invocations.",
+     "origin": "existing"
+    },
+    {
+     "text": "fail-loud on malformed rows (exit 1).",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "1 -- manual intervention required (malformed row, id collision, I/O error)",
+     "origin": "existing"
+    },
+    {
+     "text": "Invoked by the finalize hook chain after `finalize_adrs.py`.",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "Invoked by the finalize hook chain after `finalize_adrs.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "See `rules/swe/agent-intermediate-documents.md` § `TECH_DEBT_LEDGER.md`",
+     "disposition": "carried",
+     "file": "scripts/finalize_tech_debt_ledger.py",
+     "passage": "See `rules/swe/agent-intermediate-documents.md` § `TECH_DEBT_LEDGER.md`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_squash_safety.py`",
+   "parts": [
+    {
+     "text": "`check_squash_safety.py` — Post-merge diagnostic: detect `.ai-state/` entry erasure from squash-merges",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "Diagnose whether the just-completed merge erased `.ai-state/` via squash.",
+     "origin": "existing"
+    },
+    {
+     "text": "and emit a recovery warning.",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "we emit a loud warning with recovery steps.",
+     "origin": "existing"
+    },
+    {
+     "text": "Non-blocking (exit 0).",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "Exit code: 0 for every diagnostic outcome (including a skip and including\n`--target-mount` naming a valid mount; diagnostics never abort a completed\nmerge).",
+     "origin": "existing"
+    },
+    {
+     "text": "Invoked by the post-merge entry of the finalize hook chain",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "Invoked by `scripts/git-finalize-hook.sh` (post-merge entry, via `finalize_chain.sh`) after a merge\ncompletes.",
+     "origin": "existing"
+    },
+    {
+     "text": "after finalize",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "The post-merge entry runs it after finalize.",
+     "origin": "added"
+    },
+    {
+     "text": "— `--target-mount <mount>` diagnoses a state mount at merge-back instead,",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "squash signature this script exists to catch happens in the state mount at\nmerge-back, not in the project repo. `--target-mount <mount>` diagnoses\nthat mount directly;",
+     "origin": "existing"
+    },
+    {
+     "text": "and the project-side call is a no-op on a `SidecarOwned` project for the same reason.",
+     "disposition": "carried",
+     "file": "scripts/check_squash_safety.py",
+     "passage": "`--repo-root <project>` (no `--target-mount`) is a\nno-op on a `SidecarOwned` project for the same reason.",
+     "origin": "existing"
+    }
+   ]
   }
  ]
 }

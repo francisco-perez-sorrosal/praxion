@@ -11,6 +11,9 @@ back to LEDGER with `status = open`, the recurrence-driving row collapses
 into it, and a recurrence note is appended. Idempotent; an advisory file
 lock serializes concurrent post-merge invocations.
 
+Invoked by the finalize hook chain after `finalize_adrs.py`.
+See `rules/swe/agent-intermediate-documents.md` § `TECH_DEBT_LEDGER.md`.
+
 Invocation modes:
 
     finalize_tech_debt_ledger.py                 # --merged (default)
@@ -25,6 +28,8 @@ Exit codes:
 
 Design notes:
 - Single-purpose script: only ledger-pair reconciliation.
+- Non-conflicting fields are merged (earliest `first-seen`; notes concatenated with
+  ` // `; locations union-sorted).
 - Advisory `fcntl` lock serializes concurrent runs from hook + command.
 - Byte-equivalent output when no changes are needed (idempotency contract).
 - RESOLVED.md is treated as empty when absent; created lazily only when a

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate DECISIONS_INDEX.md from ADR file frontmatter.
+"""Regenerate .ai-state/decisions/DECISIONS_INDEX.md from ADR file frontmatter.
 
 Reads all ADR files in .ai-state/decisions/, extracts YAML frontmatter,
 and generates a markdown index table sorted by ID.

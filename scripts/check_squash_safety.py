@@ -5,6 +5,7 @@ Invoked by `scripts/git-finalize-hook.sh` (post-merge entry, via `finalize_chain
 completes. Detects the case where HEAD is a single-parent commit whose tree
 has `.ai-state/` files present in the parent but removed at HEAD -- the
 signature of a `git merge --squash` or a fast-forward that dropped state.
+The post-merge entry runs it after finalize.
 
 **Detection strategy**: tree-diff heuristic, not `git reflog` introspection.
 

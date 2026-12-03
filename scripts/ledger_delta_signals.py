@@ -7,6 +7,11 @@ the other. `row_delta(snapshot, row)` and `discard_recurrences(snapshot)` are
 the two pure entry points `ledger_snapshot.py` re-exports; every other name
 here is a private helper. No I/O: every signal is testable against a
 hand-built `StateSnapshot`, with no git and no filesystem in the call path.
+
+The signal classes are `location-decay`; `citation-decay`, for repo paths and `path:line`
+cites in notes that no longer resolve, with the rename target when known; `decision-drift`;
+`goal-link-unresolved`; `cited-by-commit`; `possible-duplicate`; `self-amended`;
+`evidence-moved`; and `judgment-unusable`.
 """
 
 from __future__ import annotations

@@ -2868,6 +2868,451 @@
      "origin": "existing"
     }
    ]
+  },
+  {
+   "head": "`ledger_snapshot.py` / `ledger_delta.py` / `ledger_delta_signals.py`",
+   "parts": [
+    {
+     "text": "`ledger_snapshot.py` / `ledger_delta.py` / `ledger_delta_signals.py` — State-snapshot **reader** for the tech-debt ledger:",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "State-snapshot reader for the tech-debt ledger",
+     "origin": "existing"
+    },
+    {
+     "text": "a ledger row is a claim about the project on the day it was filed, and this reads the *current* state once",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "A ledger row is a claim about the project as it stood on the day it was written.\nThis module reads the *current* project state once",
+     "origin": "existing"
+    },
+    {
+     "text": "— the ledger pair (parsed into typed rows, `dedup_key` facts via `state_ledger_schema`, never re-derived),",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "The ledger pair is parsed into typed rows whose `dedup_key` facts come from\n`state_ledger_schema`, never re-derived.",
+     "origin": "added"
+    },
+    {
+     "text": "the ADR corpus (edges via `query_adrs`'s frontmatter primitives),",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "The ADR corpus's edges are read through\n`query_adrs`'s frontmatter primitives.",
+     "origin": "added"
+    },
+    {
+     "text": "git history (`adr_health`'s rename and deletion indexes plus one commit index; never a per-row git call)",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "Git history comes from `adr_health`'s rename and\ndeletion indexes plus one commit index, never a per-row git call.",
+     "origin": "added"
+    },
+    {
+     "text": "— into an immutable `StateSnapshot`.",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "into an immutable `StateSnapshot`",
+     "origin": "existing"
+    },
+    {
+     "text": "`ledger_delta.py` holds the schema (rows, stamps, windows, signals)",
+     "disposition": "carried",
+     "file": "scripts/ledger_delta.py",
+     "passage": "The schema holds rows, stamps, windows and signals.",
+     "origin": "added"
+    },
+    {
+     "text": "and `ledger_delta_signals.py` the pure core over it:",
+     "disposition": "carried",
+     "file": "scripts/ledger_delta_signals.py",
+     "passage": "Pure computation core of the tech-debt ledger reader: the per-row delta.\n\nSplit out of `ledger_delta.py` (the types module\nplus this one together exceeded the 800-line ceiling) along the seam that was\nalready there -- schema on one side, the functions that compute over it on\nthe other.",
+     "origin": "existing"
+    },
+    {
+     "text": "`row_delta(snapshot, row)` computes, with no I/O, the row's signals",
+     "disposition": "carried",
+     "file": "scripts/ledger_delta.py",
+     "passage": "`row_delta(snapshot, row)`\ncomputes one row's signals and context from a `StateSnapshot` alone, so every\nsignal is testable against a hand-built snapshot with no I/O",
+     "origin": "existing"
+    },
+    {
+     "text": "(`location-decay`, `citation-decay` for repo paths and `path:line` cites in notes that no longer resolve, with the rename target when known, `decision-drift`, `goal-link-unresolved`, `cited-by-commit`, `possible-duplicate`, `self-amended`)",
+     "disposition": "superseded",
+     "file": "scripts/ledger_delta_signals.py",
+     "passage": "The signal classes are `location-decay`; `citation-decay`, for repo paths and `path:line`\ncites in notes that no longer resolve, with the rename target when known; `decision-drift`;\n`goal-link-unresolved`; `cited-by-commit`; `possible-duplicate`; `self-amended`;\n`evidence-moved`; and `judgment-unusable`."
+    },
+    {
+     "text": "and its context.",
+     "disposition": "carried",
+     "file": "scripts/ledger_delta.py",
+     "passage": "computes one row's signals and context from a `StateSnapshot` alone",
+     "origin": "existing"
+    },
+    {
+     "text": "**File overlap with an ADR is context, never a signal** — it links half the live ledger, live rows included.",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "File overlap between a row's location and an ADR's `affected_files` is context\nonly (`RelatedDecision`). Measured on the live ledger it links half the active\nrows, live ones included, so it can select context but must never make a row a\ncandidate.",
+     "origin": "existing"
+    },
+    {
+     "text": "Oracle-dependent classes are **withheld with a named reason** when git, the ADR corpus or the lifecycle table cannot answer,",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "Every class that depends on an oracle (git\nhistory, the ADR corpus, the lifecycle table) is **withheld with a named reason**\nwhen that oracle cannot answer, never defaulted",
+     "origin": "existing"
+    },
+    {
+     "text": "so a missing index is never read as a vanished file.",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "without git, a missing path is\n`unclassified`, not `vanished`, because \"the index did not answer\" is not \"the\nfile is gone\"",
+     "origin": "existing"
+    },
+    {
+     "text": "Also owns the triage-stamp grammar (`parse_stamp`, a smart constructor that rejects a `discarded` stamp carrying no checkable anchor).",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "It also owns the triage-stamp grammar: `parse_stamp`, a smart constructor that rejects a\n`discarded` stamp carrying no checkable anchor.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "Stdlib only: the sentinel runs the probe on top of this with a bare `python3`.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests in `scripts/test_ledger_snapshot.py` over a frozen ledger fixture (`scripts/test_fixtures/ledger_triage/`)",
+     "disposition": "carried",
+     "file": "scripts/ledger_snapshot.py",
+     "passage": "Tests in `scripts/test_ledger_snapshot.py` over a frozen ledger fixture\n(`scripts/test_fixtures/ledger_triage/`).",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_decision_records.py`",
+   "parts": [
+    {
+     "text": "`check_decision_records.py` — The decision-record gate's command line:",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Judge decision-record changes from the command line.",
+     "origin": "existing"
+    },
+    {
+     "text": "judges whether a change leaves `.ai-state/decisions/` in a shape `finalize_adrs.py` cannot carry (a misplaced, nested, self-numbered or badly named record; a draft id that is not `dec-draft-<hash>`; a missing or invalid `category`; an edit that drops a held category),",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "A record is refused when it leaves ``.ai-state/decisions/`` in a shape ``finalize_adrs.py``\ncannot carry: a misplaced, nested, self-numbered or badly named record; a draft id that is not\n``dec-draft-<hash>``; a missing or invalid ``category``; an edit that drops a held category.",
+     "origin": "added"
+    },
+    {
+     "text": "from values gathered out of git.",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "This command gathers those values from a\ngit repository",
+     "origin": "existing"
+    },
+    {
+     "text": "Three modes:",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Three modes, chosen by the arguments.",
+     "origin": "added"
+    },
+    {
+     "text": "`PATH...` (working-tree text against the `HEAD` blob),",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "PATH...     each file's working-tree text, judged against its ``HEAD`` blob (or none).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--staged` (index blobs;",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "--staged    each staged file's index blob, judged against its ``HEAD`` blob (or none).",
+     "origin": "existing"
+    },
+    {
+     "text": "the `decision-records` pre-commit hook)",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "``--staged`` is the mode of the ``decision-records``\npre-commit hook",
+     "origin": "added"
+    },
+    {
+     "text": "and, under `PRAXION_COMMIT_PAYLOAD=1`, a PreToolUse Bash payload on stdin",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "under ``PRAXION_COMMIT_PAYLOAD=1``, stdin carries the PreToolUse Bash payload",
+     "origin": "existing"
+    },
+    {
+     "text": "(the commit about to run,",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "the commit-to-be is judged",
+     "origin": "existing"
+    },
+    {
+     "text": "via `hooks/commit_gate.sh --blocking`).",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "the payload mode is the commit about to run, reached through\n``hooks/commit_gate.sh --blocking``.",
+     "origin": "added"
+    },
+    {
+     "text": "A numbered record is allowed on `main`/`master` and wherever the default branch already holds it,",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "The branch decides whether a numbered record may appear (``main`` or ``master`` is where finalize\npromotes), and the numbered records the default branch already holds are allowed through",
+     "origin": "existing"
+    },
+    {
+     "text": "read from the local or the remote-tracking `main`/`master` so a merge of `origin/main` with a stale local `main` is not refused.",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "\"The default branch\" is read as ``main`` or ``master``, local or\nremote-tracking (``<remote>/main``, any one remote; a remote branch merely named ``feature/main``\nis not one): a branch merges the remote's tip while its own local ``main`` is behind.",
+     "origin": "existing"
+    },
+    {
+     "text": "A duplicated `category:` is judged by its last value, as the index generator and PyYAML read it; `id` stays first-wins, as finalize reads it.",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "A duplicated ``category:`` is judged by its last value, as the index generator and PyYAML read\nit; ``id`` stays first-wins, as finalize reads it.",
+     "origin": "added"
+    },
+    {
+     "text": "**Declared limits**",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Declared limits:",
+     "origin": "existing"
+    },
+    {
+     "text": "(module docstring):",
+     "disposition": "superseded",
+     "file": "scripts/README.md",
+     "passage": "`check_decision_records.py` — specification: `scripts/check_decision_records.py` docstring"
+    },
+    {
+     "text": "a record the same call writes is not on disk when the hook fires;",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "a record the same call itself creates or rewrites (heredoc, ``cp``, ``mv``, ``sed -i``) is not\n    on disk when the hook fires, so only a write from an earlier call is seen",
+     "origin": "existing"
+    },
+    {
+     "text": "`git add -u` judges no unstaged tracked edit;",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "``git add -u`` names no pathspec, so a tracked edit it would stage is not judged at all: only\n    what the index already holds is seen, whatever the working tree says",
+     "origin": "existing"
+    },
+    {
+     "text": "a commit spelled inside `bash -c`, after a pipe, `&`, `$(...)`, `xargs` or a quoted env prefix is not seen by the session gate",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "a commit spelled so the segment splitter cannot see it is not seen: inside a wrapper shell\n    (``bash -c \"git commit\"``), after a pipe (``echo m | git commit -F -``), after ``&`` or inside\n    ``$(...)``, under ``xargs``, or behind a quoted environment prefix (``FOO=\"a b\" git commit``)",
+     "origin": "existing"
+    },
+    {
+     "text": "(td-528; the pre-commit hook still judges the true staged set).",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "The pre-commit hook judges the true staged set whatever the spelling, and the write hook\n    refuses the Write or Edit itself, so the residual is a record a shell wrote, committed in one\n    of these spellings (td-528 tracks catching them;",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 0 clean / 1 findings / 2 input error",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Exit codes: 0 clean, 1 findings, 2 input error.",
+     "origin": "existing"
+    },
+    {
+     "text": "(a gate that cannot read its input never passes;",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "A gate that cannot read its input never passes:",
+     "origin": "existing"
+    },
+    {
+     "text": "the commit payload mode alone passes on a transient).",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "A payload or scope the gate cannot read passes with\none stderr line, never a block on a transient",
+     "origin": "existing"
+    },
+    {
+     "text": "The repo root is `--repo-root` or the git toplevel, never `__file__`;",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "The repo root is ``--repo-root`` or\nthe git toplevel of the cwd, never ``__file__``",
+     "origin": "existing"
+    },
+    {
+     "text": "a plugin-cache root is refused.",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "a missing file, a path outside the repository, a directory that is no repository and a\nplugin-cache root are all exit 2",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only and 3.9-safe;",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Stdlib-only and 3.9-safe",
+     "origin": "existing"
+    },
+    {
+     "text": "**executable**,",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "executable,",
+     "origin": "added"
+    },
+    {
+     "text": "so the installer puts it on `PATH`.",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "so the installer puts it on ``PATH``.",
+     "origin": "added"
+    },
+    {
+     "text": "Pure core and adapters: `_decision_records.py` (the closed `Defect` set, the path and name classifiers, the frontmatter reader and `judge_change`/`judge_read`; no I/O),",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Pure core and adapters: ``_decision_records.py`` holds the closed ``Defect`` set, the path and\nname classifiers, the frontmatter reader and ``judge_change``/``judge_read``, with no I/O;",
+     "origin": "added"
+    },
+    {
+     "text": "`_decision_record_refusal.py` (the refusal text: the correct form plus the lines of `rules/swe/adr-conventions.md` that govern the defect, degrading to a one-line message when the rule cannot be read)",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "``_decision_record_refusal.py`` holds the refusal text, the correct form plus the lines of\n``rules/swe/adr-conventions.md`` that govern the defect, degrading to a one-line message when\nthe rule cannot be read;",
+     "origin": "added"
+    },
+    {
+     "text": "and `hooks/guard_decision_records.py` (the Write/Edit/Read adapter behind `hooks/decisions_gate.sh`).",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "``hooks/guard_decision_records.py`` is the Write/Edit/Read adapter\nbehind ``hooks/decisions_gate.sh``.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_check_decision_records.py`, `scripts/test_check_decision_records_commit.py`, `scripts/test__decision_records.py`, `scripts/test__decision_record_refusal.py`, `hooks/test_guard_decision_records.py`, `hooks/test_decisions_gate.py`, registration in `scripts/test_decision_gate_registration.py`",
+     "disposition": "carried",
+     "file": "scripts/check_decision_records.py",
+     "passage": "Tests: ``scripts/test_check_decision_records.py``,\n``scripts/test_check_decision_records_commit.py``, ``scripts/test__decision_records.py``,\n``scripts/test__decision_record_refusal.py``, ``hooks/test_guard_decision_records.py``,\n``hooks/test_decisions_gate.py``, registration in ``scripts/test_decision_gate_registration.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`_commit_scope.py`",
+   "parts": [
+    {
+     "text": "`_commit_scope.py` — Which files a `git commit` about to run would record,",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "Which files a ``git commit`` about to run would record",
+     "origin": "existing"
+    },
+    {
+     "text": "resolved from a PreToolUse Bash payload: the staged set, plus the tracked edits under `-a`/`--all`, plus the paths a `git add` earlier in the same call will stage",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "The scope is resolved from a PreToolUse Bash payload: the staged set, plus the tracked edits\nunder ``-a``/``--all``, plus the paths a ``git add`` earlier in the same call will stage.",
+     "origin": "added"
+    },
+    {
+     "text": "(a hook fires before any command of the call runs, so the index alone misses `git add x && git commit`).",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "a PreToolUse hook fires before any command in the Bash call runs, so the staged\nset alone misses a file that ``git add x && git commit`` stages.",
+     "origin": "existing"
+    },
+    {
+     "text": "Returns the scoped files, `None` outside a repository, or a marker when git is contended so the caller passes rather than full-scans.",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "``hook_scope_files`` returns the scoped files, ``None`` outside a repository, or a marker when\ngit is contended so the caller passes rather than full-scans.",
+     "origin": "added"
+    },
+    {
+     "text": "The commands of one call are split on `&&`, `||`, `;` and newlines only (the declared blind spot under td-528).",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "The commands of one call are\nsplit on ``&&``, ``||``, ``;`` and newlines only (the declared blind spot under td-528).",
+     "origin": "added"
+    },
+    {
+     "text": "Shared by `check_id_citation_discipline.py` and `check_decision_records.py`.",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "Shared by ``check_id_citation_discipline.py`` and ``check_decision_records.py``.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only and 3.9-safe.",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "Stdlib-only and\n3.9-safe.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `tests/test_check_id_citation_discipline_hook_mode.py`, `scripts/test_check_decision_records_commit.py`",
+     "disposition": "carried",
+     "file": "scripts/_commit_scope.py",
+     "passage": "Tests: ``tests/test_check_id_citation_discipline_hook_mode.py``,\n``scripts/test_check_decision_records_commit.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`_commit_command.py`",
+   "parts": [
+    {
+     "text": "`_commit_command.py` — The commit gate's command reader, behind `hooks/commit_gate.sh`:",
+     "disposition": "carried",
+     "file": "hooks/_commit_command.py",
+     "passage": "The commit gate (`commit_gate.sh`) asks this reader",
+     "origin": "existing"
+    },
+    {
+     "text": "prints `commit`, `not-a-commit` or `uncertain` for a Bash command",
+     "disposition": "carried",
+     "file": "hooks/_commit_command.py",
+     "passage": "Whether a Bash hook payload's command records a git commit: `commit`, `not-a-commit` or `uncertain`.",
+     "origin": "existing"
+    },
+    {
+     "text": "read as a shell splits it,",
+     "disposition": "carried",
+     "file": "hooks/_commit_command.py",
+     "passage": "The command is read as a shell would split it",
+     "origin": "existing"
+    },
+    {
+     "text": "stdlib only, started with `-I -S`.",
+     "disposition": "carried",
+     "file": "hooks/_commit_command.py",
+     "passage": "Runs on the gate's path as `python -I -S`: `json` and `shlex` only, Python 3.9 syntax.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `hooks/test_commit_command.py`",
+     "disposition": "carried",
+     "file": "hooks/_commit_command.py",
+     "passage": "Tests: `hooks/test_commit_command.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

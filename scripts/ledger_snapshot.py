@@ -6,6 +6,11 @@ corpus, git history -- into an immutable `StateSnapshot`, then computes, per
 active row, a `RowDelta`: the signals that the state has moved against the row's
 premise, plus context that never counts as a signal.
 
+The ledger pair is parsed into typed rows whose `dedup_key` facts come from
+`state_ledger_schema`, never re-derived. The ADR corpus's edges are read through
+`query_adrs`'s frontmatter primitives. Git history comes from `adr_health`'s rename and
+deletion indexes plus one commit index, never a per-row git call.
+
 Two halves, split on the effect boundary:
 
     gather(repo_root) -> StateSnapshot     here; the only function that reads the world
@@ -27,7 +32,13 @@ only (`RelatedDecision`). Measured on the live ledger it links half the active
 rows, live ones included, so it can select context but must never make a row a
 candidate.
 
+It also owns the triage-stamp grammar: `parse_stamp`, a smart constructor that rejects a
+`discarded` stamp carrying no checkable anchor.
+
 Stdlib only: the sentinel runs the probe on top of this with a bare `python3`.
+
+Tests in `scripts/test_ledger_snapshot.py` over a frozen ledger fixture
+(`scripts/test_fixtures/ledger_triage/`).
 """
 
 from __future__ import annotations

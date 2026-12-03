@@ -4,6 +4,16 @@ The same-call staging helpers behind ``scripts/check_id_citation_discipline.py``
 a PreToolUse hook fires before any command in the Bash call runs, so the staged
 set alone misses a file that ``git add x && git commit`` stages. Stdlib-only and
 3.9-safe.
+
+The scope is resolved from a PreToolUse Bash payload: the staged set, plus the tracked edits
+under ``-a``/``--all``, plus the paths a ``git add`` earlier in the same call will stage.
+``hook_scope_files`` returns the scoped files, ``None`` outside a repository, or a marker when
+git is contended so the caller passes rather than full-scans. The commands of one call are
+split on ``&&``, ``||``, ``;`` and newlines only (the declared blind spot under td-528).
+Shared by ``check_id_citation_discipline.py`` and ``check_decision_records.py``.
+
+Tests: ``tests/test_check_id_citation_discipline_hook_mode.py``,
+``scripts/test_check_decision_records_commit.py``.
 """
 
 from __future__ import annotations

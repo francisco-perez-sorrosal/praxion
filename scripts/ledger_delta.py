@@ -7,7 +7,7 @@ computes one row's signals and context from a `StateSnapshot` alone, so every
 signal is testable against a hand-built snapshot with no I/O. This module carries
 neither shell nor computation -- only the schema both share, plus the handful of
 parsing primitives (`cite_path`, `parse_iso_date`) small enough to travel with the
-types they parse into.
+types they parse into. The schema holds rows, stamps, windows and signals.
 
 Callers take the entry points (`gather`, `row_delta`) from `ledger_snapshot` and
 the types from here.

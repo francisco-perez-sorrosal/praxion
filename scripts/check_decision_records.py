@@ -6,6 +6,14 @@ whether a change leaves a record finalize cannot carry. This command gathers tho
 git repository and renders the verdict, so the pre-commit hook and the commit gate share one
 judgement with the write hook.
 
+A record is refused when it leaves ``.ai-state/decisions/`` in a shape ``finalize_adrs.py``
+cannot carry: a misplaced, nested, self-numbered or badly named record; a draft id that is not
+``dec-draft-<hash>``; a missing or invalid ``category``; an edit that drops a held category.
+
+Three modes, chosen by the arguments. ``--staged`` is the mode of the ``decision-records``
+pre-commit hook; the payload mode is the commit about to run, reached through
+``hooks/commit_gate.sh --blocking``.
+
   PATH...     each file's working-tree text, judged against its ``HEAD`` blob (or none).
   --staged    each staged file's index blob, judged against its ``HEAD`` blob (or none).
   (neither)   under ``PRAXION_COMMIT_PAYLOAD=1``, stdin carries the PreToolUse Bash payload and
@@ -18,6 +26,9 @@ or a rebase brings them in). "The default branch" is read as ``main`` or ``maste
 remote-tracking (``<remote>/main``, any one remote; a remote branch merely named ``feature/main``
 is not one): a branch merges the remote's tip while its own local ``main`` is behind. A repository with a differently named default branch is not recognised, and a numbered
 record is refused on every branch of it.
+
+A duplicated ``category:`` is judged by its last value, as the index generator and PyYAML read
+it; ``id`` stays first-wins, as finalize reads it.
 
 Commit payload: a PreToolUse hook fires before any command of the Bash call runs, so the index
 alone misses a record that ``git add x && git commit`` stages. The scope is the one the
@@ -53,6 +64,19 @@ Usage:
 
 Stdlib-only and 3.9-safe: the ambient ``python3`` runs it. The repo root is ``--repo-root`` or
 the git toplevel of the cwd, never ``__file__``: hooks run it through a symlink into the plugin.
+It is executable, so the installer puts it on ``PATH``.
+
+Pure core and adapters: ``_decision_records.py`` holds the closed ``Defect`` set, the path and
+name classifiers, the frontmatter reader and ``judge_change``/``judge_read``, with no I/O;
+``_decision_record_refusal.py`` holds the refusal text, the correct form plus the lines of
+``rules/swe/adr-conventions.md`` that govern the defect, degrading to a one-line message when
+the rule cannot be read; ``hooks/guard_decision_records.py`` is the Write/Edit/Read adapter
+behind ``hooks/decisions_gate.sh``.
+
+Tests: ``scripts/test_check_decision_records.py``,
+``scripts/test_check_decision_records_commit.py``, ``scripts/test__decision_records.py``,
+``scripts/test__decision_record_refusal.py``, ``hooks/test_guard_decision_records.py``,
+``hooks/test_decisions_gate.py``, registration in ``scripts/test_decision_gate_registration.py``.
 """
 
 from __future__ import annotations

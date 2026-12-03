@@ -41,6 +41,8 @@ read-only search the gate exists to let through (and the gate's shell stage answ
 `git grep` before asking this reader).
 
 Runs on the gate's path as `python -I -S`: `json` and `shlex` only, Python 3.9 syntax.
+
+Tests: `hooks/test_commit_command.py`.
 """
 
 from __future__ import annotations

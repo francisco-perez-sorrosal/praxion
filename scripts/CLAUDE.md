@@ -28,7 +28,7 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `finalize_adrs.py` — Promotes draft ADRs to numbered records, rewrites their draft ids across the citation net and regenerates the index; run: `python3 scripts/finalize_adrs.py --merged [--dry-run]`
 - `check_adr_frontmatter_promotion.py` — Flags a finalized ADR whose frontmatter `id` disagrees with its file number or whose `status` is still `proposed`.
 - `finalize_tech_debt_ledger.py` — Collapses duplicate rows of the tech-debt ledger by `dedup_key`, by a fixed status precedence.
-- `adr_health.py` — Classifies why each unresolvable ADR `affected_files` entry no longer resolves (seven causes; only one means retire); its executable bit ships `/decisions`: removing it silently un-ships that command's only data source; run: `python3 scripts/adr_health.py --json`
+- `adr_health.py` — Classifies why each unresolvable ADR `affected_files` entry no longer resolves (nine causes; only one means retire); its executable bit ships `/decisions`: removing it silently un-ships that command's only data source; run: `python3 scripts/adr_health.py --json`
 - `ledger_snapshot.py` / `ledger_delta.py` / `ledger_delta_signals.py` — Reads the project's current state once for the tech-debt ledger and computes, per row, the signals that the state has moved on.
 - `ledger_health.py` — Tech-debt ledger triage probe: ranks the rows whose delta carries a signal; run: `python3 scripts/ledger_health.py --json`
 - `check_architecture_projection.py` — Reconciles the LikeC4 model, the `.ai-state/DESIGN.md` component rows and the canonical-block rows; reports drift, never edits; run: `python3 scripts/check_architecture_projection.py --json`

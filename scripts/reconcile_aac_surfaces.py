@@ -25,7 +25,8 @@ classes are handled:
    from the pre-fix template resolves ``PLUGIN_ROOT`` by iterating the top
    level of ``installed_plugins.json`` and reading a ``path`` key — the real
    registry is ``{"version": N, "plugins": {key: [{"installPath": ...}]}}``,
-   so resolution always came back empty and the gate silently skipped. When
+   so resolution always came back empty and the gate silently skipped. On every
+   commit in every onboarded project, the fragment swallowed the resulting ``AttributeError``. When
    the installed Block D region carries that broken shape, the whole region is
    replaced with the live template (safe: the fragment embeds no
    project-specific substitutions). The region is located structurally — the

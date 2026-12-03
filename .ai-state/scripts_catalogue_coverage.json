@@ -96,7 +96,7 @@
      "text": "Also reports `category_mix` (corpus + recent-window counts and the recent `architectural` share) —",
      "disposition": "carried",
      "file": "scripts/adr_health.py",
-     "passage": "def _category_mix(categories: list[str], ids: list[int] | None = None) -> dict:\n    \"\"\"Corpus and recent-window category counts, plus the architectural share.",
+     "passage": "Corpus and recent-window category counts, plus the architectural share.",
      "origin": "existing"
     },
     {
@@ -123,7 +123,7 @@
      "text": "(`--class <name>` filters).",
      "disposition": "carried",
      "file": "scripts/adr_health.py",
-     "passage": "\"--class\",\n        dest=\"only\",\n        help=\"report only this decay class (e.g. removed-by-later)\",",
+     "passage": "Both streams carry `decay_class` on every entry -- family findings\n        # inherit it from the decay entry they derive from (DH01/DH02) or set\n        # their own (DH04/DH05/DH06) -- so a single `--class` filters both",
      "origin": "existing"
     },
     {
@@ -141,9 +141,9 @@
     {
      "text": "Tests + per-class canaries in `scripts/test_adr_health.py`",
      "disposition": "carried",
-     "file": "scripts/test_adr_health.py",
-     "passage": "Tests for adr_health.py -- the ADR reference-decay classifier.\n\nCites: rules/swe/gate-liveness.md -- a CODE gate ships a canary proving it bites\non a known-bad input, not merely that it passes on the current good state. Here\n\"bites\" means: each decay class is produced for an input that exhibits it",
-     "origin": "existing"
+     "file": "scripts/adr_health.py",
+     "passage": "Tests + per-class canaries in `scripts/test_adr_health.py`.",
+     "origin": "added"
     }
    ]
   },
@@ -172,11 +172,25 @@
      "origin": "existing"
     },
     {
-     "text": "swallowed the resulting AttributeError, and skipped the gate on every commit in every onboarded project;",
+     "text": "swallowed the resulting AttributeError,",
      "disposition": "carried",
-     "file": "scripts/test_reconcile_aac_surfaces.py",
-     "passage": "The legacy Block D fixture below is the\nverbatim pre-fix template every onboarded project received: its PLUGIN_ROOT\nresolution iterates the top level of installed_plugins.json (whose first entry\nis the int `version`), swallows the AttributeError, and comes back empty -- so\nthe gate always skipped.",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "the fragment swallowed the resulting ``AttributeError``.",
+     "origin": "added"
+    },
+    {
+     "text": "and skipped the gate",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "so resolution always came back empty and the gate silently skipped.",
      "origin": "existing"
+    },
+    {
+     "text": "on every commit in every onboarded project;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "On every\n   commit in every onboarded project,",
+     "origin": "added"
     },
     {
      "text": "the region (banner → column-0 `fi` closing the outer `STAGED_AAC` if) is replaced wholesale with the fixed template, which is safe because the fragment embeds no per-project substitutions.",
@@ -571,17 +585,23 @@
    "head": "`remind_turn_budget.py`",
    "parts": [
     {
-     "text": "`remind_turn_budget.py` — Turn-budget reminder hook, see `hooks/`:",
+     "text": "`remind_turn_budget.py` — Turn-budget reminder hook,",
      "disposition": "carried",
      "file": "hooks/remind_turn_budget.py",
      "passage": "Turn-budget reminder hook -- tells a subagent it is nearing its turn cap while it can still\nstop in a committable state.\n\nPreToolUse hook, registered for every tool call.",
      "origin": "existing"
     },
     {
+     "text": "see `hooks/`:",
+     "disposition": "superseded",
+     "file": "scripts/README.md",
+     "passage": "`remind_turn_budget.py` — specification: `hooks/remind_turn_budget.py` docstring"
+    },
+    {
      "text": "one `[turn-budget]` line",
      "disposition": "carried",
      "file": "hooks/remind_turn_budget.py",
-     "passage": "Each threshold injects one line, opening with `[turn-budget]`.",
+     "passage": "Each reminder line opens with `[turn-budget]`.",
      "origin": "added"
     },
     {

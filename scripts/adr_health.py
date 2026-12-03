@@ -68,8 +68,8 @@ adoption baseline recorded in `adr-authoring-protocols.md`. A measurement,
 not a threshold: inventing a cutoff would be a number with no evidence
 behind it.
 
-Invoked by the sentinel's DH dimension (`--json`); also runnable standalone.
-Exit code is always 0 -- this reports, it does not gate.
+Invoked by the sentinel's DH dimension (`--json`); also runnable standalone. Exit code is
+always 0 -- this reports, it does not gate. Tests + per-class canaries in `scripts/test_adr_health.py`.
 
 Cites: rules/swe/gate-liveness.md (a named consumer for every gate output);
 CLAUDE.md§Root Causes Over Workarounds.

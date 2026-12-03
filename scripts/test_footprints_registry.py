@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parent.parent
 REGISTRY_FILE = REPO / ".ai-state" / "FOOTPRINTS.md"
 DECLARED_DEPS = "tests/declared-deps.toml"
 SELECTION_ROW = "test-selection-size"
-TOKEN_ROWS = ("always-loaded-tokens", "listing-tokens")
+TOKEN_ROWS = ("always-loaded-tokens", "listing-tokens", "scripts-guide-on-touch-tokens")
 EXPECTED_ROWS = (
     SELECTION_ROW,
     *TOKEN_ROWS,
@@ -63,7 +63,7 @@ def row_named(registry: Registry, name: str) -> Footprint:
     return next(fp for fp in registry.footprints if fp.name == name)
 
 
-def test_registry_holds_the_seven_footprints(registry: Registry) -> None:
+def test_registry_holds_exactly_the_expected_footprints_in_order(registry: Registry) -> None:
     assert tuple(fp.name for fp in registry.footprints) == EXPECTED_ROWS
 
 

@@ -349,6 +349,11 @@ def always_loaded_files(repo_root: Path, *, include_global: bool = True) -> list
     return files
 
 
+def _estimate_tokens(byte_count: int) -> int:
+    """The labelled offline estimate of a text's tokens from its UTF-8 byte length."""
+    return round(byte_count / _FALLBACK_DIVISOR)
+
+
 @functools.lru_cache(maxsize=32)
 def count_tokens(
     text: str, api_key: str, timeout: float = _TIMEOUT, model: str = _MODEL
@@ -399,7 +404,7 @@ def measure(
     tokens = count_tokens(blob, api_key, timeout, model) if api_key else None
     measured = tokens is not None
     if not measured:
-        tokens = round(chars / _FALLBACK_DIVISOR)
+        tokens = _estimate_tokens(chars)
 
     return {
         "files": [str(f) for f in files],
@@ -503,7 +508,7 @@ def measure_listing(
     tokens = count_tokens(blob, api_key, timeout, model) if api_key else None
     measured = tokens is not None
     if not measured:
-        tokens = round(chars / _FALLBACK_DIVISOR)
+        tokens = _estimate_tokens(chars)
 
     return {
         "tokens": tokens,
@@ -820,7 +825,7 @@ def _t02_frozen_listing_ceiling(repo_root: Path, listing: dict) -> int | None:
 
 def _read_on_touch(
     repo_root: Path, report: dict, api_key: str | None, model: str
-) -> tuple[guide_budget.GuideReading, ...]:
+) -> guide_budget.OnTouch:
     """The on-touch reading of every tracked directory guide, on the report's own basis.
 
     A guide whose tokenizer request fails is unreadable rather than counted on the estimate,
@@ -829,14 +834,13 @@ def _read_on_touch(
 
     def count(text: str) -> int:
         if not report["measured"]:
-            return round(len(text.encode("utf-8")) / _FALLBACK_DIVISOR)
+            return _estimate_tokens(len(text.encode("utf-8")))
         tokens = count_tokens(text, api_key, _TIMEOUT, model)
         if tokens is None:
             raise OSError("the token-count request failed")
         return tokens
 
-    paths = guide_budget.guide_paths(repo_root)
-    return guide_budget.read_guides(repo_root, paths, count, report["basis"], report.get("ruler"))
+    return guide_budget.read_on_touch(repo_root, count, report["basis"], report.get("ruler"))
 
 
 def main(argv: list[str] | None = None) -> int:

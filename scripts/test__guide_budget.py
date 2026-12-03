@@ -26,8 +26,8 @@ def ls_files(*paths: str) -> str:
     return "".join(path + "\0" for path in paths)
 
 
-def answer(stdout: str = "", returncode: int = 0):
-    return lambda root, *args: SimpleNamespace(returncode=returncode, stdout=stdout)
+def answer(stdout: str = "", returncode: int = 0, stderr: str = ""):
+    return lambda root, *args: SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
 
 
 def by_length(text: str) -> int:
@@ -64,23 +64,48 @@ def test_guide_paths_asks_git_for_the_null_separated_tracked_files(tmp_path):
 
     def run(root, *args):
         asked.append((root, args))
-        return SimpleNamespace(returncode=0, stdout=ls_files("a/CLAUDE.md"))
+        return SimpleNamespace(returncode=0, stdout=ls_files("a/CLAUDE.md"), stderr="")
 
     assert gb.guide_paths(tmp_path, run) == ("a/CLAUDE.md",)
     assert asked == [(tmp_path, ("ls-files", "-z"))]
 
 
-def test_guide_paths_lists_none_when_git_exits_non_zero(tmp_path):
-    run = answer(ls_files("a/CLAUDE.md"), returncode=128)
+def test_guide_paths_says_why_when_git_exits_non_zero(tmp_path):
+    run = answer(ls_files("a/CLAUDE.md"), returncode=128, stderr="fatal: dubious ownership\nhint\n")
 
-    assert gb.guide_paths(tmp_path, run) == ()
+    assert gb.guide_paths(tmp_path, run) == gb.NotListed(
+        "git ls-files exited 128: fatal: dubious ownership"
+    )
 
 
-def test_guide_paths_lists_none_when_git_cannot_run(tmp_path):
+def test_guide_paths_says_why_when_git_cannot_run(tmp_path):
     def run(root, *args):
         raise GitUnavailableError("git is not installed")
 
-    assert gb.guide_paths(tmp_path, run) == ()
+    assert gb.guide_paths(tmp_path, run) == gb.NotListed("git could not run: git is not installed")
+
+
+def test_a_repository_with_no_guide_is_listed_empty_not_unlisted(tmp_path):
+    assert gb.guide_paths(tmp_path, answer(ls_files("README.md"))) == ()
+
+
+def test_read_on_touch_reads_the_guides_git_names_in_the_repository_it_was_given(tmp_path):
+    write(tmp_path, "docs/CLAUDE.md", "abc")
+    asked_in = []
+
+    def run(root, *args):
+        asked_in.append(root)
+        return SimpleNamespace(returncode=0, stdout=ls_files("CLAUDE.md", "docs/CLAUDE.md"))
+
+    readings = gb.read_on_touch(tmp_path, by_length, BASIS, RULER, run)
+
+    assert (readings, asked_in) == ((gb.Read("docs/CLAUDE.md", 3, 3, BASIS, RULER),), [tmp_path])
+
+
+def test_read_on_touch_hands_back_the_reason_when_git_could_not_list(tmp_path):
+    readings = gb.read_on_touch(tmp_path, by_length, BASIS, None, answer(returncode=128))
+
+    assert readings == gb.NotListed("git ls-files exited 128: ")
 
 
 # -- What each guide costs ----------------------------------------------------------------
@@ -205,6 +230,25 @@ def test_json_carries_basis_ruler_and_each_guide():
 
 def test_json_of_no_guides_is_an_empty_list_with_the_basis():
     assert gb.to_json((), BASIS, None) == {"basis": BASIS, "ruler": None, "guides": []}
+
+
+def test_json_of_a_failed_listing_has_no_guides_and_the_reason():
+    assert gb.to_json(gb.NotListed("git ls-files exited 128: x"), BASIS, None) == {
+        "basis": BASIS,
+        "ruler": None,
+        "guides": [],
+        "not_listed": "git ls-files exited 128: x",
+    }
+
+
+def test_json_of_no_guides_carries_no_not_listed_key():
+    assert "not_listed" not in gb.to_json((), BASIS, None)
+
+
+def test_text_line_of_a_failed_listing_says_not_listed_with_the_reason():
+    assert gb.render_lines(gb.NotListed("git could not run: x")) == [
+        "  on-touch: not listed — git could not run: x"
+    ]
 
 
 def test_text_line_names_path_bytes_tokens_and_basis():

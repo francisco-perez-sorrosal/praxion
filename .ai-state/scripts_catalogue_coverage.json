@@ -80,16 +80,24 @@
      "origin": "existing"
     },
     {
-     "text": "Decisions at a terminal `status` are excluded (their references are history, not a live index) and counted in `skipped_terminal`;",
-     "disposition": "kept",
-     "reason": "line-ceiling",
-     "readme_passage": "Decisions at a terminal `status` are excluded (their references are history, not a live index) and counted in `skipped_terminal`;"
+     "text": "Decisions at a terminal `status` are excluded (their references are history, not a live index)",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Decisions at a terminal status are excluded: their references are history, not\na live index.",
+     "origin": "existing"
+    },
+    {
+     "text": "and counted in `skipped_terminal`;",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "They are counted in `skipped_terminal`.",
+     "origin": "added"
     },
     {
      "text": "`retired` ones are probed in the reverse direction, so a retired decision whose paths resolve again surfaces in `reopen_candidates` — retirement stays reversible instead of becoming a one-way delete.",
      "disposition": "carried",
      "file": "scripts/adr_health.py",
-     "passage": "`retired` ones are still probed in the other direction -- when a\nretired decision's paths resolve again its subject has returned, and it is\noffered as a **re-open candidate** so architecture that comes back finds its\nprior reasoning waiting instead of being re-litigated from zero.",
+     "passage": "`retired` ones are still\nprobed in the other direction -- when a retired decision's paths resolve again\nits subject has returned, and it is offered as a **re-open candidate** so\narchitecture that comes back finds its prior reasoning waiting instead of being\nre-litigated from zero.",
      "origin": "existing"
     },
     {

@@ -51,15 +51,15 @@ every oracle answered. So an unavailable oracle withholds the residual too, as
 while re-emitting its members under the one disposition that retires a decision.
 
 Decisions at a terminal status are excluded: their references are history, not
-a live index. `retired` ones are still probed in the other direction -- when a
-retired decision's paths resolve again its subject has returned, and it is
-offered as a **re-open candidate** so architecture that comes back finds its
-prior reasoning waiting instead of being re-litigated from zero. A path only
-qualifies once its prior *absence* is confirmed by the deletion index -- a
-decision retired before its subject was ever implemented never had an absence
-to reverse, and re-firing on it every run would just be noise. Without git
-history the deletion index cannot answer, so no re-open candidates are
-offered at all (withheld, not defaulted to silence).
+a live index. They are counted in `skipped_terminal`. `retired` ones are still
+probed in the other direction -- when a retired decision's paths resolve again
+its subject has returned, and it is offered as a **re-open candidate** so
+architecture that comes back finds its prior reasoning waiting instead of being
+re-litigated from zero. A path only qualifies once its prior *absence* is
+confirmed by the deletion index -- a decision retired before its subject was
+ever implemented never had an absence to reverse, and re-firing on it every run
+would just be noise. Without git history the deletion index cannot answer, so
+no re-open candidates are offered at all (withheld, not defaulted to silence).
 
 Also reports `category_mix`: whether a decision changed the component
 inventory is not derivable from its frontmatter, so the `architectural` test
@@ -68,8 +68,8 @@ adoption baseline recorded in `adr-authoring-protocols.md`. A measurement,
 not a threshold: inventing a cutoff would be a number with no evidence
 behind it.
 
-Invoked by the sentinel's DH dimension (`--json`); also runnable standalone. Exit code is
-always 0 -- this reports, it does not gate. Tests + per-class canaries in `scripts/test_adr_health.py`.
+Invoked by the sentinel's DH dimension (`--json`); also runnable standalone. Exit code is always
+0 -- this reports, it does not gate. Tests + per-class canaries in `scripts/test_adr_health.py`.
 
 Cites: rules/swe/gate-liveness.md (a named consumer for every gate output);
 CLAUDE.md§Root Causes Over Workarounds.

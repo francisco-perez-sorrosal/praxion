@@ -3,7 +3,8 @@
 A plan step may declare a completion check: the command that proves it, and the
 counts the step's own recorded `Result:` line must show. This module owns the
 grammar of that line and the judging of a check against a recorded result; it
-reads text only and never runs a declared command.
+reads text only and never runs a declared command. The fields a plan or `WIP.md` declares for
+the step loop are `Check:`, `Iterations:` and `Attempts:`, one parser each.
 
 Normative grammar of the `Check:` line -- one logical line in the step block,
 at column 0 or as a list item, the label optionally bold (`**Check**:` or
@@ -45,9 +46,9 @@ checkbox, one line outside code fences, anywhere in `WIP.md`:
 
 with `<n>` a decimal integer of at least 1 and `<id>` a request id of lowercase
 letters, digits and hyphens. Two lines for one step keep the highest count and
-its replan text. A line that names its step but breaks the grammar is unreadable
-for that step; a line under the label that names no step (`step 3 count=2`,
-`3 count=2`) belongs to none, so it is listed apart as unnamed.
+its replan text, whatever the order of the lines. A line that names its step but
+breaks the grammar is unreadable for that step; a line under the label that names no step
+(`step 3 count=2`, `3 count=2`) belongs to none, so it is listed apart as unnamed.
 
 A line without `request=` always reads as an `Attempt`, so a `WIP.md` written
 without the step-loop driver reads as it always did. A line naming a request the
@@ -55,6 +56,18 @@ iteration ledger has no record of is an `OutstandingAttempt`: the attempt was
 started and has not ended. WIP records what was started and the ledger what
 ended, so "in flight" is their difference and no flag is ever rewritten. An
 outstanding attempt carries no replan text; such a line is unreadable.
+
+Entry points: `parse_check_field` reads one `Check:` line and `parse_step_checks` the
+`Check:` line of each step in a plan. The expectations of a `Check:` line may come in
+any order. A `Check:` line that breaks the grammar is an `UnreadableCheck` naming why,
+never a guessed check. `evaluate_check` judges a check and
+returns `Met`, `Unmet` or `NoResult`. `parse_attempts` reads the `Attempts:` lines of a
+`WIP.md` and `ATTEMPT_CAP` is the number of fresh attempts a step has before a person
+decides; the orchestrator writes an `Attempts:` line ahead of each fresh spawn.
+`latest_result` is the one reader of a step's latest `Result:` line, shared by
+`evaluate_check` and the iteration ledger. Stdlib-only and 3.9-safe, read by the reconciler
+and by `_step_verdict.py`.
+Tests: `scripts/test_loop_fields.py`, `scripts/test_loop_attempts.py`
 """
 
 from __future__ import annotations

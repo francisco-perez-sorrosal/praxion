@@ -5,6 +5,12 @@ The orchestrator consults this before each agent spawn -- a miscount is a silent
 breach, so this never reports a false "0 spawns, within budget": an absent WAL, an
 unrecognised slug, or a plugin-cache repo root all withhold (exit 2) rather than guess.
 
+It is a stdlib-only reader of the observations log: it tallies a pipeline's spawns and
+resumes against the Standard/Full spawn budget. Options: `--slug`, `--budget`, `--json`.
+The orchestrator reads it before each spawn; the budget is explained in
+`skills/software-planning/references/coordination-details.md § Spawn Budget`.
+Tests: `scripts/test_spawn_count.py`
+
 Functional core (`distinct_in_time_order`, `tally`, `classify_resume`, `verdict`) is pure
 over already-parsed data; the WAL, transcript directory, and argv live in the I/O-shell/CLI
 section below.
@@ -29,7 +35,9 @@ A transcript is evidence only for as long as it exists; nothing is written back.
 follows its spawn's owner. A slug is seen when some row's `project` names it or
 some agent's owner is it; a resume's message, an unattributed spawn or a left-out one makes
 none seen through its owner. An agent left out is listed under the conditional `left_out` key with its
-reason, checkout and project, is never pending and is never charged.
+reason, checkout and project, is never pending and is never charged. A session kind is the
+spawn row's `session_kind`. An unattributed spawn is listed under the conditional
+`unattributed` key.
 
 Each resume is classified against the resuming agent's own subagent transcript (globbed
 on the session UUID, since this CLI is never handed the hashed project-dir name Claude
@@ -49,7 +57,9 @@ Loop iterations: an attributed agent that the task's iteration ledger
 (`.ai-work/<slug>/ITERATION_LEDGER.jsonl`, in any checkout) records under a request id is an iteration of the
 step loop, not a spawn: it is listed under the conditional `iterations` key and left out of
 `charged`; `spawns` still counts it. An agent the ledger has not recorded yet, a record with no
-request id and a line the ledger reader rejects leave the agent charged.
+request id and a line the ledger reader rejects leave the agent charged. The ledger is read
+from every checkout, so a worktree pipeline counted from the main checkout is not
+over-charged.
 
 Budget verdict: `charged` is every attributed spawn that is not an iteration (definite) plus
 every heavy resume; unsized resumes, every unattributed spawn in the log and each resume of

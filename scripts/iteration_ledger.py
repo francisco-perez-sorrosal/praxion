@@ -2,8 +2,9 @@
 """The iteration ledger: one append-only record per implementer return.
 
 The ledger is a JSON Lines file, ``ITERATION_LEDGER.jsonl``, in a task's working
-directory; this module is its only reader and writer, so every consumer sees the
-same records. Earlier lines never change; an absent or empty file is no history.
+directory (``.ai-work/<slug>/``); this module is its only reader and writer, so every
+consumer sees the same records. Each line is one append-only JSON object, one per
+implementer return. Earlier lines never change; an absent or empty file is no history.
 
 Normative shape: one JSON object per line, every key required (shown wrapped)::
 
@@ -16,13 +17,15 @@ The step-loop driver adds optional keys, absent on a hand-appended record: ``req
 ``step_digest`` (hex of the step block: a revision opens a fresh attempt series), ``turns``
 and ``max_turns`` (integer or ``null``); the last three need a ``request``. A goal-mode
 record may add ``cost_usd`` (a number of at least 0) and ``progress_lines`` (an integer of
-at least 0): present only when known, never ``null``, and needing a ``request``.
+at least 0): present only when known, never ``null``, and needing a ``request``. They are
+parsed when present and rendered only when known, after the existing keys, so every other
+record's line stays byte-identical.
 
 Every rule is enforced where a line is parsed, so a record that reads back is valid:
 
-- ``v``: the integer 1 (a breaking change to the shape bumps it); unknown extra
-  keys are ignored, so the shape can grow. ``recorded_at``: ``YYYY-MM-DDTHH:MMZ``
-  (UTC to the minute), stamped by the writer.
+- ``v``: the integer 1, any other value being a finding (a breaking change to the
+  shape bumps it); unknown extra keys are ignored, so the shape can grow.
+  ``recorded_at``: ``YYYY-MM-DDTHH:MMZ`` (UTC to the minute), stamped by the writer.
 - ``step``: ``Step <id>``, the id spelled as the plan's step headings spell it.
   ``attempt``: an integer of at least 1. ``agent_id``: a non-empty string.
 - ``verdict``: a reconciler verdict word, or ``partial@<last write>``.
@@ -33,14 +36,23 @@ Every rule is enforced where a line is parsed, so a record that reads back is va
 - ``stop_reason``: completed, turn-cap, blocked, conflict, partial or no-marker.
 
 A line that breaks the shape becomes a finding at its append position (1-based among
-non-blank lines): reported, never skipped, never guessed. The orchestrator is the writer.
+non-blank lines): reported, never skipped, never guessed. ``read_ledger`` returns the
+records plus a ``LedgerFinding(position, reason)`` for each such line. ``append_record``
+stamps the append time (UTC to the minute). The orchestrator is the writer.
 
-Command line: ``append`` takes a return's verdict and ``decided_by`` from the
-reconciler's verdict for the step and its ``test_result`` from the step's latest
-``Result:`` line in ``TEST_RESULTS.md`` (``Result: none`` when it recorded none),
-so the orchestrator derives them rather than types them. ``read`` exits 0 clean,
-1 when any line is a finding, 2 on an input error. The repository comes from
-``--repo-root`` or git; ``--worktree-root`` locates ``.ai-work/`` outside it.
+Command line: ``append <slug> --step <id> --attempt <n> --agent-id <id> --stop-reason
+<reason> (--commit <sha> | --no-commit) [--base-ref REF]`` takes a return's verdict and
+``decided_by`` from a ``reconcile()`` call and its ``test_result`` from the step's latest
+``Result:`` line in its own ``TEST_RESULTS.md`` block (a declared ``Result: none`` when it
+recorded none), so the orchestrator never types them. ``read <slug> [--json]`` prints the
+records and findings (exit 0 clean, 1 when any line is a finding, 2 on an input error). The
+repository comes from ``--repo-root`` or git, never from ``__file__``, and a plugin-cache
+root is refused; ``--worktree-root`` locates ``.ai-work/`` outside it.
+
+Stdlib-only and 3.9-safe; executable, so the installer puts it on ``PATH``.
+Tests: ``scripts/test_iteration_ledger_library.py`` (shape, reader, writer, identity),
+``scripts/test_iteration_ledger_cli.py`` (command line, executable bit),
+``scripts/test_iteration_ledger_goal_keys.py`` (goal keys)
 """
 
 from __future__ import annotations

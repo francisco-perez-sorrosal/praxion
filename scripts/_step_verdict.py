@@ -1,5 +1,8 @@
 """The pure verdict core: classify one plan step from ground-truth evidence.
 
+The reconciler's pure verdict core is ``classify_step(evidence, declared_check, attempts)``:
+it returns the verdict dict from its arguments alone.
+
 Tier-1 evidence (repository changes plus recorded tests) is the arbiter of
 "done"; the WIP checkbox is a Tier-3 claim validated here, never trusted.
 Tier-2 is a localization hint that never decides alone: ``agent_stop_seen`` says
@@ -14,9 +17,10 @@ Policy, in order:
 
 1. A step that declares a check is decided by that check against the result
    recorded for it. A met check completes the step (unless a completion
-   blocker applies); an unmet check, or no recorded result, never does, and
-   a claim of completion cannot outrank it. A stopped agent's partial verdict
-   names what the check lacks and says to run it and record its result. A
+   blocker applies, a mutation-reading blocker that blocks a step tagged
+   ``mutation: on`` whose reading is missing); an unmet check, or no recorded
+   result, never does, and a claim of completion cannot outrank it. A stopped agent's partial
+   verdict names what the check lacks and says to run it and record its result. A
    check that cannot be read is surfaced to a human, and so is an ``Iterations:``
    value that cannot be read, whatever the check says.
 2. A step that declares no check is decided by the file and test evidence.
@@ -26,8 +30,8 @@ Policy, in order:
    judges an attempt only once it has ended. The verdict it would have had stays
    in the evidence.
 4. A step that has used its fresh attempts (``ATTEMPT_CAP``) without being
-   verified complete is routed to a human whatever it was classified as; the
-   verdict it would have had stays in the evidence. A step whose attempt record
+   verified complete becomes ``attempts-exhausted``, routed to a human whatever it was
+   classified as; the verdict it would have had stays in the evidence. A step whose attempt record
    cannot be read is routed to a human the same way (as `unknown`), because a
    count that cannot be read cannot be trusted to be below the cap. That covers
    an outstanding attempt while the iteration ledger holds a line that breaks its
@@ -40,6 +44,10 @@ Policy, in order:
 (``decided_by``, ``outcome_source``, ``attempt``) follow from its inputs.
 ``outcome_source`` is ``run`` when the deciding ``Result:`` line is the driver's
 own run of the check and ``recorded`` otherwise; this module itself runs nothing.
+
+It exports ``VERDICT_WORDS`` and ``HUMAN_VERDICTS``, the one vocabulary the reconciler and the
+ledger share. Stdlib-only and 3.9-safe.
+Tests: ``scripts/test_step_verdict.py``
 """
 
 from __future__ import annotations

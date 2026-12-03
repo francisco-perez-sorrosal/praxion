@@ -4,7 +4,11 @@
 A pipeline records the state every checkout and session on the machine shares (the git common
 directory's hooks and configuration, the Praxion home, three Claude files) as its reference, and
 later compares the machine against it. This is the command line over the library modules
-(`_shared_state*.py`) that do the work; it adds no judgement of its own.
+(`_shared_state*.py`) that do the work; it adds no judgement of its own. The modules:
+`_shared_state.py` types, comparison and judgement; `_shared_state_log.py` event log;
+`_shared_state_report.py` report text; `_shared_state_capture.py` machine reading;
+`_shared_state_store.py` the pipeline's locked store; `_shared_state_restore.py`
+recognisers and byte-exact restore.
 
     shared_state.py reference <slug>      take the reference now (the intake does this once)
     shared_state.py authorise <slug>      record the intake's yes to unattended restores (a
@@ -20,6 +24,9 @@ later compares the machine against it. This is the command line over the library
 hide the miss). A later `check` that finds the machine equal to the reference logs `cleared`. At
 the exit, a difference no open disturbance covers is reported as one the per-step checks missed,
 and a clean exit closes the reference and prints the counts line the calibration entry copies.
+The step-loop driver's adapter restores a first disturbance of Praxion's own writes unattended,
+once the pipeline authorised it. `status` prints the counts line (`disturbances`,
+`unattended-restores`, `attended-restores`, `false-stops`) and whether restores are authorised.
 
 Exit 0 clean or done, 1 disturbed, 2 cannot read or usage error (a check that could not read the
 state never reports it clean). Started with no arguments under `PRAXION_COMMIT_PAYLOAD=1`, it is
@@ -30,7 +37,8 @@ root is `--repo-root`, else git's toplevel of the working directory, never this 
 managed projects run this through a `~/.local/bin` link, where the file's location is the plugin.
 A plugin-cache root is refused.
 
-Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`.
+Stdlib only, and 3.9-safe: no runtime `X | Y`, no `match`. The file is executable.
+Tests: `scripts/test_shared_state_command.py`
 """
 
 from __future__ import annotations

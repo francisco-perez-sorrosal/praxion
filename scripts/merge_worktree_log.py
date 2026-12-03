@@ -3,13 +3,18 @@
 
 A worktree's log dies with ``git worktree remove``; this copies what it recorded
 into the main checkout's log first, skipping every row the main log already holds,
-so a run can be repeated. Two ways in, one code path:
+so a run can be repeated. Rows are compared whole (whole-row identity) and copied
+unchanged, and every append goes through the lock of the writer in
+``hooks/_observation_log/``. Two ways in, one code path:
 
     merge_worktree_log.py --worktree PATH   # one named worktree (/merge-worktree)
     merge_worktree_log.py --merged          # every worktree the merge that just
                                             # ran brought in (the finalize hooks)
     merge_worktree_log.py --merged --before REV
     merge_worktree_log.py --merged --before REV --skip-unresolvable-before
+
+``--worktree`` is what `/merge-worktree` runs at its step 9.5; that command resolves this script
+through the plugin root, then ``PATH``, then Praxion's own checkout.
 
 ``--merged`` takes a linked worktree that holds a log, whose HEAD the main
 checkout's HEAD contains and REV (default ``ORIG_HEAD``, the state before the
@@ -24,7 +29,7 @@ a worktree holds a log; an unresolvable one is an input error, or, with
 ``--skip-unresolvable-before`` (what the finalize hooks pass), a one-line named
 skip that exits 0.
 
-Three finalize hooks run ``--merged``: post-merge after ``git merge`` and a
+``--merged`` runs from three of the finalize hooks: post-merge after ``git merge`` and a
 ``git pull`` that merges or fast-forwards (REV ``ORIG_HEAD``; ``git pull
 --rebase`` with no local commits fast-forwards); post-commit after a merge
 finished by ``git commit`` or ``git merge --continue`` following a conflict or
@@ -77,6 +82,8 @@ that could not be used.
 
 Standard library only, and 3.9-safe: the finalize hooks run it under whatever
 interpreter the project has.
+
+Tests in ``scripts/test_merge_worktree_log.py``.
 """
 
 from __future__ import annotations

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# scripts/git-finalize-hook.sh — multiplexed git hook entry point.
+# scripts/git-finalize-hook.sh — multiplexed git hook dispatcher.
 #
 # A single script handles the four finalize hooks: post-merge, post-commit,
 # post-checkout and post-rewrite. Each `.git/hooks/<name>` runs this file through
 # the `praxion-run` shim and names itself in PRAXION_HOOK_NAME; a hook set up
 # before the shim is a symlink to this file and is named by the basename of the
-# invocation path ($0). This collapses one near-identical hook script per
-# trigger into one.
+# invocation path ($0). The name selects the matching entry point in finalize_chain.sh. This
+# collapses one near-identical hook script per trigger into one, replacing the earlier
+# single-trigger git-post-merge-hook.sh.
 #
 # Trigger coverage:
 #

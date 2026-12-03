@@ -17,9 +17,9 @@
 #                                     commit, then state-driven finalize on main (ADR promotion
 #                                     sub-gated on drafts)
 #   finalize_chain_post_checkout    — state-driven finalize on branch switch to main, plus an
-#                                     unconditional (branch-independent) sidecar `link` under
-#                                     sidecar placement -- the primary channel that materializes
-#                                     a new project worktree's state mount
+#                                     unconditional (branch-independent) `praxion-sidecar link
+#                                     --quiet` under sidecar placement -- the primary channel that
+#                                     materializes a new project worktree's state mount
 #   finalize_chain_post_rewrite     — worktree-log merge-in after a finished rebase; merge-in
 #                                     only, since the next commit or checkout on main runs the
 #                                     finalize
@@ -40,7 +40,7 @@
 # § 13.3) so a plain `git merge` or a GitHub squash-merge-then-pull promotes a
 # worktree's drafts in the SAME finalize run; finalize_adrs.py is pointed at
 # the state mount via --state-root; and the mount gets a `praxion-sidecar
-# commit` once composition finishes mutating it, preceded by a second one
+# commit --quiet` once composition finishes mutating it, preceded by a second one
 # just before ADR-draft promotion so a draft written since the last mount
 # commit is already in the mount's history when it is renamed. Under
 # in-repo placement every one of the above is a no-op and the chain's
@@ -201,6 +201,10 @@ _finalize_chain_unscoped() {
 # interpreter. The last keeps stdlib-only chain scripts (finalize_adrs,
 # finalize_tech_debt_ledger) working in consumer projects that have no venv --
 # so this strictly widens what runs and never narrows it.
+#
+# `_finalize_chain_python` resolves the interpreter that every chain script and the
+# praxion-sidecar CLI run under: $PRAXION_PYTHON, then <repo>/.venv/bin/python, then the
+# ambient python3.
 _finalize_chain_python() {
     local repo_root
     if [ -n "${PRAXION_PYTHON:-}" ] && [ -x "${PRAXION_PYTHON}" ]; then
@@ -455,13 +459,16 @@ _finalize_chain_run_on_main() {
 # rides here as a backstop: once the operator updates the plugin, the next git
 # activity in each project heals its hook with no further action.
 #
-# Guarded by a cheap two-marker grep (Block D present AND the broken shape's
-# unique data.items() literal — the fixed template deliberately avoids that
-# string), so healthy projects pay one grep and the repair fires at most once
+# Guarded by a cheap two-marker grep (Block D present, marked by `check_aac_golden_rule`,
+# AND the broken shape's unique data.items() literal — the fixed template deliberately
+# avoids that string), so healthy projects pay one grep and the repair fires at most once
 # ever: repairing removes the marker. Scoped to --surface block-d because a
 # git hook must never mutate tracked files — the workflow-namespace re-point
 # remains /upgrade-project's. Branch-independent (hooks are not branch-scoped),
 # so callers run it BEFORE any on-main gate. Non-blocking like every chain step.
+#
+# The repair is `reconcile_aac_surfaces.py --surface block-d`, which heals the fail-open AaC
+# gate in an already-onboarded project; see dec-356 (block-d-finalize-backstop).
 _finalize_chain_repair_broken_block_d() {
     local repo_root="$1"
     local hook="${repo_root}/.git/hooks/pre-commit"
@@ -578,6 +585,9 @@ _finalize_chain_merge_worktree_logs() {
 # only appends to a file git ignores, so it needs the tree settled but no
 # finalizer's output; finalize rewrites cross-references on a settled tree; the
 # squash-safety diagnostic runs last on a fully-reconciled tree.
+#
+# The log merge in that sequence runs `merge_worktree_log.py --merged`, non-blocking, which
+# reaches every onboarded project through the symlinked hook.
 finalize_chain_post_merge() {
     local repo_root
     repo_root="$(_finalize_chain_repo_root)"

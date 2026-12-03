@@ -72,15 +72,11 @@ RETIRING: Mapping[str, str] = {}
 _ASSERTS = "asserts the literal a writer wrote"
 _PRE_CONTRACT_WRITER = "a writer or reader that predates the contract's data"
 _HOOK_NAMES_HELD_EQUAL = "names the hooks it dispatches; test_finalize_hook_names holds it equal"
-_CATALOG_ROW_NAMES_HOOKS = (
-    "catalog row lists the four finalize hooks; test_merge_triggers_texts holds it"
-)
 _CHECK_HELD_EQUAL = (
     "the session-start check imports no contract (it runs under `-S`); "
     "test_project_check holds it equal"
 )
 KNOWN_COPIES: Mapping[str, str] = {
-    "scripts/README.md": _CATALOG_ROW_NAMES_HOOKS,
     "scripts/_sidecar_init.py": _PRE_CONTRACT_WRITER,
     "scripts/_sidecar_link.py": _PRE_CONTRACT_WRITER,
     "scripts/_project_snapshot.py": _PRE_CONTRACT_WRITER,

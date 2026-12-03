@@ -6,14 +6,14 @@ Handles two reconciliation tasks:
 2. decisions/ — renumber duplicate ADR sequence numbers, regenerate index
 
 Designed to run AFTER `git merge` to resolve conflicts or validate
-auto-merged results. Can also run standalone to reconcile two copies.
+auto-merged results. Can also run standalone to reconcile two copies. `/merge-worktree`
+calls it.
 
-Under the sidecar-placement ruling (`ARCH_WT_RULING.md` § 8) the project
-repository no longer owns `.ai-state/` when it is `SidecarOwned` — the state
-lives in a nested git-worktree mount instead, and the observable divergence
-this script exists to resolve happens *there*, at merge-back, not in the
-project repo. `--target-mount <mount>` runs the ADR/index half of this
-reconciler against that mount (observations.jsonl is already resolved by
+Under sidecar placement the project repository no longer owns `.ai-state/`
+when it is `SidecarOwned` — the state lives in a nested git-worktree mount
+instead, and the observable divergence this script exists to resolve happens
+*there*, at merge-back, not in the project repo. `--target-mount <mount>` runs the ADR/index
+half of this reconciler against that mount (observations.jsonl is already resolved by
 the mount's own `git merge` -- its union merge driver handles that during
 the merge itself, the same division of labor `--post-merge` already uses for
 the project-side case). `--repo-root <project>` (no `--target-mount`) is a

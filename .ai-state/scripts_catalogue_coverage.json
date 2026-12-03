@@ -1967,6 +1967,563 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`reconcile_ai_state.py`",
+   "parts": [
+    {
+     "text": "`reconcile_ai_state.py` — Post-merge reconciliation for `.ai-state/` artifacts:",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "Reconcile .ai-state/ artifacts after merging a worktree branch.",
+     "origin": "existing"
+    },
+    {
+     "text": "observations.jsonl dedup, ADR renumbering, index regeneration.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "Handles two reconciliation tasks:\n1. observations.jsonl — concat, dedup, sort by timestamp\n2. decisions/ — renumber duplicate ADR sequence numbers, regenerate index",
+     "origin": "existing"
+    },
+    {
+     "text": "Called by `/merge-worktree`",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "`/merge-worktree`\ncalls it.",
+     "origin": "added"
+    },
+    {
+     "text": "— `--target-mount <mount>` reconciles a sidecar state mount at merge-back instead",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "the state lives in a nested git-worktree mount\ninstead, and the observable divergence this script exists to resolve happens\n*there*, at merge-back, not in the project repo. `--target-mount <mount>` runs the ADR/index\nhalf of this reconciler against that mount",
+     "origin": "existing"
+    },
+    {
+     "text": "(ARCH_WT_RULING.md § 8),",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "Under sidecar placement the project repository no longer owns `.ai-state/`\nwhen it is `SidecarOwned`",
+     "origin": "added"
+    },
+    {
+     "text": "and the project-side call is a no-op",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "`--repo-root <project>` (no `--target-mount`) is a\nno-op",
+     "origin": "existing"
+    },
+    {
+     "text": "on a `SidecarOwned` project",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "no-op on a `SidecarOwned` project",
+     "origin": "existing"
+    },
+    {
+     "text": "since the project repository does not own `.ai-state/`.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_ai_state.py",
+     "passage": "the project repository no longer owns `.ai-state/`\nwhen it is `SidecarOwned`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`merge_worktree_log.py`",
+   "parts": [
+    {
+     "text": "`merge_worktree_log.py` — Copy a worktree's observation-log rows that the primary checkout's log lacks",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "Merge a worktree's observation-log rows into the main checkout's log.\n\nA worktree's log dies with ``git worktree remove``; this copies what it recorded\ninto the main checkout's log first, skipping every row the main log already holds",
+     "origin": "existing"
+    },
+    {
+     "text": "(whole-row identity, rows unchanged)",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "Rows are compared whole (whole-row identity) and copied\nunchanged",
+     "origin": "added"
+    },
+    {
+     "text": "through the `hooks/_observation_log/` writer's lock.",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "every append goes through the lock of the writer in\n``hooks/_observation_log/``.",
+     "origin": "added"
+    },
+    {
+     "text": "`--worktree PATH` (from `/merge-worktree` step 9.5,",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "``--worktree`` is what `/merge-worktree` runs at its step 9.5",
+     "origin": "added"
+    },
+    {
+     "text": "which resolves the script through the plugin root, then `PATH`, then Praxion's own checkout)",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "that command resolves this script\nthrough the plugin root, then ``PATH``, then Praxion's own checkout.",
+     "origin": "added"
+    },
+    {
+     "text": "or `--merged [--before REV]`",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "merge_worktree_log.py --merged          # every worktree the merge that just\n                                            # ran brought in (the finalize hooks)\n    merge_worktree_log.py --merged --before REV",
+     "origin": "existing"
+    },
+    {
+     "text": "(every linked worktree holding a log that the merge just run brought in: its `HEAD` in the primary checkout's `HEAD` and not in `REV`, default `ORIG_HEAD`;",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "``--merged`` takes a linked worktree that holds a log, whose HEAD the main\ncheckout's HEAD contains and REV (default ``ORIG_HEAD``, the state before the\nmerge) does not. So only the worktrees a merge, pull or rebase brought in are copied",
+     "origin": "existing"
+    },
+    {
+     "text": "from the finalize hooks (post-merge;",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "``--merged`` runs from three of the finalize hooks: post-merge after ``git merge`` and a\n``git pull`` that merges or fast-forwards (REV ``ORIG_HEAD``; ``git pull\n--rebase`` with no local commits fast-forwards);",
+     "origin": "added"
+    },
+    {
+     "text": "post-commit for a merge finished by a commit, `--before` its first parent;",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "post-commit after a merge\nfinished by ``git commit`` or ``git merge --continue`` following a conflict or\n``--no-commit`` (REV the new commit's first parent, exact even when\n``ORIG_HEAD`` was overwritten);",
+     "origin": "existing"
+    },
+    {
+     "text": "post-rewrite for a finished rebase, `--before ORIG_HEAD`),",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "post-rewrite after a rebase that rewrote at\nleast one commit finishes, ``git pull --rebase`` over local commits included\n(REV ``ORIG_HEAD``, the tip the branch held when the rebase began).",
+     "origin": "existing"
+    },
+    {
+     "text": "which pass `--skip-unresolvable-before` so an unresolvable REV is a one-line named skip);",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "REV is resolved once\na worktree holds a log; an unresolvable one is an input error, or, with\n``--skip-unresolvable-before`` (what the finalize hooks pass), a one-line named\nskip that exits 0.",
+     "origin": "existing"
+    },
+    {
+     "text": "the recording mode is resolved key by key: the project's `.claude/settings.local.json`, else `.claude/settings.json`, else the process environment;",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "The recording mode is resolved key by key, the way Claude Code writes a\nsettings ``env`` over the shell's: each of ``PRAXION_OBSERVATION_LOG`` and\n``PRAXION_DISABLE_OBSERVABILITY`` comes from the main checkout's\n``.claude/settings.local.json`` ``env``, else its ``.claude/settings.json``\n``env``, else the process environment.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json` carries `schema: 1`,",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "``--json`` prints one object per run: for ``--worktree`` the report below plus\n``mode_source`` and ``notes``, for ``--merged`` an envelope ``{\"schema\", \"main\",\n\"mode\", \"mode_source\", \"notes\", \"worktrees\": [report, ...], \"error\"}``, plus\n``\"skipped\": \"cannot resolve REV\"`` on a skipped run.\n\n    {\"schema\": 1, \"main\", \"worktree\", \"mode\", \"outcome\", \"copied\", \"skipped\",\n     \"malformed\", \"unreadable\": [path, ...], \"reason\"}",
+     "origin": "existing"
+    },
+    {
+     "text": "`mode_source` and `notes`;",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "``mode_source`` is the highest-precedence source that supplied a mode key -- a\nsettings file, else \"process\" -- or \"default\"; ``notes`` names a settings file\nthat could not be used.",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 merged / nothing to merge / recording off / skipped, 1 degraded (a segment or the worktree's log directory unreadable or missing, main log unreadable or unwritable, an internal error), 2 input error.",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "Exit code: 0 merged, nothing to merge, recording off, or skipped\n(``--skip-unresolvable-before``); 1 when any worktree\ncould not be merged whole (a segment or its directory unreadable or missing, the\nmain log unreadable or unwritable, an internal error); 2 for an input error.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests in `scripts/test_merge_worktree_log.py`",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "Tests in ``scripts/test_merge_worktree_log.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_observation_log_health.py`",
+   "parts": [
+    {
+     "text": "`check_observation_log_health.py` — Observation-log substrate checks",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "P09-P14: the observation log's health -- archives, rotation, integrity, provenance.",
+     "origin": "existing"
+    },
+    {
+     "text": "behind the sentinel's P-family rows:",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "Consumers of the output: the sentinel report's Pipeline Discipline section\nreads each check's verdict;",
+     "origin": "existing"
+    },
+    {
+     "text": "archive coverage,",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "**P09 archive coverage.**",
+     "origin": "existing"
+    },
+    {
+     "text": "rotation state,",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "**P10 rotation state.**",
+     "origin": "existing"
+    },
+    {
+     "text": "segment integrity,",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "**P11 segment integrity.**",
+     "origin": "existing"
+    },
+    {
+     "text": "helper share,",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "**P12 helper share.**",
+     "origin": "existing"
+    },
+    {
+     "text": "recorded mode source and",
+     "disposition": "carried",
+     "file": "scripts/check_observation_log_health.py",
+     "passage": "**P13 recorded mode source.**",
+     "origin": "existing"
+    },
+    {
+     "text": "worktree logs unmerged past 14 days.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "worktree logs unmerged past 14 days."
+    },
+    {
+     "text": "Read-only;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Read-only;"
+    },
+    {
+     "text": "reads segments through `hooks/_observation_log/reader.py`.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "reads segments through `hooks/_observation_log/reader.py`."
+    },
+    {
+     "text": "Tests in `scripts/test_check_observation_log_health.py`",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Tests in `scripts/test_check_observation_log_health.py`"
+    }
+   ]
+  },
+  {
+   "head": "`finalize_chain.sh`",
+   "parts": [
+    {
+     "text": "`finalize_chain.sh` — Sourceable bash library: shared library powering the finalize hook chain.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "shared library for the .ai-state/ finalize chain.\n#\n# Sourced by git-finalize-hook.sh",
+     "origin": "existing"
+    },
+    {
+     "text": "Carries the **broken-Block-D self-repair backstop**",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "-- Block D self-repair backstop",
+     "origin": "existing"
+    },
+    {
+     "text": "(see the block-d-finalize-backstop ADR):",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "see dec-356 (block-d-finalize-backstop).",
+     "origin": "added"
+    },
+    {
+     "text": "a branch-independent step at the top of every entry point,",
+     "disposition": "superseded",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Branch-independent (hooks are not branch-scoped),\n# so callers run it BEFORE any on-main gate."
+    },
+    {
+     "text": "guarded by a two-marker grep (`check_aac_golden_rule` + the broken shape's `data.items()` literal),",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Guarded by a cheap two-marker grep (Block D present, marked by `check_aac_golden_rule`,\n# AND the broken shape's unique data.items() literal",
+     "origin": "added"
+    },
+    {
+     "text": "that invokes `reconcile_aac_surfaces.py --surface block-d` to heal the fail-open AaC gate in already-onboarded projects",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "The repair is `reconcile_aac_surfaces.py --surface block-d`, which heals the fail-open AaC\n# gate in an already-onboarded project;",
+     "origin": "added"
+    },
+    {
+     "text": "— the finalize hooks are the one channel executing current plugin code fleet-wide, so a plugin update plus any git activity repairs each project with no operator action;",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "These finalize hooks are the one channel that executes CURRENT plugin code\n# inside every managed project on every merge/commit/checkout, so the repair\n# rides here as a backstop: once the operator updates the plugin, the next git\n# activity in each project heals its hook with no further action.",
+     "origin": "existing"
+    },
+    {
+     "text": "the repair removes its own trigger marker, so it fires at most once per project.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "so healthy projects pay one grep and the repair fires at most once\n# ever: repairing removes the marker.",
+     "origin": "existing"
+    },
+    {
+     "text": "Path resolution that follows symlinks (works for both copy-installed and symlink-installed hooks),",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Path resolution (works for both cp-installed and symlink-installed hooks)",
+     "origin": "existing"
+    },
+    {
+     "text": "state-driven gate predicates (`on_main`, `drafts_present`, `state_was_touched`),",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Repo-state predicates (on_main, drafts_present, state_was_touched)",
+     "origin": "existing"
+    },
+    {
+     "text": "and the four public entry points consumed by the dispatcher: `finalize_chain_post_merge`, `finalize_chain_post_commit`, `finalize_chain_post_checkout`, `finalize_chain_post_rewrite`.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Public entry points (called from hooks):\n#\n#   finalize_chain_post_merge       — reconcile + worktree-log merge-in + state-driven finalize\n#                                     + squash-safety\n#   finalize_chain_post_commit      — worktree-log merge-in for a merge commit finished by a\n#                                     commit, then state-driven finalize on main (ADR promotion\n#                                     sub-gated on drafts)\n#   finalize_chain_post_checkout    — state-driven finalize on branch switch to main, plus an\n#                                     unconditional (branch-independent) `praxion-sidecar link\n#                                     --quiet` under sidecar placement -- the primary channel that\n#                                     materializes a new project worktree's state mount\n#   finalize_chain_post_rewrite     — worktree-log merge-in after a finished rebase; merge-in\n#                                     only, since the next commit or checkout on main runs the\n#                                     finalize",
+     "origin": "existing"
+    },
+    {
+     "text": "State-triggered semantics ensure draft ADRs landing on main via any path eventually promote.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "State-triggered, not event-triggered. Each finalizer gates on its OWN\n#     state: ADR-draft promotion fires when drafts are present on main; tech-debt\n#     ledger reconciliation fires on any on-main commit (byte-equivalent no-op\n#     when idle). So any path landing work on main (ff merge, direct commit,\n#     rebase, squash, fresh clone, branch reset) eventually triggers the\n#     relevant finalizer.",
+     "origin": "existing"
+    },
+    {
+     "text": "`finalize_chain_post_merge` also runs step 1.5 (primary working tree, in-repo placement only):",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "1.5. merge logs of the worktrees this merge brought in — primary working tree, in-repo only",
+     "origin": "existing"
+    },
+    {
+     "text": "`merge_worktree_log.py --merged`, non-blocking, which reaches every onboarded project through the symlinked hook.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "The log merge in that sequence runs `merge_worktree_log.py --merged`, non-blocking, which\n# reaches every onboarded project through the symlinked hook.",
+     "origin": "added"
+    },
+    {
+     "text": "`finalize_chain_post_commit` runs the same merge-in first for a merge commit finished by a commit",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Post-commit entry point. Two steps, in order: merge-in for a merge finished\n# by a commit (only when _finalize_chain_finished_merge_parent prints a\n# parent)",
+     "origin": "existing"
+    },
+    {
+     "text": "(`--before` its first parent),",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "post-commit  -- a merge finished by `git commit` or `git merge --continue`\n#                   after a conflict or --no-commit, against the new commit's\n#                   first parent",
+     "origin": "existing"
+    },
+    {
+     "text": "and `finalize_chain_post_rewrite` runs only it after a rebase (`--before ORIG_HEAD`).",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Only a finished rebase in the primary working tree runs\n# merge-in, against ORIG_HEAD; an amend brings in nothing its original commit\n# had not. An abandoned rebase never reaches this hook, and neither does a\n# rebase that rewrites no commit (a fast-forward, or one that drops every local\n# commit): git runs no post-rewrite for an empty rewrite list, so that rebase is\n# left to /merge-worktree step 9.5 and P14. Merge-in only: the on-main\n# finalize is state-driven, so the next commit or checkout on main runs it,\n# while merge-in is relative to this operation's before-revision, which only\n# this hook still knows.",
+     "origin": "existing"
+    },
+    {
+     "text": "**Interpreter resolution** (`_finalize_chain_python`): `$PRAXION_PYTHON` → `<repo>/.venv/bin/python` → ambient `python3`.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "`_finalize_chain_python` resolves the interpreter that every chain script and the\n# praxion-sidecar CLI run under: $PRAXION_PYTHON, then <repo>/.venv/bin/python, then the\n# ambient python3.",
+     "origin": "added"
+    },
+    {
+     "text": "A bare `python3` is not necessarily an interpreter holding the project's declared dependencies — under a pyenv shim it can be an unrelated build, which silently stranded `build_doc_manifest.py` (needs PyYAML) and let the committed manifest drift while every commit printed a non-blocking warning.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "A bare `python3` is whatever the ambient shell exposes, which is not\n# necessarily an interpreter holding the project's declared dependencies. Under\n# a pyenv shim it can be an unrelated build entirely, silently stranding any\n# chain script that needs a third-party package: observed on Praxion itself,\n# where `build_doc_manifest.py` requires PyYAML (declared in pyproject.toml and\n# present in .venv) but the shim resolved to a 3.14 alpha without it -- so the\n# committed manifest went stale while every commit printed a non-blocking\n# warning that read as noise.",
+     "origin": "existing"
+    },
+    {
+     "text": "The ambient fallback keeps stdlib-only finalizers working in consumer projects with no venv, so the resolution strictly widens what runs.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "The last keeps stdlib-only chain scripts (finalize_adrs,\n# finalize_tech_debt_ledger) working in consumer projects that have no venv --\n# so this strictly widens what runs and never narrows it.",
+     "origin": "existing"
+    },
+    {
+     "text": "**Sidecar placement**: each entry point resolves `.ai-state/` ownership exactly once",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Every entry point resolves which git\n# repository owns .ai-state/ exactly ONCE (see \"Placement resolution\" below)",
+     "origin": "existing"
+    },
+    {
+     "text": "via `_state_repo.py --print`",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Resolved via _state_repo.py's --print\n# CLI",
+     "origin": "existing"
+    },
+    {
+     "text": "into `_FC_*` shell variables;",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "into a handful of _FC_* shell variables every later branch in that same\n# call reads.",
+     "origin": "existing"
+    },
+    {
+     "text": "under sidecar placement the on-main composition converges every eligible `wt/*` state branch",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "converge every eligible wt/*\n    # state branch into this checkout's sidecar branch BEFORE draft\n    # promotion",
+     "origin": "existing"
+    },
+    {
+     "text": "(`praxion-sidecar merge-back --auto`) before ADR-draft promotion,",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "composition runs `praxion-sidecar merge-back --auto` before ADR-draft\n# promotion",
+     "origin": "existing"
+    },
+    {
+     "text": "points `finalize_adrs.py` at the mount via `--state-root`,",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "finalize_adrs.py is pointed at\n# the state mount via --state-root;",
+     "origin": "existing"
+    },
+    {
+     "text": "and brackets promotion with two `praxion-sidecar commit --quiet` calls",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "the mount gets a `praxion-sidecar\n# commit --quiet` once composition finishes mutating it, preceded by a second one\n# just before ADR-draft promotion",
+     "origin": "added"
+    },
+    {
+     "text": "— one immediately **before** it (promotion moves the *index* blob, and the mount's commits are made by this chain, so a draft written since the last one is untracked exactly when the chain fires)",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Commit the mount BEFORE promotion, not only after. The mount's\n            # commits are made by this chain, so a draft written since the last\n            # one is untracked in the mount exactly when finalize runs -- and a\n            # promotion moves the *index* blob.",
+     "origin": "existing"
+    },
+    {
+     "text": "and one **after** composition finishes mutating the mount.",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "once composition has finished mutating\n    # the mount, commit it.",
+     "origin": "existing"
+    },
+    {
+     "text": "The CLI is invoked through `_finalize_chain_python`, not its own `#!/usr/bin/env python3` shebang, so a consumer whose ambient `python3` lacks PyYAML does not lose the mount commit and merge-back to a silent import failure",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "The CLI's own shebang is `#!/usr/bin/env python3`, i.e. whatever the ambient\n# shell exposes -- and its import chain needs PyYAML. On a consumer whose\n# ambient python3 lacks it, every verb dies at import with a raw\n# ModuleNotFoundError and the chain records only \"warned (non-blocking)\": the\n# mount commit and the merge-back are silently lost. So it is run through the\n# same interpreter _finalize_chain_run_script resolves for the .py siblings\n# (PRAXION_PYTHON -> the project venv -> ambient), which is the one holding the\n# project's declared dependencies.",
+     "origin": "existing"
+    },
+    {
+     "text": "(the routing is gated on the file's shebang, so a non-python stand-in is still invoked as itself).",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "Gated on the file actually being a python script: the test fixtures swap\n# praxion-sidecar for a bash recording shim, which no interpreter but bash\n# could run. A non-python shebang is invoked as itself, exactly as before.",
+     "origin": "existing"
+    },
+    {
+     "text": "Meanwhile `finalize_chain_post_checkout` unconditionally links a new project worktree's own state mount (`praxion-sidecar link --quiet`)",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "unconditional (branch-independent) `praxion-sidecar link\n#                                     --quiet` under sidecar placement -- the primary channel that\n#                                     materializes a new project worktree's state mount",
+     "origin": "added"
+    },
+    {
+     "text": "regardless of which branch it checks out;",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "the link call below must fire on\n    # EVERY branch checkout (a new worktree checks out its own feature\n    # branch, never main)",
+     "origin": "existing"
+    },
+    {
+     "text": "under in-repo placement every one of these is a no-op and behavior is byte-identical to before sidecar placement existed",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "in-repo placement every one of the above is a no-op and the chain's\n# behavior is byte-identical to before sidecar placement existed.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`git-finalize-hook.sh`",
+   "parts": [
+    {
+     "text": "`git-finalize-hook.sh` — Multiplexed git hook dispatcher.",
+     "disposition": "carried",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "multiplexed git hook dispatcher.",
+     "origin": "added"
+    },
+    {
+     "text": "A single script handles the four finalize hooks (post-merge, post-commit, post-checkout, post-rewrite);",
+     "disposition": "carried",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "A single script handles the four finalize hooks: post-merge, post-commit,\n# post-checkout and post-rewrite.",
+     "origin": "existing"
+    },
+    {
+     "text": "each `.git/hooks/<name>` is a symlink pointing here,",
+     "disposition": "superseded",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "Each `.git/hooks/<name>` runs this file through\n# the `praxion-run` shim and names itself in PRAXION_HOOK_NAME; a hook set up\n# before the shim is a symlink to this file"
+    },
+    {
+     "text": "and dispatch reads `basename($0)`",
+     "disposition": "superseded",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "A hook run through `praxion-run` hands its own name in\n# PRAXION_HOOK_NAME, since this script is then exec'd under its own name; a hook\n# that is a symlink to this script (a project set up before the shim) names\n# itself through the basename of $0 instead."
+    },
+    {
+     "text": "to select the matching entry point in `finalize_chain.sh`.",
+     "disposition": "carried",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "The name selects the matching entry point in finalize_chain.sh.",
+     "origin": "added"
+    },
+    {
+     "text": "The names are declared once in `install_git_hooks.py` `FINALIZE_HOOK_NAMES`;",
+     "disposition": "carried",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "The names are declared once in install_git_hooks.py FINALIZE_HOOK_NAMES;",
+     "origin": "existing"
+    },
+    {
+     "text": "`test_finalize_hook_names.py` keeps the dispatcher equal to it.",
+     "disposition": "carried",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "case arms below mirror them (scripts/test_finalize_hook_names.py).",
+     "origin": "existing"
+    },
+    {
+     "text": "Replaces the prior single-trigger `git-post-merge-hook.sh`",
+     "disposition": "carried",
+     "file": "scripts/git-finalize-hook.sh",
+     "passage": "replacing the earlier\n# single-trigger git-post-merge-hook.sh.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

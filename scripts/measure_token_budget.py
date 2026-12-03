@@ -76,6 +76,7 @@ from pathlib import Path
 
 from _budget_scope import loaded_rows
 from _repo_root import resolve_repo_root
+from _token_budget_t02 import _t02_envelope, _t02_findings  # noqa: F401  (re-exported)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
@@ -90,15 +91,6 @@ BUDGET_TOKENS = 25_000
 # (`--enforce-listing-ceiling` opts in) so the P1.12 description-diet sweep
 # does not block every intermediate commit before it lands the whole corpus.
 _LISTING_TARGET_CEILING_DEFAULT = 2_000
-
-_T02_BOUND = (
-    "T02 clean means the always-loaded governed surface is within its token "
-    "budget and the listing surface has not regressed past its frozen "
-    "ratchet ceiling, on a tokenizer-measured reading. A ratio (bytes/divisor) "
-    "reading -- taken when ANTHROPIC_API_KEY is absent -- never FAILs on "
-    "either count; it annotates with a warn finding instead, since an "
-    "estimate is not proof of a breach."
-)
 
 # Measured 2026-08-05 (see module docstring). Errs ~5% high, which is the
 # direction a guardrail should err. Re-derive with --json after a material
@@ -819,71 +811,6 @@ def _t02_frozen_listing_ceiling(repo_root: Path, listing: dict) -> int | None:
     return _frozen_listing_ceiling(baseline, listing)[0]
 
 
-def _t02_findings(
-    report: dict, listing: dict, basis: str, listing_ceiling: int | None
-) -> list[dict[str, str]]:
-    """T02 findings for one `measure()` + listing reading.
-
-    Severity tracks basis, not just the breach: a `tokenizer` reading FAILs on
-    a real breach, but a `ratio` reading (no API key) only ever WARNs -- the
-    high-impact risk this family guards against is a dispatch-table sweep
-    reading an unmeasured estimate as a governed FAIL.
-    """
-    severity = "fail" if basis == "tokenizer" else "warn"
-    findings: list[dict[str, str]] = []
-
-    if report["over_by"] > 0:
-        findings.append(
-            {
-                "check": CHECK_ID,
-                "severity": severity,
-                "entity": "always-loaded budget",
-                "message": (
-                    f"{report['tokens']:,} tokens over the {report['budget']:,} "
-                    f"budget by {report['over_by']:,} (basis: {basis})"
-                ),
-            }
-        )
-    if listing_ceiling is not None and listing["tokens"] > listing_ceiling:
-        findings.append(
-            {
-                "check": CHECK_ID,
-                "severity": severity,
-                "entity": "listing surface",
-                "message": (
-                    f"listing {listing['tokens']:,} tokens exceeds the frozen "
-                    f"no-regression ceiling of {listing_ceiling:,} (basis: {basis})"
-                ),
-            }
-        )
-    return findings
-
-
-def _t02_envelope(report: dict, repo_root: Path) -> dict:
-    """The T02 family envelope -- additive keys beside `report`'s existing
-    tokens/bytes/budget/basis payload, never replacing them."""
-    listing = report["listing"]
-    basis = "tokenizer" if report["measured"] else "ratio"
-    listing_ceiling = _t02_frozen_listing_ceiling(repo_root, listing)
-    return {
-        "check": CHECK_ID,
-        "skipped": None,
-        "examined": {
-            "basis": basis,
-            "measured": report["measured"],
-            "tokens": report["tokens"],
-            "budget": report["budget"],
-            "over_by": report["over_by"],
-            "listing_tokens": listing["tokens"],
-            "listing_ceiling": listing_ceiling,
-        },
-        "findings": _t02_findings(report, listing, basis, listing_ceiling),
-        "info": {},
-        "withheld": [],
-        "bound": _T02_BOUND,
-    }
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Always-loaded token budget (measured).")
     parser.add_argument("--json", action="store_true", help="emit the reading as JSON")
@@ -957,7 +884,8 @@ def main(argv: list[str] | None = None) -> int:
     report = measure(repo_root, api_key=api_key, model=args.model)
     report["listing"] = measure_listing(repo_root, api_key=api_key, model=args.model)
     if args.model == _MODEL:
-        report.update(_t02_envelope(report, repo_root))
+        listing_ceiling = _t02_frozen_listing_ceiling(repo_root, report["listing"])
+        report.update(_t02_envelope(report, listing_ceiling, CHECK_ID))
     else:
         report["t02_skipped"] = (
             f"the frozen ceilings were recorded on {_MODEL}; a {args.model} reading "

@@ -51,6 +51,12 @@ ruler and says so, a read-only run skips the comparison with a note. `--model`
 takes a report-only reading on another tokenizer; that reading never touches
 the ratchet, its baseline, or the frozen-ceiling comparisons.
 
+The plain and `--model` reports also say what each tracked directory guide
+(`CLAUDE.md` below the root) costs an agent on touch: one `on-touch:` line per
+guide and an additive `on_touch` key under `--json`, read by `_guide_budget.py`.
+The reading never enters the always-loaded figure, the exit code, the ratchet
+or the baseline file, and `--ratchet` takes none.
+
 Stdlib-only, deliberately: the sentinel invokes this through the ambient
 interpreter, so a third-party import would make it a finding of the
 `ambient-import` gate-liveness check.
@@ -74,6 +80,7 @@ import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 
+import _guide_budget as guide_budget
 from _budget_scope import loaded_rows
 from _repo_root import resolve_repo_root
 from _token_budget_t02 import _t02_envelope, _t02_findings  # noqa: F401  (re-exported)
@@ -811,6 +818,27 @@ def _t02_frozen_listing_ceiling(repo_root: Path, listing: dict) -> int | None:
     return _frozen_listing_ceiling(baseline, listing)[0]
 
 
+def _read_on_touch(
+    repo_root: Path, report: dict, api_key: str | None, model: str
+) -> tuple[guide_budget.GuideReading, ...]:
+    """The on-touch reading of every tracked directory guide, on the report's own basis.
+
+    A guide whose tokenizer request fails is unreadable rather than counted on the estimate,
+    so no figure in the reading is on a basis the report does not name.
+    """
+
+    def count(text: str) -> int:
+        if not report["measured"]:
+            return round(len(text.encode("utf-8")) / _FALLBACK_DIVISOR)
+        tokens = count_tokens(text, api_key, _TIMEOUT, model)
+        if tokens is None:
+            raise OSError("the token-count request failed")
+        return tokens
+
+    paths = guide_budget.guide_paths(repo_root)
+    return guide_budget.read_guides(repo_root, paths, count, report["basis"], report.get("ruler"))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Always-loaded token budget (measured).")
     parser.add_argument("--json", action="store_true", help="emit the reading as JSON")
@@ -891,6 +919,8 @@ def main(argv: list[str] | None = None) -> int:
             f"the frozen ceilings were recorded on {_MODEL}; a {args.model} reading "
             "is not comparable to them"
         )
+    on_touch = _read_on_touch(repo_root, report, api_key, args.model)
+    report["on_touch"] = guide_budget.to_json(on_touch, report["basis"], report.get("ruler"))
 
     if args.json:
         print(json.dumps(report, indent=2))
@@ -916,6 +946,8 @@ def main(argv: list[str] | None = None) -> int:
             f"  listing: {listing['tokens']:,} tokens ({listing['basis']}) over "
             f"{listing['file_count']} files, {listing['bytes']:,} bytes"
         )
+        for line in guide_budget.render_lines(on_touch):
+            print(line)
     return 1 if report["over_by"] else 0
 
 

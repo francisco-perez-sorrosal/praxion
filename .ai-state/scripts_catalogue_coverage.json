@@ -649,7 +649,7 @@
      "text": "Five verbs, `next`, `record`, the read-only `status`",
      "disposition": "carried",
      "file": "scripts/step_loop.py",
-     "passage": "`record` takes back\nwhat an agent left. `status` reports without writing.",
+     "passage": "`next` reads the plan, `WIP.md`, the iteration ledger, the light-review files and the task brief,\nasks the reconciler for ground truth and prints the loop's one next action; with every step done\nand a pocket's whole suite waiting, it first runs that suite once (`complete` when green, the stop\n`checkpoint-red` when not, `gate-running` while a run is inside its bound); a `record` that\nleaves only that checkpoint to run starts none and stops `checkpoint-due`. `record` takes back\nwhat an agent left. `status` reports without writing.",
      "origin": "existing"
     },
     {
@@ -1115,7 +1115,7 @@
      "text": "Ground truth — not the checkbox — drives `verified-complete`, so a step whose files are all changed but still `- [ ]` is caught (the died-before-checkbox case);",
      "disposition": "carried",
      "file": "scripts/reconcile_pipeline_state.py",
-     "passage": "A subagent hard-truncated at its\ncontext ceiling can finish real work but die before flipping its checkbox (or\nleave a stale `[COMPLETE]` claim).",
+     "passage": "Answers \"did this pipeline step actually complete?\" from **ground truth**, not\nfrom the agent-authored `WIP.md` checkbox. A subagent hard-truncated at its\ncontext ceiling can finish real work but die before flipping its checkbox (or\nleave a stale `[COMPLETE]` claim).",
      "origin": "existing"
     },
     {

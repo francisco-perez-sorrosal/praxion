@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Is the latest metrics report still describing current ``HEAD``?
 
+This is **TD06**: does the newest `METRICS_REPORT_*.json` still describe current `HEAD`?
+
 A `/project-metrics` report is a photograph of the repository at one commit.
 Consumers act on it later — the sentinel's TD dimension reads the newest report
 and writes `td-NNN` rows into a ledger five agents consume. Between the shutter
@@ -11,27 +13,42 @@ a file as the #1 hotspot; a commit decomposed that file the next day; the
 sentinel read the report a week afterwards and came within one judgement call
 of filing debt that was already paid.
 
-**Days are the wrong unit.** The consuming policy asked whether the report was
-older than 14 days. It was 7 — comfortably fresh — while roughly thirty commits
-had landed, one of which resolved the finding. A hotspot is invalidated by a
-*commit*, not by the passage of time, so this check measures commit distance
+**Days are the wrong unit and that is the whole point.** The prior policy asked
+whether the report was older than 14 days; the incident it missed was 6 days old
+(fresh by that rule) sitting behind ~180 commits, one of which had decomposed the
+very file ranked #1. A hotspot is invalidated by a *commit*, not by the passage
+of time, so this check measures commit distance
 and, more precisely, asks the only question that admits an exact answer:
 
     has *this* hotspot's file been touched since the report was taken?
 
 That is a per-path yes/no requiring no threshold. `commits_since` and
 `age_days` are reported as context, never as the gate — inventing a commit
-threshold would reproduce the original defect in a new unit.
+threshold would reproduce the original defect in a new unit. Distance alone is
+explicitly not staleness (a hundred commits elsewhere leave a ranking valid),
+which an inverse guard pins.
 
 **Withholding.** Reports written before provenance existed carry no `commit`,
 and no filename encodes one. For those, commit distance is *unanswerable*, and
 this check says so rather than defaulting to "fresh" — an unanswerable question
 reported as a clean answer is how the original gap stayed invisible. A withheld
-verdict is a signal to regenerate, not a pass.
+verdict is a signal to regenerate, not a pass. A report predating
+`run_metadata.commit` has an *unrecoverable* commit distance — no filename or log
+records the analysed SHA — so `withheld` is a distinct status with a named reason,
+never a silent `fresh`. Same for a commit this clone has never seen.
 
 Stdlib-only, deliberately: the sentinel invokes this through the ambient
 interpreter, so a third-party import would make it a finding of
 `check_gate_liveness.py`'s own `ambient-import` check.
+
+Options: `--json`, `--repo-root`, `--reports-dir`; exit 1 on `stale`. Enabled by the
+`generated_at`/`commit`/`dirty` provenance fields `scripts.project_metrics` writes into
+`run_metadata` (a deliberate **patch** bump — trends compare major.minor, so a minor
+bump would sever trend continuity for an additive change).
+
+Canaries in `scripts/test_check_metrics_freshness.py`, including a reconstruction of
+the historical near-miss and a discriminating case that is fresh by age and stale by
+commit distance.
 
 Exit codes: ``0`` fresh / not applicable, ``1`` stale findings, ``2`` script error.
 """

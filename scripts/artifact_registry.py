@@ -8,12 +8,23 @@ compaction snapshot hook (`hooks/precompact_state.py`). Each lists a *different*
 subset for a *different* purpose, so they cannot share one structure — but they
 must agree on the underlying artifact set.
 
+This is the single source of truth for the `.ai-work/<slug>/` set. It is a typed
+Python module: `ARTIFACTS` plus the projection helpers `dashboard_artifacts()`,
+`snapshot_artifacts()` and `floor(tier)`.
+
 This registry is the authority. `scripts/test_artifact_registry.py` asserts
 every consumer's list matches this registry's projection for that consumer (the
 drift gate, per the gate-liveness rule: it ships canaries proving it bites when a
-consumer adds an unknown artifact or drops a required one). Consumers are
-*checked* against the registry today; wiring them to *read* from it (so a new
+consumer adds an unknown artifact or drops a required one). The eval task manifest
+*reads* its Standard/Full sets from `floor(tier)`; the dashboard's
+`CANONICAL_WORKSHOP_ARTIFACTS` (`dashboard_app/src/server/artifacts/files.ts`) and
+`precompact_state.PIPELINE_DOCS` are still *checked* against the registry by
+`scripts/test_artifact_registry.py`. Wiring those two to *read* from it (so a new
 artifact is a one-line change) is a clean future step.
+`skills/software-planning/references/artifact-inventory.md` publishes the floor as a
+drift-guarded table. To add/rename a pipeline artifact: edit the registry, then
+update the consumers the drift test flags. Closes F-04/P7/P8/P9/P15 from the
+artifact-lifecycle audit.
 
 Per-consumer membership is expressed as flags on each `Artifact`:
 
@@ -23,6 +34,10 @@ Per-consumer membership is expressed as flags on each `Artifact`:
   post-compaction orientation set).
 - ``floor`` — the per-tier artifact floor (see "Per-tier artifact floor"
   below): what a Standard/Full pipeline must produce, and how strictly.
+
+A floor entry gives each tier its requirement: `always`, a file-decidable signal
+(tests ran / numbered spec in use), or required-when-produced — so the Standard/Full
+artifact floor has one source.
 
 Specialty artifacts (roadmap, ML, rework-worktree) are registered for
 completeness with no consumer flags — documented, but not enforced into the

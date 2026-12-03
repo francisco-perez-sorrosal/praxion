@@ -4,7 +4,8 @@
 ``.ai-state/`` is a data format with a specification and no parser.  Every
 writer is an agent following prose; every invariant lives in a sibling markdown
 file; the only feedback is whether a downstream reader happens to notice.  That
-is why the same defect keeps arriving in new costumes.  This is the missing
+is why the same defect keeps arriving in new costumes.  That is how 49 rows
+drifted their ``dedup_key`` with every commit green.  This is the missing
 parser.
 
 Five defect shapes, each observed live in this repository rather than imagined:
@@ -19,7 +20,8 @@ Five defect shapes, each observed live in this repository rather than imagined:
     A data row that starts with ``|`` but does not end with one.  Both
     ``finalize_tech_debt_ledger.py`` and every published ``grep`` recipe require
     both delimiters, so such a row is *silently skipped* -- present to a human
-    reader, absent from every count.
+    reader, absent from every count.  ``unterminated-row`` is the shape nobody had
+    named.
 
 ``stray-row``
     A data row outside the parsed data table.  ``CONSULT_LEDGER.md`` and
@@ -52,9 +54,25 @@ alone is a drift surface, though: a sixth ledger could ship ungated and nothing
 would say so.  ``check_registry_coverage`` closes that by *failing* when a
 top-level ``.ai-state/*.md`` file declares a ``**Schema**:`` line and is not
 registered.  The registry is the contract; the discovery check is what stops
-the contract from drifting below the filesystem.
+the contract from drifting below the filesystem.  The registry holds five ledgers,
+and each is checked for the defect shapes that apply to it.
 
-Exit codes: 0 clean, 1 blocking violations found, 2 script error.
+Row identity is a per-ledger first-cell signature, which is what lets one
+detector serve both structural shapes: the tech-debt tables running to EOF and
+the CONSULT tables followed by prose sections.
+
+The format description (registry, parser, ``dedup_key`` derivation) lives in the
+sibling ``state_ledger_schema.py``, kept out of the scripts catalogue
+(``scripts/README.md``) for the same reason the other private siblings are.
+
+Wired as the ``state-ledger-schema`` pre-commit hook **and** a blocking CI job:
+pre-commit alone fires only when a ledger is staged, which is exactly how the
+drift accumulated.
+
+Tests: canary + inverse guard per check in ``scripts/test_check_state_ledgers.py``.
+
+Exit codes: 0 clean, 1 blocking violations found, 2 script error.  Advisory
+findings are reported at exit 0.
 
 Usage:
     python3 scripts/check_state_ledgers.py            # --check (default)

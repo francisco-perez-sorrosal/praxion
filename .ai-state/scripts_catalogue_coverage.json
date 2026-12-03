@@ -3313,6 +3313,498 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`check_state_ledgers.py`",
+   "parts": [
+    {
+     "text": "`check_state_ledgers.py` — The parser `.ai-state/` never had.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "``.ai-state/`` is a data format with a specification and no parser.  Every\nwriter is an agent following prose; every invariant lives in a sibling markdown\nfile; the only feedback is whether a downstream reader happens to notice.  That\nis why the same defect keeps arriving in new costumes.  That is how 49 rows\ndrifted their ``dedup_key`` with every commit green.  This is the missing\nparser.",
+     "origin": "existing"
+    },
+    {
+     "text": "Its ledgers are a data format with a written specification and no reader:",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "``.ai-state/`` is a data format with a specification and no parser.",
+     "origin": "existing"
+    },
+    {
+     "text": "every writer is an agent following prose, every invariant lives in a sibling markdown file, and the only feedback was whether a downstream consumer happened to notice",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Every\nwriter is an agent following prose; every invariant lives in a sibling markdown\nfile; the only feedback is whether a downstream reader happens to notice.",
+     "origin": "existing"
+    },
+    {
+     "text": "— which is how 49 rows drifted their `dedup_key` with every commit green.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "That is how 49 rows\ndrifted their ``dedup_key`` with every commit green.",
+     "origin": "added"
+    },
+    {
+     "text": "Validates five registered ledgers for",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "The registry holds five ledgers,\nand each is checked for the defect shapes that apply to it.",
+     "origin": "added"
+    },
+    {
+     "text": "field count, row-inside-table, delimiter termination, literal pipes (the table delimiter, which silently splits a row into an extra cell), and tech-debt `dedup_key` format, value and cross-file uniqueness.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Five defect shapes, each observed live in this repository rather than imagined:\n\n``field-count``\n    A row whose cell count differs from its table's declared schema.  A single\n    literal ``|`` inside a free-text cell splits one row into two extra fields;\n    the tech-debt pair's own finalize script skips such a row and reports it,\n    but only at merge time, and only for that one file.\n\n``unterminated-row``\n    A data row that starts with ``|`` but does not end with one.  Both\n    ``finalize_tech_debt_ledger.py`` and every published ``grep`` recipe require\n    both delimiters, so such a row is *silently skipped* -- present to a human\n    reader, absent from every count.  ``unterminated-row`` is the shape nobody had\n    named.\n\n``stray-row``\n    A data row outside the parsed data table.  ``CONSULT_LEDGER.md`` and\n    ``CONSULT_COSTS.md`` both told their single writer to append \"at the end of\n    the file\", which is not the end of the *table*: the files carry prose\n    sections after their tables.  A row appended at EOF renders as a plausible\n    table to a human and is invisible to every counting recipe and to the\n    cost-coverage gate.  Note the structural asymmetry this check must survive:\n    the tech-debt tables run to end-of-file, the CONSULT tables do not.\n\n``literal-pipe``\n    A cell containing an escaped ``\\\\|``.  The tech-debt schema specifies\n    ``\" // \"`` as its notes separator *precisely* to avoid the Markdown table\n    delimiter, so there this is blocking.  The CONSULT files document ``\\\\|`` as\n    a legal escape, yet their own published reading recipes are ``cut -d'|'``\n    one-liners that do not understand escapes -- an escaped pipe silently\n    inflates their denominators, which is the fail-open direction their\n    § Falsifier forbids.  Advisory there, and named as such.\n\n``dedup_key`` (tech-debt pair only)\n    Format (12 lowercase hex), value (recomputed from the documented formula),\n    and uniqueness across the pair.  ``dedup_key`` drives the post-merge\n    collapse and the re-open-on-recurrence semantics: a wrong key silently\n    merges unrelated debt or silently fails to re-open a recurrence.",
+     "origin": "existing"
+    },
+    {
+     "text": "`unterminated-row` is the shape nobody had named:",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "``unterminated-row`` is the shape nobody had\n    named.",
+     "origin": "added"
+    },
+    {
+     "text": "a line opening with a delimiter and not closing with one is skipped in silence by every grep recipe *and* by `finalize_tech_debt_ledger.py`.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "A data row that starts with ``|`` but does not end with one.  Both\n    ``finalize_tech_debt_ledger.py`` and every published ``grep`` recipe require\n    both delimiters, so such a row is *silently skipped*",
+     "origin": "existing"
+    },
+    {
+     "text": "Membership is an explicit registry rather than a directory scan — most `.ai-state/*.md` are prose —",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "The covered file set is an explicit registry, not a\ndirectory scan -- most ``.ai-state/*.md`` files are not tables, and a scan\nwould either fire on prose or need a skip-list nobody maintains.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the registry's own drift surface is closed by failing when a top-level `.ai-state/*.md` declares a `**Schema**:` line and is not registered.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "A registry\nalone is a drift surface, though: a sixth ledger could ship ungated and nothing\nwould say so.  ``check_registry_coverage`` closes that by *failing* when a\ntop-level ``.ai-state/*.md`` file declares a ``**Schema**:`` line and is not\nregistered.",
+     "origin": "existing"
+    },
+    {
+     "text": "Row identity is a per-ledger first-cell signature, which is what lets one detector serve both structural shapes: the tech-debt tables running to EOF and the CONSULT tables followed by prose sections.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Row identity is a per-ledger first-cell signature, which is what lets one\ndetector serve both structural shapes: the tech-debt tables running to EOF and\nthe CONSULT tables followed by prose sections.",
+     "origin": "added"
+    },
+    {
+     "text": "Format description (registry, parser, `dedup_key` derivation) lives in the sibling `state_ledger_schema.py`,",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "The format description (registry, parser, ``dedup_key`` derivation) lives in the\nsibling ``state_ledger_schema.py``,",
+     "origin": "added"
+    },
+    {
+     "text": "kept out of this catalog for the same reason the other private siblings are.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "kept out of the scripts catalogue\n(``scripts/README.md``) for the same reason the other private siblings are.",
+     "origin": "added"
+    },
+    {
+     "text": "`--check` / `--repo-root`;",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Usage:\n    python3 scripts/check_state_ledgers.py            # --check (default)\n    python3 scripts/check_state_ledgers.py --check\n    python3 scripts/check_state_ledgers.py --json\n    python3 scripts/check_state_ledgers.py --backfill  # repair dedup_key only\n    python3 scripts/check_state_ledgers.py --repo-root PATH",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 1 on blocking violations,",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Exit codes: 0 clean, 1 blocking violations found, 2 script error.",
+     "origin": "existing"
+    },
+    {
+     "text": "advisory findings reported at exit 0.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Advisory\nfindings are reported at exit 0.",
+     "origin": "added"
+    },
+    {
+     "text": "Wired as the `state-ledger-schema` pre-commit hook **and** a blocking CI job — pre-commit alone fires only when a ledger is staged, which is exactly how the drift accumulated.",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Wired as the ``state-ledger-schema`` pre-commit hook **and** a blocking CI job:\npre-commit alone fires only when a ledger is staged, which is exactly how the\ndrift accumulated.",
+     "origin": "added"
+    },
+    {
+     "text": "Canary + inverse guard per check in `scripts/test_check_state_ledgers.py`",
+     "disposition": "carried",
+     "file": "scripts/check_state_ledgers.py",
+     "passage": "Tests: canary + inverse guard per check in ``scripts/test_check_state_ledgers.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_metrics_freshness.py`",
+   "parts": [
+    {
+     "text": "`check_metrics_freshness.py` — **TD06**: does the newest `METRICS_REPORT_*.json` still describe current `HEAD`?",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "This is **TD06**: does the newest `METRICS_REPORT_*.json` still describe current `HEAD`?",
+     "origin": "added"
+    },
+    {
+     "text": "A metrics report is a photograph of one commit, and the sentinel's TD dimension reads it later to write `td-NNN` rows five agents consume — between shutter and reading, the subject moves.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "A `/project-metrics` report is a photograph of the repository at one commit.\nConsumers act on it later — the sentinel's TD dimension reads the newest report\nand writes `td-NNN` rows into a ledger five agents consume. Between the shutter\nand the reading, the subject moves.",
+     "origin": "existing"
+    },
+    {
+     "text": "**Days are the wrong unit and that is the whole point.**",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "**Days are the wrong unit and that is the whole point.**",
+     "origin": "added"
+    },
+    {
+     "text": "The prior policy asked whether the report was older than 14 days; the incident it missed was 6 days old (fresh by that rule) sitting behind ~180 commits, one of which had decomposed the very file ranked #1.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "The prior policy asked\nwhether the report was older than 14 days; the incident it missed was 6 days old\n(fresh by that rule) sitting behind ~180 commits, one of which had decomposed the\nvery file ranked #1.",
+     "origin": "added"
+    },
+    {
+     "text": "So this measures commit distance and, more precisely, asks the only question admitting an exact answer: *has this hotspot's file been touched since the report was taken?* — per-path, threshold-free.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "so this check measures commit distance\nand, more precisely, asks the only question that admits an exact answer:\n\n    has *this* hotspot's file been touched since the report was taken?\n\nThat is a per-path yes/no requiring no threshold.",
+     "origin": "existing"
+    },
+    {
+     "text": "`commits_since` and `age_days` are reported as **context, never as the gate**; inventing a commit threshold would reproduce the original defect in a new unit.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "`commits_since` and\n`age_days` are reported as context, never as the gate — inventing a commit\nthreshold would reproduce the original defect in a new unit.",
+     "origin": "existing"
+    },
+    {
+     "text": "Distance alone is explicitly not staleness (a hundred commits elsewhere leave a ranking valid), which an inverse guard pins.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Distance alone is\nexplicitly not staleness (a hundred commits elsewhere leave a ranking valid),\nwhich an inverse guard pins.",
+     "origin": "added"
+    },
+    {
+     "text": "**Withholds rather than guesses**:",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "this check says so rather than defaulting to \"fresh\"",
+     "origin": "existing"
+    },
+    {
+     "text": "a report predating `run_metadata.commit` has an *unrecoverable* commit distance — no filename or log records the analysed SHA — so `withheld` is a distinct status with a named reason, never a silent `fresh`,",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "A report predating\n`run_metadata.commit` has an *unrecoverable* commit distance — no filename or log\nrecords the analysed SHA — so `withheld` is a distinct status with a named reason,\nnever a silent `fresh`.",
+     "origin": "added"
+    },
+    {
+     "text": "because collapsing \"unanswerable\" into \"clean\" is how the original gap stayed invisible.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "an unanswerable question\nreported as a clean answer is how the original gap stayed invisible.",
+     "origin": "existing"
+    },
+    {
+     "text": "Same for a commit this clone has never seen.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Same for a commit this clone has never seen.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only for the usual reason — the sentinel invokes it through the ambient interpreter, so a third-party import would make it a finding of `check_gate_liveness.py`'s `ambient-import` check.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Stdlib-only, deliberately: the sentinel invokes this through the ambient\ninterpreter, so a third-party import would make it a finding of\n`check_gate_liveness.py`'s own `ambient-import` check.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json`, `--repo-root`, `--reports-dir`; exit 1 on `stale`.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Options: `--json`, `--repo-root`, `--reports-dir`; exit 1 on `stale`.",
+     "origin": "added"
+    },
+    {
+     "text": "Enabled by the `generated_at`/`commit`/`dirty` provenance fields `scripts.project_metrics` writes into `run_metadata` (a deliberate **patch** bump — trends compare major.minor, so a minor bump would sever trend continuity for an additive change).",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Enabled by the\n`generated_at`/`commit`/`dirty` provenance fields `scripts.project_metrics` writes into\n`run_metadata` (a deliberate **patch** bump — trends compare major.minor, so a minor\nbump would sever trend continuity for an additive change).",
+     "origin": "added"
+    },
+    {
+     "text": "Canaries in `scripts/test_check_metrics_freshness.py`, including a reconstruction of the historical near-miss and a discriminating case that is fresh by age and stale by commit distance",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Canaries in `scripts/test_check_metrics_freshness.py`, including a reconstruction of\nthe historical near-miss and a discriminating case that is fresh by age and stale by\ncommit distance.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`clean_work_safety.py`",
+   "parts": [
+    {
+     "text": "`clean_work_safety.py` — Read-only deletion-safety classifier for `.ai-work/<task-slug>/`.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "Classify `.ai-work/<task-slug>/` directories by deletion safety.\n\n`.ai-work/` is gitignored and a `rm -rf` of a task directory is irreversible.\nSeveral artifacts must reach a durable home before deletion, and a few signal a\nlive pipeline that must not be deleted at all. This read-only scanner",
+     "origin": "existing"
+    },
+    {
+     "text": "Classifies each task directory as `BLOCK` (active `WIP.md` with an unchecked step, or an open `REWORK_MANIFEST.md` — never delete without explicit override),",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "BLOCK  live/incomplete state — never delete without explicit override\n           - WIP.md with an unchecked `- [ ]` step  (pipeline in flight)\n           - REWORK_MANIFEST.md present              (rework may be open)",
+     "origin": "existing"
+    },
+    {
+     "text": "`WARN` (durable-state handoff pending: `LEARNINGS.md`, unmerged `VERIFICATION_REPORT.md`, `traceability.yml` / REQ-bearing `SYSTEMS_PLAN.md`, `RECOVERY_LOG.md`, unconsumed `PRE_REFACTOR_PLAN.md`),",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "WARN   durable-state handoff pending — confirm before deleting\n           - LEARNINGS.md                            (merge to .ai-state/ first)\n           - VERIFICATION_REPORT.md w/o a merged marker in LEARNINGS.md\n           - traceability.yml / REQ-bearing SYSTEMS_PLAN.md (archive the spec)\n           - RECOVERY_LOG.md                         (audit trail)\n           - PRE_REFACTOR_PLAN.md without a [CONSUMED] marker",
+     "origin": "existing"
+    },
+    {
+     "text": "or `SAFE`.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "SAFE   none of the above — deletable",
+     "origin": "existing"
+    },
+    {
+     "text": "Each verdict also carries `age_days` (idle days since the newest file's mtime)",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "Each verdict also carries `age_days` (idle days since the newest file's mtime)",
+     "origin": "added"
+    },
+    {
+     "text": "and the summary tallies `stale_safe` (SAFE dirs idle ≥14d)",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "the summary tallies `stale_safe` (SAFE dirs idle ≥14d)",
+     "origin": "added"
+    },
+    {
+     "text": "— the P21 staleness advisory that flags accumulated stale slugs as prime cleanup candidates.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "the P21 staleness advisory\nthat flags accumulated stale slugs as prime cleanup candidates.",
+     "origin": "added"
+    },
+    {
+     "text": "`--json` for machine output,",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "clean_work_safety.py --json                # machine-readable verdicts",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repo-root`/`--ai-work-root` for tests and worktree targeting,",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "clean_work_safety.py --repo-root PATH      # operate on PATH/.ai-work/ (worktree root)\n    clean_work_safety.py --ai-work-root PATH   # point directly at a .ai-work/ dir (tests)",
+     "origin": "existing"
+    },
+    {
+     "text": "`--dry-run` accepted as a no-op (read-only).",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "clean_work_safety.py --dry-run             # accepted for interface symmetry; no-op (read-only)",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 1 when any directory is BLOCK (the gate bites), else 0.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "Exit code: 1 when any task dir is BLOCK (the gate bites), else 0.",
+     "origin": "existing"
+    },
+    {
+     "text": "Mutates nothing — deletion and any `--force` override are the caller's job.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "The scanner mutates nothing. Deletion (and any `--force` override of a BLOCK)\nis the caller's job; this script only reports.",
+     "origin": "existing"
+    },
+    {
+     "text": "Drives the state-aware [`/clean-work`](../skills/clean-work/SKILL.md);",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "Drives the state-aware [`/clean-work`](../skills/clean-work/SKILL.md);",
+     "origin": "added"
+    },
+    {
+     "text": "installed on `PATH` by `install_claude.sh` so the shipped command can call it in user projects.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "installed on\n`PATH` by `install_claude.sh` so the shipped command can call it in user projects.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests + gate-liveness canaries in `scripts/test_clean_work_safety.py`.",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "Tests + gate-liveness canaries in `scripts/test_clean_work_safety.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "Closes F-06/P6, F-15/P14, F-22/P22 from the artifact-lifecycle audit",
+     "disposition": "carried",
+     "file": "scripts/clean_work_safety.py",
+     "passage": "Closes\nF-06/P6, F-15/P14, F-22/P22 from the artifact-lifecycle audit",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`artifact_registry.py`",
+   "parts": [
+    {
+     "text": "`artifact_registry.py` — Canonical registry of Praxion pipeline artifacts",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "Canonical registry of Praxion pipeline artifacts — the single source of truth.",
+     "origin": "existing"
+    },
+    {
+     "text": "(the single source of truth for the `.ai-work/<slug>/` set).",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "This is the single source of truth for the `.ai-work/<slug>/` set.",
+     "origin": "added"
+    },
+    {
+     "text": "A typed Python module (`ARTIFACTS` + projection helpers `dashboard_artifacts()` / `snapshot_artifacts()` / `floor(tier)`);",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "It is a typed\nPython module: `ARTIFACTS` plus the projection helpers `dashboard_artifacts()`,\n`snapshot_artifacts()` and `floor(tier)`.",
+     "origin": "added"
+    },
+    {
+     "text": "each `Artifact` carries per-consumer membership flags and",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "Per-consumer membership is expressed as flags on each `Artifact`:",
+     "origin": "existing"
+    },
+    {
+     "text": "one `floor` entry per tier —",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "A floor entry gives each tier its requirement:",
+     "origin": "added"
+    },
+    {
+     "text": "`always`, a file-decidable signal (tests ran / numbered spec in use), or required-when-produced —",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "`always`, a file-decidable signal\n(tests ran / numbered spec in use), or required-when-produced",
+     "origin": "added"
+    },
+    {
+     "text": "so the Standard/Full artifact floor has one source.",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "so the Standard/Full\nartifact floor has one source.",
+     "origin": "added"
+    },
+    {
+     "text": "The eval task manifest *reads* its Standard/Full sets from `floor(tier)`;",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "The eval task manifest\n*reads* its Standard/Full sets from `floor(tier)`;",
+     "origin": "added"
+    },
+    {
+     "text": "the dashboard's `CANONICAL_WORKSHOP_ARTIFACTS` (`dashboard_app/src/server/artifacts/files.ts`) and `precompact_state.PIPELINE_DOCS` are still *checked* against the registry by `scripts/test_artifact_registry.py`,",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "the dashboard's\n`CANONICAL_WORKSHOP_ARTIFACTS` (`dashboard_app/src/server/artifacts/files.ts`) and\n`precompact_state.PIPELINE_DOCS` are still *checked* against the registry by\n`scripts/test_artifact_registry.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "and `skills/software-planning/references/artifact-inventory.md` publishes the floor as a drift-guarded table.",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "`skills/software-planning/references/artifact-inventory.md` publishes the floor as a\ndrift-guarded table.",
+     "origin": "added"
+    },
+    {
+     "text": "To add/rename a pipeline artifact: edit the registry, then update the consumers the drift test flags.",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "To add/rename a pipeline artifact: edit the registry, then\nupdate the consumers the drift test flags.",
+     "origin": "added"
+    },
+    {
+     "text": "Closes F-04/P7/P8/P9/P15 from the artifact-lifecycle audit",
+     "disposition": "carried",
+     "file": "scripts/artifact_registry.py",
+     "passage": "Closes F-04/P7/P8/P9/P15 from the\nartifact-lifecycle audit",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`test_artifact_registry.py`",
+   "parts": [
+    {
+     "text": "`test_artifact_registry.py` — Drift gate for `artifact_registry.py`.",
+     "disposition": "carried",
+     "file": "scripts/test_artifact_registry.py",
+     "passage": "Drift gate for the canonical artifact registry (scripts/artifact_registry.py).",
+     "origin": "existing"
+    },
+    {
+     "text": "Parses each of the three consumers from source (no imports — uniform across the hook, the eval package, and the TS dashboard module)",
+     "disposition": "superseded",
+     "file": "scripts/test_artifact_registry.py",
+     "passage": "The dashboard and precompact hook consumers are parsed from source text (no\nimports), so the gate works uniformly across the hook and the TypeScript\ndashboard module. The eval package's derivation from the registry's per-tier\nfloor is exercised in its own suite\n(eval/tests/test_harness_family1_task_manifest.py) since it imports the\nregistry as a package dependency rather than being source-parsed."
+    },
+    {
+     "text": "and asserts each matches its registry projection.",
+     "disposition": "carried",
+     "file": "scripts/test_artifact_registry.py",
+     "passage": "The dashboard and precompact-hook `.ai-work/<slug>/` artifact lists must agree\nwith the registry's projection for their consumer.",
+     "origin": "existing"
+    },
+    {
+     "text": "Ships gate-liveness canaries proving it bites on the historical drift",
+     "disposition": "carried",
+     "file": "scripts/test_artifact_registry.py",
+     "passage": "Gate-liveness contract: a gate must be proven to bite on a known-bad input, not\nmerely pass on the current good state. The canaries below feed synthetic drifted\nconsumer text (a stale `SKILL_GENESIS_REPORT.md`; a dropped required artifact)\nand assert the comparison the live tests make would FAIL — so a future edit that\nre-introduces drift in either consumer turns this suite red.",
+     "origin": "existing"
+    },
+    {
+     "text": "(a stale `SKILL_GENESIS_REPORT.md`; a dropped required artifact;",
+     "disposition": "carried",
+     "file": "scripts/test_artifact_registry.py",
+     "passage": "(a stale `SKILL_GENESIS_REPORT.md`; a dropped required artifact)",
+     "origin": "existing"
+    },
+    {
+     "text": "an eval manifest missing `LEARNINGS.md`)",
+     "disposition": "superseded",
+     "file": "scripts/test_artifact_registry.py",
+     "passage": "The eval package's derivation from the registry's per-tier\nfloor is exercised in its own suite\n(eval/tests/test_harness_family1_task_manifest.py) since it imports the\nregistry as a package dependency rather than being source-parsed."
+    }
+   ]
   }
  ]
 }

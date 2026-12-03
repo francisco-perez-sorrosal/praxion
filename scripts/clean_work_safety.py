@@ -23,8 +23,17 @@ Classification (per task directory):
            - PRE_REFACTOR_PLAN.md without a [CONSUMED] marker
     SAFE   none of the above — deletable
 
+Each verdict also carries `age_days` (idle days since the newest file's mtime) and
+the summary tallies `stale_safe` (SAFE dirs idle ≥14d) — the P21 staleness advisory
+that flags accumulated stale slugs as prime cleanup candidates.
+
 The scanner mutates nothing. Deletion (and any `--force` override of a BLOCK)
 is the caller's job; this script only reports.
+
+Drives the state-aware [`/clean-work`](../skills/clean-work/SKILL.md); installed on
+`PATH` by `install_claude.sh` so the shipped command can call it in user projects.
+Tests + gate-liveness canaries in `scripts/test_clean_work_safety.py`. Closes
+F-06/P6, F-15/P14, F-22/P22 from the artifact-lifecycle audit.
 
 Invocation:
 

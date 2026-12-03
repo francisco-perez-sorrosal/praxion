@@ -12,6 +12,9 @@ its files, days since it was last seen -- rides along for the judge and never
 makes a row a candidate: overlap links half the live ledger, live rows included,
 and age says nothing about whether a premise still holds.
 
+Rows are ranked by the `CLASS_POLICY` tier table: strong candidates first, then
+medium, then the rows that carry no signal.
+
 The golden bad case: a row whose cited decision has been superseded must come
 out as a strong-tier candidate whose evidence names the decision and its
 successor.
@@ -25,15 +28,48 @@ Output modes:
     --index    the same envelope with the selected ids in rank order instead of
                the row bodies: what a run fans out to judges, each of which then
                asks for its own batch with `--digest --ids`
+    --json     the sentinel TD07 family envelope
+
+A digest row's key facts include `rekeys_on_notes_edit`. The index envelope is
+`ledger-triage-index/1`, a few KB where the whole ledger's digest runs past a
+megabyte (1.8 KB against 1.3 MB, measured on this repository in December 2026).
+The run that fans out from the index is `/triage-debt`.
 
 Selection: candidates only, unless `--all` (every active row, candidates
 first) or `--ids td-NNN[,td-NNN]`; `--class <name>` keeps rows carrying that
 evidence class. The envelope's `anchor` is the sha a judge stamps with -- HEAD,
 which is the merge-base when the probe runs on the default branch.
+`--repo-root <path>` names the repository root; without it the root is found
+through git.
+
+Stamp check: `--row td-NNN --stamp-file <path>` is the `/triage-debt` apply
+step's gate. The stamp arrives in a file, never as a shell argument: it quotes
+repository text, and a quote closed early on a shell line runs the backtick span
+after it. The stamp (one line, no `|`) must parse, and must read back as the
+row's latest judgment once appended to its `notes`. `--notes-file <path>`
+supplies a realign's rewritten notes, which must be one line with no `|` and
+keep every segment and earlier stamp byte for byte. Every anchor must resolve at
+`HEAD`: its own `@anchor` and every cited sha an ancestor of `HEAD` (an object
+on an unmerged branch is not history), every cited path tracked in the `HEAD`
+tree (a gitignored file on disk is not evidence) and every cited line inside its
+file, a finalized decision, a ledger row other than itself (a row tombstoned
+earlier in the same run still counts), an active merge survivor. A `realigned`
+stamp's text is the premise it replaced, so only its own `@anchor` is resolved;
+its `from <key>` must be the row's own base key, and a realign whose
+`--location` moves the key must carry one. `--location '<cell>'` gives a
+realign's new location, each path tracked at `HEAD` and each cited line inside
+its file. The check exits 0 printing `ok`, or exits 1 with one `refused:` line
+per problem.
 
 Advisory by construction: reads the ledger pair, the ADR corpus and git history,
 writes nothing, and exits 0 whatever it finds. Exit 2 only on a script error --
 an unreadable ledger or ADR file, or a plugin-cache repo root -- with the cause on stderr.
+An unreadable `--stamp-file` or `--notes-file` exits 2 too.
+
+Executable, so the installer puts it on `PATH`, as it does `check_state_ledgers.py`,
+which the `/triage-debt` command runs after applying a stamp. The rendering (the
+summary and the three JSON envelopes) lives in the private sibling
+`_ledger_health_render.py`. Tests in `scripts/test_ledger_health.py`.
 """
 
 from __future__ import annotations

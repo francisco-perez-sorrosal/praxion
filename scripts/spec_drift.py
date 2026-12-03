@@ -37,6 +37,22 @@ Three layers:
 
 3. Scope confinement — the detector only reads traceability.yml from the task
    directory derived from *scope*; it never scans unrelated tasks.
+
+Scope dispatch and PyYAML
+-------------------------
+``detect_drift`` dispatches by scope to the in-flight path (reads
+``.ai-work/<task-slug>/traceability.yml``) or the archived one.
+
+PyYAML is imported on demand, never at module scope: only the in-flight scope
+reaches it and the sentinel walks the archived one, so a module-level import
+made the whole gate unloadable under the bare ``python3`` its own call site
+prescribes (found by the GL05 gate-liveness check; pinned by
+``test_module_imports_without_pyyaml_present``). A missing PyYAML raises, naming
+``sys.executable``, rather than degrading to ``{}`` -- which is
+indistinguishable from "declares no requirements", so swallowing it would make
+a drift detector report clean exactly when it could not read its input.
+
+Tests in ``tests/test_spec_drift.py``.
 """
 
 from __future__ import annotations

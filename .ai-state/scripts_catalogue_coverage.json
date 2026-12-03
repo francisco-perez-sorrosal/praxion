@@ -249,6 +249,363 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`ledger_health.py`",
+   "parts": [
+    {
+     "text": "`ledger_health.py` — Tech-debt ledger triage **probe** over `ledger_snapshot.py`:",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Tech-debt ledger probe: which active rows has the project state moved past?\n\n`ledger_snapshot.py` computes each active row's delta against the current state;\nthis probe applies policy to those deltas.",
+     "origin": "existing"
+    },
+    {
+     "text": "a row is a candidate iff its delta carries a signal,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "A row is a **candidate** for triage\niff its delta carries at least one signal",
+     "origin": "existing"
+    },
+    {
+     "text": "ranked by the `CLASS_POLICY` tier table",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Rows are ranked by the `CLASS_POLICY` tier table: strong candidates first, then\nmedium, then the rows that carry no signal.",
+     "origin": "added"
+    },
+    {
+     "text": "(strong when the state contradicts the row, medium when the row was only amended in place);",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "each signal class has a fixed\ntier in `CLASS_POLICY` -- *strong* when the state itself contradicts the row\n(a path gone, a cited decision superseded, a commit that touched the row\nwithout closing it), *medium* when the row only records that its own premise\nwas revisited in place.",
+     "origin": "existing"
+    },
+    {
+     "text": "age, churn and ADR overlap ride along as context.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Context -- ADRs overlapping the row's location, churn on\nits files, days since it was last seen -- rides along for the judge and never\nmakes a row a candidate",
+     "origin": "existing"
+    },
+    {
+     "text": "Default output is a text summary;",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "(default)  a short text summary of candidates by class",
+     "origin": "existing"
+    },
+    {
+     "text": "`--digest` emits a `ledger-triage-digest/1` JSON envelope for a judge — the row verbatim, key facts",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "--digest   one `ledger-triage-digest/1` JSON envelope for a judge: every\n               selected row with the row verbatim, its key facts",
+     "origin": "existing"
+    },
+    {
+     "text": "(`rekeys_on_notes_edit`),",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "A digest row's key facts include `rekeys_on_notes_edit`.",
+     "origin": "added"
+    },
+    {
+     "text": "evidence and context kept apart, withheld classes with reasons.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "its evidence\n               and context kept apart, and what was withheld and why",
+     "origin": "existing"
+    },
+    {
+     "text": "`--index` emits the same envelope with the selected ids in rank order instead of the row bodies",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "--index    the same envelope with the selected ids in rank order instead of\n               the row bodies",
+     "origin": "existing"
+    },
+    {
+     "text": "(`ledger-triage-index/1`,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "The index envelope is\n`ledger-triage-index/1`",
+     "origin": "added"
+    },
+    {
+     "text": "about 1.5 KB where the whole ledger's digest runs to hundreds):",
+     "disposition": "superseded",
+     "file": "scripts/ledger_health.py",
+     "passage": "a few KB where the whole ledger's digest runs past a\nmegabyte (1.8 KB against 1.3 MB, measured on this repository in December 2026)."
+    },
+    {
+     "text": "`/triage-debt` fans out from it,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "The run that fans out from the index is `/triage-debt`.",
+     "origin": "added"
+    },
+    {
+     "text": "and each judge fetches its own batch with `--digest --ids`.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "what a run fans out to judges, each of which then\n               asks for its own batch with `--digest --ids`",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json` emits the sentinel TD07 family envelope.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "--json     the sentinel TD07 family envelope",
+     "origin": "added"
+    },
+    {
+     "text": "`--all`, `--ids`, `--class`,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Selection: candidates only, unless `--all` (every active row, candidates\nfirst) or `--ids td-NNN[,td-NNN]`; `--class <name>` keeps rows carrying that\nevidence class.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repo-root`.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "`--repo-root <path>` names the repository root; without it the root is found\nthrough git.",
+     "origin": "added"
+    },
+    {
+     "text": "`--row td-NNN --stamp-file <path>` is the `/triage-debt` apply step's gate,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Stamp check: `--row td-NNN --stamp-file <path>` is the `/triage-debt` apply\nstep's gate.",
+     "origin": "added"
+    },
+    {
+     "text": "and the stamp arrives in a file, never as a shell argument — it quotes repository text, and a quote closed early on a shell line runs the backtick span after it.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "The stamp arrives in a file, never as a shell argument: it quotes\nrepository text, and a quote closed early on a shell line runs the backtick span\nafter it.",
+     "origin": "added"
+    },
+    {
+     "text": "The stamp (one line, no `|`) must parse, must read back as the row's latest judgment once appended to its `notes`",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "The stamp (one line, no `|`) must parse, and must read back as the\nrow's latest judgment once appended to its `notes`.",
+     "origin": "added"
+    },
+    {
+     "text": "(`--notes-file <path>` supplies a realign's rewritten notes, which must be one line with no `|` and keep every segment and earlier stamp byte for byte),",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "`--notes-file <path>`\nsupplies a realign's rewritten notes, which must be one line with no `|` and\nkeep every segment and earlier stamp byte for byte.",
+     "origin": "added"
+    },
+    {
+     "text": "and every anchor must resolve at `HEAD` — its own `@anchor` and every cited sha an ancestor of `HEAD` (an object on an unmerged branch is not history), every cited path tracked in the `HEAD` tree (a gitignored file on disk is not evidence) and every cited line inside its file, a finalized decision, a ledger row other than itself (a row tombstoned earlier in the same run still counts), an active merge survivor.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Every anchor must resolve at\n`HEAD`: its own `@anchor` and every cited sha an ancestor of `HEAD` (an object\non an unmerged branch is not history), every cited path tracked in the `HEAD`\ntree (a gitignored file on disk is not evidence) and every cited line inside its\nfile, a finalized decision, a ledger row other than itself (a row tombstoned\nearlier in the same run still counts), an active merge survivor.",
+     "origin": "added"
+    },
+    {
+     "text": "A `realigned` stamp's text is the premise it replaced, so only its own `@anchor` is resolved;",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "A `realigned`\nstamp's text is the premise it replaced, so only its own `@anchor` is resolved;",
+     "origin": "added"
+    },
+    {
+     "text": "its `from <key>` must be the row's own base key, and a realign whose `--location` moves the key must carry one.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "its `from <key>` must be the row's own base key, and a realign whose\n`--location` moves the key must carry one.",
+     "origin": "added"
+    },
+    {
+     "text": "`--location '<cell>'` gives a realign's new location, each path tracked at `HEAD` and each cited line inside its file",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "`--location '<cell>'` gives a\nrealign's new location, each path tracked at `HEAD` and each cited line inside\nits file.",
+     "origin": "added"
+    },
+    {
+     "text": "— exit 0 `ok`, exit 1 one `refused:` line per problem.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "The check exits 0 printing `ok`, or exits 1 with one `refused:` line\nper problem.",
+     "origin": "added"
+    },
+    {
+     "text": "**Advisory by construction** — writes nothing, exit 0 whatever it finds,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Advisory by construction: reads the ledger pair, the ADR corpus and git history,\nwrites nothing, and exits 0 whatever it finds.",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 2 only on an unreadable ledger,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Exit 2 only on a script error --\nan unreadable ledger or ADR file, or a plugin-cache repo root",
+     "origin": "existing"
+    },
+    {
+     "text": "stamp or notes file,",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "An unreadable `--stamp-file` or `--notes-file` exits 2 too.",
+     "origin": "added"
+    },
+    {
+     "text": "or a plugin-cache root.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Exit 2 only on a script error --\nan unreadable ledger or ADR file, or a plugin-cache repo root",
+     "origin": "existing"
+    },
+    {
+     "text": "Executable, so the installer puts it on `PATH` (as it does `check_state_ledgers.py`, which the command runs after applying);",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Executable, so the installer puts it on `PATH`, as it does `check_state_ledgers.py`,\nwhich the `/triage-debt` command runs after applying a stamp.",
+     "origin": "added"
+    },
+    {
+     "text": "its rendering (the summary and the three JSON envelopes) lives in the private sibling `_ledger_health_render.py`.",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "The rendering (the\nsummary and the three JSON envelopes) lives in the private sibling\n`_ledger_health_render.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests in `scripts/test_ledger_health.py`",
+     "disposition": "carried",
+     "file": "scripts/ledger_health.py",
+     "passage": "Tests in `scripts/test_ledger_health.py`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_spec_drift.py` / `spec_drift.py`",
+   "parts": [
+    {
+     "text": "`check_spec_drift.py` / `spec_drift.py` — SH07 sentinel wrapper over",
+     "disposition": "carried",
+     "file": "scripts/check_spec_drift.py",
+     "passage": "SH07 sentinel check — archived spec drift detector.\n\nWraps ``detect_drift`` from scripts/spec_drift.py",
+     "origin": "existing"
+    },
+    {
+     "text": "the pure spec↔artifact drift detector.",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "Pure spec↔artifact drift detector.",
+     "origin": "existing"
+    },
+    {
+     "text": "The wrapper emits sentinel rows for archived specs under `.ai-state/specs/`,",
+     "disposition": "carried",
+     "file": "scripts/check_spec_drift.py",
+     "passage": "emits sentinel-formatted\nfinding rows for any non-orphaned-edge drift found in archived specs under\n``.ai-state/specs/``.",
+     "origin": "existing"
+    },
+    {
+     "text": "deferring `orphaned-edge` to SH01/SH04;",
+     "disposition": "carried",
+     "file": "scripts/check_spec_drift.py",
+     "passage": "Orphaned-edge findings are silently deferred to SH01/SH04",
+     "origin": "existing"
+    },
+    {
+     "text": "`detect_drift` dispatches by scope to the in-flight path (reads `.ai-work/<task-slug>/traceability.yml`) or the archived one.",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "``detect_drift`` dispatches by scope to the in-flight path (reads\n``.ai-work/<task-slug>/traceability.yml``) or the archived one.",
+     "origin": "added"
+    },
+    {
+     "text": "**PyYAML is imported on demand, never at module scope**:",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "PyYAML is imported on demand, never at module scope:",
+     "origin": "added"
+    },
+    {
+     "text": "only the in-flight scope reaches it and the sentinel walks the archived one, so a module-level import made the whole gate unloadable under the bare `python3` its own call site prescribes",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "only the in-flight scope\nreaches it and the sentinel walks the archived one, so a module-level import\nmade the whole gate unloadable under the bare ``python3`` its own call site\nprescribes",
+     "origin": "added"
+    },
+    {
+     "text": "(found by GL05; pinned by `test_module_imports_without_pyyaml_present`).",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "(found by the GL05 gate-liveness check; pinned by\n``test_module_imports_without_pyyaml_present``).",
+     "origin": "added"
+    },
+    {
+     "text": "A missing PyYAML **raises, naming `sys.executable`**, rather than degrading to `{}` — which is indistinguishable from \"declares no requirements\", so swallowing it would make a drift detector report clean exactly when it could not read its input.",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "A missing PyYAML raises, naming\n``sys.executable``, rather than degrading to ``{}`` -- which is\nindistinguishable from \"declares no requirements\", so swallowing it would make\na drift detector report clean exactly when it could not read its input.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests in `tests/test_spec_drift.py`,",
+     "disposition": "carried",
+     "file": "scripts/spec_drift.py",
+     "passage": "Tests in ``tests/test_spec_drift.py``.",
+     "origin": "added"
+    },
+    {
+     "text": "`tests/test_sh07_sentinel.py`, `scripts/test_check_spec_drift.py`",
+     "disposition": "carried",
+     "file": "scripts/check_spec_drift.py",
+     "passage": "Tests in ``tests/test_sh07_sentinel.py``, ``scripts/test_check_spec_drift.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`remind_turn_budget.py`",
+   "parts": [
+    {
+     "text": "`remind_turn_budget.py` — Turn-budget reminder hook, see `hooks/`:",
+     "disposition": "carried",
+     "file": "hooks/remind_turn_budget.py",
+     "passage": "Turn-budget reminder hook -- tells a subagent it is nearing its turn cap while it can still\nstop in a committable state.\n\nPreToolUse hook, registered for every tool call.",
+     "origin": "existing"
+    },
+    {
+     "text": "one `[turn-budget]` line",
+     "disposition": "carried",
+     "file": "hooks/remind_turn_budget.py",
+     "passage": "Each threshold injects one line, opening with `[turn-budget]`.",
+     "origin": "added"
+    },
+    {
+     "text": "at 60 and 80 percent of a subagent's `maxTurns`,",
+     "disposition": "carried",
+     "file": "hooks/remind_turn_budget.py",
+     "passage": "A subagent that hits its `maxTurns` cap is\ncut off mid-edit with no chance to report; this hook counts the distinct API requests in the\ncalling agent's own transcript against the cap its definition declares, and injects one line\nat 60 percent and one at 80 percent of that cap",
+     "origin": "existing"
+    },
+    {
+     "text": "counted through `hooks/_agent_transcript.py`, the one transcript reader the driver shares.",
+     "disposition": "carried",
+     "file": "hooks/remind_turn_budget.py",
+     "passage": "The requests are counted\nthrough `hooks/_agent_transcript.py`, the one transcript reader the step-loop driver shares.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `hooks/test_remind_turn_budget.py`",
+     "disposition": "carried",
+     "file": "hooks/remind_turn_budget.py",
+     "passage": "Tests: `hooks/test_remind_turn_budget.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

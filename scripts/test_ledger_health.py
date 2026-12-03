@@ -98,13 +98,14 @@ def test_script_carries_the_executable_bit() -> None:
     assert os.access(SCRIPT_PATH, os.X_OK), f"{SCRIPT_PATH} is missing its executable bit"
 
 
-def test_the_scripts_catalog_names_every_flag_the_probe_accepts() -> None:
-    """Agents read the catalog, not `--help`: a flag it omits is never used, and one it still
-    names after removal is passed and fails."""
-    flags = set(re.findall(r"--[a-z][a-z-]+", _run("--help").stdout)) - {"--help"}
-    catalog = (SCRIPT_PATH.parent / "README.md").read_text()
-    (entry,) = [line for line in catalog.splitlines() if line.startswith("- `ledger_health.py`")]
-    named = set(re.findall(r"--[a-z][a-z-]+", entry))
+def test_the_module_docstring_names_every_flag_the_probe_accepts() -> None:
+    """Agents read the docstring the scripts catalogue points to, not `--help`: a flag it
+    omits is never used, and one it still names after removal is passed and fails. The
+    accepted flags come from the help's option list alone, since a help string may name a
+    flag the parser no longer has."""
+    option_list = re.findall(r"^  (?:-\w, )?(--[a-z][a-z-]+)", _run("--help").stdout, re.M)
+    flags = set(option_list) - {"--help"}
+    named = set(re.findall(r"--[a-z][a-z-]+", ledger_health.__doc__ or ""))
 
     assert flags <= named, sorted(flags - named)
     assert named <= flags, sorted(named - flags)

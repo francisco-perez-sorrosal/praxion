@@ -10,6 +10,8 @@ standalone.  Exit code: 1 when important/suggested findings exist, 0 otherwise.
 
 Orphaned-edge findings are silently deferred to SH01/SH04 — they are not
 emitted here to avoid duplication.
+
+Tests in ``tests/test_sh07_sentinel.py``, ``scripts/test_check_spec_drift.py``.
 """
 
 from __future__ import annotations

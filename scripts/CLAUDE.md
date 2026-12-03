@@ -44,7 +44,8 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `liveness_scenario_record.py` — The per-scenario record of the gate-liveness scenario jobs, written a line at a time so a job cut by its time limit still leaves one.
 - `check_shipped_templates.py` / `shipped_inventory.toml` — Checks that the files onboarding ships still pass the tools a managed project installs at their latest releases; the inventory lists those files.
 - `check_metrics_freshness.py` — Says whether the newest metrics report still describes the current `HEAD`; run: `python3 scripts/check_metrics_freshness.py --json`
-- `check_spec_drift.py` / `spec_drift.py` — Sentinel wrapper and pure detector for drift between a spec and its artifacts; run: `python3 scripts/check_spec_drift.py --json`
+- `check_spec_drift.py` — Sentinel wrapper that reports drift between archived specs and their artifacts; run: `python3 scripts/check_spec_drift.py --json`
+- `spec_drift.py` — Pure detector of drift between a spec and its artifacts, for an in-flight task or an archived spec.
 - `check_squash_safety.py` — Post-merge diagnostic that detects `.ai-state/` entries erased by a squash-merge and prints a recovery warning; never blocks.
 - `finalize_chain.sh` — Sourceable bash library behind the finalize hook chain, including the self-repair backstop for a broken Block D gate.
 - `git-finalize-hook.sh` — Dispatcher every finalize git hook symlinks to; git runs it, never run it by hand. The hook names are declared once in `install_git_hooks.py`.

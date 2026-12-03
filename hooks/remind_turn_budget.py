@@ -16,6 +16,10 @@ transcript reader: the hook runs on every tool call of every session.
 
 The once-state is an empty marker file per agent and threshold, claimed with `O_EXCL` so that
 concurrent calls emit at most once. Stdlib only and 3.9-safe.
+
+Each threshold injects one line, opening with `[turn-budget]`. The requests are counted
+through `hooks/_agent_transcript.py`, the one transcript reader the step-loop driver shares.
+Tests: `hooks/test_remind_turn_budget.py`.
 """
 
 from __future__ import annotations

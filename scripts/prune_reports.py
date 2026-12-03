@@ -60,7 +60,7 @@ DEFAULT_KEEP = 10
 # directory legitimately hosts two independent series: `.ai-state/metrics_reports/`
 # carries both the code-health `METRICS_REPORT_*` triple and the self-healing
 # `SELF_HEALING_REPORT_*` triple, namespaces `self_healing_metrics.py` and
-# `scripts/CLAUDE.md` both declare "deliberately distinct to avoid schema
+# `scripts/README.md` both declare "deliberately distinct to avoid schema
 # collision". Matching on a bare `_REPORT_` token collapsed them into one
 # retention pool, so every self-healing run silently evicted a metrics run and
 # vice versa, interleaved by timestamp. That is not hypothetical: it deleted

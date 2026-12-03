@@ -102,7 +102,7 @@ def test_the_scripts_catalog_names_every_flag_the_probe_accepts() -> None:
     """Agents read the catalog, not `--help`: a flag it omits is never used, and one it still
     names after removal is passed and fails."""
     flags = set(re.findall(r"--[a-z][a-z-]+", _run("--help").stdout)) - {"--help"}
-    catalog = (SCRIPT_PATH.parent / "CLAUDE.md").read_text()
+    catalog = (SCRIPT_PATH.parent / "README.md").read_text()
     (entry,) = [line for line in catalog.splitlines() if line.startswith("- `ledger_health.py`")]
     named = set(re.findall(r"--[a-z][a-z-]+", entry))
 

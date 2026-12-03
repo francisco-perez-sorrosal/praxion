@@ -80,7 +80,7 @@ _CHECK_HELD_EQUAL = (
     "test_project_check holds it equal"
 )
 KNOWN_COPIES: Mapping[str, str] = {
-    "scripts/CLAUDE.md": _CATALOG_ROW_NAMES_HOOKS,
+    "scripts/README.md": _CATALOG_ROW_NAMES_HOOKS,
     "scripts/_sidecar_init.py": _PRE_CONTRACT_WRITER,
     "scripts/_sidecar_link.py": _PRE_CONTRACT_WRITER,
     "scripts/_project_snapshot.py": _PRE_CONTRACT_WRITER,

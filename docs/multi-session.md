@@ -419,6 +419,6 @@ The launcher resolves its assets via `os.path.realpath(__file__)`. If you symlin
 
 - [`scripts/praxion-parallel --help`](../scripts/praxion-parallel) — authoritative CLI reference
 - [`scripts/praxion-parallel-ui`](../scripts/praxion-parallel-ui) — launcher source
-- [`scripts/CLAUDE.md`](../scripts/CLAUDE.md) — scripts catalog
+- [`scripts/README.md`](../scripts/README.md) — scripts catalog
 - [Claude Code worktree docs](https://code.claude.com/docs/en/worktrees) — `--worktree`, `.worktreeinclude`, `WorktreeCreate` hooks
 - [Dispatching Reworks](rework-dispatch.md) — the verifier-loop dispatcher (`scripts/dispatch-reworks`), sibling to `praxion-parallel` for the rework-only case

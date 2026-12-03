@@ -646,7 +646,14 @@
      "origin": "existing"
     },
     {
-     "text": "Five verbs, `next`, `record`, the read-only `status`",
+     "text": "Five verbs,",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "There are exactly these five verbs.",
+     "origin": "existing"
+    },
+    {
+     "text": "`next`, `record`, the read-only `status`",
      "disposition": "carried",
      "file": "scripts/step_loop.py",
      "passage": "`next` reads the plan, `WIP.md`, the iteration ledger, the light-review files and the task brief,\nasks the reconciler for ground truth and prints the loop's one next action; with every step done\nand a pocket's whole suite waiting, it first runs that suite once (`complete` when green, the stop\n`checkpoint-red` when not, `gate-running` while a run is inside its bound); a `record` that\nleaves only that checkpoint to run starts none and stops `checkpoint-due`. `record` takes back\nwhat an agent left. `status` reports without writing.",
@@ -767,7 +774,7 @@
      "text": "and prints the outcome `withdrawn` (exit 0, `then` names `next`).",
      "disposition": "carried",
      "file": "scripts/step_loop.py",
-     "passage": "`withdrawn` is printed by\n`record --not-started` alone: it carries `recorded` and a `then` naming `next`, and no request.",
+     "passage": "Outcome and exit code: spawn, withdrawn or complete 0; needs-human 2 (a stalled goal among its\ncauses); budget-exhausted 3; an error 4, or 1 for the code `internal`. `withdrawn` is printed by\n`record --not-started` alone: it carries `recorded` and a `then` naming `next`, and no request.",
      "origin": "existing"
     },
     {
@@ -1112,10 +1119,24 @@
      "origin": "added"
     },
     {
-     "text": "Ground truth — not the checkbox — drives `verified-complete`, so a step whose files are all changed but still `- [ ]` is caught (the died-before-checkbox case);",
+     "text": "Ground truth — not the checkbox —",
      "disposition": "carried",
      "file": "scripts/reconcile_pipeline_state.py",
-     "passage": "Answers \"did this pipeline step actually complete?\" from **ground truth**, not\nfrom the agent-authored `WIP.md` checkbox. A subagent hard-truncated at its\ncontext ceiling can finish real work but die before flipping its checkbox (or\nleave a stale `[COMPLETE]` claim).",
+     "passage": "Answers \"did this pipeline step actually complete?\" from **ground truth**, not\nfrom the agent-authored `WIP.md` checkbox.",
+     "origin": "existing"
+    },
+    {
+     "text": "drives `verified-complete`,",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "Verdict ∈ {verified-complete, mismatch, partial, in-flight, unknown, pending,\nblocked, attempts-exhausted}. Tier-1 is always the arbiter:",
+     "origin": "existing"
+    },
+    {
+     "text": "so a step whose files are all changed but still `- [ ]` is caught (the died-before-checkbox case);",
+     "disposition": "carried",
+     "file": "scripts/reconcile_pipeline_state.py",
+     "passage": "A subagent hard-truncated at its\ncontext ceiling can finish real work but die before flipping its checkbox (or\nleave a stale `[COMPLETE]` claim).",
      "origin": "existing"
     },
     {

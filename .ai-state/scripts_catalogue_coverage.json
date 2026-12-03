@@ -1,0 +1,254 @@
+{
+ "schema": 1,
+ "base_commit": "f50b11a0d65e69080b73178b57ea56d2d302a97b",
+ "records": [
+  {
+   "head": "`adr_health.py`",
+   "parts": [
+    {
+     "text": "`adr_health.py` — ADR **reference-decay classifier**.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "ADR reference-decay classifier.",
+     "origin": "existing"
+    },
+    {
+     "text": "For every `affected_files` entry that no longer resolves, classifies *why* into seven causes — `placeholder-shape`, `out-of-repo`, `lazy-artifact`, `renamed`, `removed-by-self`, `removed-by-later`, `vanished` —",
+     "disposition": "superseded",
+     "file": "scripts/adr_health.py",
+     "passage": "An `affected_files` entry that no longer resolves on disk is a *reference-decay*\nsignal, not a retirement signal. Measured on a 316-ADR corpus, 125 of 1,432\nreferences were orphaned -- and classifying them by cause shows the default\ndisposition is **repair**, not retirement:\n\n    placeholder-shape   a path *shape*, never a real path        -> fix the entry\n    out-of-repo         `~/...` -- outside the repository        -> fix the entry\n    ephemeral-path      cites a gitignored `.ai-work/`-shaped    -> fix the entry\n                        path (or `tmp/`, `.claude/worktrees/`)\n    lazy-artifact       absence is declared expected             -> nothing\n    renamed             the subject moved                        -> update the path\n    renamed-by-self     this decision renamed it                 -> nothing; it worked\n    removed-by-self     this decision deleted it                 -> nothing; it worked\n    removed-by-later    another decision deleted it              -> link the supersession\n    vanished            no successor found                       -> retirement candidate"
+    },
+    {
+     "text": "because only the last means \"retire\" and a naive existence check flags every \"remove X\" decision as stale, inverting the truth on the most load-bearing records.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Only `vanished` means retire. A naive \"does the path exist\" rule would flag every\n\"remove X\" decision as stale -- inverting the truth on some of the most\nload-bearing records in a corpus.",
+     "origin": "existing"
+    },
+    {
+     "text": "`removed-by-later` is the highest-value output: it reconstructs supersession edges that exist in reality but were never recorded.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "`removed-by-later` is the highest-value output. It reconstructs decision-graph\nedges that exist in reality but were never recorded",
+     "origin": "existing"
+    },
+    {
+     "text": "Reuses `validate_adr_references.parse_affected_files` rather than re-implementing it;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Reuses `validate_adr_references.parse_affected_files` rather than re-implementing it;"
+    },
+    {
+     "text": "builds deletion and rename indexes with **two** git calls total",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "builds deletion and rename indexes with **two** git calls total"
+    },
+    {
+     "text": "(per-path `git log` would be ~1,400 subprocesses).",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "One git call for the whole repository. Per-path `git log` would be ~1,400\n    subprocesses on a corpus this size.",
+     "origin": "existing"
+    },
+    {
+     "text": "**Advisory by construction** — emits candidates, never edits an ADR or a `status`, exit 0 always.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Advisory by construction: emits candidates, never edits an ADR, never changes a\n`status`, and exits 0 even with findings.",
+     "origin": "existing"
+    },
+    {
+     "text": "When git history or the lifecycle table is unavailable, the dependent classes are **withheld with a named reason** rather than defaulted to `vanished` —",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Both oracles can fail silently and would then mislabel everything as `vanished`\n-- the worst possible failure for this feature. Each is checked, and when\nunavailable its dependent classes are **withheld with a named reason** rather\nthan defaulted (`--json` reports them under `withheld`).",
+     "origin": "existing"
+    },
+    {
+     "text": "including `vanished` itself, which is a dependent class (it means every repair class was *tried* and none matched, true only when every oracle answered), so an unavailable oracle yields `unclassified`/no-disposition rather than a retirement candidate.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "`vanished` is itself a dependent class. It does not mean \"nothing matched\"; it\nmeans every repair class was *tried* and none matched, which is only true when\nevery oracle answered. So an unavailable oracle withholds the residual too, as\n`unclassified` -- otherwise the report would suppress a class in `withheld`\nwhile re-emitting its members under the one disposition that retires a decision.",
+     "origin": "existing"
+    },
+    {
+     "text": "The lifecycle table resolves from the project root **first and the plugin's own tree second**: it is plugin reference data that no onboarding phase writes into a managed project, so a project-root-only lookup left the oracle permanently unavailable everywhere except this repository.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Where the lifecycle table may live, nearest authority first.\n\n    The decision corpus is *consumer state* and resolves from `repo_root`. The\n    lifecycle table is *plugin reference data*: it declares what each shipped\n    artifact's absence means, and no onboarding phase writes it into a managed\n    project. Resolving it from `repo_root` alone therefore left the oracle\n    permanently unavailable everywhere except this repository -- the single\n    environment in which that failure is invisible.\n\n    This is the mirror image of `_repo_root`'s warning against `__file__`, not a\n    violation of it: that guards consumer state, which must never resolve to the\n    plugin; this is plugin-owned data, which must. `SCRIPT_DIR.parent` is the\n    plugin root for an installed copy and this repository for a checkout, so\n    self-hosting keeps resolving the same file it always did. A project that\n    ships its own table still wins, because `repo_root` is tried first.",
+     "origin": "existing"
+    },
+    {
+     "text": "Decisions at a terminal `status` are excluded (their references are history, not a live index) and counted in `skipped_terminal`;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Decisions at a terminal `status` are excluded (their references are history, not a live index) and counted in `skipped_terminal`;"
+    },
+    {
+     "text": "`retired` ones are probed in the reverse direction, so a retired decision whose paths resolve again surfaces in `reopen_candidates` — retirement stays reversible instead of becoming a one-way delete.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "`retired` ones are still probed in the other direction -- when a\nretired decision's paths resolve again its subject has returned, and it is\noffered as a **re-open candidate** so architecture that comes back finds its\nprior reasoning waiting instead of being re-litigated from zero.",
+     "origin": "existing"
+    },
+    {
+     "text": "Also reports `category_mix` (corpus + recent-window counts and the recent `architectural` share) —",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "def _category_mix(categories: list[str], ids: list[int] | None = None) -> dict:\n    \"\"\"Corpus and recent-window category counts, plus the architectural share.",
+     "origin": "existing"
+    },
+    {
+     "text": "a **measurement, not a gate**: whether a decision changed the component inventory is not derivable from frontmatter, so the `architectural` test cannot be checked mechanically, but its effect can be watched against the adoption baseline.",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Also reports `category_mix`: whether a decision changed the component\ninventory is not derivable from its frontmatter, so the `architectural` test\ncannot be checked here -- only its *effect* can be watched, against the\nadoption baseline recorded in `adr-authoring-protocols.md`. A measurement,\nnot a threshold: inventing a cutoff would be a number with no evidence\nbehind it.",
+     "origin": "existing"
+    },
+    {
+     "text": "Counts terminal decisions too, since categorisation is an authoring question and retiring a record must not flatter the ratio.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Counts terminal decisions too, since categorisation is an authoring question and retiring a record must not flatter the ratio."
+    },
+    {
+     "text": "Consumed by the sentinel's DH dimension (`--json`); also runnable standalone",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Invoked by the sentinel's DH dimension (`--json`); also runnable standalone.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`--class <name>` filters).",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "\"--class\",\n        dest=\"only\",\n        help=\"report only this decay class (e.g. removed-by-later)\",",
+     "origin": "existing"
+    },
+    {
+     "text": "**Installed on `PATH` by `install_claude.sh`** so the shipped [`/decisions`](../skills/decisions/SKILL.md) command can call it in user projects — the executable bit is what the installer filters on, so removing it silently un-ships the command's only data source.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "**Installed on `PATH` by `install_claude.sh`** so the shipped [`/decisions`](../skills/decisions/SKILL.md) command can call it in user projects — the executable bit is what the installer filters on, so removing it silently un-ships the command's only data source."
+    },
+    {
+     "text": "Sibling imports resolve through the symlink to the real `scripts/` directory, so `_repo_root.py` and `validate_adr_references.py` need no link of their own.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Sibling imports resolve through the symlink to the real `scripts/` directory, so `_repo_root.py` and `validate_adr_references.py` need no link of their own."
+    },
+    {
+     "text": "Tests + per-class canaries in `scripts/test_adr_health.py`",
+     "disposition": "carried",
+     "file": "scripts/test_adr_health.py",
+     "passage": "Tests for adr_health.py -- the ADR reference-decay classifier.\n\nCites: rules/swe/gate-liveness.md -- a CODE gate ships a canary proving it bites\non a known-bad input, not merely that it passes on the current good state. Here\n\"bites\" means: each decay class is produced for an input that exhibits it",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`reconcile_aac_surfaces.py`",
+   "parts": [
+    {
+     "text": "`reconcile_aac_surfaces.py` — Reconciles the two AaC surfaces the `aac` capability instantiates (`.github/workflows/architecture.yml` + the pre-commit Block D fragment) against the live plugin's templates.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "The `aac` capability of `praxion-project` instantiates two templates into a project tree —\n`.github/workflows/architecture.yml` and a Block D fragment appended to\n`.git/hooks/pre-commit`. Neither is re-rendered by an onboarding re-run (both\nsub-step predicates are file-existence guards), so a project onboarded before\na plugin change carries a stale copy until this reconciler runs.",
+     "origin": "existing"
+    },
+    {
+     "text": "Two drift classes: **namespace token drift** (one-line in-place patch per file, never a full re-render, so project-specific substitutions and hand edits survive)",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Two drift\nclasses are handled:\n\n1. **Namespace token drift** (both surfaces): the plugin namespace is embedded\n   in one line of static text per file — the workflow's agent-load prompt and\n   Block D's skip-gracefully notice. Detected by comparing each installed\n   file's token against the live template's (never a hardcoded name, so this\n   survives future renames) and fixed by patching only that one line, never a\n   full re-render — the workflow's project-specific template substitutions and\n   any hand edits survive untouched.",
+     "origin": "existing"
+    },
+    {
+     "text": "and **structural repair of the broken pre-fix Block D `PLUGIN_ROOT` resolution** — the shipped fragment walked the top level of `installed_plugins.json` (real shape: `.plugins[key][N].installPath`),",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "2. **Broken Block D resolution** (structural repair): every Block D installed\n   from the pre-fix template resolves ``PLUGIN_ROOT`` by iterating the top\n   level of ``installed_plugins.json`` and reading a ``path`` key — the real\n   registry is ``{\"version\": N, \"plugins\": {key: [{\"installPath\": ...}]}}``,",
+     "origin": "existing"
+    },
+    {
+     "text": "swallowed the resulting AttributeError, and skipped the gate on every commit in every onboarded project;",
+     "disposition": "carried",
+     "file": "scripts/test_reconcile_aac_surfaces.py",
+     "passage": "The legacy Block D fixture below is the\nverbatim pre-fix template every onboarded project received: its PLUGIN_ROOT\nresolution iterates the top level of installed_plugins.json (whose first entry\nis the int `version`), swallows the AttributeError, and comes back empty -- so\nthe gate always skipped.",
+     "origin": "existing"
+    },
+    {
+     "text": "the region (banner → column-0 `fi` closing the outer `STAGED_AAC` if) is replaced wholesale with the fixed template, which is safe because the fragment embeds no per-project substitutions.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "When\n   the installed Block D region carries that broken shape, the whole region is\n   replaced with the live template (safe: the fragment embeds no\n   project-specific substitutions). The region is located structurally — the\n   ``# Block D`` banner down to the column-0 ``fi`` closing the outer\n   ``if [ -n \"$STAGED_AAC\" ]`` — so both historical template variants match.",
+     "origin": "existing"
+    },
+    {
+     "text": "A Block D that diverges without the broken shape and with a current namespace (hand-edited) is reported and left untouched.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "A Block D that differs from the template without the broken marker and with a\ncurrent namespace (a hand edit, or a future template this reconciler predates)\nis reported and left untouched.",
+     "origin": "existing"
+    },
+    {
+     "text": "Templates resolve plugin-install-first with a checkout fallback.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Prefer the live plugin install; fall back to this script's checkout.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Stdlib-only; the only subprocess is ``git add``.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--plugin-root`, `--repo-root`, `--mode check|dry-run|apply`, `--no-stage`;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "reconcile_aac_surfaces.py --plugin-root PATH [--repo-root PATH]\n                            [--mode check|dry-run|apply] [--no-stage]",
+     "origin": "existing"
+    },
+    {
+     "text": "final stdout line is always `aac-changes: N`;",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "The final stdout line is always ``aac-changes: N`` so the wrapping script can\nfold N into its own change count.",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 1 only on check-mode drift.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Exit codes: 0 = reconciled / no drift (also dry-run and apply);\n1 = drift found under --mode check; 2 = precondition or runtime error.",
+     "origin": "existing"
+    },
+    {
+     "text": "Invoked by the `praxion-project` AaC surface (`scripts/_contract_aac.py`);",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Also invoked by the\n`praxion-project` AaC surface (`scripts/_contract_aac.py`).",
+     "origin": "added"
+    },
+    {
+     "text": "must stay in lock-step with `claude/aac-templates/{architecture.yml.tmpl,precommit-block-d.sh.frag}` anchor lines.",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Checklist: this reconciler must stay in lock-step with the anchor lines of\n`claude/aac-templates/architecture.yml.tmpl` and `claude/aac-templates/precommit-block-d.sh.frag`.\nIf you change the anchor regexes (``WORKFLOW_ANCHOR``, ``NOTICE_ANCHOR``), also update those two\ntemplates; if you change either template's anchor line, also update the regexes.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests + the live-fire Block D regression pair (fixed fragment gates; legacy fragment demonstrably skips) in `scripts/test_reconcile_aac_surfaces.py`",
+     "disposition": "carried",
+     "file": "scripts/reconcile_aac_surfaces.py",
+     "passage": "Tests, with the live-fire Block D\nregression pair (the fixed fragment gates; the legacy fragment demonstrably skips), are in\n`scripts/test_reconcile_aac_surfaces.py`.",
+     "origin": "added"
+    }
+   ]
+  }
+ ]
+}

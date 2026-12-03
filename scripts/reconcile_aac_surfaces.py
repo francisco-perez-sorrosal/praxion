@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Reconcile the instantiated AaC surfaces of a managed project.
 
+Checklist: this reconciler must stay in lock-step with the anchor lines of
+`claude/aac-templates/architecture.yml.tmpl` and `claude/aac-templates/precommit-block-d.sh.frag`.
+If you change the anchor regexes (``WORKFLOW_ANCHOR``, ``NOTICE_ANCHOR``), also update those two
+templates; if you change either template's anchor line, also update the regexes.
+
 The `aac` capability of `praxion-project` instantiates two templates into a project tree —
 `.github/workflows/architecture.yml` and a Block D fragment appended to
 `.git/hooks/pre-commit`. Neither is re-rendered by an onboarding re-run (both
@@ -32,7 +37,10 @@ current namespace (a hand edit, or a future template this reconciler predates)
 is reported and left untouched.
 
 Invoked by the finalize-chain backstop (``--surface block-d``, `finalize_chain.sh`) and
-runnable standalone. Stdlib-only; the only subprocess is ``git add``.
+runnable standalone. Stdlib-only; the only subprocess is ``git add``. Also invoked by the
+`praxion-project` AaC surface (`scripts/_contract_aac.py`). Tests, with the live-fire Block D
+regression pair (the fixed fragment gates; the legacy fragment demonstrably skips), are in
+`scripts/test_reconcile_aac_surfaces.py`.
 
 Usage:
   reconcile_aac_surfaces.py --plugin-root PATH [--repo-root PATH]

@@ -26,19 +26,27 @@ int(p*len(xs)))]`), NOT `statistics.median` -- the published baseline numbers
 were computed with this exact formula and a guard that silently used a
 different one would diverge on even-length groups.
 
-Instrument limit: `~/.claude/projects/<project>/` is keyed by the *current
+Worktree sessions: `~/.claude/projects/<project>/` is keyed by the *current
 working directory's* mangled path, so a pipeline run from a git worktree (the
 Standard/Full-tier default) writes its transcripts under a sibling directory
-such as `<project>--claude-worktrees-<name>/`, invisible to a single
-`--project-root` pointed at the primary checkout. The default reading does not
-cross worktree-mangled siblings; `--transcripts-dir DIR` names the directory to
-read instead (the one holding `<session>.jsonl` files and `<session>/subagents/`),
-so a worktree's sessions are measured with one invocation each, and
-`source_root` echoes the directory read. A session that has left its worktree
-(after the merge) has its main transcript back under the primary checkout's
-project directory and leaves the worktree-keyed one empty, so look in the
-primary's directory first, or a handoff that names the worktree-keyed
-directory reads "no sessions found" (observed 2026-09).
+such as `<project>--claude-worktrees-<name>/`, outside the directory a plain
+`--project-root` reads. The default reading reads that one directory only and
+reports what it always has; `source_root` echoes it. `--transcripts-dir DIR`
+names a single directory to read instead (the one holding `<session>.jsonl`
+files and `<session>/subagents/`). `--include-worktrees` reads the primary
+checkout's directory and every `<project>--claude-worktrees-*` sibling in one
+call, from the primary checkout or from inside a worktree (the primary comes
+from `git rev-parse --git-common-dir`; see `_worktree_transcripts.py`). It counts
+each session and each spawn once, primary directory first, however many
+directories hold files of it, and adds `source_roots` (every directory read) and
+`skipped` (`[{"dir", "reason"}]`, a directory it could not read, named on stderr
+and in no figure) beside the unchanged `source_root`; it cannot be combined with
+`--transcripts-dir`. Declared limits: worktrees since removed are read from the
+directories they left on disk, and the legacy `.trees/` layout is not read. A
+session that has left its worktree (after the merge) has its main transcript back
+under the primary checkout's project directory and leaves the worktree-keyed one
+empty, so a handoff that names only the worktree-keyed directory reads "no
+sessions found" (observed 2026-09).
 
 Cap-outs: the report's `cap_outs` object counts, per agent type, the spawns
 that stopped at their turn cap. The harness leaves no stop marker in a
@@ -72,14 +80,15 @@ back to prompt-regex classification and the run proceeds. An *unreadable* one
 stderr and no report on stdout, rather than silently mislabelling the
 per-agent-type percentiles this instrument publishes.
 
-Run: `python3 scripts/context_baseline.py --project-root DIR [--transcripts-dir DIR]
-[--band TOKENS] [--json] [--table]`
+Run: `python3 scripts/context_baseline.py --project-root DIR
+[--transcripts-dir DIR | --include-worktrees] [--band TOKENS] [--json] [--table]`
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import defaultdict
@@ -88,6 +97,12 @@ from pathlib import Path
 
 from _repo_root import git_toplevel_from_cwd
 from _workflow_run import transcripts_dir as _transcripts_dir
+from _worktree_transcripts import (
+    CombinedReadingError,
+    directory_lines,
+    read_combined,
+    with_directories,
+)
 
 # hooks/_observation_log is a sibling package to this file's own scripts/
 # directory -- both live one level under the repo root.
@@ -422,6 +437,7 @@ def load(
                 file=sys.stderr,
             )
         agent_id = path.name[len("agent-") : -len(".jsonl")]
+        row["session"], row["agent_id"] = path.relative_to(transcripts_dir).parts[0], agent_id
         wal_type = id2type.get(agent_id)
         if wal_type:
             row["atype"] = wal_type.replace("praxion:", "")
@@ -435,6 +451,7 @@ def load(
     for path in sorted(transcripts_dir.glob("*.jsonl")):
         row = _parse_main_transcript(path)
         if row is not None:
+            row["session"] = path.stem
             rows.append(row)
 
     return rows
@@ -609,12 +626,23 @@ def render_table(report: dict) -> str:
         lines += ["", f"band threshold={band['threshold']:,} (window={band['window_tokens']:,}):"]
         for key, wc in band["would_compact"].items():
             lines.append(f"  {key:24} {wc['n']}/{wc['of']}")
+    lines += directory_lines(report)
     return "\n".join(lines)
 
 
 # --------------------------------------------------------------------------- #
 # entry point
 # --------------------------------------------------------------------------- #
+def _load_directory(project_root: Path, directory: Path) -> list[dict]:
+    """`load()` over one directory of the combined reading. `load()`'s globs swallow a
+    permission error and return nothing, so an unreadable directory is made to raise here
+    rather than read as empty; a directory that does not exist reads as empty."""
+    if not directory.is_dir():
+        return []
+    os.listdir(directory)
+    return load(project_root, transcripts_dir=directory)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Context guard: reports usage against the measured context baseline in docs/context-economy.md (analysis only, sets no threshold)."
@@ -634,11 +662,19 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Operator-supplied absolute-token threshold for a would-compact counterfactual.",
     )
+    parser.add_argument(
+        "--include-worktrees",
+        action="store_true",
+        help="Read the primary checkout's transcripts and those of every worktree of the "
+        "repository in one call; incompatible with --transcripts-dir.",
+    )
     parser.add_argument("--json", action="store_true", help="Emit the report as JSON.")
     parser.add_argument(
         "--table", action="store_true", help="Emit the report as a table (default)."
     )
     args = parser.parse_args(argv)
+    if args.include_worktrees and args.transcripts_dir:
+        parser.error("--include-worktrees cannot be combined with --transcripts-dir")
 
     project_root = (
         Path(args.project_root).resolve() if args.project_root else git_toplevel_from_cwd()
@@ -650,10 +686,20 @@ def main(argv: list[str] | None = None) -> int:
     transcripts_dir = (
         Path(args.transcripts_dir) if args.transcripts_dir else _transcripts_dir(project_root)
     )
+    corpus = None
     try:
-        rows = load(project_root, transcripts_dir=transcripts_dir)
+        if args.include_worktrees:
+            corpus = read_combined(
+                project_root, _transcripts_dir, lambda d: _load_directory(project_root, d)
+            )
+            rows, transcripts_dir = corpus.rows, Path(corpus.source_root)
+        else:
+            rows = load(project_root, transcripts_dir=transcripts_dir)
     except _WalUnreadableError as exc:
         print(f"error: wal-unreadable: {exc}", file=sys.stderr)
+        return 2
+    except CombinedReadingError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 2
     report = compute(
         rows,
@@ -661,6 +707,14 @@ def main(argv: list[str] | None = None) -> int:
         generated_at=datetime.now(timezone.utc).isoformat(),
         source_root=str(transcripts_dir),
     )
+    if corpus is not None:
+        for item in corpus.skipped:
+            print(
+                f"warning: skipping unreadable transcript directory {item.directory}: "
+                f"{item.reason}",
+                file=sys.stderr,
+            )
+        report = with_directories(report, corpus)
 
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=False))
@@ -672,8 +726,9 @@ def main(argv: list[str] | None = None) -> int:
         # instrument must not have -- most often `--project-root` names a
         # worktree checkout while the transcripts sit under the primary
         # checkout's own mangled directory (see the module docstring).
+        searched = ", ".join(report.get("source_roots") or [str(transcripts_dir)])
         print(
-            f"error: no session transcripts found under {transcripts_dir} -- "
+            f"error: no session transcripts found under {searched} -- "
             "point --project-root at the checkout whose sessions you want to "
             "measure.",
             file=sys.stderr,

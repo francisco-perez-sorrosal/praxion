@@ -13,8 +13,8 @@ classifies every ``praxion:`` spawn:
   floor in a session whose recorded models leave a forced model possible); reported, not failed.
 
 The check is the reading the routing rule's session-start text no longer carries. It takes the
-spawns ``spawn_transcripts.py`` parses (the one place the check reads the transcript layout) and
-the definitions' ``model:`` floors. Each verdict carries a reason, and ``classify(spawn,
+spawns ``spawn_transcripts.py`` parses (the one module of the check that parses the transcript
+layout) and the definitions' ``model:`` floors. Each verdict carries a reason, and ``classify(spawn,
 session_spawns, floors)``, which yields both, is pure. A spawn is judged in this order: no recorded
 model, or a role no definition declares, is ``unknown``; a spawn on its floor's family with no
 contradicting request is ``floor``; a driver-issued spawn takes the verdict of its request; a

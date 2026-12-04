@@ -7022,7 +7022,7 @@
      "text": "takes the spawns `spawn_transcripts.py` parses (the one reader of the transcript layout) and the definitions' `model:` floors,",
      "disposition": "carried",
      "file": "scripts/check_spawn_models.py",
-     "passage": "It takes the\nspawns ``spawn_transcripts.py`` parses (the one place the check reads the transcript layout) and\nthe definitions' ``model:`` floors.",
+     "passage": "It takes the\nspawns ``spawn_transcripts.py`` parses (the one module of the check that parses the transcript\nlayout) and the definitions' ``model:`` floors.",
      "origin": "added"
     },
     {
@@ -7088,11 +7088,17 @@
      "passage": "A spawn is judged in this order: no recorded\nmodel, or a role no definition declares, is ``unknown``; a spawn on its floor's family with no\ncontradicting request is ``floor``; a driver-issued spawn takes the verdict of its request; a\nrequest in ``SANCTIONED`` that ran as requested is ``override``; a spawn off its floor in a session\nwhere a forced model cannot be excluded is ``unknown``; any other is ``unexplained``."
     },
     {
-     "text": "The transcripts do not record `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, so a session where no spawn passed a `model` and either a lone spawn or differing floors on one family leaves a forced model possible: a spawn off its floor reads unknown there (one-model sessions are unknown, not unexplained).",
+     "text": "The transcripts do not record `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, so a session where no spawn passed a `model` and either a lone spawn or differing floors on one family leaves a forced model possible: a spawn off its floor reads unknown there",
      "disposition": "carried",
      "file": "scripts/check_spawn_models.py",
-     "passage": "The transcripts do not record whether ``CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`` was set, and under\n  it Claude cannot pass a per-spawn ``model`` (code.claude.com/docs/en/sub-agents.md). So when no\n  spawn of a session passed a ``model`` and the session is a lone spawn, or its spawns' floors\n  differ while all ran on one family, a forced model cannot be excluded: a spawn off its floor\n  reads ``unknown`` and one on its floor reads ``floor``. Any other session, including one where\n  any spawn passed a ``model`` and one on a single model whose floors agree, is judged spawn by\n  spawn.",
+     "passage": "The transcripts do not record whether ``CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`` was set, and under\n  it Claude cannot pass a per-spawn ``model`` (code.claude.com/docs/en/sub-agents.md). So when no\n  spawn of a session passed a ``model`` and the session is a lone spawn, or its spawns' floors\n  differ while all ran on one family, a forced model cannot be excluded: a spawn off its floor\n  reads ``unknown`` and one on its floor reads ``floor``.",
      "origin": "existing"
+    },
+    {
+     "text": "(one-model sessions are unknown, not unexplained).",
+     "disposition": "superseded",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Any other session, including one where\n  any spawn passed a ``model`` and one on a single model whose floors agree, is judged spawn by\n  spawn."
     },
     {
      "text": "`SANCTIONED` mirrors the deviation list of the routing rule's directive, with a checklist comment at both sites: a new deviation lands in both.",
@@ -7102,7 +7108,21 @@
      "origin": "existing"
     },
     {
-     "text": "Exit 0 no spawn unexplained (unknowns are reported) / 1 any unexplained / 2 input error (no transcripts directory, no readable definitions, or a directory that holds no session transcript).",
+     "text": "Exit 0 no spawn unexplained",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Exit codes: 0 no spawn unexplained, 1 some spawn unexplained, 2 input error (the transcripts\ndirectory or the agent definitions cannot be read, or the directory holds no session transcript).",
+     "origin": "existing"
+    },
+    {
+     "text": "(unknowns are reported)",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "- ``unknown``: the transcripts cannot say (no recorded model, an unknown role, or a spawn off its\n  floor in a session whose recorded models leave a forced model possible); reported, not failed.",
+     "origin": "existing"
+    },
+    {
+     "text": "/ 1 any unexplained / 2 input error (no transcripts directory, no readable definitions, or a directory that holds no session transcript).",
      "disposition": "carried",
      "file": "scripts/check_spawn_models.py",
      "passage": "Exit codes: 0 no spawn unexplained, 1 some spawn unexplained, 2 input error (the transcripts\ndirectory or the agent definitions cannot be read, or the directory holds no session transcript).",

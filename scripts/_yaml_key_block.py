@@ -5,8 +5,9 @@ The block of a key is the key line through its last non-blank line before the ne
 (a line starting in column 0, a comment included), together with the comment lines directly above
 the key. The blank lines after it, and the end of the file's last line, are the project's layout
 and stay as they were, so replacing a block with its own text changes nothing.
-`labels.yml` keeps its Praxion-owned `baseline:` block this way: replacing it leaves every other
-key of the project's manifest, and the comments around them, as the project wrote them.
+`.github/labels.yml` keeps its Praxion-owned `baseline:` block this way: replacing it leaves
+every other key of the project's manifest, and the comments around them, as the project wrote
+them.
 
 Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.
 """

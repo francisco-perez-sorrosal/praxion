@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """praxion-sidecar — keep Praxion's project intelligence outside a team repository.
 
-A thin orchestration layer, deliberately: argparse, the exit-code mapping, and
-five verb bodies. Every decision it renders is made somewhere else --
+The CLI for **sidecar placement**: a managed project's `.ai-state/` (and, per the manifest,
+`CLAUDE.local.md`, `.claude/settings.local.json` and `docs/architecture.md`) stays outside the
+team repository, in a separate sidecar git repository that is mounted into the checkout as a
+`git worktree` at `<checkout>/.praxion-state`.
 
-    _sidecar_cli        the exit-code contract, the checkout, the two gates
+A thin orchestration layer, deliberately: argparse, the exit-code mapping, and the nine verb
+bodies (`init`, `link`, `status`, `doctor`, `commit`, `merge-back`, `publish`, `absorb`,
+`remote`). Every decision it renders is made somewhere else --
+
+    _sidecar_cli        the checkout, the two gates, the exit-code contract re-exported
     _sidecar_identity   project identity: the one place a slug is derived
     _sidecar_init       bringing a sidecar into existence
     _sidecar_inputs     the world, read into the check registry's input type
@@ -15,6 +21,61 @@ five verb bodies. Every decision it renders is made somewhere else --
     _sidecar_checks     the D3 check registry: one "is this healthy", two renderings
     _sidecar_commit     the per-mount commit lock and pathspec-scoped commit
     _sidecar_render     everything the operator sees
+
+Seventeen sibling modules in all, each owning exactly one responsibility
+(`coding-style.md § Code Organization`); the split mirrors `finalize_adrs.py` and its siblings.
+The table names eleven. The other six:
+
+    _state_repo         the stdlib-only, PyYAML-free hot-path resolver the finalize scripts and
+                        the sidecar banner hooks read; `resolve_placement()` answers
+                        `InRepo | SidecarOwned | NotYetLinked | Dangling | Foreign`
+    _sidecar_git        git plumbing (ref resolution, worktree-list and `.git`-pointer parsing,
+                        branch config, squash-merge detection) with no Praxion policy
+    _git_runner         the shared `git` subprocess primitive underneath `_sidecar_git`
+    _sidecar_testkit    shared git-backed fixture builders for `test_sidecar_mount.py` and
+                        `test_sidecar_convergence.py` (not a test module; never collected)
+    _sidecar_mergeback  `merge-back`'s two forms (`--auto` vs. named-branch) over the one shared
+                        `_sidecar_convergence.merge_back` primitive
+    _sidecar_publish    the three verbs that change where state lives or where it may be
+                        pushed (`publish`, `absorb`, `remote`); `publish` and `absorb` share
+                        the primitive `graft_state_history`
+
+What the rows above leave unsaid:
+
+- `_sidecar_manifest` is the only sidecar module permitted to import PyYAML and the sole full
+  reader and writer of `praxion-sidecar.yaml`; it imports PyYAML lazily, through
+  `_require_yaml()`, and raises a named `ManifestError` rather than a raw traceback when it is
+  absent.
+- `_sidecar_identity` derives the project identity once, at `init`; afterwards it is only ever
+  compared, never re-derived.
+- `_sidecar_mount` owns the real `git worktree` at `.praxion-state`.
+- `_sidecar_convergence` classifies a state branch (`classify_branch`) and converges it
+  (`merge_back`, `converge`, `drop_branch`). It was split out of `_sidecar_mount` along the
+  mount-slot / branch-slot seam, and imports the mount module, never the reverse.
+- `_sidecar_link` projects `.ai-state`, `CLAUDE.local.md` and the other shadowed paths onto the
+  mount, driven by `link()`.
+- `_sidecar_commit` serializes commits per mount, advisory-locked, since a mount's
+  worktree-local index can race across concurrent Praxion processes.
+- `_sidecar_checks` is one ordered list, evaluated once and projected twice, into `status` and
+  `doctor`.
+- `_sidecar_inputs` is the CLI wiring layer that reads the world once into the shapes
+  `_sidecar_checks` consumes, which keeps the registry pure.
+- `_sidecar_render` reads no world state itself. Every other operator and JSON rendering is
+  there; `doctor`'s table is rendered by `_sidecar_checks`, beside the registry that produces it.
+- `_sidecar_init` runs `init`'s four steps: slug refusal, manifest construction, repository
+  creation, manifest re-read.
+- `_sidecar_cli` re-exports the exit-code contract, whose home is `_exit_contract` (D1: one
+  mapping expressed as three exception types). It also holds the checkout resolution that
+  `_sidecar_init` and `_sidecar_inputs` raise through.
+
+The full placement architecture is the layering above: each sibling's own docstring states its
+part. `docs/onboarding.md § Placement` is the operator-facing walkthrough.
+
+Tests: `scripts/test_praxion_sidecar.py` for the CLI itself. Most siblings have a test module of
+their own (`test_sidecar_checks.py`, `test_sidecar_commit.py`, `test_sidecar_convergence.py`,
+`test_sidecar_identity.py`, `test_sidecar_inputs.py`, `test_sidecar_link.py`,
+`test_sidecar_manifest.py`, `test_sidecar_mount.py`, `test_sidecar_render.py`,
+`test_state_repo.py`, `test__git_runner.py`).
 
 **Only the sidecar autocommits.** The project sees symlinks and a
 `.git/info/exclude` block and nothing else, with exactly one exception:

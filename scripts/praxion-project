@@ -5,6 +5,11 @@ A thin entry over `_project_cli`: it finds the plugin's scripts from where it li
 project from git. Started inside another Praxion checkout, it hands the run to that checkout's
 own copy of this command (`_project_reexec`). Run `praxion-project --help` for the verbs and options.
 
+The verbs `init`, `status`, `plan`, `apply`, `upgrade`, `remove` and `list` set Praxion up in a
+managed project, check it and remove it. The tool owns every project surface: the rows live in
+`_contract_*.py`; the verbs, classifier, renderers and writers live in `_project_*.py`.
+`praxion-project status --json` lists each surface and its state.
+
 Exit codes: `0` ok · `1` actionable · `2` usage · `3` refused on safety grounds · `4`
 environment. The mapping exists once, in `_project_cli.main`.
 

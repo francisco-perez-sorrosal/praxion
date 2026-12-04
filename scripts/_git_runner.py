@@ -43,6 +43,12 @@ Sibling-imported the same way as `_repo_root` and `_script_cli`, so it resolves
 through the `install_claude.sh` symlink without needing a link of its own. Not
 executable, so the installer's `-f && -x` filter leaves it off `PATH` --
 correct, since it is a library and not a user-facing tool.
+
+`hooks/` consume it too (`hooks/remind_calibration.py` imports `run_git`). It sits underneath
+`_sidecar_git.py` in the `praxion-sidecar` layering, but is written to have no sidecar-specific
+policy of its own.
+
+Its tests are in `scripts/test__git_runner.py`.
 """
 
 from __future__ import annotations

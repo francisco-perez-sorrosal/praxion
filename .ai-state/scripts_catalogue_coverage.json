@@ -8636,6 +8636,367 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`praxion-project`",
+   "parts": [
+    {
+     "text": "`praxion-project` — The project lifecycle tool:",
+     "disposition": "carried",
+     "file": "scripts/praxion-project",
+     "passage": "praxion-project — set up, upgrade and remove Praxion in a project.",
+     "origin": "existing"
+    },
+    {
+     "text": "`init`, `status`, `plan`, `apply`, `upgrade`, `remove` and `list` set Praxion up in, check and remove it from a managed project.",
+     "disposition": "carried",
+     "file": "scripts/praxion-project",
+     "passage": "The verbs `init`, `status`, `plan`, `apply`, `upgrade`, `remove` and `list` set Praxion up in a\nmanaged project, check it and remove it.",
+     "origin": "added"
+    },
+    {
+     "text": "It owns every project surface: the rows live in `_contract_*.py`, the verbs, classifier, renderers and writers in `_project_*.py`.",
+     "disposition": "carried",
+     "file": "scripts/praxion-project",
+     "passage": "The tool owns every project surface: the rows live in\n`_contract_*.py`; the verbs, classifier, renderers and writers live in `_project_*.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "`praxion-project status --json` lists each surface and its state.",
+     "disposition": "carried",
+     "file": "scripts/praxion-project",
+     "passage": "`praxion-project status --json` lists each surface and its state.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`praxion-sidecar`",
+   "parts": [
+    {
+     "text": "`praxion-sidecar` — CLI for **sidecar placement**: keeping a managed project's `.ai-state/` (and, per the manifest, `CLAUDE.local.md` / `.claude/settings.local.json` / `docs/architecture.md`) outside a team repository, in a separate sidecar git repository mounted into the checkout as a `git worktree` at `<checkout>/.praxion-state`.",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "The CLI for **sidecar placement**: a managed project's `.ai-state/` (and, per the manifest,\n`CLAUDE.local.md`, `.claude/settings.local.json` and `docs/architecture.md`) stays outside the\nteam repository, in a separate sidecar git repository that is mounted into the checkout as a\n`git worktree` at `<checkout>/.praxion-state`.",
+     "origin": "added"
+    },
+    {
+     "text": "A thin orchestration layer (argparse, the exit-code contract, `init`/`link`/`status`/`doctor`/`commit`/`merge-back`/`publish`/`absorb`/`remote` verb bodies)",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "A thin orchestration layer, deliberately: argparse, the exit-code mapping, and the nine verb\nbodies (`init`, `link`, `status`, `doctor`, `commit`, `merge-back`, `publish`, `absorb`,\n`remote`).",
+     "origin": "added"
+    },
+    {
+     "text": "over seventeen sibling modules, each owning exactly one responsibility",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "Seventeen sibling modules in all, each owning exactly one responsibility",
+     "origin": "added"
+    },
+    {
+     "text": "(`coding-style.md § Code Organization`; mirrors the `finalize_adrs.py` + siblings split precedent):",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "(`coding-style.md § Code Organization`); the split mirrors `finalize_adrs.py` and its siblings.",
+     "origin": "added"
+    },
+    {
+     "text": "`_state_repo.py` — the stdlib-only, PyYAML-free hot-path resolver",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_state_repo         the stdlib-only, PyYAML-free hot-path resolver",
+     "origin": "added"
+    },
+    {
+     "text": "every hook and finalize script reads",
+     "disposition": "superseded",
+     "file": "scripts/praxion-sidecar",
+     "passage": "the finalize scripts and\n                        the sidecar banner hooks read;"
+    },
+    {
+     "text": "(`resolve_placement()`: `InRepo | SidecarOwned | NotYetLinked | Dangling | Foreign`);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`resolve_placement()` answers\n                        `InRepo | SidecarOwned | NotYetLinked | Dangling | Foreign`",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_manifest.py` — the only module permitted to import PyYAML, the sole full reader/writer of `praxion-sidecar.yaml` (imports it lazily via `_require_yaml()`, raising a named `ManifestError` rather than a raw traceback when it is absent);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_manifest` is the only sidecar module permitted to import PyYAML and the sole full\n  reader and writer of `praxion-sidecar.yaml`; it imports PyYAML lazily, through\n  `_require_yaml()`, and raises a named `ManifestError` rather than a raw traceback when it is\n  absent.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_identity.py` — project identity, derived once at `init` and thereafter only ever compared, never re-derived;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_identity` derives the project identity once, at `init`; afterwards it is only ever\n  compared, never re-derived.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_git.py` — git plumbing (ref resolution, worktree-list/`.git`-pointer parsing, branch config, squash-merge detection) with no Praxion policy;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_sidecar_git        git plumbing (ref resolution, worktree-list and `.git`-pointer parsing,\n                        branch config, squash-merge detection) with no Praxion policy",
+     "origin": "added"
+    },
+    {
+     "text": "`_git_runner.py` — the shared `git` subprocess primitive underneath `_sidecar_git.py`",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_git_runner         the shared `git` subprocess primitive underneath `_sidecar_git`",
+     "origin": "added"
+    },
+    {
+     "text": "(see its own standalone row below);",
+     "disposition": "superseded",
+     "file": "scripts/README.md",
+     "passage": "`_git_runner.py` — specification: `scripts/_git_runner.py` docstring"
+    },
+    {
+     "text": "`_sidecar_mount.py` — state-mount lifecycle",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_sidecar_mount      state-mount lifecycle: create / prune / classify",
+     "origin": "existing"
+    },
+    {
+     "text": "(the real `git worktree` at `.praxion-state`);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_mount` owns the real `git worktree` at `.praxion-state`.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_convergence.py` — state-branch classification (`classify_branch`) and convergence (`merge_back`, `converge`, `drop_branch`) for sidecar placement;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_convergence` classifies a state branch (`classify_branch`) and converges it\n  (`merge_back`, `converge`, `drop_branch`).",
+     "origin": "added"
+    },
+    {
+     "text": "split out of `_sidecar_mount.py` along the mount-slot / branch-slot seam, imports the mount module and never the reverse;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "It was split out of `_sidecar_mount` along the\n  mount-slot / branch-slot seam, and imports the mount module, never the reverse.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_testkit.py` — shared git-backed fixture builders for `test_sidecar_mount.py` and `test_sidecar_convergence.py` (not a test module; never collected);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_sidecar_testkit    shared git-backed fixture builders for `test_sidecar_mount.py` and\n                        `test_sidecar_convergence.py` (not a test module; never collected)",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_link.py` — shadow-symlink projection (`.ai-state`, `CLAUDE.local.md`, etc. onto the mount) driven by `link()`;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_link` projects `.ai-state`, `CLAUDE.local.md` and the other shadowed paths onto the\n  mount, driven by `link()`.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_commit.py` — per-mount commit serialization (advisory-locked, since a mount's worktree-local index can race across concurrent Praxion processes);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_commit` serializes commits per mount, advisory-locked, since a mount's\n  worktree-local index can race across concurrent Praxion processes.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_mergeback.py` — `merge-back`'s two forms (`--auto` vs. named-branch) over the one shared `_sidecar_convergence.merge_back` primitive;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_sidecar_mergeback  `merge-back`'s two forms (`--auto` vs. named-branch) over the one shared\n                        `_sidecar_convergence.merge_back` primitive",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_publish.py` — the three verbs that relocate state (`publish`/`absorb`/the underlying `graft_state_history`);",
+     "disposition": "superseded",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_sidecar_publish    the three verbs that change where state lives or where it may be\n                        pushed (`publish`, `absorb`, `remote`); `publish` and `absorb` share\n                        the primitive `graft_state_history`"
+    },
+    {
+     "text": "`_sidecar_checks.py` — the D3 check registry,",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "_sidecar_checks     the D3 check registry: one \"is this healthy\", two renderings",
+     "origin": "existing"
+    },
+    {
+     "text": "one ordered list evaluated once and projected twice into `status`/`doctor`;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_checks` is one ordered list, evaluated once and projected twice, into `status` and\n  `doctor`.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_inputs.py` — the CLI wiring layer that reads the world once into the shapes `_sidecar_checks.py` consumes (kept pure);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_inputs` is the CLI wiring layer that reads the world once into the shapes\n  `_sidecar_checks` consumes, which keeps the registry pure.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_render.py` — every operator/JSON rendering,",
+     "disposition": "superseded",
+     "file": "scripts/praxion-sidecar",
+     "passage": "Every other operator and JSON rendering is\n  there; `doctor`'s table is rendered by `_sidecar_checks`, beside the registry that produces it."
+    },
+    {
+     "text": "reading no world state itself;",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_render` reads no world state itself.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_init.py` — `init`'s four-step sequence (slug refusal, manifest construction, repo creation, manifest re-read);",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_init` runs `init`'s four steps: slug refusal, manifest construction, repository\n  creation, manifest re-read.",
+     "origin": "added"
+    },
+    {
+     "text": "`_sidecar_cli.py` — the exit-code contract (D1: one mapping expressed as three exception types)",
+     "disposition": "superseded",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`_sidecar_cli` re-exports the exit-code contract, whose home is `_exit_contract` (D1: one\n  mapping expressed as three exception types)."
+    },
+    {
+     "text": "plus the shared checkout resolution both `_sidecar_init.py` and `_sidecar_inputs.py` also raise through.",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "It also holds the checkout resolution that\n  `_sidecar_init` and `_sidecar_inputs` raise through.",
+     "origin": "added"
+    },
+    {
+     "text": "See `ARCH_WT_RULING.md` for the full placement architecture and",
+     "disposition": "superseded",
+     "file": "scripts/praxion-sidecar",
+     "passage": "The full placement architecture is the layering above: each sibling's own docstring states its\npart."
+    },
+    {
+     "text": "`docs/onboarding.md § Placement` for the operator-facing walkthrough.",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "`docs/onboarding.md § Placement` is the operator-facing walkthrough.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: one `test_<module>.py` per sibling,",
+     "disposition": "superseded",
+     "file": "scripts/praxion-sidecar",
+     "passage": "Most siblings have a test module of\ntheir own (`test_sidecar_checks.py`, `test_sidecar_commit.py`, `test_sidecar_convergence.py`,\n`test_sidecar_identity.py`, `test_sidecar_inputs.py`, `test_sidecar_link.py`,\n`test_sidecar_manifest.py`, `test_sidecar_mount.py`, `test_sidecar_render.py`,\n`test_state_repo.py`, `test__git_runner.py`)."
+    },
+    {
+     "text": "plus `scripts/test_praxion_sidecar.py` for the CLI itself",
+     "disposition": "carried",
+     "file": "scripts/praxion-sidecar",
+     "passage": "Tests: `scripts/test_praxion_sidecar.py` for the CLI itself.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`_git_runner.py`",
+   "parts": [
+    {
+     "text": "`_git_runner.py` — Shared `git` subprocess primitive for `scripts/`",
+     "disposition": "carried",
+     "file": "scripts/_git_runner.py",
+     "passage": "Shared `git` subprocess primitive for `scripts/`.",
+     "origin": "existing"
+    },
+    {
+     "text": "(and consumed by `hooks/`):",
+     "disposition": "carried",
+     "file": "scripts/_git_runner.py",
+     "passage": "`hooks/` consume it too (`hooks/remind_calibration.py` imports `run_git`).",
+     "origin": "added"
+    },
+    {
+     "text": "a single `run_git()` contract",
+     "disposition": "carried",
+     "file": "scripts/_git_runner.py",
+     "passage": "The contract generalizes `adr_health._git` and `check_metrics_freshness._git`,\nthe two helpers that were already correct:\n\n    run_git(repo_root, *args)     -> CompletedProcess[str]; raises GitUnavailableError\n    git_output(repo_root, *args)  -> stripped stdout, or None on any failure",
+     "origin": "existing"
+    },
+    {
+     "text": "replacing twelve independently-grown `_git`/`_run_git` helpers",
+     "disposition": "carried",
+     "file": "scripts/_git_runner.py",
+     "passage": "Twelve private `_git`/`_run_git` helpers had grown independently across\n`scripts/` and `hooks/`, and no two shared a contract:",
+     "origin": "existing"
+    },
+    {
+     "text": "that disagreed on `repo_root` handling and which exceptions they caught.",
+     "disposition": "carried",
+     "file": "scripts/_git_runner.py",
+     "passage": "some took a `repo_root`,\nothers closed over a module-level constant; some caught\n`(OSError, subprocess.SubprocessError)`, others only `FileNotFoundError`",
+     "origin": "existing"
+    },
+    {
+     "text": "Underneath `_sidecar_git.py` in the `praxion-sidecar` layering above,",
+     "disposition": "superseded",
+     "file": "scripts/_git_runner.py",
+     "passage": "It sits underneath\n`_sidecar_git.py` in the `praxion-sidecar` layering, but is written to have no sidecar-specific\npolicy of its own."
+    },
+    {
+     "text": "but written to have no sidecar-specific policy of its own.",
+     "disposition": "carried",
+     "file": "scripts/_git_runner.py",
+     "passage": "It sits underneath\n`_sidecar_git.py` in the `praxion-sidecar` layering, but is written to have no sidecar-specific\npolicy of its own.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_git_runner.py`",
+     "disposition": "superseded",
+     "file": "scripts/_git_runner.py",
+     "passage": "Its tests are in `scripts/test__git_runner.py`."
+    }
+   ]
+  },
+  {
+   "head": "`_yaml_key_block.py`",
+   "parts": [
+    {
+     "text": "`_yaml_key_block.py` — Reads and replaces one top-level key block of a YAML file by lines, with no YAML parser:",
+     "disposition": "carried",
+     "file": "scripts/_yaml_key_block.py",
+     "passage": "A top-level key of a YAML file, read and replaced as the block it owns, by lines and with no\nYAML parser.",
+     "origin": "existing"
+    },
+    {
+     "text": "the block is the key line through its last non-blank line, plus the comment lines directly above it,",
+     "disposition": "carried",
+     "file": "scripts/_yaml_key_block.py",
+     "passage": "The block of a key is the key line through its last non-blank line before the next top-level line\n(a line starting in column 0, a comment included), together with the comment lines directly above\nthe key.",
+     "origin": "existing"
+    },
+    {
+     "text": "so every other key and its layout stay as written.",
+     "disposition": "carried",
+     "file": "scripts/_yaml_key_block.py",
+     "passage": "The blank lines after it, and the end of the file's last line, are the project's layout\nand stay as they were, so replacing a block with its own text changes nothing.\n`.github/labels.yml` keeps its Praxion-owned `baseline:` block this way: replacing it leaves\nevery other key of the project's manifest, and the comments around them, as the project wrote\nthem.",
+     "origin": "added"
+    },
+    {
+     "text": "Holds the Praxion-owned `baseline:` block of `.github/labels.yml`.",
+     "disposition": "carried",
+     "file": "scripts/_yaml_key_block.py",
+     "passage": "`.github/labels.yml` keeps its Praxion-owned `baseline:` block this way:",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib only.",
+     "disposition": "carried",
+     "file": "scripts/_yaml_key_block.py",
+     "passage": "Stdlib only, and 3.9-safe: managed projects run this under a stock `python3`.",
+     "origin": "existing"
+    }
+   ]
   }
  ]
 }

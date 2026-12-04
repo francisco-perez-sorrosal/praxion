@@ -44,7 +44,8 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `check_shallow_collection.py` — Collects a commit's test suite in a depth-1 clone, the way CI checks it out, to catch tests that read git history at collection; run: `python3 scripts/check_shallow_collection.py --ref <branch>`
 - `gate_probes/` — The probes `check_gates_bite.py` runs, one module per gate, each returning a `Verdict`.
 - `liveness_scenario_record.py` — The per-scenario record of the gate-liveness scenario jobs, written a line at a time so a job cut by its time limit still leaves one.
-- `check_shipped_templates.py` / `shipped_inventory.toml` — Checks that the files onboarding ships still pass the tools a managed project installs at their latest releases; the inventory lists those files.
+- `check_shipped_templates.py` — Checks that the files onboarding ships still pass the tools a managed project installs at their latest releases, and that its canary is rejected.
+- `shipped_inventory.toml` — The inventory the shipped-template check reads: one entry per file onboarding ships, with its placement and the tools that read it.
 - `check_metrics_freshness.py` — Says whether the newest metrics report still describes the current `HEAD`; run: `python3 scripts/check_metrics_freshness.py --json`
 - `check_spec_drift.py` — Sentinel wrapper that reports drift between archived specs and their artifacts; run: `python3 scripts/check_spec_drift.py --json`
 - `spec_drift.py` — Pure detector of drift between a spec and its artifacts, for an in-flight task or an archived spec.
@@ -55,7 +56,7 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `check_decision_records.py` — The decision-record gate: judges whether a change leaves `.ai-state/decisions/` in a shape `finalize_adrs.py` cannot carry.
 - `_commit_scope.py` — Resolves which files a `git commit` about to run would record, from a PreToolUse Bash payload.
 - `_resident_of.py` — The kernel tooling's reader of a rule's `resident_of:` frontmatter key, which names the rule a one-line resident stands for.
-- `check_shipped_artifact_isolation.py` — Outbound shipped-artifact isolation check: scans shipped artifact surfaces for references to specific pipeline/state entries. Wired into `hooks/commit_gate.sh`. See `rules/swe/shipped-artifact-isolation.md`
+- `check_shipped_artifact_isolation.py` — Outbound check that the shipped artifact surfaces reference no specific pipeline or state entry; run: `python3 scripts/check_shipped_artifact_isolation.py`
 - `check_html_authorship.py` — Pre-commit check that every staged `.html` file is allowlisted or has a same-basename `.md` sibling marked `share_out: true`.
 - `check_aac_golden_rule.py` — Detects edits to generated AaC artifacts staged without a source change; run: `python3 scripts/check_aac_golden_rule.py --mode=audit --json`
 - `check_template_mirrors.py` — Byte-identity gate between a shipped template and the in-repo file it mirrors.

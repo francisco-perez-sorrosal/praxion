@@ -6186,6 +6186,456 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`check_shipped_templates.py` / `shipped_inventory.toml`",
+   "parts": [
+    {
+     "text": "`check_shipped_templates.py` / `shipped_inventory.toml` — The shipped-template check: do the files onboarding ships still pass the tools a managed project installs,",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Check that the files onboarding ships still pass the tools a managed project installs.",
+     "origin": "existing"
+    },
+    {
+     "text": "at those tools' latest releases?",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "installs every reader the inventory runs with uv, npm or rustup at its latest release",
+     "origin": "existing"
+    },
+    {
+     "text": "It loads `shipped_inventory.toml`.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Loads the inventory (`shipped_inventory.toml`),",
+     "origin": "existing"
+    },
+    {
+     "text": "That file holds one entry per file under `claude/aac-templates`, `claude/project-baseline`, `claude/project-contract/templates` and the three language skills' `assets/`, each with its placement (capability, stacks and destination, or none) and every reader with one standing (pinned, run, or not run with a reason).",
+     "disposition": "carried",
+     "file": "scripts/shipped_inventory.toml",
+     "passage": "# One per shipped file: every file under `claude/aac-templates`, `claude/project-baseline`,\n# `claude/project-contract/templates` and the three language skills' `assets/`, and no other. A\n# placement is what `praxion-project` does with the file (a capability, stacks and a destination,\n# or none), held to the plan it prints by `scripts/test_shipped_inventory.py`: each placement\n# against `praxion-project plan --profile all --json` per stack, and exactly one entry per shipped\n# file. A reader is a tool that reads the file in a project, with one standing: pinned, run, or not\n# run with a reason.",
+     "origin": "added"
+    },
+    {
+     "text": "It also holds one invocation per run tool, the stand-in projects and the canary.",
+     "disposition": "carried",
+     "file": "scripts/shipped_inventory.toml",
+     "passage": "# The file reads head first: this schema line, how each tool is run ([run.<tool>]), the minimal\n# project each stack is rendered into ([stand_in.<stack>]) and the canary.",
+     "origin": "existing"
+    },
+    {
+     "text": "The check renders each stack through this tree's own",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "renders each stack through this tree's own\nonboarding",
+     "origin": "existing"
+    },
+    {
+     "text": "`praxion-project apply --profile all`,",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "onboarding (`praxion-project apply --profile all`) into a scratch directory outside the checkout",
+     "origin": "added"
+    },
+    {
+     "text": "in a scratch project outside the checkout",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "into a scratch directory outside the checkout",
+     "origin": "existing"
+    },
+    {
+     "text": "with a home of its own.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "The scratch directory, with a home of its own,",
+     "origin": "existing"
+    },
+    {
+     "text": "It installs every run reader with uv, npm or rustup at the release a no-version install resolves",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "installs every reader the inventory runs with uv, npm or rustup at its latest release (the release\na no-version install resolves;",
+     "origin": "added"
+    },
+    {
+     "text": "(Rust toolchains cached under `${XDG_CACHE_HOME:-~/.cache}/praxion-shipped-check`)",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Rust toolchains are cached under\n`${XDG_CACHE_HOME:-~/.cache}/praxion-shipped-check`)",
+     "origin": "added"
+    },
+    {
+     "text": "and runs each in checking mode over the files it reads.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "runs each in checking mode over the files it\nreads,",
+     "origin": "added"
+    },
+    {
+     "text": "It also runs the canary: the starter import-linter contract with one option renamed, which import-linter must reject.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "and runs the canary: the starter import-linter contract with one option renamed, which\nimport-linter must reject.",
+     "origin": "existing"
+    },
+    {
+     "text": "Output is one line per pair with the tool's exact version, each deprecation a tool printed (reported, never red),",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Output is the human lines (among them one per pair, with the tool's exact version, and one per\ndeprecation a tool printed, reported and never red)",
+     "origin": "added"
+    },
+    {
+     "text": "then one `shipped-template-report:` JSON line last.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "then exactly one machine line, the last line\nof stdout: `shipped-template-report: {...}`",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 0 green (every pair passed, no placeholder left, canary rejected) / 1 red / 2 a missing or broken inventory, naming the entry;",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Exit 0 only when every pair passed, no placeholder was left and the canary\nwas rejected; 1 when the verdict is red; 2 when the inventory is missing or broken, naming the\nentry.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--keep` keeps the scratch directory.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "The scratch directory, with a home of its own, is removed when the run\nends; `--keep` leaves it and prints its path.",
+     "origin": "existing"
+    },
+    {
+     "text": "Every process it starts gets the environment without `CLAUDE*`, `PRAXION_*`, `GIT_*` and `ANTHROPIC_*` names",
+     "disposition": "superseded",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "each stack is rendered, and each\nreader installed and run, in an environment without `CLAUDE*`, `PRAXION_*`, `GIT_*` and\n`ANTHROPIC_*` names (the Node version probe alone runs in the inherited one)"
+    },
+    {
+     "text": "and writes no bytecode.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "write no bytecode either; `_run_process` carries the same ask to every process it starts.",
+     "origin": "existing"
+    },
+    {
+     "text": "It runs weekly and on dispatch as the `shipped-templates` job of `.github/workflows/gate-liveness.yml`, whose red is news and never a block.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "It runs weekly and on dispatch as the `shipped-templates` job of\n`.github/workflows/gate-liveness.yml` (the \"Gate liveness\" workflow), whose red is news and never a\nblock.",
+     "origin": "added"
+    },
+    {
+     "text": "`scripts/test_shipped_inventory.py` holds the inventory to onboarding: each placement against `praxion-project plan --profile all --json` per stack, and exactly one entry per shipped file.",
+     "disposition": "carried",
+     "file": "scripts/shipped_inventory.toml",
+     "passage": "held to the plan it prints by `scripts/test_shipped_inventory.py`: each placement\n# against `praxion-project plan --profile all --json` per stack, and exactly one entry per shipped\n# file.",
+     "origin": "added"
+    },
+    {
+     "text": "Modules behind it: `_shipped_inventory.py` (the inventory's typed model and its one parser, which refuses a bad inventory naming the entry and key),",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Modules behind it, each with its own docstring as its specification: `_shipped_inventory.py` (the\ninventory's typed model and its one parser, which refuses a bad inventory naming the entry and key),",
+     "origin": "added"
+    },
+    {
+     "text": "`_shipped_render.py` (renders each stack, fills the placeholders the inventory declares, reports leftovers),",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "`_shipped_render.py` (renders each stack, fills the placeholders the inventory declares, reports\nleftovers),",
+     "origin": "added"
+    },
+    {
+     "text": "`_shipped_outcome.py` (the pure core: outcomes, version readers, deprecations, the canary's verdict, green) and",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "`_shipped_outcome.py` (the pure core: outcomes, version readers, deprecations, the\ncanary's verdict, green) and",
+     "origin": "added"
+    },
+    {
+     "text": "`_shipped_run.py` (installs and runs each reader).",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "`_shipped_run.py` (installs and runs each reader).",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only, Python 3.11 or later;",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Stdlib-only, Python\n3.11 or later; Praxion-only, so not executable.",
+     "origin": "added"
+    },
+    {
+     "text": "Praxion-only, so not executable.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Stdlib-only, Python\n3.11 or later; Praxion-only, so not executable.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test__shipped_inventory.py`, `scripts/test_shipped_inventory.py`, `scripts/test__shipped_render.py`, `scripts/test__shipped_outcome.py`, `scripts/test__shipped_run.py`, `scripts/test_check_shipped_templates.py`;",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "Tests: `scripts/test__shipped_inventory.py`, `scripts/test_shipped_inventory.py`,\n`scripts/test__shipped_render.py`, `scripts/test__shipped_outcome.py`,\n`scripts/test__shipped_run.py`, `scripts/test_check_shipped_templates.py`;",
+     "origin": "added"
+    },
+    {
+     "text": "end to end in `tests/e2e/test_shipped_template_outcomes_on_stand_in_releases.py` and `tests/e2e/test_shipped_templates_pass_on_current_upstream.py`",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_templates.py",
+     "passage": "end to end in\n`tests/e2e/test_shipped_template_outcomes_on_stand_in_releases.py` and\n`tests/e2e/test_shipped_templates_pass_on_current_upstream.py`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_shipped_artifact_isolation.py`",
+   "parts": [
+    {
+     "text": "`check_shipped_artifact_isolation.py` — Outbound shipped-artifact isolation check:",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_artifact_isolation.py",
+     "passage": "Shipped-artifact isolation checker.\n\nThis is the outbound check: shipped artifacts must not reference this project's\n``.ai-state/`` entries.",
+     "origin": "added"
+    },
+    {
+     "text": "scans shipped artifact surfaces for references to specific pipeline/state entries.",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_artifact_isolation.py",
+     "passage": "Scans shipped artifact surfaces (rules/, skills/, agents/, claude/config/,\nclaude/canonical-blocks/) for references to specific ``.ai-state/`` or ``.ai-work/``\nentries",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired into `hooks/commit_gate.sh`.",
+     "disposition": "superseded",
+     "file": "scripts/check_shipped_artifact_isolation.py",
+     "passage": "Wired into ``.pre-commit-config.yaml`` as the ``shipped-artifact-isolation``\nlocal hook."
+    },
+    {
+     "text": "See `rules/swe/shipped-artifact-isolation.md`",
+     "disposition": "carried",
+     "file": "scripts/check_shipped_artifact_isolation.py",
+     "passage": "Rationale lives in ``rules/swe/shipped-artifact-isolation.md``.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`check_html_authorship.py`",
+   "parts": [
+    {
+     "text": "`check_html_authorship.py` — HTML authorship boundary check:",
+     "disposition": "carried",
+     "file": "scripts/check_html_authorship.py",
+     "passage": "HTML authorship boundary checker.",
+     "origin": "existing"
+    },
+    {
+     "text": "every staged `.html` file",
+     "disposition": "carried",
+     "file": "scripts/check_html_authorship.py",
+     "passage": "Wired into ``.pre-commit-config.yaml`` as the ``html-authorship-boundary`` local\nhook, which hands it the staged ``.html`` files as ``--files``; with no ``--files``\nit scans every git-tracked ``.html`` file.",
+     "origin": "added"
+    },
+    {
+     "text": "must be allowlisted (`EXEMPT_PATH_PREFIXES`)",
+     "disposition": "carried",
+     "file": "scripts/check_html_authorship.py",
+     "passage": "Escape hatch: add the path prefix to ``EXEMPT_PATH_PREFIXES`` below for standalone\ntool UIs (ephemeral, user-requested, no-MD-backing HTML) per the rule's \"Scope:\nCanonical Surfaces, Not Ephemeral Output\" section.",
+     "origin": "existing"
+    },
+    {
+     "text": "or have a same-basename `.md` sibling carrying `share_out: true` frontmatter.",
+     "disposition": "carried",
+     "file": "scripts/check_html_authorship.py",
+     "passage": "every ``.html`` file must be either (a) an explicitly allowlisted ephemeral tool UI\nwith no MD source, or (b) a canonical ``share_out: true`` artifact rendered from a\nsame-directory, same-basename ``.md`` source (``report.html`` -> ``report.md``).\n\nMissing sibling, sibling with no frontmatter, or ``share_out`` absent/false are all\nviolations",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired into `.pre-commit-config.yaml` as the `html-authorship-boundary` local hook.",
+     "disposition": "carried",
+     "file": "scripts/check_html_authorship.py",
+     "passage": "Wired into ``.pre-commit-config.yaml`` as the ``html-authorship-boundary`` local\nhook, which hands it the staged ``.html`` files as ``--files``; with no ``--files``\nit scans every git-tracked ``.html`` file.",
+     "origin": "added"
+    },
+    {
+     "text": "See `rules/writing/html-output-conventions.md`",
+     "disposition": "carried",
+     "file": "scripts/check_html_authorship.py",
+     "passage": "Enforces the Authorship Boundary from ``rules/writing/html-output-conventions.md``:",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`check_aac_golden_rule.py`",
+   "parts": [
+    {
+     "text": "`check_aac_golden_rule.py` — AaC golden-rule enforcement:",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "Enforce the AaC golden rule: generated artifacts cannot drift from their sources.",
+     "origin": "existing"
+    },
+    {
+     "text": "detects staged generated-artifact edits (`docs/diagrams/<name>/<view>.{d2,svg}` or content inside `<!-- aac:generated -->` fences)",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "A staged change that touches a generated artifact (rendered diagram outputs, or\ncontent inside an <!-- aac:generated --> fence in markdown) must EITHER include\na corresponding source change OR carry a line-adjacent `aac-override: <reason>`\ncomment. Two diagram layouts are recognised:\n\n- src/ plus rendered/: outputs at docs/diagrams/<name>/rendered/<view>.{d2,svg}\n  are generated from the diagram sources under docs/diagrams/<name>/src/ (a\n  LikeC4 .c4, a Mermaid .mmd or a D2 .d2, the three toolchains\n  rules/writing/diagram-conventions.md admits), so at least one such source under\n  that src/ directory must be staged with them.\n- legacy: outputs at docs/diagrams/<name>/<view>.{d2,svg} are generated from\n  docs/diagrams/<name>.c4.",
+     "origin": "existing"
+    },
+    {
+     "text": "without a co-staged source change.",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "must EITHER include\na corresponding source change OR carry a line-adjacent `aac-override: <reason>`\ncomment.",
+     "origin": "existing"
+    },
+    {
+     "text": "Gate mode (`--mode=gate`, default)",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "- --mode=gate (default): inspect staged changes (`git diff --cached`); exit 1 on\n  unjustified drift, exit 0 on clean or overridden.",
+     "origin": "existing"
+    },
+    {
+     "text": "wired into the `aac-golden-rule` hook in `.pre-commit-config.yaml`;",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "The `aac-golden-rule` hook in\n  .pre-commit-config.yaml runs this mode.",
+     "origin": "added"
+    },
+    {
+     "text": "audit mode (`--mode=audit --json`)",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "- --mode=audit: scan the last N commits (--horizon, default 10) and emit findings\n  for sentinel; exits 0 always. Sentinel check EC07 consumes `--mode=audit --json`,\n  which prints the findings as one JSON envelope.",
+     "origin": "added"
+    },
+    {
+     "text": "consumed by sentinel EC07.",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "Sentinel check EC07 consumes `--mode=audit --json`,\n  which prints the findings as one JSON envelope.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only; side-effect-free.",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "Stdlib-only and side-effect-free: it runs read-only git commands and writes nothing.",
+     "origin": "added"
+    },
+    {
+     "text": "See `rules/writing/aac-dac-conventions.md`",
+     "disposition": "carried",
+     "file": "scripts/check_aac_golden_rule.py",
+     "passage": "See rules/writing/aac-dac-conventions.md for the override-comment convention.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`check_template_mirrors.py`",
+   "parts": [
+    {
+     "text": "`check_template_mirrors.py` — Byte-identity gate for a shipped template against the in-repo file it mirrors.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "Keep a shipped template byte-identical to the in-repo file it mirrors.",
+     "origin": "existing"
+    },
+    {
+     "text": "`claude/aac-templates/fitness-conftest.py.tmpl` is copied verbatim into managed projects by `praxion-project` (the `aac` capability),",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "Some files under ``claude/aac-templates/`` are copied *verbatim* into a managed\nproject by ``/onboard-project``, and Praxion carries its own copy of the same\nfile as the dogfooding instance of that install.  The two are a **mirror pair**:\nthe in-repo copy is the one this repo actually exercises, the template is the\none every managed project receives, and nothing but a gate keeps them equal: the\ndrift is invisible from either side alone.  ``claude/aac-templates/fitness-conftest.py.tmpl``\nis one such pair: ``praxion-project`` copies it, in the ``aac`` capability, to\n``fitness/tests/conftest.py``.",
+     "origin": "added"
+    },
+    {
+     "text": "and this repo carries the installed counterpart as its dogfooding instance",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "and Praxion carries its own copy of the same\nfile as the dogfooding instance of that install.",
+     "origin": "existing"
+    },
+    {
+     "text": "— the two drifting apart is invisible from either side alone.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "nothing but a gate keeps them equal: the\ndrift is invisible from either side alone.",
+     "origin": "added"
+    },
+    {
+     "text": "Membership is an explicit registry rather than a directory scan:",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "``MIRRORS`` is\ntherefore an explicit registry, not a directory scan: membership is a contract\nabout which pairs must not diverge, and the burden of proof is on adding a row.",
+     "origin": "existing"
+    },
+    {
+     "text": "the other `fitness-*.tmpl` starters have deliberately diverged here, and asserting them identical would fire on correct work.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "Not every template is a mirror.  ``fitness-README.md.tmpl``,\n``fitness-import-linter.cfg.tmpl``, ``fitness-test-starter.py.tmpl`` and\n``fitness-test-meta-citation.py.tmpl`` are *starters* -- a project is expected to\ngrow past them, and this repo's copies already have.  Asserting those identical\nwould be false, and would make the gate fire on correct work.",
+     "origin": "existing"
+    },
+    {
+     "text": "The registry also makes the covered set a datum the `.pre-commit-config.yaml` `files:` pattern is tested against, so the gate's documented scope cannot drift from its computed one.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "The registry also makes the covered set a datum: a test holds the hook's\n``.pre-commit-config.yaml`` ``files:`` pattern to it, so the gate's documented\nscope cannot drift from its computed one.",
+     "origin": "added"
+    },
+    {
+     "text": "`--check` (default, exit 1 on drift with a per-pair diff) /",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "Two invocation modes:\n\n    check_template_mirrors.py            # --check (default)\n    check_template_mirrors.py --check    # exit 0 if in sync, else 1\n    check_template_mirrors.py --write    # rewrite each template from its source\n\nExit codes:\n    0  -- every mirror pair is identical (--check), or all rewrites succeeded (--write)\n    1  -- drift detected (--check)",
+     "origin": "existing"
+    },
+    {
+     "text": "`--write` (source → template only; the source is the copy pytest loads, the template is inert text nothing here executes),",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "**Direction is asymmetric and deliberate.**  ``--write`` copies *source ->\ntemplate*, never the reverse.  The source is the copy this repo imports and runs\n(pytest loads ``fitness/tests/conftest.py`` on every fitness run); the template\nis inert text nothing here executes.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repo-root`.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "python3 scripts/check_template_mirrors.py [--check | --write] [--repo-root PATH]",
+     "origin": "existing"
+    },
+    {
+     "text": "Named `check_*` rather than `sync_*` on purpose — the prefix is what puts it inside `check_gate_liveness.py`'s `uninvoked-gate` check and the fitness canary-coverage meta-test, so the gate is itself gated.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "It is named ``check_*`` rather than ``sync_*`` on purpose: the prefix is what puts\nit inside ``check_gate_liveness.py``'s ``uninvoked-gate`` check and the fitness\ncanary-coverage meta-test, so the gate is itself gated.",
+     "origin": "added"
+    },
+    {
+     "text": "Wired as the `template-mirror-sync` hook.",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "It is wired as the\n``template-mirror-sync`` hook in ``.pre-commit-config.yaml``,",
+     "origin": "added"
+    },
+    {
+     "text": "Canaries in `scripts/test_check_template_mirrors.py`",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "and its canaries are\nin ``scripts/test_check_template_mirrors.py``.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

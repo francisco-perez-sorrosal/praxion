@@ -5,7 +5,10 @@ Some files under ``claude/aac-templates/`` are copied *verbatim* into a managed
 project by ``/onboard-project``, and Praxion carries its own copy of the same
 file as the dogfooding instance of that install.  The two are a **mirror pair**:
 the in-repo copy is the one this repo actually exercises, the template is the
-one every managed project receives, and nothing but a gate keeps them equal.
+one every managed project receives, and nothing but a gate keeps them equal: the
+drift is invisible from either side alone.  ``claude/aac-templates/fitness-conftest.py.tmpl``
+is one such pair: ``praxion-project`` copies it, in the ``aac`` capability, to
+``fitness/tests/conftest.py``.
 
 This is the same defect class ``sync_canonical_blocks.py`` guards for canonical
 blocks, on a different surface -- so the two are deliberate siblings: same
@@ -20,6 +23,9 @@ grow past them, and this repo's copies already have.  Asserting those identical
 would be false, and would make the gate fire on correct work.  ``MIRRORS`` is
 therefore an explicit registry, not a directory scan: membership is a contract
 about which pairs must not diverge, and the burden of proof is on adding a row.
+The registry also makes the covered set a datum: a test holds the hook's
+``.pre-commit-config.yaml`` ``files:`` pattern to it, so the gate's documented
+scope cannot drift from its computed one.
 
 **Direction is asymmetric and deliberate.**  ``--write`` copies *source ->
 template*, never the reverse.  The source is the copy this repo imports and runs
@@ -34,6 +40,12 @@ There is no ``--dry-run``: unlike the canonical-block sibling -- which rewrites
 fenced regions *inside* larger files, where previewing the touched set is
 genuinely informative -- ``--write`` here copies whole files, so ``--check``
 already prints strictly more than a dry run could (the full diff, per pair).
+
+It is named ``check_*`` rather than ``sync_*`` on purpose: the prefix is what puts
+it inside ``check_gate_liveness.py``'s ``uninvoked-gate`` check and the fitness
+canary-coverage meta-test, so the gate is itself gated.  It is wired as the
+``template-mirror-sync`` hook in ``.pre-commit-config.yaml``, and its canaries are
+in ``scripts/test_check_template_mirrors.py``.
 
 Two invocation modes:
 

@@ -14,6 +14,10 @@ Escape hatch: add the path prefix to ``EXEMPT_PATH_PREFIXES`` below for standalo
 tool UIs (ephemeral, user-requested, no-MD-backing HTML) per the rule's "Scope:
 Canonical Surfaces, Not Ephemeral Output" section.
 
+Wired into ``.pre-commit-config.yaml`` as the ``html-authorship-boundary`` local
+hook, which hands it the staged ``.html`` files as ``--files``; with no ``--files``
+it scans every git-tracked ``.html`` file.
+
 Exit codes: 0 clean, 1 violations found, 2 script error.
 
 Usage:

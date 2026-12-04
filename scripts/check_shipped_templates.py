@@ -2,17 +2,41 @@
 """Check that the files onboarding ships still pass the tools a managed project installs.
 
 Loads the inventory (`shipped_inventory.toml`), renders each stack through this tree's own
-onboarding into a scratch directory outside the checkout, installs every reader the inventory runs
-at its latest release, runs each over the files it reads, and runs the canary: the starter
-contract with one option renamed, which import-linter must reject. The scratch directory, with a
-home of its own, is removed when the run ends; `--keep` leaves it and prints its path.
+onboarding (`praxion-project apply --profile all`) into a scratch directory outside the checkout,
+installs every reader the inventory runs with uv, npm or rustup at its latest release (the release
+a no-version install resolves; Rust toolchains are cached under
+`${XDG_CACHE_HOME:-~/.cache}/praxion-shipped-check`), runs each in checking mode over the files it
+reads, and runs the canary: the starter import-linter contract with one option renamed, which
+import-linter must reject. The scratch directory, with a home of its own, is removed when the run
+ends; `--keep` leaves it and prints its path.
 
-Output is the human lines, then exactly one machine line, the last line of stdout:
-`shipped-template-report: {...}` (schema 1; `tests/acceptance/drivers/shipped_check.py` documents
-and reads it). Exit 0 only when every pair passed, no placeholder was left and the canary was
-rejected; 1 when the verdict is red; 2 when the inventory is missing or broken, naming the entry.
+Output is the human lines (among them one per pair, with the tool's exact version, and one per
+deprecation a tool printed, reported and never red), then exactly one machine line, the last line
+of stdout: `shipped-template-report: {...}` (schema 1; `tests/acceptance/drivers/shipped_check.py`
+documents and reads it). Exit 0 only when every pair passed, no placeholder was left and the canary
+was rejected; 1 when the verdict is red; 2 when the inventory is missing or broken, naming the
+entry.
 
-The command reads no secret and starts no assistant session. Python 3.11 or later.
+The command reads no secret and starts no assistant session: each stack is rendered, and each
+reader installed and run, in an environment without `CLAUDE*`, `PRAXION_*`, `GIT_*` and
+`ANTHROPIC_*` names (the Node version probe alone runs in the inherited one). Stdlib-only, Python
+3.11 or later; Praxion-only, so not executable.
+
+It runs weekly and on dispatch as the `shipped-templates` job of
+`.github/workflows/gate-liveness.yml` (the "Gate liveness" workflow), whose red is news and never a
+block.
+
+Modules behind it, each with its own docstring as its specification: `_shipped_inventory.py` (the
+inventory's typed model and its one parser, which refuses a bad inventory naming the entry and key),
+`_shipped_render.py` (renders each stack, fills the placeholders the inventory declares, reports
+leftovers), `_shipped_outcome.py` (the pure core: outcomes, version readers, deprecations, the
+canary's verdict, green) and `_shipped_run.py` (installs and runs each reader).
+
+Tests: `scripts/test__shipped_inventory.py`, `scripts/test_shipped_inventory.py`,
+`scripts/test__shipped_render.py`, `scripts/test__shipped_outcome.py`,
+`scripts/test__shipped_run.py`, `scripts/test_check_shipped_templates.py`; end to end in
+`tests/e2e/test_shipped_template_outcomes_on_stand_in_releases.py` and
+`tests/e2e/test_shipped_templates_pass_on_current_upstream.py`.
 """
 
 from __future__ import annotations

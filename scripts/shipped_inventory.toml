@@ -201,8 +201,13 @@ invocation = "import-linter"
 rename = ["broken_contract_guidance", "description"]
 
 # -- The entries ---------------------------------------------------------------------------------
-# One per shipped file. A placement is what `praxion-project` does with the file, held to the plan
-# it prints by `test_shipped_inventory.py`; a reader is a tool that reads the file in a project.
+# One per shipped file: every file under `claude/aac-templates`, `claude/project-baseline`,
+# `claude/project-contract/templates` and the three language skills' `assets/`, and no other. A
+# placement is what `praxion-project` does with the file (a capability, stacks and a destination,
+# or none), held to the plan it prints by `scripts/test_shipped_inventory.py`: each placement
+# against `praxion-project plan --profile all --json` per stack, and exactly one entry per shipped
+# file. A reader is a tool that reads the file in a project, with one standing: pinned, run, or not
+# run with a reason.
 
 [[entry]]
 shipped = "claude/aac-templates/fitness-import-linter.cfg.tmpl"

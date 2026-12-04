@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Shipped-artifact isolation checker.
 
-Scans shipped artifact surfaces (rules/, skills/, agents/, claude/config/)
-for references to specific ``.ai-state/`` or ``.ai-work/``
+This is the outbound check: shipped artifacts must not reference this project's
+``.ai-state/`` entries.
+
+Scans shipped artifact surfaces (rules/, skills/, agents/, claude/config/,
+claude/canonical-blocks/) for references to specific ``.ai-state/`` or ``.ai-work/``
 entries -- concrete ADR IDs, spec-tied REQ IDs, dated SPEC filenames, dated
 SENTINEL_REPORT / IDEA_LEDGER filenames, and direct paths into
 ``.ai-state/decisions/``. Those references dangle once the plugin is
 installed into a user's project.
+
+Wired into ``.pre-commit-config.yaml`` as the ``shipped-artifact-isolation``
+local hook.
 
 Rationale lives in ``rules/swe/shipped-artifact-isolation.md``.
 

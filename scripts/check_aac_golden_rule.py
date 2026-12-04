@@ -18,13 +18,17 @@ For a markdown fence the source is the file declared in its source= attribute.
 
 Two modes:
 - --mode=gate (default): inspect staged changes (`git diff --cached`); exit 1 on
-  unjustified drift, exit 0 on clean or overridden.
+  unjustified drift, exit 0 on clean or overridden. The `aac-golden-rule` hook in
+  .pre-commit-config.yaml runs this mode.
 - --mode=audit: scan the last N commits (--horizon, default 10) and emit findings
-  for sentinel; exits 0 always.
+  for sentinel; exits 0 always. Sentinel check EC07 consumes `--mode=audit --json`,
+  which prints the findings as one JSON envelope.
 
 Graceful degradation: when AAC_GOLDEN_RULE_VALIDATOR_LIKEC4=disabled is set in
 the environment, drift checks that would require invoking likec4 are skipped
 with a per-finding WARN; the gate does not FAIL on missing likec4.
+
+Stdlib-only and side-effect-free: it runs read-only git commands and writes nothing.
 
 See rules/writing/aac-dac-conventions.md for the override-comment convention.
 """

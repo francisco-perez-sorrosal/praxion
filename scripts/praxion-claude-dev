@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Launch Claude Code with the Praxion working tree as the plugin source.
+# It wraps `claude --plugin-dir`.
 #
 # Use this when developing on Praxion itself. The working-tree copy of the
 # praxion plugin is loaded via --plugin-dir, and a session-scoped --settings
@@ -23,6 +24,8 @@
 # Which checkout is loaded: the Praxion checkout the session starts in, so a
 # worktree loads its own code; else PRAXION_DEV_PLUGIN_DIR; else the checkout
 # this launcher lives in. The choice is named on stderr.
+#
+# See [Session-scoped local testing](../README_DEV.md#session-scoped-local-testing)
 
 set -euo pipefail
 

@@ -9995,6 +9995,311 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`praxion-hackathon`",
+   "parts": [
+    {
+     "text": "`praxion-hackathon` — Launch Claude Code in hackathon mode with launch-time context trimming:",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "praxion-hackathon — launch `claude` with hackathon-mode context trimming.",
+     "origin": "existing"
+    },
+    {
+     "text": "passes `--disable-slash-commands` (~5–8K skill tokens trimmed), `--effort low`, `--append-system-prompt` (from `.claude/hackathon-directive.md`), and `--settings` (`.claude/hackathon-settings.json`).",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "The wrapper passes `--disable-slash-commands` (~5–8K skill tokens trimmed),\n# `--effort low`, `--append-system-prompt` (from `.claude/hackathon-directive.md`) and\n# `--settings` (`.claude/hackathon-settings.json`).",
+     "origin": "added"
+    },
+    {
+     "text": "Mode activation (env var, CLAUDE.md block, rules preset) is project-scoped and works on any launch;",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "Mode activation (env var, CLAUDE.md block, rules preset) is project-scoped and works on any\n# launch.",
+     "origin": "added"
+    },
+    {
+     "text": "this wrapper adds the skill-surface trim layer that `settings.json` cannot.",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "this wrapper adds the launch-time skill-surface trim that settings.json cannot.",
+     "origin": "existing"
+    },
+    {
+     "text": "Use `scripts/praxion-hackathon --resume` to re-attach.",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "scripts/praxion-hackathon --resume\n#        (`--resume` re-attaches to a previous session)",
+     "origin": "added"
+    },
+    {
+     "text": "Set `PRAXION_HACKATHON_NO_PS1=1` to suppress the `[hackathon]` PS1 prefix.",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "PRAXION_HACKATHON_NO_PS1=1  Suppress the [hackathon] PS1 prefix",
+     "origin": "existing"
+    },
+    {
+     "text": "Dogfooding copy — template source at `claude/aac-templates/praxion-hackathon.sh.tmpl`",
+     "disposition": "carried",
+     "file": "scripts/praxion-hackathon",
+     "passage": "This is Praxion's own dogfooding copy of the wrapper (installed by `praxion-project --mode hackathon` for\n# opted-in projects via the template at claude/aac-templates/praxion-hackathon.sh.tmpl).",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`praxion-claude-dev`",
+   "parts": [
+    {
+     "text": "`praxion-claude-dev` — Launch Claude Code with a Praxion working tree as the plugin source",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "Launch Claude Code with the Praxion working tree as the plugin source.",
+     "origin": "existing"
+    },
+    {
+     "text": "(wraps `claude --plugin-dir`).",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "It wraps `claude --plugin-dir`.",
+     "origin": "added"
+    },
+    {
+     "text": "The tree is the Praxion checkout the session starts in (so a worktree loads its own code), else `PRAXION_DEV_PLUGIN_DIR`, else the checkout the launcher lives in;",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "Which checkout is loaded: the Praxion checkout the session starts in, so a\n# worktree loads its own code; else PRAXION_DEV_PLUGIN_DIR; else the checkout\n# this launcher lives in.",
+     "origin": "existing"
+    },
+    {
+     "text": "the choice is named on stderr.",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "The choice is named on stderr.",
+     "origin": "existing"
+    },
+    {
+     "text": "Passes `--dangerously-skip-permissions` by default;",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "By default the launcher passes --dangerously-skip-permissions because dev\n# loops against your own working tree rarely benefit from per-tool prompts",
+     "origin": "existing"
+    },
+    {
+     "text": "set `PRAXION_DEV_SAFE=1` to keep prompts.",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "To keep the\n# prompts (e.g., when testing a hook's permission behavior), run with\n# PRAXION_DEV_SAFE=1 in the environment.",
+     "origin": "existing"
+    },
+    {
+     "text": "See [Session-scoped local testing](../README_DEV.md#session-scoped-local-testing)",
+     "disposition": "carried",
+     "file": "scripts/praxion-claude-dev",
+     "passage": "See [Session-scoped local testing](../README_DEV.md#session-scoped-local-testing)",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`praxion-parallel`",
+   "parts": [
+    {
+     "text": "`praxion-parallel` — Launch N parallel Claude Code sessions",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel",
+     "passage": "praxion-parallel — launch N parallel Claude Code sessions across worktrees",
+     "origin": "existing"
+    },
+    {
+     "text": "in Warp (default) or iTerm2,",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "in Warp (default) or iTerm2,"
+    },
+    {
+     "text": "each visually distinguished by per-tab color and title,",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "each visually distinguished by per-tab color and title,"
+    },
+    {
+     "text": "each in its own git worktree via `claude --worktree`.",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel",
+     "passage": "Each session runs\n# `claude --worktree <name>`, so Claude Code itself owns worktree creation\n# and cleanup.",
+     "origin": "existing"
+    },
+    {
+     "text": "Supports `--worktrees new|existing|none`, per-session `--names`, `--tasks`, and `--append-system-prompts` (pipe-separated, for recipe-style role assignment);",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Supports `--worktrees new|existing|none`, per-session `--names`, `--tasks`, and `--append-system-prompts` (pipe-separated, for recipe-style role assignment);"
+    },
+    {
+     "text": "`-y/--yolo` for `--dangerously-skip-permissions`.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "`-y/--yolo` for `--dangerously-skip-permissions`."
+    },
+    {
+     "text": "Warp backend writes an ephemeral Launch Configuration under `~/.warp/launch_configurations/` and invokes `open warp://launch/<name>`;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Warp backend writes an ephemeral Launch Configuration under `~/.warp/launch_configurations/` and invokes `open warp://launch/<name>`;"
+    },
+    {
+     "text": "iTerm2 backend drives `osascript` and sends OSC-6 escape sequences for per-tab color.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "iTerm2 backend drives `osascript` and sends OSC-6 escape sequences for per-tab color."
+    },
+    {
+     "text": "`--dry-run` prints the spawn plan.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "`--dry-run` prints the spawn plan."
+    },
+    {
+     "text": "`--ui [PROJECT]` hands off to `praxion-parallel-ui` (the ephemeral web launcher).",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "`--ui [PROJECT]` hands off to `praxion-parallel-ui` (the ephemeral web launcher)."
+    },
+    {
+     "text": "Replaces the legacy tmux-based `ccwt`",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel",
+     "passage": "Why exists:\n#   - `scripts/ccwt` (deprecated, removed) was tmux-only and limited to\n#     existing worktrees.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`praxion-parallel-ui`",
+   "parts": [
+    {
+     "text": "`praxion-parallel-ui` — Ephemeral localhost launcher for `praxion-parallel`.",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "praxion-parallel-ui — ephemeral localhost launcher for praxion-parallel",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only Python (`http.server`),",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Stdlib-only Python (`http.server`), no third-party packages.",
+     "origin": "added"
+    },
+    {
+     "text": "binds `127.0.0.1` on a kernel-chosen port,",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "127.0.0.1 bind only (never 0.0.0.0)\n#   - random ephemeral port (kernel-chosen)",
+     "origin": "existing"
+    },
+    {
+     "text": "prints a single-use 32-byte URL token,",
+     "disposition": "superseded",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "The 32-byte token travels in the\n# printed URL's `t` query parameter and stays valid for every request until the server exits."
+    },
+    {
+     "text": "opens the user's default browser.",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "opens the user's\n# browser at it",
+     "origin": "existing"
+    },
+    {
+     "text": "The single-page UI composes a multi-session launch",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Spawns a single-page web app on 127.0.0.1:<random-port>, opens the user's\n# browser at it, lets them compose a multi-session launch",
+     "origin": "existing"
+    },
+    {
+     "text": "— project, terminal, worktree mode, per-session name/task/system-prompt/`/color` —",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "(project, terminal,\n# sessions, per-session task + system-prompt + claude /color), then exec's the\n# `praxion-parallel` bash script with the composed arguments.\n# The launch also carries the worktree mode, and each session may carry a name.",
+     "origin": "added"
+    },
+    {
+     "text": "submits to the bash engine via `POST /api/launch`,",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "The page submits the launch with `POST /api/launch`, which runs the `praxion-parallel` script.",
+     "origin": "added"
+    },
+    {
+     "text": "and the server self-terminates after the first successful launch (or 10 min idle).",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "server exits after first successful launch OR 10 min idle OR Ctrl-C",
+     "origin": "existing"
+    },
+    {
+     "text": "User recipes persist at `~/.config/praxion-parallel/recipes.json`;",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "User recipes persist at `~/.config/praxion-parallel/recipes.json`.",
+     "origin": "added"
+    },
+    {
+     "text": "project-local recipes at `<project>/.praxion/recipes.json` (precedence `builtin < user < project`);",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Return merged recipe list. Override order: builtin < user < project.\n\n    `project` is an absolute project path. When provided, `<project>/.praxion/recipes.json`\n    is layered on top,",
+     "origin": "existing"
+    },
+    {
+     "text": "six built-in templates (`solo-work`, `implement-and-test`, `team-lead`, `compare-implementations`, `feature-fan-out`, `overnight-autonomous`) ship under `scripts/praxion_parallel_ui_assets/`.",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "The six built-in templates (`solo-work`, `implement-and-test`, `team-lead`,\n# `compare-implementations`, `feature-fan-out`, `overnight-autonomous`) ship under\n# `scripts/praxion_parallel_ui_assets/`.",
+     "origin": "added"
+    },
+    {
+     "text": "**Praxion-aware mode** activates automatically on projects with `.ai-state/`:",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Praxion-aware mode activates automatically on projects with `.ai-state/`.",
+     "origin": "added"
+    },
+    {
+     "text": "the per-session `agent` field replaces explicit `system_prompt` (auto-derives \"Operate as the Praxion @<agent>...\" at submit time),",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "The per-session `agent`\n# field replaces the explicit `system_prompt` field: the prompt is derived at submit time, as\n# \"Operate as the Praxion @<agent>...\", unless a `system_prompt` is typed under \"Advanced\", which\n# wins.",
+     "origin": "added"
+    },
+    {
+     "text": "worktree name auto-fills from the agent,",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Auto-derive a worktree name from the agent if the user didn't set one.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the agents dropdown is populated from `<project>/agents/`, the marketplace cache, or a hardcoded fallback.",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Scans candidate filesystem locations (project-local, marketplace cache,\n    dev install) for `agents/*.md` and returns names without extension. Falls\n    back to the hardcoded list when nothing is found, so the dropdown always\n    has something useful even on a fresh checkout.",
+     "origin": "existing"
+    },
+    {
+     "text": "Inspired by named-preset patterns in community tools (Codeman, Nimbalyst)",
+     "disposition": "carried",
+     "file": "scripts/praxion-parallel-ui",
+     "passage": "Inspired by named-preset patterns in community tools (Codeman, Nimbalyst).",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

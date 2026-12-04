@@ -5,6 +5,23 @@
 # browser at it, lets them compose a multi-session launch (project, terminal,
 # sessions, per-session task + system-prompt + claude /color), then exec's the
 # `praxion-parallel` bash script with the composed arguments.
+# The launch also carries the worktree mode, and each session may carry a name.
+# The page submits the launch with `POST /api/launch`, which runs the `praxion-parallel` script.
+#
+# Stdlib-only Python (`http.server`), no third-party packages. The 32-byte token travels in the
+# printed URL's `t` query parameter and stays valid for every request until the server exits.
+#
+# User recipes persist at `~/.config/praxion-parallel/recipes.json`.
+# The six built-in templates (`solo-work`, `implement-and-test`, `team-lead`,
+# `compare-implementations`, `feature-fan-out`, `overnight-autonomous`) ship under
+# `scripts/praxion_parallel_ui_assets/`.
+#
+# Praxion-aware mode activates automatically on projects with `.ai-state/`. The per-session `agent`
+# field replaces the explicit `system_prompt` field: the prompt is derived at submit time, as
+# "Operate as the Praxion @<agent>...", unless a `system_prompt` is typed under "Advanced", which
+# wins.
+#
+# Inspired by named-preset patterns in community tools (Codeman, Nimbalyst).
 #
 # Server contract:
 #   - 127.0.0.1 bind only (never 0.0.0.0)

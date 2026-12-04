@@ -3,7 +3,8 @@
 transcript must be free of its siblings' **artifact identity**.
 
 A **gate**, not a measurement instrument -- and a gate whose only real danger
-is passing vacuously. A run it could not actually compare (fewer than two
+is passing vacuously. A vacuous pass is worse than no guard at all.
+A run it could not actually compare (fewer than two
 `Collect` transcripts on disk) is refused with exit 2, never reported clean:
 "no contamination found" and "nothing was searched" must not share an exit
 code.

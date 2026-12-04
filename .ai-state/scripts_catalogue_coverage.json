@@ -7561,7 +7561,21 @@
    "head": "`check_memory_index.py`",
    "parts": [
     {
-     "text": "`check_memory_index.py` — Keeps Claude Code memory indexes (`MEMORY.md`) what the harness loads them as: one-line pointers",
+     "text": "`check_memory_index.py` — Keeps Claude Code memory indexes",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Keep Claude Code memory indexes what the harness loads them as: one-line pointers.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`MEMORY.md`)",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "A memory index (``MEMORY.md``) is loaded into the start of every session,",
+     "origin": "existing"
+    },
+    {
+     "text": "what the harness loads them as: one-line pointers",
      "disposition": "carried",
      "file": "scripts/check_memory_index.py",
      "passage": "Keep Claude Code memory indexes what the harness loads them as: one-line pointers.",
@@ -7936,8 +7950,8 @@
      "text": "— a vacuous pass being worse than no guard at all.",
      "disposition": "carried",
      "file": "scripts/check_lens_isolation.py",
-     "passage": "A **gate**, not a measurement instrument -- and a gate whose only real danger\nis passing vacuously.",
-     "origin": "existing"
+     "passage": "A vacuous pass is worse than no guard at all.",
+     "origin": "added"
     },
     {
      "text": "`--run <wf_id|latest>`, `--project-root`, `--json`.",

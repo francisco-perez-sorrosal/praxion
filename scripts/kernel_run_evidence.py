@@ -1,23 +1,32 @@
-"""A cited run's results files as the commit gate reads them: plain JSON, no eval code.
+"""A cited run's adherence results files as the commit gate reads them: plain JSON, no eval code.
 
 The adoption gate judges a run a switched record cites from the results files themselves, never
 from the run index's own standing (the index is only a locator and a digest). `read_results`
 parses the files of a results directory once, at the boundary, into frozen values, and keeps each
-file it could not read with the reason; everything after it works on those values.
+file it could not read with the reason; everything after it works on those values. Stdlib-only.
 
 What the gate derives itself: a run's lineage (the chain of `continues` links over the files) and
 its complete pairs, which restate the eval's `pairs_of` rule (the latest session of each arm for a
 task of the role, counted when both were measured; a parity test pins the two together). What it
-reads as recorded, without recomputing: the flip label and the checks a verdict scored. A results
-file records them in one of two ways:
+reads as recorded, without recomputing: the flip label and the checks the passing verdict scored.
+A results file records them in one of two ways:
 
 - `Lineage`: the file's `standing` key, written by the part that ends a lineage (pin: per role,
   `lineage_root`, `parts`, `complete_pairs`, `flip`, `scored_checks`).
 - `LegacyOnePart`: a file written before `standing` existed and neither continuing nor continued
-  by another file, whose verdict for each role is the standing of the run itself.
+  by another file, whose verdict for each role is the standing of the run itself. A verdict with no
+  `not_covered` list gives no standing: the file is `Unrecorded`.
 
 Any other file without a `standing` is `Unrecorded`, and the evidence it cannot give is refused,
 never guessed. A file that is not a results file at all (the index among them) is passed over.
+
+`kernel_ledger_checks.py` compares the record and the run index with what it derives. An unreadable
+earlier part of the lineage is named (`I9-run-part-unreadable`). The standing both readers accept
+is the one `kernel_run_standing.py` defines. A parity test holds the derived figures equal to the
+committed index for every results file and role, and the convention-check name equal to the eval's.
+
+No command line. Tests: `scripts/test_kernel_run_evidence.py`,
+`scripts/test_kernel_run_evidence_parity.py`
 """
 
 from __future__ import annotations

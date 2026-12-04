@@ -1,16 +1,23 @@
 """The adherence run index as the commit gate reads it: plain JSON and digests, no eval code.
 
 `.ai-state/eval_ledger/adherence/index.json` has one writer, the adherence eval (every run as it
-finalizes, and its `--reindex`). It names each results file with the sha256 of its bytes, the root
-of the lineage the run belongs to, and per role the complete pairs, the flip label the whole
-lineage reached and the checks its verdict scored; an index whose root is not listed or is not
-its own root is refused, as is an index of another schema. The index is a locator and a digest,
-not evidence: the gate judges a cited run from the results files themselves
-(`kernel_run_evidence`) and holds the index to what they give. `read_adherence` returns the index
-together with the digest of every JSON file beside it and the directory they are in, and
-`Adherence.lineage_of` resolves a run only while its file is still there. A run resolves through
-the lineage the index names, never through a results file's own `earlier` listing, which on a
-continued run's tip holds its own predecessor parts.
+finalizes, and its `--reindex`), and is rebuilt in the commit that changes that writer. Schema 2: it
+names each results file with the sha256 of its bytes, the root of the lineage the run belongs to,
+and per role the complete pairs, the flip label the whole lineage reached and the checks its
+verdict scored (`scored_checks`, sorted). An index whose root is not listed or is not its own root
+is refused, as is an index of another schema (the message names `--reindex`) and an index that is
+not UTF-8 (the message names the file). The index is a locator and a digest, not evidence: the gate
+judges a cited run from the results files themselves (`kernel_run_evidence.py`) and holds the index
+to what they give. `read_adherence` returns the index together with the digest of every JSON file
+beside it and the directory they are in, and `Adherence.lineage_of` resolves a run only while its
+file is still there. A run resolves through the lineage the index names, never through a results
+file's own `earlier` listing, which on a continued run's tip holds its own predecessor parts.
+`kernel_ledger_checks.py` turns that into the `I9-run-*` findings and `I9-run-index-stale`. A paid
+run writing into the checkout makes every gated commit stale until it ends: run it with `--output`
+outside the checkout.
+
+Its imports are the standard library and the kernel tooling's own modules (no eval code), so the
+gate stays stdlib-only. No command line. Tests: `scripts/test_kernel_run_index.py`
 """
 
 from __future__ import annotations

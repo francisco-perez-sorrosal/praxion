@@ -1,12 +1,21 @@
-"""The one reader of a `resident_of:` frontmatter key.
+"""The kernel tooling's one reader of a `resident_of:` frontmatter key.
 
 A path-scoped rule may keep a one-line projection of itself that stays always loaded; the
 projection declares which rule it stands for with `resident_of: <repository-relative path>`.
-The kernel tooling asks here to treat such a file as a projection, not an independent source. The
-Cursor exporter and the Codex bridge check the key themselves, so they still run from a copy that
-carries their own directory alone; parity tests hold both checks equal to this reader.
+The kernel tooling asks here to treat such a file as a projection, not an independent source.
+Read by `kernel_sources.py`. `resident_parent(text)` returns that path, or `None` for a top-level
+key that is absent, empty, indented, in the body or in a block never closed.
+
+The Cursor exporter (`cursor/config/export-cursor-rules.py`) and the Codex bridge
+(`codex/config/rules_bridge_parsing.py`) check the key themselves, so they still run from a copy
+that carries their own directory alone: each keeps a deliberate copy of the check, since it cannot
+import from `scripts/`. `tests/test_export_cursor_rules_resident.py` and
+`tests/test_codex_rules_bridge_parsing.py` hold each copy equal to this reader over a table of
+shapes, so a drift fails there.
 
 Stdlib-only and Python 3.9-safe.
+
+Tests: `scripts/test__resident_of.py`
 """
 
 from __future__ import annotations

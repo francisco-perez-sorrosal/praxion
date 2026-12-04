@@ -4919,6 +4919,432 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`kernel_run_index.py`",
+   "parts": [
+    {
+     "text": "`kernel_run_index.py` — The adherence run index as the commit gate reads it:",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "The adherence run index as the commit gate reads it",
+     "origin": "existing"
+    },
+    {
+     "text": "`.ai-state/eval_ledger/adherence/index.json`",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "`.ai-state/eval_ledger/adherence/index.json` has one writer",
+     "origin": "existing"
+    },
+    {
+     "text": "as plain JSON, with no eval code",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "plain JSON and digests, no eval code.",
+     "origin": "existing"
+    },
+    {
+     "text": "(the gate stays stdlib-only).",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "Its imports are the standard library and the kernel tooling's own modules (no eval code), so the\ngate stays stdlib-only.",
+     "origin": "added"
+    },
+    {
+     "text": "Schema 2: per run, the sha256 of its results file and the root of its lineage,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "Schema 2: it\nnames each results file with the sha256 of its bytes, the root of the lineage the run belongs to,",
+     "origin": "added"
+    },
+    {
+     "text": "and per role the complete pairs, the flip label the lineage reached and the sorted checks its verdict scored (`scored_checks`);",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "and per role the complete pairs, the flip label the whole lineage reached and the checks its\nverdict scored (`scored_checks`, sorted).",
+     "origin": "added"
+    },
+    {
+     "text": "an index of any other schema is refused, naming `--reindex`.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "as is an index of another schema (the message names `--reindex`)",
+     "origin": "added"
+    },
+    {
+     "text": "The index has one writer, the adherence eval (each run as it finalizes, and its `--reindex`),",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "`.ai-state/eval_ledger/adherence/index.json` has one writer, the adherence eval (every run as it\nfinalizes, and its `--reindex`)",
+     "origin": "existing"
+    },
+    {
+     "text": "and is rebuilt in the commit that changes that writer.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "and is rebuilt in the commit that changes that writer.",
+     "origin": "added"
+    },
+    {
+     "text": "It is a locator and a digest, not evidence:",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "The index is a locator and a digest, not evidence:",
+     "origin": "existing"
+    },
+    {
+     "text": "the gate judges a cited run from the results files themselves (`kernel_run_evidence.py`) and holds the index to them.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "the gate\njudges a cited run from the results files themselves (`kernel_run_evidence.py`) and holds the index\nto what they give.",
+     "origin": "added"
+    },
+    {
+     "text": "The reader returns the index with the sha256 of every results file beside it and their directory.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "`read_adherence` returns the index together with the digest of every JSON file\nbeside it and the directory they are in",
+     "origin": "existing"
+    },
+    {
+     "text": "It refuses an index whose root names no listed run or is not its own root,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "An index whose root is not listed or is not its own root\nis refused",
+     "origin": "existing"
+    },
+    {
+     "text": "or which is not UTF-8 (naming the file).",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "and an index that is\nnot UTF-8 (the message names the file)",
+     "origin": "added"
+    },
+    {
+     "text": "A cited run resolves through the lineage the index names, never through a results file's own `earlier`,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "A run resolves through the lineage the index names, never through a results\nfile's own `earlier` listing",
+     "origin": "existing"
+    },
+    {
+     "text": "and only while its file is still there.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "`Adherence.lineage_of` resolves a run only while its\nfile is still there.",
+     "origin": "existing"
+    },
+    {
+     "text": "`kernel_ledger_checks.py` turns that into the `I9-run-*` findings and `I9-run-index-stale`.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "`kernel_ledger_checks.py` turns that into the `I9-run-*` findings and `I9-run-index-stale`.",
+     "origin": "added"
+    },
+    {
+     "text": "A paid run writing into the checkout makes every gated commit stale until it ends: run it with `--output` outside the checkout.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "A paid\nrun writing into the checkout makes every gated commit stale until it ends: run it with `--output`\noutside the checkout.",
+     "origin": "added"
+    },
+    {
+     "text": "No command line.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "No command line.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_run_index.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_index.py",
+     "passage": "Tests: `scripts/test_kernel_run_index.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_run_standing.py`",
+   "parts": [
+    {
+     "text": "`kernel_run_standing.py` — What a lineage stands on for one role,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "What a lineage stands on for one role,",
+     "origin": "existing"
+    },
+    {
+     "text": "as a leaf both flip-gate readers parse through:",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "as a leaf both flip-gate readers parse through.",
+     "origin": "added"
+    },
+    {
+     "text": "the closed flip labels (`clear`, `not clear`, `underpowered`),",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "the closed flip labels\n(`clear`, `not clear`, `underpowered`),",
+     "origin": "added"
+    },
+    {
+     "text": "the `Standing` value (complete pairs, flip label, sorted unique scored checks),",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "the `Standing` value (complete pairs, flip label, sorted\nunique scored checks),",
+     "origin": "added"
+    },
+    {
+     "text": "and the typed reads that raise `ShapeError` naming the field.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "and the typed reads that raise\n`ShapeError` naming the field.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only, with no eval or `kernel_model` import, so the gate runs under a bare interpreter.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "Stdlib only, and no import of the eval package or `kernel_model`: the gate runs under a bare\ninterpreter,",
+     "origin": "existing"
+    },
+    {
+     "text": "No command line.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "No command line.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_run_standing.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_standing.py",
+     "passage": "Tests: `scripts/test_kernel_run_standing.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_run_evidence.py`",
+   "parts": [
+    {
+     "text": "`kernel_run_evidence.py` — The commit gate's own reading of a cited run's adherence results files,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "A cited run's adherence results files as the commit gate reads them: plain JSON, no eval code.",
+     "origin": "added"
+    },
+    {
+     "text": "stdlib-only",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "Stdlib-only.",
+     "origin": "added"
+    },
+    {
+     "text": "and with no eval import:",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "plain JSON, no eval code.",
+     "origin": "existing"
+    },
+    {
+     "text": "the lineage the files chain",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "a run's lineage (the chain of `continues` links over the files)",
+     "origin": "existing"
+    },
+    {
+     "text": "(a fork, a gap or a loop is refused),",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "raises when the\n    files give no one lineage (a missing file, a gap, a fork, a loop).",
+     "origin": "existing"
+    },
+    {
+     "text": "the complete pairs per role,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "The lineage `run_id` is part of and the role's complete pairs over it",
+     "origin": "existing"
+    },
+    {
+     "text": "the standing a finalized or closed tip records",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "The flip standing the gate judges: not clear for a lineage closed on request, else the\n    standing its last part records; raises when none is recorded.",
+     "origin": "existing"
+    },
+    {
+     "text": "(a legacy one-part file read per role from its verdict,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "`LegacyOnePart`: a file written before `standing` existed and neither continuing nor continued\n  by another file, whose verdict for each role is the standing of the run itself.",
+     "origin": "existing"
+    },
+    {
+     "text": "one with no `not_covered` list as unrecorded),",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "A verdict with no\n  `not_covered` list gives no standing: the file is `Unrecorded`.",
+     "origin": "added"
+    },
+    {
+     "text": "and the checks the passing verdict scored.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "the flip label and the checks the passing verdict scored.",
+     "origin": "added"
+    },
+    {
+     "text": "`kernel_ledger_checks.py` compares the record and the run index with what it derives.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "`kernel_ledger_checks.py` compares the record and the run index with what it derives.",
+     "origin": "added"
+    },
+    {
+     "text": "The results files are read once, before anything is judged,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "`read_results`\nparses the files of a results directory once, at the boundary, into frozen values, and keeps each\nfile it could not read with the reason; everything after it works on those values.",
+     "origin": "existing"
+    },
+    {
+     "text": "and an unreadable earlier part of the lineage is named (`I9-run-part-unreadable`).",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "An unreadable\nearlier part of the lineage is named (`I9-run-part-unreadable`).",
+     "origin": "added"
+    },
+    {
+     "text": "The standing both readers accept is the one `kernel_run_standing.py` defines.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "The standing both readers accept\nis the one `kernel_run_standing.py` defines.",
+     "origin": "added"
+    },
+    {
+     "text": "A parity test holds the derived figures equal to the committed index for every results file and role,",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "A parity test holds the derived figures equal to the\ncommitted index for every results file and role,",
+     "origin": "added"
+    },
+    {
+     "text": "and the convention-check name equal to the eval's.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "and the convention-check name equal to the eval's.",
+     "origin": "added"
+    },
+    {
+     "text": "No command line.",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "No command line.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_run_evidence.py`, `scripts/test_kernel_run_evidence_parity.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_run_evidence.py",
+     "passage": "Tests: `scripts/test_kernel_run_evidence.py`,\n`scripts/test_kernel_run_evidence_parity.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`_resident_of.py`",
+   "parts": [
+    {
+     "text": "`_resident_of.py` — The kernel tooling's reader of a `resident_of:` frontmatter key",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "The kernel tooling's one reader of a `resident_of:` frontmatter key.",
+     "origin": "added"
+    },
+    {
+     "text": "(the Cursor exporter and the Codex bridge check the key themselves,",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "The Cursor exporter (`cursor/config/export-cursor-rules.py`) and the Codex bridge\n(`codex/config/rules_bridge_parsing.py`) check the key themselves,",
+     "origin": "added"
+    },
+    {
+     "text": "held equal to this reader by parity tests):",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "`tests/test_export_cursor_rules_resident.py` and\n`tests/test_codex_rules_bridge_parsing.py` hold each copy equal to this reader over a table of\nshapes, so a drift fails there.",
+     "origin": "added"
+    },
+    {
+     "text": "a path-scoped rule may keep a one-line always-loaded projection of itself (its resident), and the resident names the rule it stands for.",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "A path-scoped rule may keep a one-line projection of itself that stays always loaded; the\nprojection declares which rule it stands for with `resident_of: <repository-relative path>`.",
+     "origin": "existing"
+    },
+    {
+     "text": "`resident_parent(text)` returns that path, or `None` for a top-level key that is absent, empty, indented, in the body or in a block never closed.",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "`resident_parent(text)` returns that path, or `None` for a top-level\nkey that is absent, empty, indented, in the body or in a block never closed.",
+     "origin": "added"
+    },
+    {
+     "text": "Read by `kernel_sources.py`",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "Read by `kernel_sources.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "(a resident is not an independent source).",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "The kernel tooling asks here to treat such a file as a projection, not an independent source.",
+     "origin": "existing"
+    },
+    {
+     "text": "The Cursor exporter (`cursor/config/export-cursor-rules.py`) and the Codex bridge (`codex/config/rules_bridge_parsing.py`) keep a deliberate copy of the check,",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "The Cursor exporter (`cursor/config/export-cursor-rules.py`) and the Codex bridge\n(`codex/config/rules_bridge_parsing.py`) check the key themselves, so they still run from a copy\nthat carries their own directory alone: each keeps a deliberate copy of the check,",
+     "origin": "added"
+    },
+    {
+     "text": "since they cannot import from `scripts/`;",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "since it cannot\nimport from `scripts/`.",
+     "origin": "added"
+    },
+    {
+     "text": "`tests/test_export_cursor_rules_resident.py` and `tests/test_codex_rules_bridge_parsing.py` hold each copy equal to this reader over a table of shapes, so a drift fails there.",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "`tests/test_export_cursor_rules_resident.py` and\n`tests/test_codex_rules_bridge_parsing.py` hold each copy equal to this reader over a table of\nshapes, so a drift fails there.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only and 3.9-safe.",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "Stdlib-only and Python 3.9-safe.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test__resident_of.py`",
+     "disposition": "carried",
+     "file": "scripts/_resident_of.py",
+     "passage": "Tests: `scripts/test__resident_of.py`",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

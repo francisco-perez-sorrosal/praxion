@@ -1,12 +1,16 @@
-"""What a lineage stands on for one role, and the typed reads both flip-gate readers parse it with.
+"""What a lineage stands on for one role, as a leaf both flip-gate readers parse through.
 
 The run index (`kernel_run_index`) and a cited run's results files (`kernel_run_evidence`) each
 record a role's standing in JSON and each is read at the commit gate. They read it through this
-one definition, so a standing one accepts is a standing the other accepts: the value, its closed
-label set, and the rules a recorded standing must keep.
+one definition, so a standing one accepts is a standing the other accepts: the closed flip labels
+(`clear`, `not clear`, `underpowered`), the `Standing` value (complete pairs, flip label, sorted
+unique scored checks), the rules a recorded standing must keep, and the typed reads that raise
+`ShapeError` naming the field.
 
 Stdlib only, and no import of the eval package or `kernel_model`: the gate runs under a bare
 interpreter, and a leaf that reached either would take the third-party reads with it.
+
+No command line. Tests: `scripts/test_kernel_run_standing.py`
 """
 
 from __future__ import annotations

@@ -69,7 +69,8 @@ no secret): the three fast probes in one job (`--gate mutation-sensor --gate obs
 jobs, `tests/e2e`; each job's limit is at least 10 minutes and carries the `# sized:` reading it
 came from.
 
-Stdlib-only. Tests: `scripts/test_check_gates_bite.py`.
+Stdlib-only; the weekly run starts it with the project's `.venv/bin/python`.
+Tests: `scripts/test_check_gates_bite.py`.
 """
 
 from __future__ import annotations

@@ -5460,11 +5460,25 @@
      "origin": "existing"
     },
     {
-     "text": "Canaries + inverse guards per check in `scripts/test_check_gate_liveness.py`",
+     "text": "Canaries",
      "disposition": "carried",
      "file": "scripts/check_gate_liveness.py",
-     "passage": "Each check has canaries and an inverse guard in `scripts/test_check_gate_liveness.py`.",
+     "passage": "so it ships with\ncanaries (scripts/test_check_gate_liveness.py)",
+     "origin": "existing"
+    },
+    {
+     "text": "+ inverse guards per check",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Each canary is paired with an inverse guard.",
      "origin": "added"
+    },
+    {
+     "text": "in `scripts/test_check_gate_liveness.py`",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "so it ships with\ncanaries (scripts/test_check_gate_liveness.py)",
+     "origin": "existing"
     }
    ]
   },
@@ -5629,7 +5643,7 @@
      "text": "Stdlib-only.",
      "disposition": "carried",
      "file": "scripts/check_gates_bite.py",
-     "passage": "Stdlib-only.",
+     "passage": "Stdlib-only; the weekly run starts it with the project's `.venv/bin/python`.",
      "origin": "added"
     },
     {
@@ -5771,24 +5785,17 @@
      "origin": "existing"
     },
     {
-     "text": "Stdlib-only;",
+     "text": "Stdlib-only; executable,",
      "disposition": "carried",
      "file": "scripts/check_shallow_collection.py",
-     "passage": "Stdlib-only;",
-     "origin": "added"
-    },
-    {
-     "text": "executable,",
-     "disposition": "carried",
-     "file": "scripts/check_shallow_collection.py",
-     "passage": "executable,",
+     "passage": "Stdlib-only; executable, so the installer puts it on `PATH`.",
      "origin": "added"
     },
     {
      "text": "so the installer puts it on `PATH`.",
      "disposition": "carried",
      "file": "scripts/check_shallow_collection.py",
-     "passage": "so the installer puts it on `PATH`.",
+     "passage": "Stdlib-only; executable, so the installer puts it on `PATH`.",
      "origin": "added"
     },
     {
@@ -5973,10 +5980,9 @@
     },
     {
      "text": "Tests: one `test_<module>.py` beside each module,",
-     "disposition": "carried",
+     "disposition": "superseded",
      "file": "scripts/gate_probes/__init__.py",
-     "passage": "Tests: one `test_<module>.py` beside each module.",
-     "origin": "added"
+     "passage": "Tests: a `test_<module>.py` beside each module that has\nits own; `spawn_count.py` is covered by `test_observation.py`."
     },
     {
      "text": "and `test_selection_copy_rule.py` beside `selection.py` for the copy channel",
@@ -6002,29 +6008,50 @@
     {
      "text": "The `copy` channel is the source-side read of a `shutil.copyfile` that copies the checkout as a whole, in two shapes: a path-keeping copy of a file the running test listed with `git ls-files` at the root,",
      "disposition": "carried",
-     "file": "scripts/gate_probes/selection.py",
-     "passage": "The `copy` channel is the source-side read of a `shutil.copyfile` that copies the checkout as a\nwhole, in two shapes: a path-keeping copy of a file the running test listed with `git ls-files`\nat the root,",
-     "origin": "added"
+     "file": "scripts/gate_probes/tracer/sitecustomize.py",
+     "passage": "`copy` is the source-side read of\na `shutil.copyfile` that copies the checkout as a whole, in either of two shapes\n(see `Tracer._copied_source`): a file of a checkout the running test has just\nlisted with `git ls-files` at the repository root, copied to a destination that\nkeeps the file's repository path;",
+     "origin": "existing"
     },
     {
-     "text": "and any file copied by a `shutil.copytree` whose outermost source is the repository root itself",
+     "text": "and any file copied by a `shutil.copytree` whose",
      "disposition": "carried",
-     "file": "scripts/gate_probes/selection.py",
-     "passage": "and any file copied by a `shutil.copytree` whose outermost source is the\nrepository root itself",
-     "origin": "added"
+     "file": "scripts/gate_probes/tracer/sitecustomize.py",
+     "passage": "or any file copied by a `shutil.copytree` whose",
+     "origin": "existing"
+    },
+    {
+     "text": "outermost",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/tracer/sitecustomize.py",
+     "passage": "The `src` of the outermost `shutil.copytree` on the stack",
+     "origin": "existing"
+    },
+    {
+     "text": "source is the repository root itself",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/tracer/sitecustomize.py",
+     "passage": "source is the repository root itself.",
+     "origin": "existing"
     },
     {
      "text": "(found by one stack walk on `copyfile` events only;",
      "disposition": "carried",
      "file": "scripts/gate_probes/selection.py",
-     "passage": "(found by one stack walk on `copyfile` events only;",
+     "passage": "is found by one stack walk on `copyfile`\nevents only;",
      "origin": "added"
     },
     {
-     "text": "a `copytree` of a subdirectory stays an ordinary read, and `copy_function=os.link` opens nothing)",
+     "text": "a `copytree` of a subdirectory stays an ordinary read,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/tracer/sitecustomize.py",
+     "passage": "A `copytree` of a directory below the root is neither.",
+     "origin": "existing"
+    },
+    {
+     "text": "and `copy_function=os.link` opens nothing)",
      "disposition": "carried",
      "file": "scripts/gate_probes/selection.py",
-     "passage": "a `copytree` of a\nsubdirectory stays an ordinary read, and `copy_function=os.link` opens nothing).",
+     "passage": "`copy_function=os.link` opens nothing",
      "origin": "added"
     }
    ]

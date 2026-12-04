@@ -59,7 +59,7 @@ Invoked by the sentinel's GL dimension (`--json`); also runnable standalone.
 Options: `--check <name>|all` (default `all`), `--root` and `--json`.
 Exit code: 1 when findings exist, 0 when clean — so it doubles as a commit gate.
 Honors an inline `gate-liveness:ignore` escape for deliberate references.
-Each check has canaries and an inverse guard in `scripts/test_check_gate_liveness.py`.
+Each canary is paired with an inverse guard.
 """
 
 from __future__ import annotations

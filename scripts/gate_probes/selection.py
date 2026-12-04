@@ -43,11 +43,8 @@ not audited, and counted in a note on every verdict, together with the fact that
 copying tests read later from their copies is not audited. A copying test's other reads are
 judged as before, a pair that is also read directly included.
 
-The `copy` channel is the source-side read of a `shutil.copyfile` that copies the checkout as a
-whole, in two shapes: a path-keeping copy of a file the running test listed with `git ls-files`
-at the root, and any file copied by a `shutil.copytree` whose outermost source is the
-repository root itself (found by one stack walk on `copyfile` events only; a `copytree` of a
-subdirectory stays an ordinary read, and `copy_function=os.link` opens nothing).
+The `copy` channel (defined in `tracer/sitecustomize.py`) is found by one stack walk on `copyfile`
+events only; `copy_function=os.link` opens nothing, so it never arrives there.
 
 `judge`-style functions here are pure; `run` and the helpers under "the edge"
 are the only effects. Imports are flat siblings, the layout the mutation sensor

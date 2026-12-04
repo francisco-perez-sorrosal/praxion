@@ -104,6 +104,7 @@ from _repo_root import git_toplevel_from_cwd
 from _workflow_run import transcripts_dir as _transcripts_dir
 from _worktree_transcripts import (
     CombinedReadingError,
+    Corpus,
     directory_lines,
     read_combined,
     with_directories,
@@ -648,7 +649,7 @@ def _load_directory(project_root: Path, directory: Path) -> list[dict]:
     return load(project_root, transcripts_dir=directory)
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Context guard: reports usage against the measured context baseline in docs/context-economy.md (analysis only, sets no threshold)."
     )
@@ -677,6 +678,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--table", action="store_true", help="Emit the report as a table (default)."
     )
+    return parser
+
+
+def _read(args: argparse.Namespace, project_root: Path) -> tuple[list[dict], Path, Corpus | None]:
+    """The rows to measure, the directory they came from, and the combined corpus when the
+    primary checkout and every worktree were read (`None` when one directory was)."""
+    if args.include_worktrees:
+        corpus = read_combined(
+            project_root, _transcripts_dir, lambda d: _load_directory(project_root, d)
+        )
+        return corpus.rows, Path(corpus.source_root), corpus
+    transcripts_dir = (
+        Path(args.transcripts_dir) if args.transcripts_dir else _transcripts_dir(project_root)
+    )
+    return load(project_root, transcripts_dir=transcripts_dir), transcripts_dir, None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _parser()
     args = parser.parse_args(argv)
     if args.include_worktrees and args.transcripts_dir:
         parser.error("--include-worktrees cannot be combined with --transcripts-dir")
@@ -688,18 +708,8 @@ def main(argv: list[str] | None = None) -> int:
         print("error: not inside a git worktree and no --project-root given", file=sys.stderr)
         return 2
 
-    transcripts_dir = (
-        Path(args.transcripts_dir) if args.transcripts_dir else _transcripts_dir(project_root)
-    )
-    corpus = None
     try:
-        if args.include_worktrees:
-            corpus = read_combined(
-                project_root, _transcripts_dir, lambda d: _load_directory(project_root, d)
-            )
-            rows, transcripts_dir = corpus.rows, Path(corpus.source_root)
-        else:
-            rows = load(project_root, transcripts_dir=transcripts_dir)
+        rows, transcripts_dir, corpus = _read(args, project_root)
     except _WalUnreadableError as exc:
         print(f"error: wal-unreadable: {exc}", file=sys.stderr)
         return 2

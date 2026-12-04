@@ -8842,7 +8842,7 @@
      "text": "`_sidecar_render.py` — every operator/JSON rendering,",
      "disposition": "superseded",
      "file": "scripts/praxion-sidecar",
-     "passage": "Every other operator and JSON rendering is\n  there; `doctor`'s table is rendered by `_sidecar_checks`, beside the registry that produces it."
+     "passage": "Every operator and JSON rendering but\n  `doctor`'s table is there; that table is rendered by `_sidecar_checks`, beside the registry that\n  produces it."
     },
     {
      "text": "reading no world state itself;",

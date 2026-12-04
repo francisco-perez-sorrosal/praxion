@@ -20,7 +20,7 @@ bodies (`init`, `link`, `status`, `doctor`, `commit`, `merge-back`, `publish`, `
     _sidecar_link       the sole reconciler (D2): exclude block, shadows, mount
     _sidecar_checks     the D3 check registry: one "is this healthy", two renderings
     _sidecar_commit     the per-mount commit lock and pathspec-scoped commit
-    _sidecar_render     everything the operator sees
+    _sidecar_render     the operator and JSON renderings, `doctor`'s table excepted
 
 Seventeen sibling modules in all, each owning exactly one responsibility
 (`coding-style.md § Code Organization`); the split mirrors `finalize_adrs.py` and its siblings.
@@ -60,8 +60,9 @@ What the rows above leave unsaid:
   `doctor`.
 - `_sidecar_inputs` is the CLI wiring layer that reads the world once into the shapes
   `_sidecar_checks` consumes, which keeps the registry pure.
-- `_sidecar_render` reads no world state itself. Every other operator and JSON rendering is
-  there; `doctor`'s table is rendered by `_sidecar_checks`, beside the registry that produces it.
+- `_sidecar_render` reads no world state itself. Every operator and JSON rendering but
+  `doctor`'s table is there; that table is rendered by `_sidecar_checks`, beside the registry that
+  produces it.
 - `_sidecar_init` runs `init`'s four steps: slug refusal, manifest construction, repository
   creation, manifest re-read.
 - `_sidecar_cli` re-exports the exit-code contract, whose home is `_exit_contract` (D1: one

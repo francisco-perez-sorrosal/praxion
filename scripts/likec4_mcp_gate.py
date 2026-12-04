@@ -19,7 +19,9 @@ A project that adds its first `.c4` source gets the real server from its next se
 The project directory is `CLAUDE_PROJECT_DIR`, which Claude Code exports to stdio MCP
 servers, else the working directory. Stdlib-only, and in syntax Python 3.7 reads, because it
 runs under whichever `python3` is first on the user's PATH. Not executable, so the installer
-never links it onto PATH; the plugin runs it as `python3 <path>`.
+never links it onto PATH; the plugin runs it as
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/likec4_mcp_gate.py`. Its tests are in
+`scripts/test_likec4_mcp_gate.py`.
 """
 
 from __future__ import annotations

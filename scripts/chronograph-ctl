@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# chronograph-ctl — Development helper for the Task Chronograph.
+# chronograph-ctl — Development helper for the Task Chronograph MCP server.
 #
 # In production, the MCP instance (via plugin.json) handles everything:
 # hook ingestion, OTel export, and MCP tools. OTEL_ENABLED=true by default.

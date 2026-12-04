@@ -10300,6 +10300,147 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`chronograph-ctl`",
+   "parts": [
+    {
+     "text": "`chronograph-ctl` — Development helper for the Task Chronograph MCP server",
+     "disposition": "carried",
+     "file": "scripts/chronograph-ctl",
+     "passage": "chronograph-ctl — Development helper for the Task Chronograph MCP server.",
+     "origin": "added"
+    },
+    {
+     "text": "(start/stop/restart/status/logs",
+     "disposition": "carried",
+     "file": "scripts/chronograph-ctl",
+     "passage": "Usage: chronograph-ctl {start|stop|restart|status|logs}",
+     "origin": "existing"
+    },
+    {
+     "text": "from source)",
+     "disposition": "carried",
+     "file": "scripts/chronograph-ctl",
+     "passage": "This script runs chronograph from SOURCE (not plugin cache) for development:",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`phoenix-ctl`",
+   "parts": [
+    {
+     "text": "`phoenix-ctl` — Manage the Phoenix observability daemon",
+     "disposition": "carried",
+     "file": "scripts/phoenix-ctl",
+     "passage": "phoenix-ctl — Manage the Phoenix observability daemon for Praxion.",
+     "origin": "existing"
+    },
+    {
+     "text": "(install/start/stop/restart/status/uninstall",
+     "disposition": "carried",
+     "file": "scripts/phoenix-ctl",
+     "passage": "Usage: phoenix-ctl {install|start|stop|restart|status|uninstall}",
+     "origin": "existing"
+    },
+    {
+     "text": "via launchd)",
+     "disposition": "carried",
+     "file": "scripts/phoenix-ctl",
+     "passage": "The daemon runs as a launchd agent: install writes its plist under\n# ~/Library/LaunchAgents and loads it, start and stop go through launchctl, and\n# uninstall unloads and removes the plist.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`likec4_mcp_gate.py`",
+   "parts": [
+    {
+     "text": "`likec4_mcp_gate.py` — The plugin's `likec4` MCP server entry",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "Start the plugin's `likec4` MCP server only where it has a model to serve.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/likec4_mcp_gate.py`):",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "the plugin runs it as\n`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/likec4_mcp_gate.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "runs `npx -y @likec4/mcp`, the command the plugin ran before,",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "runs `npx -y @likec4/mcp`, exactly the command the plugin ran before, when the workspace\n  holds a `.c4` file;",
+     "origin": "existing"
+    },
+    {
+     "text": "only when the server's workspace (`LIKEC4_WORKSPACE`, `docs/diagrams/`,",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "The LikeC4 server reads one workspace, `LIKEC4_WORKSPACE` (the plugin sets `docs/diagrams/`)\nunder the project directory.",
+     "origin": "existing"
+    },
+    {
+     "text": "under `CLAUDE_PROJECT_DIR` or the working directory)",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "The project directory is `CLAUDE_PROJECT_DIR`, which Claude Code exports to stdio MCP\nservers, else the working directory.",
+     "origin": "existing"
+    },
+    {
+     "text": "holds a `.c4` source;",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "runs `npx -y @likec4/mcp`, exactly the command the plugin ran before, when the workspace\n  holds a `.c4` file;",
+     "origin": "existing"
+    },
+    {
+     "text": "otherwise it answers MCP itself as a connected server with no instructions and no tools,",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "otherwise answers MCP itself as a server with no instructions and no tools, so the session\n  sees a connected server that costs nothing, never a failed one.",
+     "origin": "existing"
+    },
+    {
+     "text": "so a project with no model stops paying about 1,330 tokens of server instructions and 460 of tool names per session.",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "Where that workspace holds no `.c4` source the server answers\nevery query with nothing, yet Claude Code would still put its instructions and the names of\nits twenty tools into every session. Measured 2026-11-11 with the free token counter: about\n1,330 tokens of instructions and about 460 of tool names.",
+     "origin": "existing"
+    },
+    {
+     "text": "A first model gets the real server from the next session.",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "A project that adds its first `.c4` source gets the real server from its next session;",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only, Python 3.7 syntax;",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "Stdlib-only, and in syntax Python 3.7 reads, because it\nruns under whichever `python3` is first on the user's PATH.",
+     "origin": "existing"
+    },
+    {
+     "text": "not executable, so the installer never links it.",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "Not executable, so the installer\nnever links it onto PATH;",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_likec4_mcp_gate.py`",
+     "disposition": "carried",
+     "file": "scripts/likec4_mcp_gate.py",
+     "passage": "Its tests are in\n`scripts/test_likec4_mcp_gate.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

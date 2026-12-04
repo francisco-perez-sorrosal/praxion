@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # phoenix-ctl — Manage the Phoenix observability daemon for Praxion.
 # Usage: phoenix-ctl {install|start|stop|restart|status|uninstall}
+#
+# The daemon runs as a launchd agent: install writes its plist under
+# ~/Library/LaunchAgents and loads it, start and stop go through launchctl, and
+# uninstall unloads and removes the plist.
 set -euo pipefail
 
 PHOENIX_DIR="${HOME}/.phoenix"

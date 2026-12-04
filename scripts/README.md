@@ -12,8 +12,8 @@ The coverage record `.ai-state/scripts_catalogue_coverage.json`, written as stat
 - `praxion-claude-dev` — specification: `scripts/praxion-claude-dev` docstring
 - `praxion-parallel` — specification: `scripts/praxion-parallel` docstring; not yet in the docstring: in Warp (default) or iTerm2, each visually distinguished by per-tab color and title, … Supports `--worktrees new|existing|none`, per-session `--names`, `--tasks`, and `--append-system-prompts` (pipe-separated, for recipe-style role assignment); `-y/--yolo` for `--dangerously-skip-permissions`. Warp backend writes an ephemeral Launch Configuration under `~/.warp/launch_configurations/` and invokes `open warp://launch/<name>`; iTerm2 backend drives `osascript` and sends OSC-6 escape sequences for per-tab color. `--dry-run` prints the spawn plan. `--ui [PROJECT]` hands off to `praxion-parallel-ui` (the ephemeral web launcher).
 - `praxion-parallel-ui` — specification: `scripts/praxion-parallel-ui` docstring
-- `chronograph-ctl` — Development helper for the Task Chronograph MCP server (start/stop/restart/status/logs from source)
-- `phoenix-ctl` — Manage the Phoenix observability daemon (install/start/stop/restart/status/uninstall via launchd)
+- `chronograph-ctl` — specification: `scripts/chronograph-ctl` docstring
+- `phoenix-ctl` — specification: `scripts/phoenix-ctl` docstring
 - `reconcile_ai_state.py` — specification: `scripts/reconcile_ai_state.py` docstring
 - `reconcile_pipeline_state.py` — specification: `scripts/reconcile_pipeline_state.py` docstring
 - `_loop_fields.py` — specification: `scripts/_loop_fields.py` docstring
@@ -38,7 +38,7 @@ The coverage record `.ai-state/scripts_catalogue_coverage.json`, written as stat
 - `check_architecture_projection.py` — specification: `scripts/check_architecture_projection.py` docstring
 - `measure_token_budget.py` — specification: `scripts/measure_token_budget.py` docstring; not yet in the docstring: Counts real tokens via the Anthropic `count_tokens` endpoint when `ANTHROPIC_API_KEY` is set; … because reporting an estimate as a measurement is how a folk divisor became load-bearing in the first place. … `--json`, `--repo-root`; … Consumed by sentinel **T02**, which is forbidden from restating a divisor. Tests + an over-budget canary in `scripts/test_measure_token_budget.py`
 - `measure_startup_payload.py` — specification: `scripts/measure_startup_payload.py` docstring; not yet in the docstring: (5–10 s and one startup per target). … (`--all-agents` reads `agents/*.md`); `--cwd` / `--empty-dir` pick the session kind … with a `--tolerance` (default 2%) … naming the refusal and the subagent, … executable, so the installer puts it on `PATH`. Tests: `scripts/test_measure_startup_payload.py`
-- `likec4_mcp_gate.py` — The plugin's `likec4` MCP server entry (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/likec4_mcp_gate.py`): runs `npx -y @likec4/mcp`, the command the plugin ran before, only when the server's workspace (`LIKEC4_WORKSPACE`, `docs/diagrams/`, under `CLAUDE_PROJECT_DIR` or the working directory) holds a `.c4` source; otherwise it answers MCP itself as a connected server with no instructions and no tools, so a project with no model stops paying about 1,330 tokens of server instructions and 460 of tool names per session. A first model gets the real server from the next session. Stdlib-only, Python 3.7 syntax; not executable, so the installer never links it. Tests: `scripts/test_likec4_mcp_gate.py`
+- `likec4_mcp_gate.py` — specification: `scripts/likec4_mcp_gate.py` docstring
 - `check_agent_routing.py` — specification: `scripts/check_agent_routing.py` docstring
 - `check_memory_index.py` — specification: `scripts/check_memory_index.py` docstring
 - `check_gate_liveness.py` — specification: `scripts/check_gate_liveness.py` docstring

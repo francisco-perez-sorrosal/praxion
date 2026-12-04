@@ -11,6 +11,7 @@ It knows nothing of documents: which step and which block a line belongs to
 is `_step_schema`'s concern, and `_step_schema` re-exports every public name
 here so existing importers keep working. Stdlib-only and loadable under the
 ambient interpreter, like the readers above it; imports nothing local.
+Tests: `scripts/test_mutation_grammar_reexport.py`.
 """
 
 from __future__ import annotations

@@ -9,6 +9,7 @@ what changes; the rest of this module finds the state a definition holds and swa
     refactoring_move.py --to {preloaded,delivered} [--root DIR] [--check]
 
 `--root` is the tree whose `agents/` is moved (default: the git toplevel of the working directory).
+`--check` reports the state without writing anything.
 Moving is idempotent and runs in either direction. All sites are checked and both new texts are
 computed before any file is written, and a write that fails restores the definitions already
 written, so the two are never left half moved.
@@ -18,6 +19,9 @@ is found exactly once, or a passage it inserted has been reworded; the message s
 under `--check`, the state differs; 2 a usage error, including a root with no definitions, no root to default to (the working
 directory is not in a git repository), an installed-plugin cache as root, and a definition that
 cannot be read or written. This tool lives in the Praxion checkout only and is not shipped as a command.
+
+Applied on 2026-11-15 (`--to delivered`), after a user-approved paired run of the role
+eval's `refactoring-delivery` axis for both roles; `--to preloaded` restores the preload.
 """
 
 from __future__ import annotations

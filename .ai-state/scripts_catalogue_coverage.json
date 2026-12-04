@@ -7982,6 +7982,653 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`check_footprint_criteria.py`",
+   "parts": [
+    {
+     "text": "`check_footprint_criteria.py` — Footprint-criteria gate: does a change that moves a footprint (always-loaded tokens, prompt size, suite time) carry a measured bound?",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Footprint-criteria gate: does a change that moves a footprint (always-loaded tokens,\nprompt size, suite time) carry a measured bound?",
+     "origin": "added"
+    },
+    {
+     "text": "Reads `.ai-work/<slug>/SYSTEMS_PLAN.md` (the `### Footprint Criteria` / `### Footprints Not Measured` tables), the optional registry `.ai-state/FOOTPRINTS.md` and the measurement log `.ai-work/<slug>/MEASUREMENTS.md`,",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "The command reads\n`.ai-work/<slug>/SYSTEMS_PLAN.md` (required; the `### Footprint Criteria` /\n`### Footprints Not Measured` tables), the optional registry `.ai-state/FOOTPRINTS.md`\nand the measurement log `.ai-work/<slug>/MEASUREMENTS.md` (both read if present).",
+     "origin": "added"
+    },
+    {
+     "text": "and reports findings FP01-FP05 (unbounded moved footprint, malformed spec row, missing or invalid measurement, unregistered footprint, registry defect) at `--stage spec|plan|verify`.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "The grammars of the spec tables, the registry and the measurement log, the finding\ntable (FP01-FP05: unbounded moved footprint, malformed spec row, missing or invalid\nmeasurement, unregistered footprint, registry defect) and the stages\n(`--stage spec|plan|verify`) are specified once, in the docstring of\n`_footprint_grammar.py`, which also holds the parsers.",
+     "origin": "added"
+    },
+    {
+     "text": "The `verify` stage fails a missing, withheld, stale, late-baseline, incomparable or wrong-instrument reading",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "At `verify` the findings that fail are a missing, withheld, stale, late-baseline,\nincomparable or wrong-instrument (`wrong-command`) reading.",
+     "origin": "added"
+    },
+    {
+     "text": "(`wrong-command`: the logged command must be the criterion's command plus options and their values, so a narrowed run is a different instrument);",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "The logged command is the criterion's command plus options and their values, nothing else.\n\n    A bare positional after the criterion's tokens (a test path, say) narrows the run to a\n    different instrument.",
+     "origin": "existing"
+    },
+    {
+     "text": "whether a value is within its limit stays the verifier's judgment.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Whether a value is within\nits limit stays the verifier's judgment.",
+     "origin": "added"
+    },
+    {
+     "text": "**Inactive by construction** — no registry and no tables",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "`active` is false exactly when there is no registry and the spec has neither\ntable.",
+     "origin": "existing"
+    },
+    {
+     "text": "means exit 0",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "`0` no `fail` finding (the inactive case included, whatever `--base-ref` says)",
+     "origin": "existing"
+    },
+    {
+     "text": "with no findings",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "An inactive check reports no findings, so a footprint-free change pays nothing.",
+     "origin": "added"
+    },
+    {
+     "text": "and no base resolved,",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "an inactive check never resolves a base.",
+     "origin": "existing"
+    },
+    {
+     "text": "so a footprint-free change pays nothing.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "An inactive check reports no findings, so a footprint-free change pays nothing.",
+     "origin": "added"
+    },
+    {
+     "text": "Never executes a command named in a table or the registry; runs only `git diff`, `ls-files`, `rev-parse` and `merge-base`.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "It runs only `git diff`,\n`git ls-files`, `git rev-parse` and `git merge-base`, and never executes a\ncommand named in a table or the registry.",
+     "origin": "existing"
+    },
+    {
+     "text": "The repo root is `--repo-root` or the git toplevel, never `__file__`.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "The repository root is `--repo-root`, else the git\ntoplevel of the working directory; it is never derived from this file's\nlocation, because managed projects run the command through a `~/.local/bin`\nsymlink where that location is the plugin.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--base-ref`,",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "`--base-ref` is used only by `verify`; its default\nis `git merge-base HEAD main`, and when that cannot be resolved the command exits\n2 and asks for `--base-ref`;",
+     "origin": "existing"
+    },
+    {
+     "text": "`--paths` (plan stage),",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "`--paths` is required for `plan` and\nrejected for the other stages.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json`;",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "`--json` prints on stdout\n`{\"schema\": 1, \"slug\", \"stage\", \"active\", \"registry\", \"base_ref\", \"moved\":\n[{\"footprint\", \"paths\"}], \"criteria\", \"not_measured\", \"measurements\", \"findings\":\n[{\"code\", \"severity\", \"footprint\", \"criterion\", \"reason\", \"message\"}]}`.",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 no `fail` finding / 1 at least one / 2 input error.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Exit codes: `0` no `fail` finding (the inactive case included, whatever `--base-ref` says);`1` at least one\n`fail` finding; `2` input error (bad arguments, the plan missing or without\n`## Acceptance Criteria`, the base unresolvable); stderr names the input.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only and Python 3.9-safe;",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Stdlib-only and Python 3.9-safe, like its private siblings.",
+     "origin": "existing"
+    },
+    {
+     "text": "executable,",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "It is executable, so the\ninstaller puts it on `PATH`.",
+     "origin": "added"
+    },
+    {
+     "text": "so the installer puts it on `PATH`.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "It is executable, so the\ninstaller puts it on `PATH`.",
+     "origin": "added"
+    },
+    {
+     "text": "Private siblings: `_footprint_grammar.py` (the grammars, the finding table, the parsers: the one specification),",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "The grammars of the spec tables, the registry and the measurement log, the finding\ntable (FP01-FP05: unbounded moved footprint, malformed spec row, missing or invalid\nmeasurement, unregistered footprint, registry defect) and the stages\n(`--stage spec|plan|verify`) are specified once, in the docstring of\n`_footprint_grammar.py`, which also holds the parsers.",
+     "origin": "added"
+    },
+    {
+     "text": "`_markdown_tables.py` (table and section reading),",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Also private siblings: `_markdown_tables.py` (table and section reading) and\n`_footprint_testkit.py` (shared builders, not a test module).",
+     "origin": "added"
+    },
+    {
+     "text": "`_footprint_testkit.py` (shared builders, not a test module).",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Also private siblings: `_markdown_tables.py` (table and section reading) and\n`_footprint_testkit.py` (shared builders, not a test module).",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test__footprint_grammar.py`, `scripts/test_check_footprint_criteria.py` (edge and command), `scripts/test_check_footprint_criteria_judge.py` (pure judge), `scripts/test_check_footprint_criteria_symlink.py`.",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Tests: `scripts/test__footprint_grammar.py`, `scripts/test_check_footprint_criteria.py`\n(edge and command), `scripts/test_check_footprint_criteria_judge.py` (pure judge),\n`scripts/test_check_footprint_criteria_symlink.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "Workflow by role: `skills/spec-driven-development/references/footprint-criteria.md`",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "Workflow by role: `skills/spec-driven-development/references/footprint-criteria.md`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`mutation_sensor.py`",
+   "parts": [
+    {
+     "text": "`mutation_sensor.py` — Per-step mutation sensor: names, by function, the tests that would pass with the code under test broken —",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Per-step mutation sensor: names, by function, the tests that would pass with\nthe code under test broken.",
+     "origin": "existing"
+    },
+    {
+     "text": "the class of miss where a green suite asserts a world-read's *fallback* shape while the read itself is dead, which a verifier caught by hand twice before this existed.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "the class of miss where a green suite asserts a world-read's *fallback* shape while the read itself is dead, which a verifier caught by hand twice before this existed."
+    },
+    {
+     "text": "Given `--targets` (production modules) and `--tests` (their test files)",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Given `--targets` (production modules) and `--tests` (their test files)"
+    },
+    {
+     "text": "in one flat directory,",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "v1 accepts only a **flat** layout: every `--targets`/`--tests` path must\nresolve to a file directly inside one single directory (that directory is the\n\"target directory\" throughout this module).",
+     "origin": "existing"
+    },
+    {
+     "text": "it generates a `[tool.mutmut]`-only `pyproject.toml`",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "The generated `pyproject.toml` carries **only** `[tool.mutmut]` -- no\n   `[tool.pytest.ini_options]` -- so a pytest run elsewhere never picks up\n   config it does not expect, and the target's own root config discovery (if\n   any) is unaffected.",
+     "origin": "existing"
+    },
+    {
+     "text": "beside them,",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "**cwd is the target directory**, for every `uv run ... mutmut ...` call.\n   mutmut reads its own config (`pyproject.toml`) relative to the process cwd,\n   not relative to `--project`.",
+     "origin": "existing"
+    },
+    {
+     "text": "runs mutmut 3.8.1 through `uv run --project <the target's git toplevel> --with mutmut==3.8.1` (no dependency added, `uv.lock` untouched),",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "runs mutmut 3.8.1 through `uv run --project <the target's git toplevel> --with mutmut==3.8.1` (no dependency added, `uv.lock` untouched),"
+    },
+    {
+     "text": "reads totals from `export-cicd-stats`' JSON and attribution from `results`' text",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "**Totals and attribution come from two different mutmut surfaces, never from\nthe `mutmut run` progress line** (which carriage-return-rewrites itself inside\na multi-hundred-KB debug log and is not meant to be parsed):\n\n- **Totals** -- `mutmut export-cicd-stats` writes\n  `<target-dir>/mutants/mutmut-cicd-stats.json` with\n  `{killed, survived, total, no_tests, skipped, suspicious, timeout, segfault,\n  check_was_interrupted_by_user}`, read from disk after the run completes.\n- **Attribution** -- `mutmut results` (default, non-`--all`) prints one line\n  per non-killed mutant, in one of two shapes:",
+     "origin": "existing"
+    },
+    {
+     "text": "(method trampolines `xǁClassǁmethod` and functions `x_fn` both parsed,",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "`mutmut results` (default, non-`--all`) prints one line\n  per non-killed mutant, in one of two shapes: a module-level function,\n  `    <module>.x_<fn>__mutmut_<n>: <status>`, or -- mutmut 3.8.0's real\n  class-bearing shape -- a method trampoline,\n  `    <module>.x<sep><Class><sep><method>__mutmut_<n>: <status>`, where\n  `<sep>` is U+01C1 (`ǁ`), never an ASCII pipe. Both are parsed by the single\n  `_MUTANT_KEY_RE`",
+     "origin": "existing"
+    },
+    {
+     "text": "labels module-qualified with several targets),",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "When more than one\n  `--targets` file is given, every label is additionally qualified with its\n  owning module (`mod_a.helper` vs. `mod_b.helper`) so two targets defining\n  the same function or method name never collapse into one merged count --\n  irrelevant, and skipped, for the single-target case.",
+     "origin": "existing"
+    },
+    {
+     "text": "and prints **one bounded line** — `Mutation: survivors=<n> mutants=<m> [inconclusive=<n>] targets=[…] (<fn>: <k>, …)`,",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Top-5 survivor functions by count, `+<k> more` for the rest, hard-capped\n    at `LINE_BYTE_CAP` bytes -- so this line can never push a green\n    `TEST_RESULTS.md` step section past `check_test_results_shape.py`'s\n    1,024-byte ceiling. Progressively drops shown functions before ever\n    truncating mid-character; the loop only ever runs past `cap_n=5` in a\n    pathological case no fixture reaches today. The grammar itself is\n    `_step_schema.render_mutation_line`'s.",
+     "origin": "existing"
+    },
+    {
+     "text": "capped at 240 bytes so it can never push a green `TEST_RESULTS.md` section over the shape checker's ceiling",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "capped at 240 bytes so it can never push a green `TEST_RESULTS.md` section over the shape checker's ceiling"
+    },
+    {
+     "text": "— which the step's canonical writer copies verbatim",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Rendering -- the runner is the sole author\n# of both the human line and the JSON payload; agents copy stdout verbatim.",
+     "origin": "existing"
+    },
+    {
+     "text": "and `agents/verifier.md` Phase 10 reads.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "and `agents/verifier.md` Phase 10 reads."
+    },
+    {
+     "text": "**A sensor, never a gate**: a completed run exits 0 whatever the survivor count;",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "This is a sensor, not a gate: a completed run always exits 0, however\nmany mutants survived (there is no exit 1).",
+     "origin": "existing"
+    },
+    {
+     "text": "a run that cannot be trusted exits 2 with",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Exit codes: `0` ran (any survivor count), `2` refused with a reason on stderr\nand a matching `Mutation: unavailable ...` line on stdout.",
+     "origin": "existing"
+    },
+    {
+     "text": "a closed reason code (`not-flat-layout`, `path-missing`, `pyproject-present`, `mutants-dir-present`, `toolchain-missing`, `run-timeout`, `run-failed`)",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "a closed reason code (`not-flat-layout`, `path-missing`, `pyproject-present`, `mutants-dir-present`, `toolchain-missing`, `run-timeout`, `run-failed`)"
+    },
+    {
+     "text": "and a matching `Mutation: unavailable reason=…` line",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Exit codes: `0` ran (any survivor count), `2` refused with a reason on stderr\nand a matching `Mutation: unavailable ...` line on stdout.",
+     "origin": "existing"
+    },
+    {
+     "text": "— a count not known to be complete is never published as one",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "a count that is not\nknown to be complete must never be published as one.",
+     "origin": "existing"
+    },
+    {
+     "text": "(zero mutants,",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "A vacuous green: mutmut generated no mutants at all for these targets\n        # (e.g. an empty or non-mutable file), which is indistinguishable from\n        # \"everything killed\" unless refused explicitly",
+     "origin": "existing"
+    },
+    {
+     "text": "a mismatch between the two mutmut surfaces,",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "or two mutmut outputs that disagree with each other are\nall refusals -- exit 2, no survivor count -- never a partial or estimated\nreading.",
+     "origin": "existing"
+    },
+    {
+     "text": "or a wall-clock exhaustion of the single `--timeout` budget all refuse).",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "One `--timeout` is a single wall-clock budget for the whole sequence\n    (bootstrap probe, `mutmut run`, `export-cicd-stats`, `results`) -- not a\n    fresh ceiling re-applied to each subprocess in turn, which would let a\n    completed run take up to 4x the stated budget. Returns the remaining\n    share to hand the next subprocess, or a `RUN_TIMEOUT` refusal the moment\n    that share drops below `MIN_BUDGET_SECONDS`",
+     "origin": "existing"
+    },
+    {
+     "text": "Cleanup of `mutants/` and the generated config runs on every exit path;",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Runs on every exit path from `_run_mutmut` -- success, refusal, timeout,\n    or an unhandled exception -- so no sensor residue can be swept into a\n    commit by a careless whole-tree stage.",
+     "origin": "existing"
+    },
+    {
+     "text": "after a hard kill, a marker comment lets the next run remove only its own stray config, while a leftover `mutants/` is refused (`mutants-dir-present`), never deleted — a concurrent live run has exactly that file shape.",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "The generated `pyproject.toml` carries a marker comment\n   (`PYPROJECT_MARKER` below) so a run killed mid-flight (SIGKILL, a hard\n   turn-budget cutoff) leaves a stray config this script can recognize and\n   remove on its *next* invocation -- see `_self_heal`. Self-heal touches\n   ONLY that marker-bearing `pyproject.toml`, and only when no `mutants/`\n   directory exists alongside it; it never removes `mutants/` itself. A\n   concurrent live run has exactly the file shape of a killed run's residue\n   (marker pyproject + `mutants/`), so `mutants/`'s mere presence always\n   refuses as `mutants-dir-present` -- regardless of the pyproject's marker --\n   rather than being swept by a second invocation. A killed run's `mutants/`\n   is gitignored and harmless to remove by hand once no sensor run is in\n   progress; see the existing-pyproject / mutants-dir-present /\n   unsupported-layout refusal checks below.",
+     "origin": "existing"
+    },
+    {
+     "text": "The eight-point recipe for the flat `scripts/` layout lives **only** in the module docstring, by design.",
+     "disposition": "superseded",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "The mutmut recipe -- lives ONLY here, by design\n------------------------------------------------\nThis recipe took four attempts (a prior spike) to find. It is deliberately not\nduplicated into any prose document -- point a reader here instead."
+    },
+    {
+     "text": "Stdlib-only. Invoked only on plan steps tagged `mutation: on` (`skills/software-planning/references/decomposition-guide.md § Step Risk Tagging`), where a missing line or any refusal other than `not-flat-layout` blocks the step (`reconcile_pipeline_state.py`'s `blocked` verdict); measured cost 26–70 s per module-sized target. On `PATH` via the installer predicate.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Stdlib-only. Invoked only on plan steps tagged `mutation: on` (`skills/software-planning/references/decomposition-guide.md § Step Risk Tagging`), where a missing line or any refusal other than `not-flat-layout` blocks the step (`reconcile_pipeline_state.py`'s `blocked` verdict); measured cost 26–70 s per module-sized target. On `PATH` via the installer predicate."
+    },
+    {
+     "text": "Tests + fixtures in `scripts/test_mutation_sensor.py`",
+     "disposition": "carried",
+     "file": "scripts/mutation_sensor.py",
+     "passage": "Tests + fixtures:\n`scripts/test_mutation_sensor.py`.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`_mutation_grammar.py`",
+   "parts": [
+    {
+     "text": "`_mutation_grammar.py` — Stdlib-only leaf",
+     "disposition": "carried",
+     "file": "scripts/_mutation_grammar.py",
+     "passage": "Stdlib-only and loadable under the\nambient interpreter, like the readers above it; imports nothing local.",
+     "origin": "existing"
+    },
+    {
+     "text": "holding the `Mutation:` line and the `mutation: on|off` tag grammar with the one block-reason policy;",
+     "disposition": "carried",
+     "file": "scripts/_mutation_grammar.py",
+     "passage": "Two lines in a pipeline document speak about mutation testing. The sensor\nprints one `Mutation:` line per run, which a step's canonical writer copies\ninto its `TEST_RESULTS.md` section and the gate reads back; the planner writes\na `mutation: on|off` tag on a plan step to make that reading mandatory. This\nmodule owns both grammars and the single policy over one reading\n(`mutation_block_reason`), so the producer and the gate cannot drift apart.",
+     "origin": "existing"
+    },
+    {
+     "text": "`_step_schema.py` re-exports it.",
+     "disposition": "carried",
+     "file": "scripts/_mutation_grammar.py",
+     "passage": "`_step_schema` re-exports every public name\nhere so existing importers keep working.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_mutation_grammar_reexport.py`",
+     "disposition": "carried",
+     "file": "scripts/_mutation_grammar.py",
+     "passage": "Tests: `scripts/test_mutation_grammar_reexport.py`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`extract_spec.py`",
+   "parts": [
+    {
+     "text": "`extract_spec.py` — Derives `.ai-work/<slug>/SPEC_EXTRACT.md`,",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Reads `.ai-work/<slug>/SYSTEMS_PLAN.md` (required) and\n`.ai-work/<slug>/TASK_BRIEF.md` (optional; only its Key Signals section)\nand writes `.ai-work/<slug>/SPEC_EXTRACT.md`:",
+     "origin": "existing"
+    },
+    {
+     "text": "the design-free view of a plan:",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Spec extraction: derive `SPEC_EXTRACT.md`, the design-free view of a plan.",
+     "origin": "existing"
+    },
+    {
+     "text": "the brief's Key Signals (`## Key Signals`, with or without a trailing qualifier, or the template's `### Key Signals`;",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "The brief's Key Signals section is a `##` or `###` heading titled `Key Signals`,\noptionally followed by a qualifier (`## Key Signals (acceptance, observable)`);\nit runs to the next heading of the same or higher level.",
+     "origin": "existing"
+    },
+    {
+     "text": "a brief without one draws the advisory `key-signals-missing`),",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "key-signals-missing  (advisory, not a design word)\n          the brief exists but holds no non-empty Key Signals section, so the\n          extract carries none; reported, never a silent empty section",
+     "origin": "existing"
+    },
+    {
+     "text": "the plan's `## Acceptance Criteria` and `## Behavioral Specification`, verbatim with HTML comments stripped, and no other section,",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "the key signals, the acceptance\ncriteria and the behavioral specification, verbatim with HTML comments\nstripped, and no other section of the plan.",
+     "origin": "existing"
+    },
+    {
+     "text": "so whoever designs tests from the spec alone (`Mode: acceptance-design`) can read the spec without reading any design text.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Whoever designs tests from the spec\nalone (`Mode: acceptance-design`) reads this file instead of the plan, so no design\ntext can reach them.",
+     "origin": "added"
+    },
+    {
+     "text": "A **derived value with one writer**: the extract carries a `sha256` digest of its own body and `--check` regenerates in memory and compares bytes (never writes), so a spec change or a hand edit reads as `stale-extract`.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "The extract is a derived value with one writer: this command. It carries a\ndigest of its own body (`sha256`, first 12 hex characters); a hand edit or a\nspec change makes it stale (reported as `stale-extract`), which `--check` detects by\nregenerating in memory and comparing bytes. `--check` never writes.",
+     "origin": "added"
+    },
+    {
+     "text": "**A design-vocabulary lint runs first**",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Design-vocabulary lint. Design words in the spec would ride the extract to\nwhoever designs tests from it, so the spec is linted first:",
+     "origin": "existing"
+    },
+    {
+     "text": "(rules DV01 code span or fenced block, DV02 path, DV03 identifier;",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "DV01  code span: any backticked text; fenced block: one finding per block\n          bad  `parse_plan`               good  a span whose text is declared\n    DV02  path: a code/config file extension; a leading /, ./, ../ or ~/; a\n          slash token with 2+ slashes, a trailing slash, or a segment holding\n          an underscore, a dot or a number\n          bad  scripts/_spec.py  src/auth/session  docs/v2  README.md\n          good pass/fail  input/output  and/or  CLI/HTTP\n    DV03  identifier: snake_case, CamelCase with 2+ humps, CONSTANT_CASE with\n          an underscore, a dotted lowercase name whose segments have 2+\n          characters, call syntax name(), a CLI flag --name",
+     "origin": "existing"
+    },
+    {
+     "text": "table with golden bad and good tokens lives only in the module docstring):",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "The rule table that follows, with golden bad and good tokens,\nlives only in this module docstring.",
+     "origin": "added"
+    },
+    {
+     "text": "blocking over the criteria and every requirement except `### Observable Surface`, advisory over the key signals.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "blocking findings\nover `## Acceptance Criteria` and every line of `## Behavioral Specification`\nexcept its `### Observable Surface` subsection; advisory findings over the key\nsignals.",
+     "origin": "existing"
+    },
+    {
+     "text": "A token equal to a name declared under `### Observable Surface` is exempt,",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "A token equal to a declared\nname -- a backticked name on a list item of `### Observable Surface` -- is\nexempt.",
+     "origin": "existing"
+    },
+    {
+     "text": "which is how a spec names commands and files that are already public without tripping the check.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "That is how a spec names commands and files that are already public without\ntripping the check.",
+     "origin": "added"
+    },
+    {
+     "text": "On blocking findings **no extract is written and a previous one is deleted**",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "A blocking finding writes no extract and deletes a previous\none: a derived artifact that cannot be derived from the current spec must not exist,\nso an extract on disk is always lint-clean for the spec it embeds.",
+     "origin": "added"
+    },
+    {
+     "text": "(a derived artifact that cannot be derived from the current spec must not exist);",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "A blocking finding writes no extract and deletes a previous\none: a derived artifact that cannot be derived from the current spec must not exist,\nso an extract on disk is always lint-clean for the spec it embeds.",
+     "origin": "added"
+    },
+    {
+     "text": "advisory findings never change the exit status.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Advisory findings never change the exit status.",
+     "origin": "existing"
+    },
+    {
+     "text": "`<slug> [--repo-root DIR] [--check] [--json] [--verbose]`;",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "extract_spec.py <slug> [--repo-root DIR] [--check] [--json] [--verbose]",
+     "origin": "existing"
+    },
+    {
+     "text": "exit `0` clean, `1` findings (blocking, or a stale or missing extract under `--check`), `2` input error (plan absent, criteria or requirements absent or empty, no requirement block, no resolvable root).",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Exit codes: `0` clean (extract written, or fresh under `--check`); `1`\nfindings (a stale or missing extract under `--check`); `2` input error (plan\nmissing, `## Acceptance Criteria` or `## Behavioral Specification` absent or\nempty, no requirement block, no resolvable root, bad arguments).",
+     "origin": "existing"
+    },
+    {
+     "text": "The root comes from `--repo-root`, else the git toplevel of the cwd, and is **never derived from `__file__`**: managed projects run this through a `~/.local/bin` symlink, where the script's own location is the plugin.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "The repository root is `--repo-root`, else the git toplevel of the working\ndirectory. It is never derived from this file's location: managed projects run\nthe command through a `~/.local/bin` symlink, where that location is the\nplugin, not the project.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only and 3.9-safe syntax (no runtime `X | Y` unions, no `match`) because the ambient `python3` runs it;",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Stdlib-only and Python 3.9-safe (no runtime `X | Y` unions, no `match`): the\ncommand runs under whichever bare `python3` the project has.",
+     "origin": "existing"
+    },
+    {
+     "text": "executable,",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "It is executable, so\nthe installer puts it on `PATH`.",
+     "origin": "added"
+    },
+    {
+     "text": "so the installer puts it on `PATH`.",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "It is executable, so\nthe installer puts it on `PATH`.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests and a legacy-interpreter check in `scripts/test_extract_spec.py`, lint canaries in `scripts/test_extract_spec_lint.py`, shared builders in `scripts/_extract_spec_testkit.py`;",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Tests and canaries: `scripts/test_extract_spec.py` (extraction, exit codes, a\nlegacy-interpreter check) and `scripts/test_extract_spec_lint.py` (the DV rules),\nover `scripts/_extract_spec_testkit.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "procedure and allowed inputs in [`skills/software-planning/references/coordination-details.md § Acceptance-Design Stage`](../skills/software-planning/references/coordination-details.md#acceptance-design-stage)",
+     "disposition": "carried",
+     "file": "scripts/extract_spec.py",
+     "passage": "Procedure and allowed inputs:\n`skills/software-planning/references/coordination-details.md § Acceptance-Design Stage`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`refactoring_move.py`",
+   "parts": [
+    {
+     "text": "`refactoring_move.py` — Moves the refactoring skill between its two ways of reaching the implementer and test-engineer:",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "Move the refactoring skill between its two ways of reaching the implementer and test-engineer.",
+     "origin": "existing"
+    },
+    {
+     "text": "`preloaded` (both definitions list `refactoring` in `skills:`)",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "In the `preloaded` state both definitions list the skill in their `skills:` frontmatter, so the\nharness injects it into every spawn.",
+     "origin": "existing"
+    },
+    {
+     "text": "and `delivered` (they do not, and a marked delegation is served the skill by the spawn hook).",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "In the `delivered` state they do not, and a delegation that\ncarries the phase marker is served the skill by the spawn hook instead.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--to {preloaded,delivered} [--root DIR]` applies the state;",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "refactoring_move.py --to {preloaded,delivered} [--root DIR] [--check]\n\n`--root` is the tree whose `agents/` is moved (default: the git toplevel of the working directory).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--check` reports it without writing.",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "`--check` reports the state without writing anything.",
+     "origin": "added"
+    },
+    {
+     "text": "Every site is checked before any file is written,",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "All sites are checked and both new texts are\ncomputed before any file is written,",
+     "origin": "existing"
+    },
+    {
+     "text": "and the move runs in either direction.",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "Moving is idempotent and runs in either direction.",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 0 applied or already held; 1 a site drifted or, under `--check`, the state differs; 2 usage error.",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "Exit codes: 0 the state was applied or already held; 1 a site has drifted (neither of its texts\nis found exactly once, or a passage it inserted has been reworded; the message says which) or,\nunder `--check`, the state differs; 2 a usage error, including a root with no definitions, no root to default to (the working\ndirectory is not in a git repository), an installed-plugin cache as root, and a definition that\ncannot be read or written.",
+     "origin": "existing"
+    },
+    {
+     "text": "Praxion-only, not shipped as a command.",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "This tool lives in the Praxion checkout only and is not shipped as a command.",
+     "origin": "existing"
+    },
+    {
+     "text": "**Applied on 2026-11-15** (`--to delivered`), after a user-approved paired run of the role eval's `refactoring-delivery` axis for both roles; `--to preloaded` restores the preload",
+     "disposition": "carried",
+     "file": "scripts/refactoring_move.py",
+     "passage": "Applied on 2026-11-15 (`--to delivered`), after a user-approved paired run of the role\neval's `refactoring-delivery` axis for both roles; `--to preloaded` restores the preload.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

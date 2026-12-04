@@ -8,7 +8,8 @@ Reads `.ai-work/<slug>/SYSTEMS_PLAN.md` (required) and
 and writes `.ai-work/<slug>/SPEC_EXTRACT.md`: the key signals, the acceptance
 criteria and the behavioral specification, verbatim with HTML comments
 stripped, and no other section of the plan. Whoever designs tests from the spec
-alone reads this file instead of the plan, so no design text can reach them.
+alone (`Mode: acceptance-design`) reads this file instead of the plan, so no design
+text can reach them.
 
 The brief's Key Signals section is a `##` or `###` heading titled `Key Signals`,
 optionally followed by a qualifier (`## Key Signals (acceptance, observable)`);
@@ -16,8 +17,8 @@ it runs to the next heading of the same or higher level.
 
 The extract is a derived value with one writer: this command. It carries a
 digest of its own body (`sha256`, first 12 hex characters); a hand edit or a
-spec change makes it stale, which `--check` detects by regenerating in memory
-and comparing bytes. `--check` never writes.
+spec change makes it stale (reported as `stale-extract`), which `--check` detects by
+regenerating in memory and comparing bytes. `--check` never writes.
 
 The repository root is `--repo-root`, else the git toplevel of the working
 directory. It is never derived from this file's location: managed projects run
@@ -30,10 +31,13 @@ over `## Acceptance Criteria` and every line of `## Behavioral Specification`
 except its `### Observable Surface` subsection; advisory findings over the key
 signals. HTML comments are removed before linting. A token equal to a declared
 name -- a backticked name on a list item of `### Observable Surface` -- is
-exempt. A blocking finding writes no extract and deletes a previous one, so an
-extract on disk is always lint-clean for the spec it embeds. Line numbers refer
-to the file the text came from. Each finding is `{rule, severity, section, req,
-line, token, message}`.
+exempt. That is how a spec names commands and files that are already public without
+tripping the check. A blocking finding writes no extract and deletes a previous
+one: a derived artifact that cannot be derived from the current spec must not exist,
+so an extract on disk is always lint-clean for the spec it embeds. Line numbers
+refer to the file the text came from. Each finding is `{rule, severity, section, req,
+line, token, message}`. The rule table that follows, with golden bad and good tokens,
+lives only in this module docstring.
 
     DV01  code span: any backticked text; fenced block: one finding per block
           bad  `parse_plan`               good  a span whose text is declared
@@ -69,9 +73,13 @@ stderr names the input. Advisory findings never change the exit status.
 unless a current extract exists.
 
 Stdlib-only and Python 3.9-safe (no runtime `X | Y` unions, no `match`): the
-command runs under whichever bare `python3` the project has.
-Tests and canaries: `scripts/test_extract_spec.py` (extraction, exit codes) and
-`scripts/test_extract_spec_lint.py` (the DV rules), over `scripts/_extract_spec_testkit.py`.
+command runs under whichever bare `python3` the project has. It is executable, so
+the installer puts it on `PATH`.
+Tests and canaries: `scripts/test_extract_spec.py` (extraction, exit codes, a
+legacy-interpreter check) and `scripts/test_extract_spec_lint.py` (the DV rules),
+over `scripts/_extract_spec_testkit.py`.
+Procedure and allowed inputs:
+`skills/software-planning/references/coordination-details.md § Acceptance-Design Stage`.
 """
 
 from __future__ import annotations

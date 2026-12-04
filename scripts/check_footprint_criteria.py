@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Footprint criteria check: does a change that moves a footprint carry a measured bound?
+"""Footprint-criteria gate: does a change that moves a footprint (always-loaded tokens,
+prompt size, suite time) carry a measured bound?
 
     check_footprint_criteria.py <slug> [--stage spec|plan|verify] [--paths PATH ...]
             [--base-ref REF] [--repo-root DIR] [--json]
 
-The grammars of the spec tables, the registry and the measurement log, the
-finding table and the stages are specified once, in the docstring of
+The grammars of the spec tables, the registry and the measurement log, the finding
+table (FP01-FP05: unbounded moved footprint, malformed spec row, missing or invalid
+measurement, unregistered footprint, registry defect) and the stages
+(`--stage spec|plan|verify`) are specified once, in the docstring of
 `_footprint_grammar.py`, which also holds the parsers. This docstring specifies
 the command that runs them.
+
+At `verify` the findings that fail are a missing, withheld, stale, late-baseline,
+incomparable or wrong-instrument (`wrong-command`) reading. Whether a value is within
+its limit stays the verifier's judgment.
 
 CLI. `--stage` defaults to `verify`. `--paths` is required for `plan` and
 rejected for the other stages. `--base-ref` is used only by `verify`; its default
@@ -16,8 +23,10 @@ is `git merge-base HEAD main`, and when that cannot be resolved the command exit
 toplevel of the working directory; it is never derived from this file's
 location, because managed projects run the command through a `~/.local/bin`
 symlink where that location is the plugin. The command reads
-`.ai-work/<slug>/SYSTEMS_PLAN.md` (required), `.ai-state/FOOTPRINTS.md` and
-`.ai-work/<slug>/MEASUREMENTS.md` (both if present). It runs only `git diff`,
+`.ai-work/<slug>/SYSTEMS_PLAN.md` (required; the `### Footprint Criteria` /
+`### Footprints Not Measured` tables), the optional registry `.ai-state/FOOTPRINTS.md`
+and the measurement log `.ai-work/<slug>/MEASUREMENTS.md` (both read if present).
+It runs only `git diff`,
 `git ls-files`, `git rev-parse` and `git merge-base`, and never executes a
 command named in a table or the registry.
 
@@ -30,12 +39,17 @@ Exit codes: `0` no `fail` finding (the inactive case included, whatever `--base-
 [{"footprint", "paths"}], "criteria", "not_measured", "measurements", "findings":
 [{"code", "severity", "footprint", "criterion", "reason", "message"}]}`.
 `active` is false exactly when there is no registry and the spec has neither
-table.
+table. An inactive check reports no findings, so a footprint-free change pays nothing.
 
-Stdlib-only and Python 3.9-safe, like its private siblings. The judge is pure (every
+Stdlib-only and Python 3.9-safe, like its private siblings. It is executable, so the
+installer puts it on `PATH`. The judge is pure (every
 input is a parameter) and sits above the edge, which alone reads files and runs git.
-Tests: `scripts/test_check_footprint_criteria_judge.py` (judge),
-`scripts/test_check_footprint_criteria.py` (edge and command).
+Also private siblings: `_markdown_tables.py` (table and section reading) and
+`_footprint_testkit.py` (shared builders, not a test module).
+Tests: `scripts/test__footprint_grammar.py`, `scripts/test_check_footprint_criteria.py`
+(edge and command), `scripts/test_check_footprint_criteria_judge.py` (pure judge),
+`scripts/test_check_footprint_criteria_symlink.py`.
+Workflow by role: `skills/spec-driven-development/references/footprint-criteria.md`.
 """
 
 from __future__ import annotations

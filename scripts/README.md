@@ -2,7 +2,7 @@
 
 One entry for each listed script under `scripts/` (two of them live under `hooks/`); not every module here has one. Each entry is a single list line that points to the file specifying the script, in the order the directory guide once held them. The guide, `scripts/CLAUDE.md`, keeps a one-line index of these entries for agents.
 
-Each script's docstring is its specification; a shell script's docstring is its header comment. A statement the docstring does not hold yet stays on the entry's line after the pointer, because the file is over the 800-line ceiling; it moves into the docstring when the module is split by cohesion. What spans several scripts is in the last section.
+Each script's docstring is its specification; a shell script's docstring is its header comment. A statement the docstring does not hold yet stays on the entry's line after the pointer, because carrying it in the docstring would put the file over the 800-line ceiling; it moves into the docstring when the module is split by cohesion. What spans several scripts is in the last section.
 
 Reach one entry with a search rather than reading the whole file: ``grep -n '^- `step_loop.py`' scripts/README.md``.
 

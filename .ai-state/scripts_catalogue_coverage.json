@@ -4633,10 +4633,9 @@
     },
     {
      "text": "PyYAML is read once here.",
-     "disposition": "carried",
+     "disposition": "superseded",
      "file": "scripts/kernel_model.py",
-     "passage": "PyYAML is\nimported lazily, so a bare `python3` without it fails naming the interpreter. It is read once,\nin this module.",
-     "origin": "added"
+     "passage": "The manifest and\nthe ledger are loaded through it only here, in `parse_yaml`."
     },
     {
      "text": "No command line.",

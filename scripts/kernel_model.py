@@ -25,8 +25,8 @@ Where each invariant is enforced:
 | the two writer groups equal what the definitions say                   | `group_coherence`                     |
 
 The pure functions take plain values; the `load_*` functions are the edge. PyYAML is
-imported lazily, so a bare `python3` without it fails naming the interpreter. It is read once,
-in this module.
+imported lazily, so a bare `python3` without it fails naming the interpreter. The manifest and
+the ledger are loaded through it only here, in `parse_yaml`.
 
 The adoption ledger's evidence (a switched or held record's pieces, the legal moves, the
 liveness bound) is `kernel_ledger`'s, built on the readers here; `parse_statuses` /

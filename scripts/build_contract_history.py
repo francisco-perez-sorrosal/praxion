@@ -34,7 +34,8 @@ resolved the plugin when it ran, so those bytes hold no machine path and an upgr
 Praxion's own old gate from a hook the team wrote. A hook that does hold the scratch path would
 match no project, so it is reported and not recorded.
 
-It is deliberately not executable. Its tests are in `tests/test_contract_history.py`.
+It is Praxion-only, so deliberately not executable: the installer links only executable scripts
+onto `PATH`. Its tests are in `tests/test_contract_history.py`.
 """
 
 from __future__ import annotations

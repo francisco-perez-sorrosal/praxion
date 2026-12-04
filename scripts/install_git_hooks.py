@@ -27,6 +27,10 @@ Observation -> action table (five branches, ``install_or_heal``):
                                  hooks, written as files in .git/hooks
     Unset + ForeignOccupied  -> preserve occupant at <name>.pre-praxion, install a
                                  wrapper FILE in .git/hooks/<name>
+    Foreign(d)                -> wrapper directory in the git COMMON dir, delegate
+                                 recorded, core.hooksPath re-pointed
+    PraxionWrapper            -> refresh wrapper bodies only, no config write
+    Unresolvable               -> refuse, warn once, change nothing
 
 A slot holding, byte for byte, a hook an earlier release's onboarding wrote is Praxion's own,
 not an occupant: those releases' hooks carried no header marker this script knows, so they are
@@ -35,17 +39,13 @@ recognised by the digests the contract history records (`hooks` in
 digests the upgrade plan judges the slot by) and replaced in place. A past hook the team edited
 matches no digest and is chained like any other occupant.
 
-Which hook in a slot is Praxion's is read by the pure leaf `_hook_slots.py`
-(`classify_hook_slot`). A slot that is a link is judged by its `judge_link(target)`, the one
+Which hook in a slot is Praxion's is read by the leaf `_hook_slots.py` (`classify_hook_slot`,
+which reads one slot). A slot that is a link is judged by its `judge_link(target)`, the one
 judgement the upgrade plan (`_project_classify.py`) also calls, so the plan and the writer cannot
 disagree: a link to the dispatcher, wherever it points and whether or not it leads anywhere, is
 Praxion's and is replaced in place by the shim's finalize hook with no copy kept (the shim runs a
 checkout's own scripts, so a link to a self-hosted checkout is redundant); a link to anything
 else is chained like any other occupant.
-    Foreign(d)                -> wrapper directory in the git COMMON dir, delegate
-                                 recorded, core.hooksPath re-pointed
-    PraxionWrapper            -> refresh wrapper bodies only, no config write
-    Unresolvable               -> refuse, warn once, change nothing
 
 Whatever the branch, the hooks directory ends up holding the ``praxion-run`` shim
 (the merge driver runs through it too) and the commit gate composed from the

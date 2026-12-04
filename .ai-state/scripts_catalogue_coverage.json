@@ -9082,7 +9082,7 @@
      "text": "so deliberately not executable**.",
      "disposition": "carried",
      "file": "scripts/build_contract_history.py",
-     "passage": "It is deliberately not executable.",
+     "passage": "It is Praxion-only, so deliberately not executable: the installer links only executable scripts\nonto `PATH`.",
      "origin": "added"
     },
     {
@@ -9180,10 +9180,9 @@
     },
     {
      "text": "Which hook in a slot is Praxion's is read by the pure leaf `_hook_slots.py` (`classify_hook_slot`);",
-     "disposition": "carried",
+     "disposition": "superseded",
      "file": "scripts/install_git_hooks.py",
-     "passage": "Which hook in a slot is Praxion's is read by the pure leaf `_hook_slots.py`\n(`classify_hook_slot`).",
-     "origin": "added"
+     "passage": "Which hook in a slot is Praxion's is read by the leaf `_hook_slots.py` (`classify_hook_slot`,\nwhich reads one slot)."
     },
     {
      "text": "a slot that is a link is judged by its `judge_link(target)`, the one judgement the upgrade plan (`_project_classify.py`) also calls, so the plan and the writer cannot disagree:",

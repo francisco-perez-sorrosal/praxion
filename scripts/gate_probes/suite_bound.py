@@ -12,6 +12,7 @@ it would let the two drift together. The bound is declared in the root `pyprojec
 missing table, a missing key, a value that is not a whole number above zero, a file that is
 unreadable or not TOML, and an interpreter without `tomllib` are each an `Undeclared` that says
 which, so a consumer can fail its verdict naming the key. There is no fallback to another bound.
+The CLI (`check_gates_bite.py`) and `selection.py` both read it here.
 
 Stdlib-only and 3.9-safe at runtime. Tests: `scripts/gate_probes/test_suite_bound.py`.
 """

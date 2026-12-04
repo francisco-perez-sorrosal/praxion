@@ -24,6 +24,19 @@ invisible from the gate's own passing tests, because each lives in the wiring
 rather than in the gate. GL07 asks the same question one level earlier: does
 the test even run.
 
+`uninvoked-gate` (GL04) flags a `check_*`/`validate_*` script that nothing calls. A gate's own
+tests are deliberately not invocation sites: a test proves a gate works, never that anything runs
+it. `ambient-import` (GL05) takes a script an agent or skill runs with a bare `python3` and asks
+whether it needs a package the ambient interpreter may not hold. Passing GL04 while failing GL05
+is the more dangerous order: the call site exists, so the wiring looks complete.
+
+Three properties of `ambient-import` are load-bearing rather than thorough: it follows sibling
+imports transitively (the instance it was built against imported only stdlib plus one sibling, and
+the dependency lived in the sibling); it exempts `try`/`except ImportError` guards but never the
+handler's own fallback import, which fails identically; and its scope is `agents/*.md` and
+`skills/*/SKILL.md` only (a skill's reference files are a declared limit), since hooks, CI and
+`.pre-commit-config.yaml` each declare their own interpreter.
+
 `discarded-verdict`'s named consumer per the rule's clause-6 requirement is the
 GL06 row in the sentinel catalogue's dispatch table (`agents/sentinel.md`), plus
 `test_check_gate_liveness.py::test_the_live_repo_discards_no_gate_verdict` — a
@@ -43,8 +56,10 @@ re-deriving pytest's `testpaths`/`python_files` resolution a second time —
 the same collection-scope precision `resolve_test_scope.py` depends on.
 
 Invoked by the sentinel's GL dimension (`--json`); also runnable standalone.
+Options: `--check <name>|all` (default `all`), `--root` and `--json`.
 Exit code: 1 when findings exist, 0 when clean — so it doubles as a commit gate.
 Honors an inline `gate-liveness:ignore` escape for deliberate references.
+Each check has canaries and an inverse guard in `scripts/test_check_gate_liveness.py`.
 """
 
 from __future__ import annotations

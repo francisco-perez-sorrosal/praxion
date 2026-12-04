@@ -4,21 +4,36 @@
 CI clones at depth 1. A test that reads git history while it is being collected (a parametrize
 list built from `git diff <base>`, a module constant from `git rev-parse HEAD~1`) raises before
 any skip applies, so the whole suite fails there and nowhere else: every local run has the
-history. This check clones the committed `--ref` at depth 1 into a temporary directory and runs
-the collection command inside it, so the failure shows before the merge instead of after the push.
+history. This check clones the committed `--ref` (default `HEAD`) at depth 1 into a temporary
+directory through a `file://` fetch (a local-path clone ignores depth) and runs the collection
+command inside it, so the failure shows before the merge instead of after the push.
 
 Usage:
     check_shallow_collection.py [--repo-root DIR] [--ref REF] [--cwd SUBDIR] [-- COMMAND...]
 
 The default command is this interpreter's `pytest --collect-only -q`; give another after `--`
-(for example a pocket's own interpreter). Only committed state is checked: the clone holds `--ref`,
-never the working tree. Every `GIT_*` variable is removed from the command's environment, so a
-`GIT_DIR` inherited from a git hook cannot lend the clone the source repository's history.
+(for example a pocket's own interpreter). The command runs from `--cwd SUBDIR`, a directory inside
+the clone (a pocket's directory). Only committed state is checked: the clone holds `--ref`,
+never the working tree. The report says so when the working tree is dirty. Every `GIT_*` variable
+is removed from the command's environment, so a `GIT_DIR` inherited from a git hook cannot lend
+the clone the source repository's history.
 
-Exit codes: 0 the suite collects at depth 1 / 1 it does not (the command's output tail is printed)
-/ 2 usage or infrastructure error (no repository, an unresolvable ref, a failed clone, a command
-that cannot start). The repository root is `--repo-root` or the git toplevel of the current
-directory, never this file's location: managed projects run it through a `~/.local/bin` link.
+Exit codes: 0 the suite collects at depth 1 (pytest's "no tests collected" included) / 1 it does
+not (the command's output tail is printed) / 2 usage or infrastructure error (no repository, an
+unresolvable ref, a failed clone, a command that cannot start). The repository root is
+`--repo-root` or the git toplevel of the current directory, never this file's location: managed
+projects run it through a `~/.local/bin` link.
+
+Stdlib-only; executable, so the installer puts it on `PATH`.
+
+Run by the orchestrator after the acceptance-design AD commit
+(`skills/software-planning/references/coordination-details.md § Acceptance-Design Stage`), before
+a merge by the pipeline worktree exit procedure
+(`skills/software-planning/references/agent-pipeline-details.md § Exit`) and by the
+shallow-collection check of `/merge-worktree`. Proven on the audience split's CI failure: it fails
+at `e442374e` and passes after the fixture fix.
+
+Tests and canary: `scripts/test_check_shallow_collection.py`
 """
 
 from __future__ import annotations

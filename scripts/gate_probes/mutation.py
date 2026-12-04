@@ -1,8 +1,8 @@
 """Liveness probe for the mutation sensor: does it still bite, where a pipeline runs it?
 
-The probe copies a small fixture into a scratch directory *inside the checkout's
-tree* (`tmp/`, gitignored), so the sensor's test runs see the project's own
-pytest configuration, the condition under which the sensor died in September
+The probe copies a small fixture (`fixture/`, the code the sensor mutates) into a scratch
+directory *inside the checkout's tree* (`tmp/`, gitignored), so the sensor's test runs see the
+project's own pytest configuration, the condition under which the sensor died in September
 2026 (every mutant run inherited `-n auto` and the sensor printed `unavailable`).
 It then runs `scripts/mutation_sensor.py` over that copy from the checkout root,
 the way a pipeline writer does, and judges the one `Mutation:` line it prints.

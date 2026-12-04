@@ -1,4 +1,6 @@
-"""Per-scenario record for the liveness jobs: a pytest plugin writes it, a command line reads it.
+"""The per-scenario record of the `Gate liveness` scenario jobs.
+
+A pytest plugin writes it and a command line reads it.
 
 A scenario job that hits its time limit is killed from outside: GitHub signals the step's
 entry process and then kills the tree, so nothing inside pytest gets to print a summary. The
@@ -15,7 +17,9 @@ Every line is `{"v": 1, "event": ...}`, one of two events:
 - `end`: `node`, `at`, `outcome`, `seconds` (the phases' durations summed), `no_space`
   (a failed phase's text says the disk is full), `free`.
 
-A scenario with a `start` and no `end` was cut. The report is a record, not a gate: it exits 0
+`disk` prints the free space before the scenarios; `report PATH` prints each scenario's duration,
+names one that has a `start` and no `end` as cut, and gives the lowest and the current free disk
+space with a warning under 1 GiB. The report is a record, not a gate: it exits 0
 whatever it reads, because the job's own step already carries the verdict. The same holds for
 the writer: a record it cannot write is said once on stderr and never stops the scenarios.
 
@@ -25,6 +29,8 @@ scenario); a worker leaves the option alone, so no line is written twice.
 Stdlib-only and 3.9-safe: the report steps run under the runner's own `python3`, which has
 neither pytest nor this repository's environment. Not executable: it is a library and a
 module-invoked tool, not something the installer should put on `PATH`.
+
+Tests: `scripts/test_liveness_scenario_record.py`.
 """
 
 from __future__ import annotations

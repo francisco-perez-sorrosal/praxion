@@ -3,11 +3,31 @@
 
     check_gates_bite.py [--gate ID]... [--json] [--json-report PATH] [--repo-root DIR]
 
+`check_gate_liveness.py` reads the repository for gates that cannot fire; this command fires them,
+on known input, the way a pipeline runs them.
+
 Runs one probe per selected gate (`mutation-sensor`, `observation-hooks`,
 `spawn-count`, `selection-audit`; all four when no `--gate` is given), always in
 that fixed order, and prints one verdict per gate. A probe is a module under
 `scripts/gate_probes/` exposing `run(repo_root, env) -> Verdict`; this command
 holds no probe logic, only the registry, containment and rendering.
+
+What each probe does, in that order:
+
+- `mutation-sensor`: the sensor run on a seeded fixture inside the checkout's tree, so it
+  inherits the project's pytest configuration, must report the planted survivors and kill the rest.
+- `observation-hooks`: a spawn replayed through the registered hooks from a subdirectory of a
+  scratch checkout must land in that checkout's log.
+- `spawn-count`: `spawn_count.py`'s tally over rows those hooks wrote, never hand-written ones,
+  must match the known spawns and resumes.
+- `selection-audit`: the default suite traced once; every tracked file a test read, in its own
+  process or a child, must select that test when it changes, asked of
+  `resolve_test_scope.py --per-path`.
+
+Time limits are 300/60/120 s for the first three, and for the selection audit 360 s plus the
+audit's own declared bound (`[tool.praxion.gate-liveness] selection-audit-timeout-seconds` in
+`pyproject.toml`, read by `gate_probes/suite_bound.py`, never the step loop's
+`gate-timeout-seconds`; an undeclared bound fails the audit naming the key).
 
 Nothing passes by default. A probe module that does not exist, raises, returns
 something other than its own gate's verdict, or outlives its time limit becomes
@@ -20,21 +40,36 @@ which sit below the CLI's.
 
 Probes see a scrubbed environment: no session, credential or git-plumbing
 variables (`CLAUDE*`, `PRAXION_*`, `GIT_*`, `ANTHROPIC_*`, `GH_TOKEN`,
-`GITHUB_TOKEN`), so a run on a developer machine reads the same as a scheduled
-one with no secret.
+`GITHUB_TOKEN`; the list is in `_scratch_environment.py`), so a run on a developer machine
+reads the same as a scheduled one with no secret. Probes leave no trace in the checkout.
 
 The report is the schema-1 JSON of `gate_probes/verdict.py` (`--json`) or one
 `PASS`/`FAIL` line per gate; `--json-report PATH` also writes the JSON to PATH once the
-verdicts are in, whatever the stdout form, and refuses a PATH whose directory is missing
-before any probe runs. Exit codes: 0 every selected gate passes, 1 any
+verdicts are in, whatever the stdout form, and exits 2 on a PATH whose directory is missing,
+or that is itself a directory, before any probe runs; a write that fails after the run exits 2
+naming why. Exit codes: 0 every selected gate passes, 1 any
 fails, 2 usage error, a report that could not be written, or no usable repository
 root. The root is `--repo-root`, else
 the git toplevel of the working directory; it is never derived from this file's
 location (managed projects run scripts through a symlink into the plugin), and a
 plugin-cache root is refused.
 
-Stdlib-only: the scheduled job runs it on a bare interpreter. Tests:
-`scripts/test_check_gates_bite.py`.
+Run it with the project's interpreter (`.venv/bin/python scripts/check_gates_bite.py ...`): under
+an ambient `python3` that lacks the plugins the suite's options need, the selection probe fails
+within seconds with pytest's exit code 4. A plain run waits for the audit's longer bound, so do
+not wait on it as a pre-merge check; `--gate` picks the fast probes.
+
+Praxion-only, so deliberately not executable: its probes audit this repository's own gates, and on
+a user's `PATH` it would report every gate dead in a project that has none of them.
+
+Runs weekly and on dispatch in `.github/workflows/gate-liveness.yml` (`Gate liveness`, read-only,
+no secret): the three fast probes in one job (`--gate mutation-sensor --gate observation-hooks
+--gate spawn-count`), the selection audit alone in another, and beside them the
+`liveness`-marked scenarios (deselected by default) in `tests/acceptance` and, split across two
+jobs, `tests/e2e`; each job's limit is at least 10 minutes and carries the `# sized:` reading it
+came from.
+
+Stdlib-only. Tests: `scripts/test_check_gates_bite.py`.
 """
 
 from __future__ import annotations

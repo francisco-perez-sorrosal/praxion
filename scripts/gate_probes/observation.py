@@ -21,8 +21,10 @@ is a declared consumer in the log registry. Imports are flat siblings, the layou
 the mutation sensor reads; the reader is loaded from the checkout under test at
 run time.
 
-The spawn-count probe (`run_spawn_count`) shares the scratch project and the
-replay. The hooks write the log from a known set of simulated spawns, all from the
+This module holds the hook probe (`run`) and the spawn-count probe (`run_spawn_count`), over
+one scratch session: the second shares the scratch project and the replay.
+
+The hooks write the log from a known set of simulated spawns, all from the
 subdirectory: two for the probe's task slug (one resumed once), one whose prompt
 states no slug, one for another slug. It then runs the checkout's
 `scripts/spawn_count.py` over that project and passes only when the reported

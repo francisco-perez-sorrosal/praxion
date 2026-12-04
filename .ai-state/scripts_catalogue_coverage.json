@@ -5345,6 +5345,820 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`check_gate_liveness.py`",
+   "parts": [
+    {
+     "text": "`check_gate_liveness.py` — Mechanically decidable clauses of `rules/swe/gate-liveness.md`.",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Gate Liveness detector — the mechanically decidable clauses.\n\nCites: rules/swe/gate-liveness.md",
+     "origin": "existing"
+    },
+    {
+     "text": "Three checks from one `--json` run:",
+     "disposition": "superseded",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Five checks from one `--json` run, each routed to a sentinel dimension:\n\n    forbidden-pattern  GL02  a scan for a pattern another rule forbids there,\n                             so it can never match\n    uninvoked-gate     GL04  a gate nothing calls\n    ambient-import     GL05  a gate something calls with an interpreter that\n                             cannot load it\n    discarded-verdict  GL06  a gate whose findings exit code the surface it is\n                             registered on structurally cannot transmit\n    uncollected-test   GL07  a test file no configured runner would ever\n                             collect -- a gate that never fires because\n                             nothing runs it at all"
+    },
+    {
+     "text": "`forbidden-pattern` (**GL02**, a scan for a pattern another rule forbids there, so it can never match),",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "forbidden-pattern  GL02  a scan for a pattern another rule forbids there,\n                             so it can never match",
+     "origin": "existing"
+    },
+    {
+     "text": "`uninvoked-gate` (**GL04**, a `check_*`/`validate_*` script nothing calls",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "`uninvoked-gate` (GL04) flags a `check_*`/`validate_*` script that nothing calls.",
+     "origin": "added"
+    },
+    {
+     "text": "— a gate's own tests are deliberately not invocation sites),",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "A gate's own\ntests are deliberately not invocation sites: a test proves a gate works, never that anything runs\nit.",
+     "origin": "added"
+    },
+    {
+     "text": "and `ambient-import` (**GL05**, a script an agent or skill runs with a bare `python3` that needs a package the ambient interpreter may not hold).",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "`ambient-import` (GL05) takes a script an agent or skill runs with a bare `python3` and asks\nwhether it needs a package the ambient interpreter may not hold.",
+     "origin": "added"
+    },
+    {
+     "text": "GL04 and GL05 are the two halves of *existence is not operation*,",
+     "disposition": "superseded",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "The middle three are the same clause — *existence is not operation* — asked\nthree ways: is it called, can it load, is its verdict read?"
+    },
+    {
+     "text": "and passing GL04 while failing GL05 is the more dangerous order — the call site exists, so the wiring looks complete.",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Passing GL04 while failing GL05\nis the more dangerous order: the call site exists, so the wiring looks complete.",
+     "origin": "added"
+    },
+    {
+     "text": "Three properties of `ambient-import` are load-bearing rather than thorough:",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Three properties of `ambient-import` are load-bearing rather than thorough:",
+     "origin": "added"
+    },
+    {
+     "text": "it follows sibling imports **transitively** (the instance it was built against imported only stdlib plus one sibling, and the dependency lived in the sibling);",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "it follows sibling\nimports transitively (the instance it was built against imported only stdlib plus one sibling, and\nthe dependency lived in the sibling);",
+     "origin": "added"
+    },
+    {
+     "text": "it exempts `try`/`except ImportError` guards but never the handler's own fallback import, which fails identically;",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "it exempts `try`/`except ImportError` guards but never the\nhandler's own fallback import, which fails identically;",
+     "origin": "added"
+    },
+    {
+     "text": "and its scope is `agents/*.md` + `skills/*/SKILL.md` only (a skill's reference files are a declared limit), since hooks, CI and `.pre-commit-config.yaml` each declare their own interpreter.",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "and its scope is `agents/*.md` and\n`skills/*/SKILL.md` only (a skill's reference files are a declared limit), since hooks, CI and\n`.pre-commit-config.yaml` each declare their own interpreter.",
+     "origin": "added"
+    },
+    {
+     "text": "**Stdlib-only for a specific reason** — it is itself ambient-invoked, so a third-party import would make it the first finding of its own check.",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Stdlib-only, which this file has a specific reason to stay: it is itself\ninvoked through the ambient interpreter, so a third-party import here would make\nit the first finding of its own `ambient-import` check.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--check <name>|all`, `--root`, `--json`;",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Options: `--check <name>|all` (default `all`), `--root` and `--json`.",
+     "origin": "added"
+    },
+    {
+     "text": "exit 1 on findings, so it doubles as a commit gate;",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Exit code: 1 when findings exist, 0 when clean — so it doubles as a commit gate.",
+     "origin": "existing"
+    },
+    {
+     "text": "inline `gate-liveness:ignore` escape.",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Honors an inline `gate-liveness:ignore` escape for deliberate references.",
+     "origin": "existing"
+    },
+    {
+     "text": "Canaries + inverse guards per check in `scripts/test_check_gate_liveness.py`",
+     "disposition": "carried",
+     "file": "scripts/check_gate_liveness.py",
+     "passage": "Each check has canaries and an inverse guard in `scripts/test_check_gate_liveness.py`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_gates_bite.py`",
+   "parts": [
+    {
+     "text": "`check_gates_bite.py` — Gate liveness **in production shape**:",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Gate liveness: does each gate still bite on known input, in production shape?",
+     "origin": "existing"
+    },
+    {
+     "text": "where `check_gate_liveness.py` reads the repository for gates that cannot fire, this command fires them, on known input, the way a pipeline runs them.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "`check_gate_liveness.py` reads the repository for gates that cannot fire; this command fires them,\non known input, the way a pipeline runs them.",
+     "origin": "added"
+    },
+    {
+     "text": "One probe per gate, always in this order:",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Runs one probe per selected gate (`mutation-sensor`, `observation-hooks`,\n`spawn-count`, `selection-audit`; all four when no `--gate` is given), always in\nthat fixed order",
+     "origin": "existing"
+    },
+    {
+     "text": "`mutation-sensor` (the sensor run on a seeded fixture inside the checkout's tree, so it inherits the project's pytest configuration, must report the planted survivors and kill the rest),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "`mutation-sensor`: the sensor run on a seeded fixture inside the checkout's tree, so it\n  inherits the project's pytest configuration, must report the planted survivors and kill the rest.",
+     "origin": "added"
+    },
+    {
+     "text": "`observation-hooks` (a spawn replayed through the registered hooks from a subdirectory of a scratch checkout must land in that checkout's log),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "`observation-hooks`: a spawn replayed through the registered hooks from a subdirectory of a\n  scratch checkout must land in that checkout's log.",
+     "origin": "added"
+    },
+    {
+     "text": "`spawn-count` (`spawn_count.py`'s tally over rows those hooks wrote, never hand-written ones, must match the known spawns and resumes) and",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "`spawn-count`: `spawn_count.py`'s tally over rows those hooks wrote, never hand-written ones,\n  must match the known spawns and resumes.",
+     "origin": "added"
+    },
+    {
+     "text": "`selection-audit` (the default suite traced once; every tracked file a test read, in its own process or a child, must select that test when it changes, asked of `resolve_test_scope.py --per-path`).",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "`selection-audit`: the default suite traced once; every tracked file a test read, in its own\n  process or a child, must select that test when it changes, asked of\n  `resolve_test_scope.py --per-path`.",
+     "origin": "added"
+    },
+    {
+     "text": "Time limits 300/60/120 s,",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Time limits are 300/60/120 s for the first three,",
+     "origin": "added"
+    },
+    {
+     "text": "and for the selection audit 360 s plus the audit's own declared bound (`[tool.praxion.gate-liveness] selection-audit-timeout-seconds` in `pyproject.toml`, read by `gate_probes/suite_bound.py`, never the step loop's `gate-timeout-seconds`;",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "and for the selection audit 360 s plus the\naudit's own declared bound (`[tool.praxion.gate-liveness] selection-audit-timeout-seconds` in\n`pyproject.toml`, read by `gate_probes/suite_bound.py`, never the step loop's\n`gate-timeout-seconds`;",
+     "origin": "added"
+    },
+    {
+     "text": "an undeclared bound fails the audit naming the key),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "an undeclared bound fails the audit naming the key).",
+     "origin": "added"
+    },
+    {
+     "text": "each probe in its own process group.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Each probe runs in its own process group, so a\ntimeout kills the probe and the children that stay in its group.",
+     "origin": "existing"
+    },
+    {
+     "text": "**Nothing passes by default**: an absent probe, a raise, a wrong verdict or a timeout is a failed verdict reading `expected ...; observed ...`, and the other probes still run.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Nothing passes by default. A probe module that does not exist, raises, returns\nsomething other than its own gate's verdict, or outlives its time limit becomes\na failed verdict whose reason reads `expected ...; observed ...`, and the\nremaining probes still run.",
+     "origin": "existing"
+    },
+    {
+     "text": "Probes see a scrubbed environment (the list in `_scratch_environment.py`)",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Probes see a scrubbed environment: no session, credential or git-plumbing\nvariables (`CLAUDE*`, `PRAXION_*`, `GIT_*`, `ANTHROPIC_*`, `GH_TOKEN`,\n`GITHUB_TOKEN`; the list is in `_scratch_environment.py`)",
+     "origin": "added"
+    },
+    {
+     "text": "and leave no trace in the checkout.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Probes leave no trace in the checkout.",
+     "origin": "added"
+    },
+    {
+     "text": "`--gate ID` (repeatable),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "check_gates_bite.py [--gate ID]... [--json] [--json-report PATH] [--repo-root DIR]",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json` (schema 1),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "The report is the schema-1 JSON of `gate_probes/verdict.py` (`--json`)",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json-report PATH` (also writes the schema-1 JSON to PATH once, after any run that reaches verdicts, whatever the stdout form;",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "`--json-report PATH` also writes the JSON to PATH once the\nverdicts are in, whatever the stdout form,",
+     "origin": "existing"
+    },
+    {
+     "text": "a PATH whose directory is missing, or that is itself a directory, exits 2 before any probe runs,",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "and exits 2 on a PATH whose directory is missing,\nor that is itself a directory, before any probe runs;",
+     "origin": "added"
+    },
+    {
+     "text": "and a write that fails after the run exits 2 naming why),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "a write that fails after the run exits 2\nnaming why.",
+     "origin": "added"
+    },
+    {
+     "text": "`--repo-root`;",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "check_gates_bite.py [--gate ID]... [--json] [--json-report PATH] [--repo-root DIR]",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 every gate bites / 1 any does not / 2 usage error, an unwritten report or no usable root",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Exit codes: 0 every selected gate passes, 1 any\nfails, 2 usage error, a report that could not be written, or no usable repository\nroot.",
+     "origin": "existing"
+    },
+    {
+     "text": "(a plugin-cache root is refused).",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "and a\nplugin-cache root is refused.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Stdlib-only.",
+     "origin": "added"
+    },
+    {
+     "text": "Run it with the project's interpreter (`.venv/bin/python scripts/check_gates_bite.py ...`): under an ambient `python3` that lacks the plugins the suite's options need, the selection probe fails within seconds with pytest's exit code 4.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Run it with the project's interpreter (`.venv/bin/python scripts/check_gates_bite.py ...`): under\nan ambient `python3` that lacks the plugins the suite's options need, the selection probe fails\nwithin seconds with pytest's exit code 4.",
+     "origin": "added"
+    },
+    {
+     "text": "A plain run waits for the audit's longer bound, so do not wait on it as a pre-merge check; `--gate` picks the fast probes.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "A plain run waits for the audit's longer bound, so do\nnot wait on it as a pre-merge check; `--gate` picks the fast probes.",
+     "origin": "added"
+    },
+    {
+     "text": "**Praxion-only, so deliberately not executable**: its probes audit this repository's own gates, and on a user's `PATH` it would report every gate dead in a project that has none of them.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Praxion-only, so deliberately not executable: its probes audit this repository's own gates, and on\na user's `PATH` it would report every gate dead in a project that has none of them.",
+     "origin": "added"
+    },
+    {
+     "text": "Runs weekly and on dispatch in `.github/workflows/gate-liveness.yml` (`Gate liveness`, read-only, no secret):",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Runs weekly and on dispatch in `.github/workflows/gate-liveness.yml` (`Gate liveness`, read-only,\nno secret):",
+     "origin": "added"
+    },
+    {
+     "text": "the three fast probes in one job (`--gate mutation-sensor --gate observation-hooks --gate spawn-count`),",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "the three fast probes in one job (`--gate mutation-sensor --gate observation-hooks\n--gate spawn-count`),",
+     "origin": "added"
+    },
+    {
+     "text": "the selection audit alone in another,",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "the selection audit alone in another,",
+     "origin": "added"
+    },
+    {
+     "text": "and beside them the `liveness`-marked scenarios (deselected by default) in `tests/acceptance` and, split across two jobs, `tests/e2e`;",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "and beside them the\n`liveness`-marked scenarios (deselected by default) in `tests/acceptance` and, split across two\njobs, `tests/e2e`;",
+     "origin": "added"
+    },
+    {
+     "text": "each job's limit is at least 10 minutes and carries the `# sized:` reading it came from.",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "each job's limit is at least 10 minutes and carries the `# sized:` reading it\ncame from.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_check_gates_bite.py`",
+     "disposition": "carried",
+     "file": "scripts/check_gates_bite.py",
+     "passage": "Tests: `scripts/test_check_gates_bite.py`.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`check_shallow_collection.py`",
+   "parts": [
+    {
+     "text": "`check_shallow_collection.py` — Collects a commit's test suite in a depth-1 clone, the way CI checks it out:",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Collect a commit's test suite in a depth-1 clone, the way CI checks it out.",
+     "origin": "existing"
+    },
+    {
+     "text": "a test that reads git history while it is collected (a parametrize list built from `git diff <base>`) raises before any skip applies, so the suite fails in CI and in no local run.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "A test that reads git history while it is being collected (a parametrize\nlist built from `git diff <base>`, a module constant from `git rev-parse HEAD~1`) raises before\nany skip applies, so the whole suite fails there and nowhere else: every local run has the\nhistory.",
+     "origin": "existing"
+    },
+    {
+     "text": "Clones the committed `--ref` (default `HEAD`) at depth 1 into a temporary directory through a `file://` fetch (a local-path clone ignores depth) and runs the collection command there:",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "clones the committed `--ref` (default `HEAD`) at depth 1 into a temporary\ndirectory through a `file://` fetch (a local-path clone ignores depth) and runs the collection\ncommand inside it",
+     "origin": "added"
+    },
+    {
+     "text": "by default this interpreter's `pytest --collect-only -q`, or any command after `--`,",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "The default command is this interpreter's `pytest --collect-only -q`; give another after `--`",
+     "origin": "existing"
+    },
+    {
+     "text": "from `--cwd <pocket>`.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "The command runs from `--cwd SUBDIR`, a directory inside\nthe clone (a pocket's directory).",
+     "origin": "added"
+    },
+    {
+     "text": "Every `GIT_*` variable is removed from the command's environment, so a `GIT_DIR` inherited from a git hook cannot lend the clone its history.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Every `GIT_*` variable\nis removed from the command's environment, so a `GIT_DIR` inherited from a git hook cannot lend\nthe clone the source repository's history.",
+     "origin": "existing"
+    },
+    {
+     "text": "Only committed state is checked,",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Only committed state is checked: the clone holds `--ref`,\nnever the working tree.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the report says so when the tree is dirty.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "The report says so when the working tree is dirty.",
+     "origin": "added"
+    },
+    {
+     "text": "Exit 0 collects (pytest's \"no tests collected\" included) / 1 does not, with the output tail / 2 usage or infrastructure error.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Exit codes: 0 the suite collects at depth 1 (pytest's \"no tests collected\" included) / 1 it does\nnot (the command's output tail is printed) / 2 usage or infrastructure error",
+     "origin": "added"
+    },
+    {
+     "text": "The root is `--repo-root` or the git toplevel, never `__file__`.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "The repository root is\n`--repo-root` or the git toplevel of the current directory, never this file's location",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only;",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Stdlib-only;",
+     "origin": "added"
+    },
+    {
+     "text": "executable,",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "executable,",
+     "origin": "added"
+    },
+    {
+     "text": "so the installer puts it on `PATH`.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "so the installer puts it on `PATH`.",
+     "origin": "added"
+    },
+    {
+     "text": "Run by the orchestrator after the acceptance-design AD commit (`skills/software-planning/references/coordination-details.md § Acceptance-Design Stage`, step 4), before a merge by the pipeline worktree exit procedure (`skills/software-planning/references/agent-pipeline-details.md § Exit`) and by `/merge-worktree` Step 4.7.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Run by the orchestrator after the acceptance-design AD commit\n(`skills/software-planning/references/coordination-details.md § Acceptance-Design Stage`), before\na merge by the pipeline worktree exit procedure\n(`skills/software-planning/references/agent-pipeline-details.md § Exit`) and by the\nshallow-collection check of `/merge-worktree`.",
+     "origin": "added"
+    },
+    {
+     "text": "Proven on the audience split's CI failure: it fails at `e442374e` and passes after the fixture fix.",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Proven on the audience split's CI failure: it fails\nat `e442374e` and passes after the fixture fix.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests and canary: `scripts/test_check_shallow_collection.py`",
+     "disposition": "carried",
+     "file": "scripts/check_shallow_collection.py",
+     "passage": "Tests and canary: `scripts/test_check_shallow_collection.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`gate_probes/`",
+   "parts": [
+    {
+     "text": "`gate_probes/` — The probes `check_gates_bite.py` runs, one module per gate, each exposing `run(repo_root, env) -> Verdict`:",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/__init__.py",
+     "passage": "The probes `check_gates_bite.py` runs, one module per gate, each exposing\n`run(repo_root, env) -> Verdict`.",
+     "origin": "added"
+    },
+    {
+     "text": "`verdict.py` (the closed `GateId` set",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/verdict.py",
+     "passage": "`GateId` is the closed set of the gates a\nverdict can name.",
+     "origin": "added"
+    },
+    {
+     "text": "and a `Verdict` whose constructor makes the two legal states the only representable ones — a pass carries no reason, a failure carries `expected ...; observed ...` —",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/verdict.py",
+     "passage": "so the verdict makes the two\nlegal states the only representable ones: a pass carries no reason and no\nfindings, a failure carries a reason of the form `expected ...; observed ...`.\nThe constructor enforces both",
+     "origin": "existing"
+    },
+    {
+     "text": "plus schema-1 JSON),",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/verdict.py",
+     "passage": "The JSON report is schema 1:",
+     "origin": "existing"
+    },
+    {
+     "text": "`mutation.py` (+ the `fixture/` it mutates),",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/mutation.py",
+     "passage": "The probe copies a small fixture (`fixture/`, the code the sensor mutates)",
+     "origin": "added"
+    },
+    {
+     "text": "`observation.py` (the hook and spawn-count probes over one scratch session;",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/observation.py",
+     "passage": "This module holds the hook probe (`run`) and the spawn-count probe (`run_spawn_count`), over\none scratch session: the second shares the scratch project and the replay.",
+     "origin": "added"
+    },
+    {
+     "text": "`spawn_count.py` only re-exports the latter under the registry's name),",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/spawn_count.py",
+     "passage": "The probe shares its scratch project and hook replay with the observation-hook\nprobe, so it lives in `observation.py`; this module only gives it the\n`gate_probes.spawn_count:run` name the registry resolves.",
+     "origin": "existing"
+    },
+    {
+     "text": "`hook_replay.py` (delivers one hook event to the registered hooks the way the harness does: `/bin/sh -c`, JSON on stdin, the session's directory as cwd)",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/hook_replay.py",
+     "passage": "Deliver one hook event to the registered hooks the way the harness does.\n\nThe harness runs every command `hooks/hooks.json` registers for an event\n(matcher permitting) with `/bin/sh -c`, the payload as one JSON object on stdin,\nthe session's working directory as the process directory,",
+     "origin": "existing"
+    },
+    {
+     "text": "`suite_bound.py` (the audit's own bound:",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/suite_bound.py",
+     "passage": "The selection audit's own time bound, read from the one place that declares it.",
+     "origin": "existing"
+    },
+    {
+     "text": "`read_audit_bound` parses the root `pyproject.toml` once into `Declared(seconds)` or an `Undeclared` that names the cause,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/suite_bound.py",
+     "passage": "The bound is declared in the root `pyproject.toml`:\n\n    [tool.praxion.gate-liveness]\n    selection-audit-timeout-seconds = 5400\n\n`read_audit_bound` is the one reader. It parses the file once and returns an `AuditBound`, which is\n`Declared` with a positive whole number of seconds or `Undeclared` with the reason it is not.",
+     "origin": "existing"
+    },
+    {
+     "text": "with no fallback to another bound;",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/suite_bound.py",
+     "passage": "There is no fallback to another bound.",
+     "origin": "existing"
+    },
+    {
+     "text": "the CLI and `selection.py` both read it there) and",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/suite_bound.py",
+     "passage": "The CLI (`check_gates_bite.py`) and `selection.py` both read it here.",
+     "origin": "added"
+    },
+    {
+     "text": "`selection.py` (a resolver canary first, so a dead resolver fails in seconds with the reason;",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "the resolver is missing or does not answer `--help` (checked first, in seconds);\n- the resolver canary misses: a change to the first co-located `scripts/<name>.py`\n  does not select its `scripts/test_<name>.py`, the most basic layout edge, so a\n  dead resolver fails before any tracing, with the canary pair listed unselected;",
+     "origin": "existing"
+    },
+    {
+     "text": "then the traced suite, failing on a test file whose collection failed,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "a test file fails to collect (the tracer's plugin records each failed collection\n  report, so this holds whatever the summary or exit code says);",
+     "origin": "existing"
+    },
+    {
+     "text": "a collected file the tracer never saw,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "a collected test file never ran under the tracer (no heartbeat);",
+     "origin": "existing"
+    },
+    {
+     "text": "an empty trace,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "the tracer is shadowed, the suite does not run (pytest exit other than 0 or 1),\n  or no reads are recorded at all (a dead tracer must not pass as an empty audit);",
+     "origin": "existing"
+    },
+    {
+     "text": "a read file the resolver gave no usable answer for,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "the resolver fails, or gives no usable answer for a read file (named);",
+     "origin": "existing"
+    },
+    {
+     "text": "or any read whose test the root pocket's answer does not select;",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "any audited pair is unselected.\n\nA pair is selected when the root pocket's answer is the full suite or lists the\ntest.",
+     "origin": "existing"
+    },
+    {
+     "text": "files read only at import time are a declared limit, counted in the notes as data and code).",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "Declared limit: first-import credit varies run to run, so reads made while the\nimport machinery runs are not audited per test. For code that is harmless, since\nthe resolver's import graph covers it; a data file opened at import time has no\nsuch edge and goes unaudited. The verdict's notes count both kinds on every run.",
+     "origin": "existing"
+    },
+    {
+     "text": "`tracer/` holds the stdlib audit-hook `sitecustomize.py` (inert without `PX_TRACE_ROOT`; on `PYTHONPATH`, so child processes are traced too)",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/tracer/sitecustomize.py",
+     "passage": "Audit-hook tracer: which repository files does each test file open for reading?\n\nThe selection-audit probe puts this directory on `PYTHONPATH` for one traced\npytest run. The interpreter then imports this module at startup, in the test\nprocess and in every child process the tests start, so a read made by a\nsubprocess is seen too. Without `PX_TRACE_ROOT` in the environment the module\ninstalls nothing. Stdlib-only; the directory deliberately has no `__init__.py`.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the `selection_trace_plugin.py` pytest plugin that names the running test file and records each failed collection from pytest's own hook, never from its printed summary.",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/tracer/selection_trace_plugin.py",
+     "passage": "Pytest plugin for the selection audit: tell the tracer which test file is running.\n\n    PYTHONPATH=<this directory> PX_TRACE_ROOT=<repo> PX_TRACE_OUT=<dir outside repo> \\\\\n        python -m pytest -p selection_trace_plugin ...\n\nThe audit hook in `sitecustomize.py` records every repository file opened for\nreading; this plugin supplies the attribution (the test file whose collection,\nsetup, call or teardown is running), a heartbeat per test file that ran, the\nset of test files each process collected, and every test file whose collection\nfailed. Heartbeats let the probe tell a test file that read nothing from one\nthat never ran under the tracer; a failed collection is reported by pytest's\nown hook, never read back from its human-formatted summary.",
+     "origin": "existing"
+    },
+    {
+     "text": "Flat sibling imports, the layout the mutation sensor reads.",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/mutation.py",
+     "passage": "Imports are flat siblings, the layout the mutation sensor reads.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: one `test_<module>.py` beside each module,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/__init__.py",
+     "passage": "Tests: one `test_<module>.py` beside each module.",
+     "origin": "added"
+    },
+    {
+     "text": "and `test_selection_copy_rule.py` beside `selection.py` for the copy channel",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "`scripts/gate_probes/test_selection_copy_rule.py` for the copy channel,",
+     "origin": "added"
+    },
+    {
+     "text": "(reads made only to copy the checkout as a whole are set aside and counted in a note on every verdict),",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "A read made only to copy the checkout as a whole arrives on the `copy` channel: it is set aside,\nnot audited, and counted in a note on every verdict,",
+     "origin": "existing"
+    },
+    {
+     "text": "and `tracer/test_copy_channel.py` for the tracer's side of it.",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "`scripts/gate_probes/tracer/test_copy_channel.py` for the tracer's side of it.",
+     "origin": "added"
+    },
+    {
+     "text": "The `copy` channel is the source-side read of a `shutil.copyfile` that copies the checkout as a whole, in two shapes: a path-keeping copy of a file the running test listed with `git ls-files` at the root,",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "The `copy` channel is the source-side read of a `shutil.copyfile` that copies the checkout as a\nwhole, in two shapes: a path-keeping copy of a file the running test listed with `git ls-files`\nat the root,",
+     "origin": "added"
+    },
+    {
+     "text": "and any file copied by a `shutil.copytree` whose outermost source is the repository root itself",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "and any file copied by a `shutil.copytree` whose outermost source is the\nrepository root itself",
+     "origin": "added"
+    },
+    {
+     "text": "(found by one stack walk on `copyfile` events only;",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "(found by one stack walk on `copyfile` events only;",
+     "origin": "added"
+    },
+    {
+     "text": "a `copytree` of a subdirectory stays an ordinary read, and `copy_function=os.link` opens nothing)",
+     "disposition": "carried",
+     "file": "scripts/gate_probes/selection.py",
+     "passage": "a `copytree` of a\nsubdirectory stays an ordinary read, and `copy_function=os.link` opens nothing).",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`liveness_scenario_record.py`",
+   "parts": [
+    {
+     "text": "`liveness_scenario_record.py` — The per-scenario record of the `Gate liveness` scenario jobs.",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "The per-scenario record of the `Gate liveness` scenario jobs.",
+     "origin": "added"
+    },
+    {
+     "text": "A job cut by its time limit is killed from outside, so nothing inside pytest gets to print a summary;",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "A scenario job that hits its time limit is killed from outside: GitHub signals the step's\nentry process and then kills the tree, so nothing inside pytest gets to print a summary.",
+     "origin": "existing"
+    },
+    {
+     "text": "the record is therefore a file the scenarios write a line at a time",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "The\nrecord is therefore a file, written a line at a time while the scenarios run,",
+     "origin": "existing"
+    },
+    {
+     "text": "(`-p scripts.liveness_scenario_record --liveness-record=PATH`:",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "python -m pytest -p scripts.liveness_scenario_record --liveness-record=PATH ...",
+     "origin": "existing"
+    },
+    {
+     "text": "a `start` and an `end` event per scenario,",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "- `start`: `node`, `at` (epoch seconds), `free` (bytes free on the temp directory's filesystem);\n- `end`: `node`, `at`, `outcome`, `seconds` (the phases' durations summed), `no_space`\n  (a failed phase's text says the disk is full), `free`.",
+     "origin": "existing"
+    },
+    {
+     "text": "with the epoch time, the free disk,",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "- `start`: `node`, `at` (epoch seconds), `free` (bytes free on the temp directory's filesystem);\n- `end`: `node`, `at`, `outcome`, `seconds` (the phases' durations summed), `no_space`\n  (a failed phase's text says the disk is full), `free`.",
+     "origin": "existing"
+    },
+    {
+     "text": "and on `end` the outcome, the phases' summed seconds and whether a failed phase says the disk is full)",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "- `end`: `node`, `at`, `outcome`, `seconds` (the phases' durations summed), `no_space`\n  (a failed phase's text says the disk is full), `free`.",
+     "origin": "existing"
+    },
+    {
+     "text": "and a command reads after the cut:",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "and read by a\nstep with `if: always()` that outlives the cut.",
+     "origin": "existing"
+    },
+    {
+     "text": "`disk` prints the free space before the scenarios,",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "`disk` prints the free space before the scenarios;",
+     "origin": "added"
+    },
+    {
+     "text": "`report PATH` prints each scenario's duration,",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "`report PATH` prints each scenario's duration,",
+     "origin": "added"
+    },
+    {
+     "text": "names one that has a `start` and no `end` as cut,",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "names one that has a `start` and no `end` as cut,",
+     "origin": "added"
+    },
+    {
+     "text": "and gives the lowest and the current free disk space with a warning under 1 GiB.",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "and gives the lowest and the current free disk\nspace with a warning under 1 GiB.",
+     "origin": "added"
+    },
+    {
+     "text": "The report is a record, not a gate (exit 0 whatever it reads), because the job's own step carries the verdict;",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "The report is a record, not a gate: it exits 0\nwhatever it reads, because the job's own step already carries the verdict.",
+     "origin": "existing"
+    },
+    {
+     "text": "the workflow runs it with `if: always()`.",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "and read by a\nstep with `if: always()` that outlives the cut.",
+     "origin": "existing"
+    },
+    {
+     "text": "Under xdist only the controller records.",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "Under pytest-xdist the controller alone records",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only and 3.9-safe, since the report steps run under the runner's bare `python3`;",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "Stdlib-only and 3.9-safe: the report steps run under the runner's own `python3`,",
+     "origin": "existing"
+    },
+    {
+     "text": "not executable, so the installer never puts it on `PATH`.",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "Not executable: it is a library and a\nmodule-invoked tool, not something the installer should put on `PATH`.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_liveness_scenario_record.py`",
+     "disposition": "carried",
+     "file": "scripts/liveness_scenario_record.py",
+     "passage": "Tests: `scripts/test_liveness_scenario_record.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

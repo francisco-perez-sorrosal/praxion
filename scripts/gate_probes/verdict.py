@@ -4,7 +4,8 @@ A liveness check must never pass by default, so the verdict makes the two
 legal states the only representable ones: a pass carries no reason and no
 findings, a failure carries a reason of the form `expected ...; observed ...`.
 The constructor enforces both, so no probe can build a vague failure or a
-passing verdict that still names a problem.
+passing verdict that still names a problem. `GateId` is the closed set of the gates a
+verdict can name.
 
 The JSON report is schema 1:
 

@@ -6202,7 +6202,7 @@
      "disposition": "carried",
      "file": "scripts/check_shipped_templates.py",
      "passage": "installs every reader the inventory runs with uv, npm or rustup at its latest release",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "It loads `shipped_inventory.toml`.",
@@ -6279,7 +6279,7 @@
      "disposition": "carried",
      "file": "scripts/check_shipped_templates.py",
      "passage": "and runs the canary: the starter import-linter contract with one option renamed, which\nimport-linter must reject.",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "Output is one line per pair with the tool's exact version, each deprecation a tool printed (reported, never red),",
@@ -6409,7 +6409,7 @@
      "disposition": "carried",
      "file": "scripts/check_shipped_artifact_isolation.py",
      "passage": "Scans shipped artifact surfaces (rules/, skills/, agents/, claude/config/,\nclaude/canonical-blocks/) for references to specific ``.ai-state/`` or ``.ai-work/``\nentries",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "Wired into `hooks/commit_gate.sh`.",
@@ -6594,10 +6594,17 @@
      "origin": "added"
     },
     {
-     "text": "`--check` (default, exit 1 on drift with a per-pair diff) /",
+     "text": "`--check` (default, exit 1 on drift",
      "disposition": "carried",
      "file": "scripts/check_template_mirrors.py",
      "passage": "Two invocation modes:\n\n    check_template_mirrors.py            # --check (default)\n    check_template_mirrors.py --check    # exit 0 if in sync, else 1\n    check_template_mirrors.py --write    # rewrite each template from its source\n\nExit codes:\n    0  -- every mirror pair is identical (--check), or all rewrites succeeded (--write)\n    1  -- drift detected (--check)",
+     "origin": "existing"
+    },
+    {
+     "text": "with a per-pair diff) /",
+     "disposition": "carried",
+     "file": "scripts/check_template_mirrors.py",
+     "passage": "``--check``\nalready prints strictly more than a dry run could (the full diff, per pair).",
      "origin": "existing"
     },
     {

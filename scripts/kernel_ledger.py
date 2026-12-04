@@ -15,14 +15,24 @@ what the ledger adds to them, as values whose illegal states cannot be built.
 | a record names when it began, readably, to bound what it judges  | `since_time`, both readers       |
 | the spawn hook reads every role's status as PyYAML does          | `hook_misreadings`               |
 
+A role's record is a `Trial`, a `Held` or a `Switched` one. A switched record cannot be built
+without a passing run of at least 20 complete pairs (`REQUIRED_PAIRS`), both probe readings and
+both ratifications. `ledger_transitions` judges the legal moves: absent to `trial`, `trial` to
+`switched` or `held`, and `held` back to `trial` with a `since` after the parent commit. Runs are
+append-only.
+
 The ledger has four readers, each for a caller that trusts different things: `load_ledger`
 builds the evidence-checked record (the commit gate); `parse_entries` reads each role's
 status, start and run ids (the move check, at this commit and its parent); `load_adoptions`
-reads the status and start of each role that receives a kernel (the liveness check);
+reads the status and start of each role that receives a kernel (the liveness check,
+`trial` and `switched` only);
 `kernel_model.load_statuses` reads only the status (the generator). The three lenient readers
 survive a record the gate is about to refuse.
 A fourth reader lives outside this module: the spawn hook scans the ledger's text line by
 line, without a YAML parser, so `hook_misreadings` holds its reading to PyYAML's.
+
+No command line; imported by `check_kernel_manifest.py`.
+Tests: `scripts/test_kernel_ledger.py`
 """
 
 from __future__ import annotations

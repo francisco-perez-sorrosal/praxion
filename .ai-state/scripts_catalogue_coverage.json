@@ -4532,6 +4532,394 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`count_spawn_shed.py`",
+   "parts": [
+    {
+     "text": "`count_spawn_shed.py` — Counts, at no cost, the process text a split recipient is spared:",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "Count the process text a split recipient is spared, at no cost.",
+     "origin": "existing"
+    },
+    {
+     "text": "plans the two split units whole and split the way the hook does and reports characters per audience and the difference, per unit and in total, with a token figure that names its basis",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "This command plans both units the way the hook does,\nwhole and split, through `_rule_delivery` (labels included, the split through `spawn_units`\nover the committed `claude/kernels/spawn_split.json`), and reports the characters each\naudience receives and the difference, per unit and in total, with a token figure that names\nits basis.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`estimate` by default, offline; `--tokenizer` opts in to the real tokenizer and fails loudly without `ANTHROPIC_API_KEY`).",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "By default it makes no network call either: the token figure is\n`measure_token_budget`'s offline estimate (basis `estimate`). `--tokenizer` opts in to the\nreal tokenizer through that module's counter, which needs `ANTHROPIC_API_KEY` and the network\nand fails loudly rather than falling back, so an `estimate` is never mistaken for a\n`tokenizer` reading.",
+     "origin": "existing"
+    },
+    {
+     "text": "Makes no model request.",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "It makes no model request.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repo-root`, `--json`;",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "Usage: python3 scripts/count_spawn_shed.py [--repo-root DIR] [--json] [--tokenizer]",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 counted / 2 input error.",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "Exit: 0 counted; 2 an input error (an input absent or unusable, or the tokenizer unavailable).",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "Stdlib-only.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_count_spawn_shed.py`",
+     "disposition": "carried",
+     "file": "scripts/count_spawn_shed.py",
+     "passage": "Tests: `scripts/test_count_spawn_shed.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_model.py`",
+   "parts": [
+    {
+     "text": "`kernel_model.py` — The wire shapes of the kernel mechanism and the one reader of the audience manifest, the index",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "`rules/_audience.yaml` (who each always-loaded section serves), the per-role adoption\nledger `.ai-state/kernel_adoption.yaml` and the generated `claude/kernels/index.json` are\nread here and nowhere else: each wire shape is parsed once, at the edge,",
+     "origin": "existing"
+    },
+    {
+     "text": "and the adoption ledger's statuses:",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "`parse_statuses` /\n`load_statuses` stay here: they read only each role's status (trial, switched or held),",
+     "origin": "existing"
+    },
+    {
+     "text": "typed values whose illegal states cannot be built",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "into values whose\nillegal states cannot be built,",
+     "origin": "existing"
+    },
+    {
+     "text": "(scope and form, modules, groups, findings),",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "Its typed values are scope and form, modules, groups and findings.",
+     "origin": "added"
+    },
+    {
+     "text": "plus the totality, pin, group and slot judgements the checker renders.",
+     "disposition": "superseded",
+     "file": "scripts/kernel_model.py",
+     "passage": "The totality, pin and\ngroup judgements the checker renders are here too; the slot judgement is the checker's own\n(`slot_findings`)."
+    },
+    {
+     "text": "PyYAML is read once here.",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "PyYAML is\nimported lazily, so a bare `python3` without it fails naming the interpreter. It is read once,\nin this module.",
+     "origin": "added"
+    },
+    {
+     "text": "No command line.",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "No command line.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_model.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_model.py",
+     "passage": "Tests: `scripts/test_kernel_model.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_eligibility.py`",
+   "parts": [
+    {
+     "text": "`kernel_eligibility.py` — The roles eligible to be switched,",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "The roles eligible to be switched to a lean spawn.",
+     "origin": "existing"
+    },
+    {
+     "text": "as the literal tuple `ELIGIBLE_ROLES`:",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "The tests' driver reads and rewrites the tuple by its syntax, so keep it a plain literal bound to\n`ELIGIBLE_ROLES`.",
+     "origin": "existing"
+    },
+    {
+     "text": "one pin owned by the commit gate and held apart from the adoption ledger and the agent definitions,",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "One literal, owned by the commit gate and held apart from everything a flip commit edits (the\nadoption ledger, the agent definitions)",
+     "origin": "existing"
+    },
+    {
+     "text": "so a flip commit cannot widen the list it is judged against.",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "a record that lists its own eligible roles could widen\nthe list in the commit that switches a role, and the list would be no rule at all.",
+     "origin": "existing"
+    },
+    {
+     "text": "`kernel_ledger.py` judges a switched record against it;",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "`kernel_ledger.py` judges a switched record against it;",
+     "origin": "added"
+    },
+    {
+     "text": "a ledger carrying an `eligible` key is refused.",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "a ledger carrying an `eligible` key is\nrefused.",
+     "origin": "added"
+    },
+    {
+     "text": "The gate also reads the pin as it stood at the parent commit (`kernel_ledger_history.parent_flip`),",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "The gate also reads the pin as it stood at the parent commit\n(`kernel_ledger_history.parent_flip`),",
+     "origin": "added"
+    },
+    {
+     "text": "so moving the pin is a commit of its own",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "Changing the\ntuple is a source change of its own; the gate refuses it beside an adoption record or a flag.",
+     "origin": "existing"
+    },
+    {
+     "text": "and a role becomes switchable only from the commit after.",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "so a role becomes switchable only from the commit after\nthe one that moves it.",
+     "origin": "added"
+    },
+    {
+     "text": "Eight roles: the five pilot roles, the implementer and the two writer roles (`test-engineer`, `systems-architect`).",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "Eight roles: the five pilot roles, the implementer and the two writer roles (`test-engineer`,\n`systems-architect`).",
+     "origin": "added"
+    },
+    {
+     "text": "No command line.",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "No command line.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_ledger.py`, `scripts/test_check_kernel_manifest_flip.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_eligibility.py",
+     "passage": "Tests: `scripts/test_kernel_ledger.py`, `scripts/test_check_kernel_manifest_flip.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_ledger.py`",
+   "parts": [
+    {
+     "text": "`kernel_ledger.py` — What the adoption ledger `.ai-state/kernel_adoption.yaml` means:",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "The adoption ledger: what a role's record of trial and flip evidence means.\n\n`.ai-state/kernel_adoption.yaml` is read through `kernel_model`'s readers;",
+     "origin": "existing"
+    },
+    {
+     "text": "a `Trial`, a `Held` and a `Switched` record",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "A role's record is a `Trial`, a `Held` or a `Switched` one.",
+     "origin": "added"
+    },
+    {
+     "text": "(a held record is a trial closed without a flip and cannot be built without a reason;",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "a held record (a trial closed without a flip) states its reason",
+     "origin": "existing"
+    },
+    {
+     "text": "a switched record cannot be built without a passing run of at least 20 complete pairs, both probe readings and both ratifications),",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "A switched record cannot be built\nwithout a passing run of at least 20 complete pairs (`REQUIRED_PAIRS`), both probe readings and\nboth ratifications.",
+     "origin": "added"
+    },
+    {
+     "text": "the evidence-checked reader the commit gate uses,",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "`load_ledger`\nbuilds the evidence-checked record (the commit gate);",
+     "origin": "existing"
+    },
+    {
+     "text": "the lenient readers the move check (status, `since`, run ids), the liveness check (`trial` and `switched` only) and the generator use,",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "`parse_entries` reads each role's\nstatus, start and run ids (the move check, at this commit and its parent); `load_adoptions`\nreads the status and start of each role that receives a kernel (the liveness check,\n`trial` and `switched` only);\n`kernel_model.load_statuses` reads only the status (the generator). The three lenient readers\nsurvive a record the gate is about to refuse.",
+     "origin": "added"
+    },
+    {
+     "text": "and `ledger_transitions` (the legal moves: absent to `trial`, `trial` to `switched` or `held`,",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "`ledger_transitions` judges the legal moves: absent to `trial`, `trial` to\n`switched` or `held`,",
+     "origin": "added"
+    },
+    {
+     "text": "`held` back to `trial` with a `since` after the parent commit;",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "and `held` back to `trial` with a `since` after the parent commit.",
+     "origin": "added"
+    },
+    {
+     "text": "runs append-only",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "Runs are\nappend-only.",
+     "origin": "added"
+    },
+    {
+     "text": "and unchanged while held).",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "a recorded run is never dropped, reordered or added while held",
+     "origin": "existing"
+    },
+    {
+     "text": "No command line; imported by `check_kernel_manifest.py`.",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "No command line; imported by `check_kernel_manifest.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_ledger.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger.py",
+     "passage": "Tests: `scripts/test_kernel_ledger.py`",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_ledger_history.py`",
+   "parts": [
+    {
+     "text": "`kernel_ledger_history.py` — The adoption ledger's git history, for the three judgements that need a parent commit:",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "The adoption ledger's git history: the move a commit makes, and when a trial re-opened.\n\n`kernel_ledger` judges values; this module reads them out of git, for the three judgements that\nneed the parent commit or a commit's time:",
+     "origin": "added"
+    },
+    {
+     "text": "the move the gate judges (HEAD to the tree when a commit is being built, dated by the gate's own clock;",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "When the tree differs from HEAD in the ledger, the pin or\n  `agents/`, a commit is being built on HEAD: the move is HEAD -> tree, and the new commit's\n  time is the gate's own clock, which that commit's time can only follow.",
+     "origin": "added"
+    },
+    {
+     "text": "otherwise HEAD's own move against its first parent, at HEAD's committer time;",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "Otherwise the move\n  judged is HEAD's own (first parent -> HEAD), dated by HEAD's committer time.",
+     "origin": "added"
+    },
+    {
+     "text": "a tree that differs from HEAD in the ledger, the pin or `agents/` is a commit being built),",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "When the tree differs from HEAD in the ledger, the pin or\n  `agents/`, a commit is being built on HEAD",
+     "origin": "added"
+    },
+    {
+     "text": "the eligible roles at the parent (`parent_flip`:",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "`parent_flip` reads the eligible roles\n  pinned in `scripts/kernel_eligibility.py`, the adoption records as written and the agent\n  definitions, all at that same parent commit",
+     "origin": "added"
+    },
+    {
+     "text": "the pin read from the parent's blob, else the parent ledger's old `eligible` list, else not yet pinned;",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "The eligible roles are the pin read from the parent's blob, else the parent ledger's old\n    `eligible` list, else not yet pinned (`NotYetPinned`).",
+     "origin": "added"
+    },
+    {
+     "text": "a parent missing from the clone judges nothing),",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "None when the parent commit is not in this clone (a shallow one, or no repository): a move\n    that has no parent to be placed against is not judged, as with the ledger itself.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the liveness bound (a trial re-opened from `held` is judged from the commit that re-opened it, found on the plugin root's first-parent history, so no spawn made while held is judged;",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "A trial re-opened from held is judged from the commit that re-opened\n  it, found on the plugin root's first-parent history of the ledger, so no spawn made while the\n  role was held is ever judged.",
+     "origin": "existing"
+    },
+    {
+     "text": "without that history adopted roles are judged from their recorded start and named as unplaced).",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "A plugin root without that history cannot place a re-opening:\n  its adopted roles are judged from their recorded start and named as unplaced.",
+     "origin": "existing"
+    },
+    {
+     "text": "Commit times have whole-second resolution (a declared limit).",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "Commit times have whole-second resolution: a spawn in the same second as the re-opening\ncommit, before it, is judged (a declared limit).",
+     "origin": "existing"
+    },
+    {
+     "text": "No command line; imported by `check_kernel_manifest.py`.",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "No command line; imported by `check_kernel_manifest.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: the checker's flip and liveness test files, `scripts/test_kernel_ledger_history.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_ledger_history.py",
+     "passage": "Tests: the checker's flip and liveness test files (`scripts/test_check_kernel_manifest_flip.py`,\n`scripts/test_check_kernel_manifest_liveness.py`), `scripts/test_kernel_ledger_history.py`",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

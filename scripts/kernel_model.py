@@ -5,6 +5,10 @@ ledger `.ai-state/kernel_adoption.yaml` and the generated `claude/kernels/index.
 read here and nowhere else: each wire shape is parsed once, at the edge, into values whose
 illegal states cannot be built, so no gate downstream re-validates or guesses.
 
+Its typed values are scope and form, modules, groups and findings. The totality, pin and
+group judgements the checker renders are here too; the slot judgement is the checker's own
+(`slot_findings`).
+
 Where each invariant is enforced:
 
 | Invariant                                                              | Enforced by                           |
@@ -21,12 +25,16 @@ Where each invariant is enforced:
 | the two writer groups equal what the definitions say                   | `group_coherence`                     |
 
 The pure functions take plain values; the `load_*` functions are the edge. PyYAML is
-imported lazily, so a bare `python3` without it fails naming the interpreter.
+imported lazily, so a bare `python3` without it fails naming the interpreter. It is read once,
+in this module.
 
 The adoption ledger's evidence (a switched or held record's pieces, the legal moves, the
 liveness bound) is `kernel_ledger`'s, built on the readers here; `parse_statuses` /
 `load_statuses` stay here: they read only each role's status (trial, switched or held),
 which the generator needs and which must survive a record the commit gate is about to refuse.
+
+No command line.
+Tests: `scripts/test_kernel_model.py`
 """
 
 from __future__ import annotations

@@ -15,6 +15,8 @@ and fails loudly rather than falling back, so an `estimate` is never mistaken fo
 
 Usage: python3 scripts/count_spawn_shed.py [--repo-root DIR] [--json] [--tokenizer]
 Exit: 0 counted; 2 an input error (an input absent or unusable, or the tokenizer unavailable).
+Stdlib-only.
+Tests: `scripts/test_count_spawn_shed.py`
 """
 
 from __future__ import annotations

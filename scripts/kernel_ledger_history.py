@@ -1,22 +1,27 @@
 """The adoption ledger's git history: the move a commit makes, and when a trial re-opened.
 
-`kernel_ledger` judges values; this module reads them out of git, for the judgements that
+`kernel_ledger` judges values; this module reads them out of git, for the three judgements that
 need the parent commit or a commit's time:
 
-- **The move under the gate.** When the ledger in the tree differs from HEAD's, a commit is
-  being built on HEAD: the move is HEAD -> tree, and the new commit's time is the gate's own
-  clock, which that commit's time can only follow. When the tree's ledger is HEAD's, the move
+- **The move under the gate.** When the tree differs from HEAD in the ledger, the pin or
+  `agents/`, a commit is being built on HEAD: the move is HEAD -> tree, and the new commit's
+  time is the gate's own clock, which that commit's time can only follow. Otherwise the move
   judged is HEAD's own (first parent -> HEAD), dated by HEAD's committer time.
 - **The liveness bound.** A trial re-opened from held is judged from the commit that re-opened
   it, found on the plugin root's first-parent history of the ledger, so no spawn made while the
   role was held is ever judged. A plugin root without that history cannot place a re-opening:
   its adopted roles are judged from their recorded start and named as unplaced.
-- **What the move starts from besides the ledger.** The eligible roles pinned in
-  `scripts/kernel_eligibility.py`, the adoption records as written and the agent definitions,
-  all at that same parent commit: a commit that changes the pin carries no record and no flag.
+- **What the move starts from besides the ledger.** `parent_flip` reads the eligible roles
+  pinned in `scripts/kernel_eligibility.py`, the adoption records as written and the agent
+  definitions, all at that same parent commit: a commit that changes the pin carries no record and
+  no flag.
 
 Commit times have whole-second resolution: a spawn in the same second as the re-opening
 commit, before it, is judged (a declared limit).
+
+No command line; imported by `check_kernel_manifest.py`.
+Tests: the checker's flip and liveness test files (`scripts/test_check_kernel_manifest_flip.py`,
+`scripts/test_check_kernel_manifest_liveness.py`), `scripts/test_kernel_ledger_history.py`
 """
 
 from __future__ import annotations
@@ -111,6 +116,9 @@ def parent_ledger(
 
 def parent_flip(root: Path, agents: Collection[str]) -> ParentFlip | None:
     """The eligible roles, adoption records and definitions the judged move starts from.
+
+    The eligible roles are the pin read from the parent's blob, else the parent ledger's old
+    `eligible` list, else not yet pinned (`NotYetPinned`).
 
     None when the parent commit is not in this clone (a shallow one, or no repository): a move
     that has no parent to be placed against is not judged, as with the ledger itself.

@@ -8,6 +8,10 @@ this script is a **measurement instrument**, not an enforcement gate. It
 answers "what would an operator-chosen threshold have fired on" (`--band`),
 never a Praxion-shipped recommendation.
 
+It reads the project's session and subagent transcripts and reports per-agent-type
+context percentiles and per-pipeline sums for the `--project-root` given, as a table
+(`--table`, the default) or as `--json`.
+
 Two layers, mirroring `self_healing_metrics.py`'s split:
 
     load(project_root) -> list[dict]     all I/O -- walks the Claude Code
@@ -68,7 +72,8 @@ is skipped with a named warning on stderr, so it is in no aggregate. A transcrip
 that reads but yields no request count (a line that does not parse, or an
 assistant record with no request id) keeps its row in the peak, turn and pipeline
 aggregates and is left out of `cap_outs` with a named warning: no count rather
-than a guessed one.
+than a guessed one. Each `cap_outs` entry holds `n` (its spawns judged), `capped`,
+`rate` (`capped` over `n`), `max_turns` and `basis` (always `estimate`).
 
 Tests are fixture-only (`scripts/test_context_baseline.py`) -- real
 transcripts are never committed or read in CI; reproducing the published

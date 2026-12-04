@@ -9248,6 +9248,753 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`measure_token_budget.py`",
+   "parts": [
+    {
+     "text": "`measure_token_budget.py` — The always-loaded token budget, **measured**.",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Always-loaded token budget — measured, with the file set as code.",
+     "origin": "existing"
+    },
+    {
+     "text": "Counts real tokens via the Anthropic `count_tokens` endpoint when `ANTHROPIC_API_KEY` is set;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Counts real tokens via the Anthropic `count_tokens` endpoint when `ANTHROPIC_API_KEY` is set;"
+    },
+    {
+     "text": "without one it falls back to a **labelled** `bytes / 3.6` estimate and says so,",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Without an API key it falls back to `_FALLBACK_DIVISOR`, which is retained at\n3.6 -- not by inheritance, but because the measurement showed it errs ~5% high,\nand a budget guardrail should overestimate. The fallback is always labelled an\nestimate",
+     "origin": "existing"
+    },
+    {
+     "text": "because reporting an estimate as a measurement is how a folk divisor became load-bearing in the first place.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "because reporting an estimate as a measurement is how a folk divisor became load-bearing in the first place."
+    },
+    {
+     "text": "Both halves of the old problem are fixed here:",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Three mutually inconsistent bases have coexisted in this repository, and every\nhistorical PASS was basis-dependent. Two causes, both addressed here:",
+     "origin": "existing"
+    },
+    {
+     "text": "the **file set is code** (`always_loaded_files()` — `rules/**/*.md` lacking `paths:`, minus catalog `README.md`,",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "**The file set was prose.** \"CLAUDE.md files plus every `rules/**/*.md`\n   lacking `paths:`, excluding catalog READMEs\" is a rule a reader can apply\n   three ways -- and did. `always_loaded_files()` is that sentence as code, so\n   the set stops being a judgment call.",
+     "origin": "existing"
+    },
+    {
+     "text": "plus the project and global `CLAUDE.md`),",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Four sources: the project's own `CLAUDE.md` and its unscoped\n    `.claude/rules/**`; the global `~/.claude/CLAUDE.md` and its unscoped\n    `~/.claude/rules/**`;",
+     "origin": "existing"
+    },
+    {
+     "text": "where it had been a prose sentence three readers applied three ways;",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "**The file set was prose.** \"CLAUDE.md files plus every `rules/**/*.md`\n   lacking `paths:`, excluding catalog READMEs\" is a rule a reader can apply\n   three ways -- and did.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the **size is measured**,",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "So this counts tokens with the real tokenizer when it can.",
+     "origin": "existing"
+    },
+    {
+     "text": "where sites variously said `/3.5`, `/3.6` and `~3.6-4.0` — which at the 2026-08-05 corpus straddled the ceiling, one reporting a breach and another headroom over identical bytes.",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "**The size was a folk divisor.** Sites variously said chars/3.5, chars/3.6\n   and \"~3.6-4.0\", which at the 2026-08-05 corpus straddled the ceiling: /3.5\n   reported a breach and /3.6 reported headroom over the identical bytes.",
+     "origin": "existing"
+    },
+    {
+     "text": "Measured that day: 88,599 bytes → **23,341 tokens**, a true ratio of **3.796 chars/token**, against which `/3.5` errs 8.5% high and `/3.6` 5.4% high.",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Measured\n2026-08-05: 88,599 bytes -> **23,341 tokens**, a true ratio of **3.796\nchars/token**. Against that, /3.5 overestimates by 8.5%, /3.6 by 5.4%, and\n/4.0 underestimates by 5.1%.",
+     "origin": "existing"
+    },
+    {
+     "text": "The fallback stays 3.6 *because* it errs high — a guardrail should overestimate.",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Without an API key it falls back to `_FALLBACK_DIVISOR`, which is retained at\n3.6 -- not by inheritance, but because the measurement showed it errs ~5% high,\nand a budget guardrail should overestimate.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only for a specific reason: the sentinel invokes it through the ambient interpreter, so a third-party import would make it a finding of `check_gate_liveness.py`'s own `ambient-import` check.",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Stdlib-only, deliberately: the sentinel invokes this through the ambient\ninterpreter, so a third-party import would make it a finding of the\n`ambient-import` gate-liveness check.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json`, `--repo-root`;",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "`--json`, `--repo-root`;"
+    },
+    {
+     "text": "exit 1 when over budget, so it doubles as a gate.",
+     "disposition": "carried",
+     "file": "scripts/measure_token_budget.py",
+     "passage": "Exit 0 under budget, 1 over -- so it doubles as a gate.",
+     "origin": "existing"
+    },
+    {
+     "text": "Consumed by sentinel **T02**, which is forbidden from restating a divisor.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Consumed by sentinel **T02**, which is forbidden from restating a divisor."
+    },
+    {
+     "text": "Tests + an over-budget canary in `scripts/test_measure_token_budget.py`",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Tests + an over-budget canary in `scripts/test_measure_token_budget.py`"
+    }
+   ]
+  },
+  {
+   "head": "`measure_startup_payload.py`",
+   "parts": [
+    {
+     "text": "`measure_startup_payload.py` — Real-token **startup payload**:",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "Real-token startup payload of a Claude Code session and of each Praxion agent.",
+     "origin": "existing"
+    },
+    {
+     "text": "the input tokens (`input + cache_creation + cache_read`) of the first request of a headless `claude -p` session,",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "This\ninstrument counts what the model is actually billed for before it does any\nwork: the input tokens of the **first request** of a headless session, and of\nthe first request of a subagent that session spawns. Nothing is estimated and\nno category table is read; the number is `input + cache_creation + cache_read`\nfrom the first `assistant` message that `claude -p --output-format stream-json`\nemits for the target",
+     "origin": "existing"
+    },
+    {
+     "text": "and of the first request of a `praxion:<name>` agent that session spawns,",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "``agent:<name>``: a ``praxion:<name>`` agent the session is told to spawn\n  with a one-word prompt; its first request is read off the stream message\n  that carries ``parent_tool_use_id`` and ``subagent_type``. The session's own\n  first request is recorded alongside, so one run yields both.",
+     "origin": "existing"
+    },
+    {
+     "text": "read off `--output-format stream-json`",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "from the first `assistant` message that `claude -p --output-format stream-json`\nemits for the target",
+     "origin": "existing"
+    },
+    {
+     "text": "and stopped the moment it is seen",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "The run stops\neach session as soon as the target's first request has been seen.",
+     "origin": "existing"
+    },
+    {
+     "text": "(5–10 s and one startup per target).",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "(5–10 s and one startup per target)."
+    },
+    {
+     "text": "Where `measure_token_budget.py` counts files, this counts what the model is billed for before any work,",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "The always-loaded budget (`measure_token_budget.py`) counts files. This\ninstrument counts what the model is actually billed for before it does any\nwork",
+     "origin": "existing"
+    },
+    {
+     "text": "by the method of the 2026-10-11 startup-context spike.",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "which is the method the 2026-10-11 startup-context spike\nused for its ablations (`docs/independent-analysis/startup-context-diet-research.md`).",
+     "origin": "existing"
+    },
+    {
+     "text": "Targets `main` and `agent:<name>`",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "Targets:\n\n- ``main``: the session itself, in the working directory given.\n- ``agent:<name>``: a ``praxion:<name>`` agent the session is told to spawn\n  with a one-word prompt; its first request is read off the stream message\n  that carries ``parent_tool_use_id`` and ``subagent_type``. The session's own\n  first request is recorded alongside, so one run yields both.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`--all-agents` reads `agents/*.md`);",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "(`--all-agents` reads `agents/*.md`);"
+    },
+    {
+     "text": "`--cwd` / `--empty-dir` pick the session kind",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "`--cwd` / `--empty-dir` pick the session kind"
+    },
+    {
+     "text": "(this repository, a managed project, an unmanaged directory),",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "where it ran (this repository, a managed\nproject with ``.ai-state/``, or an unmanaged directory)",
+     "origin": "existing"
+    },
+    {
+     "text": "and `--model`, `--setting-sources`, `--strict-mcp-config` and `--plugin-dir`",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "A reading carries a **profile**: where it ran (this repository, a managed\nproject with ``.ai-state/``, or an unmanaged directory), the model asked for,\nand the isolation flags passed through (``--setting-sources``,\n``--strict-mcp-config``, ``--plugin-dir``).",
+     "origin": "existing"
+    },
+    {
+     "text": "(which disables the marketplace copy for that session)",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "The marketplace copy of the plugin would load beside a `--plugin-dir` copy\n# and double every listing, so a plugin-dir run disables it for the session\n# (the same overlay `scripts/praxion-claude-dev` applies).",
+     "origin": "existing"
+    },
+    {
+     "text": "form the reading's **profile**;",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "A reading carries a **profile**: where it ran (this repository, a managed\nproject with ``.ai-state/``, or an unmanaged directory), the model asked for,\nand the isolation flags passed through (``--setting-sources``,\n``--strict-mcp-config``, ``--plugin-dir``).",
+     "origin": "existing"
+    },
+    {
+     "text": "readings compare only within one.",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "Readings are comparable only within\na profile.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--record` writes the profile's targets into the committed `.ai-state/startup_baseline.json` (one entry per profile, newest wins),",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "``--record`` writes the profile's targets into the committed\nbaseline (``.ai-state/startup_baseline.json``, one entry per profile, newest\nwins);",
+     "origin": "existing"
+    },
+    {
+     "text": "`--compare` diffs today's reading against it",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "``--compare`` diffs today's reading against that entry and names every\ntarget that grew past the tolerance.",
+     "origin": "existing"
+    },
+    {
+     "text": "with a `--tolerance` (default 2%)",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "with a `--tolerance` (default 2%)"
+    },
+    {
+     "text": "and `--fail-on-regression` exits 1.",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "Exit codes: 0 read (and, with ``--fail-on-regression``, no regression) /\n1 a regression past the tolerance under ``--fail-on-regression`` / 2 usage\nerror, a target that could not be read, or a plugin-cache root.",
+     "origin": "existing"
+    },
+    {
+     "text": "MCP servers connecting or not before the first request move a reading by ~1.7K tokens, so each reading names every server's status and the `--strict-mcp-config` profile (three runs within 3 tokens) is the one to gate on.",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "MCP servers connecting, or not, before the first request move a\nreading by about 1.7K tokens from one run to the next (measured 2026-10-11:\n53.5K or 55.2K in the same empty directory), so every reading names each\nserver's status from the init event, and the ``--strict-mcp-config`` profile,\nwhich three runs reproduced within 3 tokens, is the one to gate on;",
+     "origin": "existing"
+    },
+    {
+     "text": "A target with no first request within `--timeout` is withheld with a reason, never zero",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "A target the probe could not read (no\nfirst request within the timeout, a session that never spawned the agent) is\n**withheld with a reason**, never reported as zero and never compared.",
+     "origin": "existing"
+    },
+    {
+     "text": "(exit 2);",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "Exit codes: 0 read (and, with ``--fail-on-regression``, no regression) /\n1 a regression past the tolerance under ``--fail-on-regression`` / 2 usage\nerror, a target that could not be read, or a plugin-cache root.",
+     "origin": "existing"
+    },
+    {
+     "text": "a spawn the harness refuses is withheld under its own reason,",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "The reason\nnames what the stream shows: the harness refusing the session's ``Agent`` call (with its\ntext, cut), the session ending without the spawn, or the timeout running out.",
+     "origin": "existing"
+    },
+    {
+     "text": "naming the refusal and the subagent,",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "naming the refusal and the subagent,"
+    },
+    {
+     "text": "and is not read as that timeout",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "The reason\nnames what the stream shows: the harness refusing the session's ``Agent`` call (with its\ntext, cut), the session ending without the spawn, or the timeout running out.",
+     "origin": "existing"
+    },
+    {
+     "text": "(a spawn retried after a refusal is a reading).",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "A spawn that follows a refused and retried call is a reading, so it outranks the refusal.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only;",
+     "disposition": "carried",
+     "file": "scripts/measure_startup_payload.py",
+     "passage": "Stdlib-only and 3.9-safe, because the ambient ``python3`` runs it.",
+     "origin": "existing"
+    },
+    {
+     "text": "executable, so the installer puts it on `PATH`.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "executable, so the installer puts it on `PATH`."
+    },
+    {
+     "text": "Tests: `scripts/test_measure_startup_payload.py`",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Tests: `scripts/test_measure_startup_payload.py`"
+    }
+   ]
+  },
+  {
+   "head": "`context_baseline.py`",
+   "parts": [
+    {
+     "text": "`context_baseline.py` — Context-usage measurement instrument",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Praxion sets no compaction threshold and reads no live utilisation (D1) --\nthis script is a **measurement instrument**, not an enforcement gate.",
+     "origin": "existing"
+    },
+    {
+     "text": "over the project's session and subagent transcripts: per-agent-type context percentiles, per-pipeline sums,",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "It reads the project's session and subagent transcripts and reports per-agent-type\ncontext percentiles and per-pipeline sums for the `--project-root` given, as a table\n(`--table`, the default) or as `--json`.",
+     "origin": "added"
+    },
+    {
+     "text": "and an optional operator-supplied `--band` counterfactual;",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "It\nanswers \"what would an operator-chosen threshold have fired on\" (`--band`),\nnever a Praxion-shipped recommendation.",
+     "origin": "existing"
+    },
+    {
+     "text": "it sets no threshold and enforces nothing",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Praxion sets no compaction threshold and reads no live utilisation (D1) --\nthis script is a **measurement instrument**, not an enforcement gate.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`--json`, `--table`, `--project-root`).",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "It reads the project's session and subagent transcripts and reports per-agent-type\ncontext percentiles and per-pipeline sums for the `--project-root` given, as a table\n(`--table`, the default) or as `--json`.",
+     "origin": "added"
+    },
+    {
+     "text": "The report's top-level `cap_outs` counts, per agent type, the spawns whose distinct API request count reached the `maxTurns` declared in that agent's frontmatter",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Cap-outs: the report's `cap_outs` object counts, per agent type, the spawns\nthat stopped at their turn cap. The harness leaves no stop marker in a\ntranscript or its `.meta.json` sidecar, so a spawn counts as capped when its\n`requests` -- distinct API requests, the harness's own turn unit, counted by\n`hooks/_agent_transcript.request_count` like the step-loop driver and the\nturn-budget reminder -- reach the\n`maxTurns` declared in its agent file's frontmatter",
+     "origin": "existing"
+    },
+    {
+     "text": "(`n`, `capped`, `rate`, `max_turns`, `basis`):",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Each `cap_outs` entry holds `n` (its spawns judged), `capped`,\n`rate` (`capped` over `n`), `max_turns` and `basis` (always `estimate`).",
+     "origin": "added"
+    },
+    {
+     "text": "the harness leaves no stop marker, so",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "The harness leaves no stop marker in a\ntranscript or its `.meta.json` sidecar, so a spawn counts as capped when its\n`requests` -- distinct API requests, the harness's own turn unit, counted by\n`hooks/_agent_transcript.request_count` like the step-loop driver and the\nturn-budget reminder -- reach the\n`maxTurns` declared in its agent file's frontmatter (read from this checkout's\n`agents/` at measure time). It is therefore always an `estimate`: a spawn that\nfinishes naturally on its cap-th request reads as capped,",
+     "origin": "existing"
+    },
+    {
+     "text": "`basis` is always `estimate`,",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Each `cap_outs` entry holds `n` (its spawns judged), `capped`,\n`rate` (`capped` over `n`), `max_turns` and `basis` (always `estimate`).",
+     "origin": "added"
+    },
+    {
+     "text": "and a type with no declared cap is left out.",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Agent types with no declared `maxTurns` are left out.",
+     "origin": "existing"
+    },
+    {
+     "text": "A spawn made before a recorded cap change",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "A spawn made before a recorded cap change is read against the cap\nit ran under (`_PRIOR_MAX_TURNS`).",
+     "origin": "existing"
+    },
+    {
+     "text": "(the implementer's cap was 80 until 2026-09-12)",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "The implementer's cap was 80 until 2026-09-12 and 100 after,",
+     "origin": "existing"
+    },
+    {
+     "text": "is read against the cap it ran under.",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "A spawn made before a recorded cap change is read against the cap\nit ran under (`_PRIOR_MAX_TURNS`).",
+     "origin": "existing"
+    },
+    {
+     "text": "Reads the primary checkout's transcripts only, not sibling worktree project directories, unless `--transcripts-dir DIR` names the directory to read",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Worktree sessions: `~/.claude/projects/<project>/` is keyed by the *current\nworking directory's* mangled path, so a pipeline run from a git worktree (the\nStandard/Full-tier default) writes its transcripts under a sibling directory\nsuch as `<project>--claude-worktrees-<name>/`, outside the directory a plain\n`--project-root` reads. The default reading reads that one directory only and\nreports what it always has; `source_root` echoes it. `--transcripts-dir DIR`\nnames a single directory to read instead (the one holding `<session>.jsonl`\nfiles and `<session>/subagents/`).",
+     "origin": "existing"
+    },
+    {
+     "text": "(request counts come from `hooks/_agent_transcript.py`);",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "`requests` -- distinct API requests, the harness's own turn unit, counted by\n`hooks/_agent_transcript.request_count` like the step-loop driver and the\nturn-budget reminder",
+     "origin": "existing"
+    },
+    {
+     "text": "a subagent transcript it cannot read is skipped with a stderr warning.",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "a subagent transcript that cannot be read\nis skipped with a named warning on stderr, so it is in no aggregate.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_context_baseline.py`",
+     "disposition": "carried",
+     "file": "scripts/context_baseline.py",
+     "passage": "Tests are fixture-only (`scripts/test_context_baseline.py`)",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`workflow_run_cost.py`",
+   "parts": [
+    {
+     "text": "`workflow_run_cost.py` — Per-run cost reader for a Claude Code `Workflow` fan-out.",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Per-run cost reader over a Workflow-tool run directory:",
+     "origin": "existing"
+    },
+    {
+     "text": "Instrument, never a gate:",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "A **measurement instrument**, not a gate:",
+     "origin": "existing"
+    },
+    {
+     "text": "joins `journal.jsonl` → `agent-<id>.meta.json` → `agent-<id>.jsonl` → the WAL `agent_stop` rows → the main-session transcript on `agent_id`,",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "joins\n`journal.jsonl` (the roster) -> `agent-<id>.meta.json` -> `agent-<id>.jsonl`\n(the transcript) -> the observation log's `agent_stop` WAL rows ->\nthe main-session transcript, all keyed by `agent_id`, never by position or\nlabel.",
+     "origin": "existing"
+    },
+    {
+     "text": "and reports transcript-derived and WAL-derived figures side by side with an explicit `wal_agreement` verdict (`agree` / `differ` / `wal-missing` / `transcript-missing`) rather than picking one source silently",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "It reports the transcript-derived and the\nWAL-derived figures side by side, with an explicit `wal_agreement` verdict (`agree`,\n`differ`, `wal-missing` or `transcript-missing`) rather than picking one source silently.",
+     "origin": "added"
+    },
+    {
+     "text": "— a completed run always exits 0 with data, even when every row reads `differ`.",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "it always exits 0 once a run\nis found and read, however its `wal_agreement` verdicts land -- a\ncost-reconciliation disagreement is exactly the fact this instrument exists to\nsurface, not something for it to fail on. It reports the transcript-derived and the\nWAL-derived figures side by side, with an explicit `wal_agreement` verdict (`agree`,\n`differ`, `wal-missing` or `transcript-missing`) rather than picking one source silently.",
+     "origin": "added"
+    },
+    {
+     "text": "Emits one row per `Collect`/`Reconcile` agent",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "It emits one row per rostered agent, the `Collect` and `Reconcile` agents of a lens\nfan-out among them, plus the `orchestrator` section, proving the main-session context\nstayed flat.",
+     "origin": "added"
+    },
+    {
+     "text": "plus an `orchestrator` section (`launch_turn_tokens`, `next_turn_tokens`, `delta`, `return_bytes`)",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "\"orchestrator\": {launch_turn_tokens, next_turn_tokens, delta, return_bytes},",
+     "origin": "existing"
+    },
+    {
+     "text": "proving the main-session context stayed flat;",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "It emits one row per rostered agent, the `Collect` and `Reconcile` agents of a lens\nfan-out among them, plus the `orchestrator` section, proving the main-session context\nstayed flat.",
+     "origin": "added"
+    },
+    {
+     "text": "`unobserved-agent` helper stops --",
+     "disposition": "superseded",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "An `unobserved-helper` row (dec-370's harness-helper class) is a WAL\n`agent_stop` whose `agent_id` the journal roster never names and whose\ntimestamp falls inside the run's transcript window"
+    },
+    {
+     "text": "WAL `agent_stop` rows the roster never names,",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "An `unobserved-helper` row (dec-370's harness-helper class) is a WAL\n`agent_stop` whose `agent_id` the journal roster never names and whose\ntimestamp falls inside the run's transcript window",
+     "origin": "existing"
+    },
+    {
+     "text": "windowed to the run's own transcript wall-clock span (`window` in the envelope)",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "\"window\": {start, end} | null,           # the run's transcript wall-clock span",
+     "origin": "existing"
+    },
+    {
+     "text": "and each tagged `attribution: time-window-heuristic` --",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "co-occurrence, not a\nproven parent, which is why every such row carries\n`attribution: time-window-heuristic`.",
+     "origin": "existing"
+    },
+    {
+     "text": "are kept in their own section, never merged into agent totals;",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Reported in its own section, never\nmerged into `agents`, so a cost total built from `agents` alone is never\nsilently inflated by a row the run itself didn't spawn.",
+     "origin": "existing"
+    },
+    {
+     "text": "the `orchestrator` section is found by the launch whose `tool_result` names the requested `wf_id`, never by position.",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "The `orchestrator` section: the main-session context at the `Workflow` launch\n    turn and at the next assistant turn. The launch is the assistant turn whose `Workflow`\n    `tool_use` is answered by a `tool_result` naming `wf_id` -- the harness\n    echoes the run directory into that result -- never the first launch by\n    position",
+     "origin": "added"
+    },
+    {
+     "text": "`--run <wf_id|latest>`, `--list`, `--project-root`, `--json`/`--table`, `--session PATH`;",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Run: `python3 scripts/workflow_run_cost.py --run <wf_id|latest>\n[--project-root DIR] [--session PATH] [--json] [--table]`\n`python3 scripts/workflow_run_cost.py --list [--project-root DIR] [--json]`",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 2 with a named reason",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "A reading that cannot be trusted exits 2 with a named reason (see `load()`), so a partial\nreport is never published as a complete one.",
+     "origin": "added"
+    },
+    {
+     "text": "(`run-not-found` / `run-ambiguous` / `journal-unreadable` / `run-empty` / `transcripts-missing`)",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Raises `wr.WorkflowRunError` for any of the six named failure classes\n    (`run-not-found`, `run-ambiguous`, `journal-unreadable`, `run-empty`,\n    `transcripts-missing`, `wal-unreadable`) -- a silent zero-agent report is\n    the one failure mode a measurement instrument must not have.",
+     "origin": "existing"
+    },
+    {
+     "text": "whenever a reading cannot be trusted, so a partial report is never published as a complete one.",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "A reading that cannot be trusted exits 2 with a named reason (see `load()`), so a partial\nreport is never published as a complete one.",
+     "origin": "added"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Stdlib-only: it imports the standard library,\nits siblings `_workflow_run.py` and `_repo_root.py`, and the observation-log reader under\n`hooks/`.",
+     "origin": "added"
+    },
+    {
+     "text": "Shares the run-directory resolver `_workflow_run.py` with `check_lens_isolation.py`.",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Layout, journal parsing, and transcript/JSONL access are shared with\n`check_lens_isolation.py` through the sibling module `_workflow_run.py`; this\nfile owns only the cost-specific join and the report shape below.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_workflow_run_cost.py`, `scripts/test_workflow_run_cost_worldread.py` (world-read readers; `tmp_path`-only so `mutation_sensor.py` can run it), `scripts/test_workflow_run_cost_fixtures.py` (the committed golden journal under `scripts/test_fixtures/workflow_run/`)",
+     "disposition": "carried",
+     "file": "scripts/workflow_run_cost.py",
+     "passage": "Tests: `scripts/test_workflow_run_cost.py`, `scripts/test_workflow_run_cost_worldread.py`\n(world-read readers; `tmp_path`-only so `mutation_sensor.py` can run it) and\n`scripts/test_workflow_run_cost_fixtures.py` (the committed golden journal under\n`scripts/test_fixtures/workflow_run/`).",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`self_healing_metrics.py`",
+   "parts": [
+    {
+     "text": "`self_healing_metrics.py` — P6 metrics-baseline collector for the self-healing loop (brief §7 auditability / §8 P6).",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Self-healing-loop metrics collector (brief §7 auditability, §8 P6).",
+     "origin": "existing"
+    },
+    {
+     "text": "Read-only:",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Read-only: never mutates the repo or the PRs.",
+     "origin": "existing"
+    },
+    {
+     "text": "queries the loop's GitHub Actions run history",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Queries the GitHub Actions run history of the self-healing loop's watched\nworkflows (`ci-autofix.yml`, `cross-model-review.yml`, `issue-autofix.yml`) plus\nthe `autofix:declined` label and fix-PR branch prefixes",
+     "origin": "existing"
+    },
+    {
+     "text": "via `gh`",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "I/O (the `gh` calls) is isolated in `fetch_raw`;",
+     "origin": "existing"
+    },
+    {
+     "text": "(`ci-autofix.yml` / `cross-model-review.yml` / `issue-autofix.yml`), the `autofix:declined` label, and fix-PR branch prefixes,",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Queries the GitHub Actions run history of the self-healing loop's watched\nworkflows (`ci-autofix.yml`, `cross-model-review.yml`, `issue-autofix.yml`) plus\nthe `autofix:declined` label and fix-PR branch prefixes",
+     "origin": "existing"
+    },
+    {
+     "text": "then writes a timestamped `SELF_HEALING_REPORT_<ts>.{json,md}` + append-only `SELF_HEALING_LOG.md` triple to `.ai-state/metrics_reports/`",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "then emits a timestamped\nreport triple to `.ai-state/metrics_reports/`:\n\n    SELF_HEALING_REPORT_<ts>.json   canonical machine-readable payload\n    SELF_HEALING_REPORT_<ts>.md     human-readable rendering\n    SELF_HEALING_LOG.md             append-only one-row-per-run summary log",
+     "origin": "existing"
+    },
+    {
+     "text": "— a namespace deliberately distinct from the code-health `METRICS_REPORT_*` triple (`scripts.project_metrics`) to avoid schema collision.",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "The prefix is deliberately distinct from the code-health `METRICS_REPORT_*` /\n`METRICS_LOG.md` triple written by `scripts.project_metrics` into the same dir:\nthe two share a directory but NOT a schema (different columns) or a prune policy.\nReusing those names would corrupt the code-health log",
+     "origin": "existing"
+    },
+    {
+     "text": "`gh` I/O is isolated in `fetch_raw`; `compute_metrics` is pure (fixture-tested, no network).",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "I/O (the `gh` calls) is isolated in `fetch_raw`; `compute_metrics` is a pure\nfunction over the fetched payload so the metric math is unit-tested against\nfixtures with no live network.",
+     "origin": "existing"
+    },
+    {
+     "text": "Counts non-skipped autofix *attempts* + failures",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "It counts the autofix *attempts* that were not skipped, and their failures, and flags a\nsource that reached the fetch limit (`--limit`) as saturated.",
+     "origin": "added"
+    },
+    {
+     "text": "(raw run counts are skip-dominated)",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Every main push\n# fires a workflow_run → autofix → skip, so skips dominate the raw run count and\n# would drown any real signal; \"attempts\" strips them.",
+     "origin": "existing"
+    },
+    {
+     "text": "and flags fetch-limit saturation;",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "It counts the autofix *attempts* that were not skipped, and their failures, and flags a\nsource that reached the fetch limit (`--limit`) as saturated.",
+     "origin": "added"
+    },
+    {
+     "text": "credit-burn, gate-verdict classification,",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "On a days-old loop the first snapshot is sparse by\ndesign — several fields are `null` with a documented reason (credit burn is\nCursor-side / operator-supplied; gate-verdict classification and override rate are\ndeferred to the recalibration pass once real gate comments exist to pattern-match).",
+     "origin": "existing"
+    },
+    {
+     "text": "in-place-fix (`Autofix-Attempt:` trailer) detection,",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "In-place fixes, which a\nfixer pushes onto an existing PR branch stamped with an `Autofix-Attempt:` trailer, are\nnot counted until a trailer scan is wired, and cost per fix stays null until credit burn\nis operator-supplied.",
+     "origin": "added"
+    },
+    {
+     "text": "override-rate,",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "On a days-old loop the first snapshot is sparse by\ndesign — several fields are `null` with a documented reason (credit burn is\nCursor-side / operator-supplied; gate-verdict classification and override rate are\ndeferred to the recalibration pass once real gate comments exist to pattern-match).",
+     "origin": "existing"
+    },
+    {
+     "text": "and cost-per-fix",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "In-place fixes, which a\nfixer pushes onto an existing PR branch stamped with an `Autofix-Attempt:` trailer, are\nnot counted until a trailer scan is wired, and cost per fix stays null until credit burn\nis operator-supplied.",
+     "origin": "added"
+    },
+    {
+     "text": "are explicit deferred/operator-supplied nulls.",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "On a days-old loop the first snapshot is sparse by\ndesign — several fields are `null` with a documented reason (credit burn is\nCursor-side / operator-supplied; gate-verdict classification and override rate are\ndeferred to the recalibration pass once real gate comments exist to pattern-match).",
+     "origin": "existing"
+    },
+    {
+     "text": "Run script-mode (`python3 scripts/self_healing_metrics.py [--window-days N] [--limit N]`) so the sibling `_repo_root` import resolves.",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Run: `python3 scripts/self_healing_metrics.py [--window-days N] [--limit N] [--repo-root DIR]`\n(script mode, so the sibling `_repo_root` import resolves; usually via the\n`/loop-metrics` command).",
+     "origin": "added"
+    },
+    {
+     "text": "**Praxion-only** — not linked to `PATH` and not shipped into user projects (P6 recalibration is Praxion-dogfoods-first; fleet rollout deferred, mirroring the finalize-backstop pattern).",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Praxion-only: not linked onto `PATH` (the file is not executable) and not shipped into\nuser projects. The P6 recalibration is Praxion-dogfoods-first; fleet rollout is deferred,\nmirroring the finalize-backstop pattern.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_self_healing_metrics.py`.",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Its tests are in `scripts/test_self_healing_metrics.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "See the self-healing-metrics-baseline ADR",
+     "disposition": "carried",
+     "file": "scripts/self_healing_metrics.py",
+     "passage": "Reusing those names would corrupt the code-health log — see the\nself-healing-metrics-baseline ADR (`dec-289`).",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

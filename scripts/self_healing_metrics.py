@@ -13,8 +13,8 @@ report triple to `.ai-state/metrics_reports/`:
 The prefix is deliberately distinct from the code-health `METRICS_REPORT_*` /
 `METRICS_LOG.md` triple written by `scripts.project_metrics` into the same dir:
 the two share a directory but NOT a schema (different columns) or a prune policy.
-Reusing those names would corrupt the code-health log — see the P6 metric-taxonomy
-ADR.
+Reusing those names would corrupt the code-health log — see the
+self-healing-metrics-baseline ADR (`dec-289`).
 
 This is the P6 *baseline*: it stands the infrastructure up so the 60–90d ADR-seed
 recalibration can accrue. On a days-old loop the first snapshot is sparse by
@@ -23,13 +23,25 @@ Cursor-side / operator-supplied; gate-verdict classification and override rate a
 deferred to the recalibration pass once real gate comments exist to pattern-match).
 The value is the ready-to-accrue collector, not the first numbers.
 
+It counts the autofix *attempts* that were not skipped, and their failures, and flags a
+source that reached the fetch limit (`--limit`) as saturated. In-place fixes, which a
+fixer pushes onto an existing PR branch stamped with an `Autofix-Attempt:` trailer, are
+not counted until a trailer scan is wired, and cost per fix stays null until credit burn
+is operator-supplied.
+
 I/O (the `gh` calls) is isolated in `fetch_raw`; `compute_metrics` is a pure
 function over the fetched payload so the metric math is unit-tested against
 fixtures with no live network. Read-only: never mutates the repo or the PRs.
 
-Run: `python3 scripts/self_healing_metrics.py [--window-days N] [--repo-root DIR]`
+Praxion-only: not linked onto `PATH` (the file is not executable) and not shipped into
+user projects. The P6 recalibration is Praxion-dogfoods-first; fleet rollout is deferred,
+mirroring the finalize-backstop pattern.
+
+Run: `python3 scripts/self_healing_metrics.py [--window-days N] [--limit N] [--repo-root DIR]`
 (script mode, so the sibling `_repo_root` import resolves; usually via the
 `/loop-metrics` command).
+
+Its tests are in `scripts/test_self_healing_metrics.py`.
 """
 
 from __future__ import annotations

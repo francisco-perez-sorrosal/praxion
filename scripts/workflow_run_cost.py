@@ -6,7 +6,13 @@ the main-session transcript, all keyed by `agent_id`, never by position or
 label. A **measurement instrument**, not a gate: it always exits 0 once a run
 is found and read, however its `wal_agreement` verdicts land -- a
 cost-reconciliation disagreement is exactly the fact this instrument exists to
-surface, not something for it to fail on.
+surface, not something for it to fail on. It reports the transcript-derived and the
+WAL-derived figures side by side, with an explicit `wal_agreement` verdict (`agree`,
+`differ`, `wal-missing` or `transcript-missing`) rather than picking one source silently.
+
+It emits one row per rostered agent, the `Collect` and `Reconcile` agents of a lens
+fan-out among them, plus the `orchestrator` section, proving the main-session context
+stayed flat.
 
 Layout, journal parsing, and transcript/JSONL access are shared with
 `check_lens_isolation.py` through the sibling module `_workflow_run.py`; this
@@ -44,6 +50,16 @@ silently inflated by a row the run itself didn't spawn.
 Any field that cannot be derived is `null`, never a plausible default --
 `capture_session.py`'s own stance ("an honest empty beats a plausible wrong
 number").
+
+A reading that cannot be trusted exits 2 with a named reason (see `load()`), so a partial
+report is never published as a complete one. Stdlib-only: it imports the standard library,
+its siblings `_workflow_run.py` and `_repo_root.py`, and the observation-log reader under
+`hooks/`.
+
+Tests: `scripts/test_workflow_run_cost.py`, `scripts/test_workflow_run_cost_worldread.py`
+(world-read readers; `tmp_path`-only so `mutation_sensor.py` can run it) and
+`scripts/test_workflow_run_cost_fixtures.py` (the committed golden journal under
+`scripts/test_fixtures/workflow_run/`).
 
 Run: `python3 scripts/workflow_run_cost.py --run <wf_id|latest>
 [--project-root DIR] [--session PATH] [--json] [--table]`
@@ -248,8 +264,8 @@ def _window_json(window: dict | None) -> dict | None:
 
 
 def _orchestrator_stats(main_path: Path, wf_id: str) -> dict:
-    """The main-session context at the `Workflow` launch turn and at the next
-    assistant turn. The launch is the assistant turn whose `Workflow`
+    """The `orchestrator` section: the main-session context at the `Workflow` launch
+    turn and at the next assistant turn. The launch is the assistant turn whose `Workflow`
     `tool_use` is answered by a `tool_result` naming `wf_id` -- the harness
     echoes the run directory into that result -- never the first launch by
     position: one session may hold several fan-outs, and the report is keyed

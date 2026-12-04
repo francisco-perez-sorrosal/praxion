@@ -21,7 +21,9 @@ files, so the identity set has one source of truth.
 
 Run-directory layout, journal parsing and transcript access are shared with
 `workflow_run_cost.py` through the sibling module `_workflow_run.py`; this file
-owns only the needle derivation, the search, and the report shape below.
+owns only the needle derivation, the search, and the report shape below. The
+only imports besides the standard library are the siblings `_workflow_run` and
+`_repo_root`.
 
 Report envelope:
     {"wf_id": str, "findings": [<finding>, ...]}
@@ -52,6 +54,9 @@ Exit codes: 0 clean, 1 when any `LI01` fired, 2 with a named reason
 
 Run: `python3 scripts/check_lens_isolation.py --run <wf_id|latest>
 [--project-root DIR] [--include-main] [--json] [--table]`
+
+Tests, including the mandatory positive-contamination and insufficient-agents
+fixtures: `scripts/test_check_lens_isolation.py`.
 """
 
 from __future__ import annotations

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Static check for `paths:` frontmatter syntax in path-scoped rules.
 
-Background — upstream issue anthropics/claude-code#16853 (open as of 2026-05-12)
+Background — upstream issue anthropics/claude-code#16853
+(https://github.com/anthropics/claude-code/issues/16853, open as of 2026-05-12)
 documents that the `_9A()` CSV parser inside Claude Code expects a string and
 mis-handles YAML block-list inputs: multi-entry `paths:` declarations of the form
 
@@ -19,6 +20,8 @@ actually injects in a running Claude Code session — that requires the
 interactive `/memory` command. What it does is read every `rules/**/*.md`,
 parse the frontmatter `paths:` declaration, classify the syntax form, and flag
 multi-entry YAML block-lists as AT_RISK with a suggested inline-array rewrite.
+The syntax forms are `inline-array`, `block-list-single`, `block-list-multi`,
+`single-string` and `unknown`.
 
 Usage:
     python3 scripts/check_paths_syntax.py            # human-readable report

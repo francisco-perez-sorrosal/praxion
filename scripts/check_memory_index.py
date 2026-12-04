@@ -12,24 +12,32 @@ weeks from the point where entries silently stop loading.
 The convention, as data:
 
 - an index line is blank, a markdown heading, or a pointer to a topic file in
-  the same directory, at most ``MAX_LINE_CHARS`` characters long;
+  the same directory, at most ``MAX_LINE_CHARS`` (150) characters long;
 - every linked file exists, no file is linked twice, and every topic file in
   the directory is linked (an unlinked file is a dropped entry: shorten
   entries, never drop them);
 - the index stays inside the harness load limit, and warns once it passes
   ``INDEX_BUDGET`` (40 lines or 5,000 bytes), the size it is meant to keep.
 
+The audit reports ``too-long``, ``not-a-pointer``, ``dangling``, ``duplicate``,
+``unindexed`` and ``over-load-limit`` as failures, and ``over-budget`` as a
+warning.
+
 Two consumers share this module. ``hooks/guard_memory_index.py`` calls
 ``gate_messages`` before a Write or Edit lands and refuses one that *adds*
 a violation, so existing debt never blocks unrelated work. This command audits
 whole indexes: the current project's by default, every index under the Claude
-config directory with ``--all``, or the paths given.
+config directory with ``--all``, or the paths given. The config directory is
+``$CLAUDE_CONFIG_DIR``, else ``~/.claude``. ``--json`` emits the findings as
+JSON.
 
 Declared limit: a write made through Bash (``printf >> MEMORY.md``) bypasses
 the gate; the audit still sees its result.
 
 Exit codes: 0 no failing finding, 1 at least one, 2 usage or read error.
 Stdlib-only, because the hook and the ambient ``python3`` both run it.
+Executable, so the installer puts it on ``PATH``. Tests and canaries are in
+``scripts/test_check_memory_index.py``.
 """
 
 from __future__ import annotations

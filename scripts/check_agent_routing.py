@@ -12,9 +12,11 @@ the real listings, asked which agent or skill handles a request. The model
 answers in text (``agent:<type>``, ``skill:<name>`` or ``none``); if it
 reaches for the Agent or Skill tool instead, the call is denied by a
 session-scoped permission rule and the denied call's target is read as the
-answer. The reading is the model's *stated* route, a proxy for what it would
-spawn; it moves with the listing text, which is what a description change
-touches. Repeating a case (``--repeat``) shows how stable a route is.
+answer. The denial is a ``permissions.deny`` rule, never ``--disallowedTools``,
+which would remove the listing along with the tool. The reading is the model's
+*stated* route, a proxy for what it would spawn; it moves with the listing
+text, which is what a description change touches. Repeating a case
+(``--repeat N``) shows how stable a route is: the majority route wins.
 
 Cases live in ``scripts/agent_routing_cases.json``: a request a user might
 type, the expected route, and optional near-miss routes whose hit is reported
@@ -54,7 +56,8 @@ non-zero as red must still be able to tell an incomplete reading from a bad one.
 A failure among the cases it did ask keeps the exit code 1.
 Cost: one short request per case per repeat; the session prefix caches after
 the first. Stdlib-only and 3.9-safe, as is the sibling ``measure_startup_payload``
-it imports for the token and environment handling.
+it imports for the token and environment handling. Praxion-only, so not
+executable. Tests: ``scripts/test_check_agent_routing.py``.
 """
 
 from __future__ import annotations

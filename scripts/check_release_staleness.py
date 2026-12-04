@@ -10,8 +10,9 @@ artifact, yet `claude plugin install` users never see it.
 
 This diagnostic compares the artifact set registered at the last release tag
 against the set at a target ref (default HEAD) and lists what is unreleased,
-prompting the maintainer to cut a release. It does NOT change versions --
-`cz bump` is the only mechanism that does that (see release.yml). It is a
+prompting the maintainer to cut a release. The last release tag is the
+topologically nearest `v*` tag, found with `git describe`. It does NOT change
+versions -- `cz bump` is the only mechanism that does that (see release.yml). It is a
 release-staleness signal, not a per-commit version gate; firing on every feat
 commit between releases would contradict the pinned-stable version model.
 
@@ -43,8 +44,16 @@ Invocation:
     check_release_staleness.py --check         # exit 1 when stale (opt-in CI)
     check_release_staleness.py --repo-root DIR # operate on another checkout (tests)
 
+`--base-ref`, `--head-ref` and `--repo-root` serve tests and post-hoc inspection.
+
 Exit code: 0 by default (advisory). With --check, 1 when unreleased artifacts
 exist. Always 0 when no release tag exists or git is unavailable.
+
+Stdlib-only: its only imports besides the standard library are the siblings
+`_git_runner` and `_script_cli`. Surfaced as the push-only `release-staleness`
+advisory job in `.github/workflows/test.yml`. Praxion-only -- does NOT install
+into user projects (the marketplace-cache-key concern is specific to Praxion
+shipping as a plugin).
 """
 
 from __future__ import annotations

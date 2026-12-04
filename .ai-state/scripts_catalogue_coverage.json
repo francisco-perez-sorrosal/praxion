@@ -7371,6 +7371,603 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`check_id_citation_discipline.py`",
+   "parts": [
+    {
+     "text": "`check_id_citation_discipline.py` — Inbound id-citation discipline check:",
+     "disposition": "carried",
+     "file": "scripts/check_id_citation_discipline.py",
+     "passage": "ID citation discipline checker (inbound isolation).",
+     "origin": "existing"
+    },
+    {
+     "text": "scans committed code files for ephemeral identifier citations that must not appear in source.",
+     "disposition": "carried",
+     "file": "scripts/check_id_citation_discipline.py",
+     "passage": "Scans code files (Python, TS, JS, Rust, Go, etc.) for references to ephemeral\npipeline identifiers — REQ-*, AC-*, EC-X.X.X, Step N, their hyphen-less\nforms, test_req{NN}_* / test_ac{NN}_* function naming, class Test*Req{NN}* /\nclass Test*Ac{NN}* class naming, dec-draft-<hash> citations, and section\ncitations of pipeline documents (SYSTEMS_PLAN.md § ...).",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired into `hooks/commit_gate.sh` on `git commit` (PreToolUse: scopes to the staged set plus paths a `git add` earlier in the same Bash call will stage) and into `.pre-commit-config.yaml` as `id-citation-discipline`, which receives the true staged set at commit time.",
+     "disposition": "carried",
+     "file": "scripts/check_id_citation_discipline.py",
+     "passage": "Wired into ``hooks/commit_gate.sh`` on ``git commit`` (PreToolUse: scopes to the\nstaged set plus paths a ``git add`` earlier in the same Bash call will stage)\nand into ``.pre-commit-config.yaml`` as ``id-citation-discipline``, which\nreceives the true staged set at commit time.",
+     "origin": "added"
+    },
+    {
+     "text": "Parallel to the outbound `check_shipped_artifact_isolation.py`.",
+     "disposition": "carried",
+     "file": "scripts/check_id_citation_discipline.py",
+     "passage": "This is the inbound counterpart to\n``scripts/check_shipped_artifact_isolation.py``: that script prevents shipped\nartifacts from citing ``.ai-state/`` entries; this script prevents code from\nciting ephemeral ``.ai-work/`` entries.",
+     "origin": "existing"
+    },
+    {
+     "text": "The same-call staging scope (which files a `git commit` about to run records) is the sibling `_commit_scope.py`, shared with `check_decision_records.py`.",
+     "disposition": "carried",
+     "file": "scripts/check_id_citation_discipline.py",
+     "passage": "The same-call staging scope (which\nfiles a ``git commit`` about to run records) is the sibling ``_commit_scope.py``,\nshared with ``check_decision_records.py``.",
+     "origin": "added"
+    },
+    {
+     "text": "See `rules/swe/id-citation-discipline.md`",
+     "disposition": "carried",
+     "file": "scripts/check_id_citation_discipline.py",
+     "passage": "Rationale lives in ``rules/swe/id-citation-discipline.md``.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`check_agent_routing.py`",
+   "parts": [
+    {
+     "text": "`check_agent_routing.py` — Does a request still route to the agent or skill that should handle it?",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Does a request still route to the agent or skill that should handle it?",
+     "origin": "existing"
+    },
+    {
+     "text": "One headless single-turn `claude -p` per case carrying the real agent and skill listings, asked which route handles a user-style request;",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Method: one headless, single-turn ``claude -p`` session per case, carrying\nthe real listings, asked which agent or skill handles a request.",
+     "origin": "existing"
+    },
+    {
+     "text": "a stated `agent:<type>` / `skill:<name>` / `none` line is the answer, and a denied Agent or Skill call",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "The model\nanswers in text (``agent:<type>``, ``skill:<name>`` or ``none``); if it\nreaches for the Agent or Skill tool instead, the call is denied by a\nsession-scoped permission rule and the denied call's target is read as the\nanswer.",
+     "origin": "existing"
+    },
+    {
+     "text": "(session-scoped `permissions.deny`, never `--disallowedTools`, which would remove the listing with the tool) is read as one too.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "the call is denied by a\nsession-scoped permission rule and the denied call's target is read as the\nanswer. The denial is a ``permissions.deny`` rule, never ``--disallowedTools``,\nwhich would remove the listing along with the tool.",
+     "origin": "added"
+    },
+    {
+     "text": "Cases in `scripts/agent_routing_cases.json` (a request, the expected route, optional near-miss routes whose hit is a reported **confusion**, not a miss);",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Cases live in ``scripts/agent_routing_cases.json``: a request a user might\ntype, the expected route, and optional near-miss routes whose hit is reported\nas a confusion rather than a plain miss.",
+     "origin": "existing"
+    },
+    {
+     "text": "routes compare by kind and final name.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Expected routes compare by kind and\nfinal name, so ``agent:praxion:verifier`` and ``agent:verifier`` agree.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repeat N` majority-votes a case,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Repeating a case\n(``--repeat N``) shows how stable a route is: the majority route wins.",
+     "origin": "added"
+    },
+    {
+     "text": "`--record` writes every route into `.ai-state/agent_routing_baseline.json`,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "``--record`` writes every case's route into ``.ai-state/agent_routing_baseline.json``;",
+     "origin": "existing"
+    },
+    {
+     "text": "`--compare` names the routes that moved since,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "``--compare`` reports the cases whose route differs from that record, which is\nthe before/after a description change wants.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--plugin-dir` routes against a checkout with the marketplace copy disabled,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "``--plugin-dir`` measures a\ncheckout (the marketplace copy is disabled for the session).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--session-oauth-token-file` bills every session to the subscription (the token is the session's only credential),",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "``--session-oauth-token-file FILE`` bills every session to a subscription, as\n``measure_startup_payload.py`` does: the file's ``claude setup-token`` token is\neach session's only credential (no API key reaches it).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--max-total-usd` starts no further session once the sessions' total cost has reached the cap (a case left without all its askings is reported as not asked and is not judged),",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "``--max-total-usd X`` caps the whole run: each session's result carries\n``total_cost_usd``, the run adds them up and starts no further session once the\nsum has reached X. A case that did not get all of its ``--repeat`` askings is\nreported as not asked and is not judged, so a capped run is never read as a pass\nfor cases it did not ask, nor as a regression.",
+     "origin": "existing"
+    },
+    {
+     "text": "and every run reports its total spend.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Every run reports its total spend: the sum of ``total_cost_usd`` over the sessions\nit started.",
+     "origin": "existing"
+    },
+    {
+     "text": "Run it before and after any agent-description or skill-description change:",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "``--compare`` reports the cases whose route differs from that record, which is\nthe before/after a description change wants.",
+     "origin": "existing"
+    },
+    {
+     "text": "the reading is the model's stated route, a proxy for the spawn it would make, and it moves with exactly the listing text a description diet touches.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "The reading is the model's\n*stated* route, a proxy for what it would spawn; it moves with the listing\ntext, which is what a description change touches.",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 0 / 1 miss, unreadable or moved / 2 usage, unusable token file, unreadable cases or plugin-cache root / 3 stopped at the cap with cases not asked and nothing asked failing.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Exit codes: 0 no miss, no unreadable answer and no route moved / 1 a miss, an\nunreadable answer or (with ``--compare``) a moved route; a near-miss confusion is\nreported, not failed / 2 usage error (including a non-positive cap or an unusable\ntoken file), unreadable cases, missing CLI or a plugin-cache root / 3 the run\nstopped at the ``--max-total-usd`` cap with cases not asked and nothing it did ask\nfailed.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only;",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Stdlib-only and 3.9-safe, as is the sibling ``measure_startup_payload``\nit imports for the token and environment handling.",
+     "origin": "existing"
+    },
+    {
+     "text": "Praxion-only, so not executable.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Praxion-only, so not\nexecutable.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_check_agent_routing.py`",
+     "disposition": "carried",
+     "file": "scripts/check_agent_routing.py",
+     "passage": "Tests: ``scripts/test_check_agent_routing.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_memory_index.py`",
+   "parts": [
+    {
+     "text": "`check_memory_index.py` — Keeps Claude Code memory indexes (`MEMORY.md`) what the harness loads them as: one-line pointers",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Keep Claude Code memory indexes what the harness loads them as: one-line pointers.",
+     "origin": "existing"
+    },
+    {
+     "text": "of at most 150 characters,",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "an index line is blank, a markdown heading, or a pointer to a topic file in\n  the same directory, at most ``MAX_LINE_CHARS`` (150) characters long;",
+     "origin": "added"
+    },
+    {
+     "text": "with status and detail in the topic files,",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "So the\nindex must stay a list of pointers -- ``- [Title](file.md) — hook`` -- with\nstatus, history and detail living in the topic files.",
+     "origin": "existing"
+    },
+    {
+     "text": "inside the harness load limit (first 200 lines or 25 KB).",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "A memory index (``MEMORY.md``) is loaded into the start of every session, and\nan agent's own index into every spawn of that agent, up to the harness's load\nlimit of the first 200 lines or 25 KB.",
+     "origin": "existing"
+    },
+    {
+     "text": "The index loads into every session, and an agent's own index into every spawn.",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "A memory index (``MEMORY.md``) is loaded into the start of every session, and\nan agent's own index into every spawn of that agent, up to the harness's load\nlimit of the first 200 lines or 25 KB.",
+     "origin": "existing"
+    },
+    {
+     "text": "Audits an index for `too-long`, `not-a-pointer`, `dangling`, `duplicate`, `unindexed`",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "The audit reports ``too-long``, ``not-a-pointer``, ``dangling``, ``duplicate``,\n``unindexed`` and ``over-load-limit`` as failures, and ``over-budget`` as a\nwarning.",
+     "origin": "added"
+    },
+    {
+     "text": "(a topic file no line links: a dropped entry)",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "every linked file exists, no file is linked twice, and every topic file in\n  the directory is linked (an unlinked file is a dropped entry: shorten\n  entries, never drop them);",
+     "origin": "existing"
+    },
+    {
+     "text": "and `over-load-limit` (fail), and `over-budget` (warn;",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "The audit reports ``too-long``, ``not-a-pointer``, ``dangling``, ``duplicate``,\n``unindexed`` and ``over-load-limit`` as failures, and ``over-budget`` as a\nwarning.",
+     "origin": "added"
+    },
+    {
+     "text": "the size the index is meant to keep, past 40 lines or 5,000 bytes, well before the load limit):",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "the index stays inside the harness load limit, and warns once it passes\n  ``INDEX_BUDGET`` (40 lines or 5,000 bytes), the size it is meant to keep.",
+     "origin": "existing"
+    },
+    {
+     "text": "the current project's index by default, `--all` for every index under the config dir",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "This command audits\nwhole indexes: the current project's by default, every index under the Claude\nconfig directory with ``--all``, or the paths given.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`$CLAUDE_CONFIG_DIR` or `~/.claude`),",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "The config directory is\n``$CLAUDE_CONFIG_DIR``, else ``~/.claude``.",
+     "origin": "added"
+    },
+    {
+     "text": "or given paths;",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "This command audits\nwhole indexes: the current project's by default, every index under the Claude\nconfig directory with ``--all``, or the paths given.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json`.",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "``--json`` emits the findings as\nJSON.",
+     "origin": "added"
+    },
+    {
+     "text": "Exit 0 / 1 failing finding / 2 read error.",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Exit codes: 0 no failing finding, 1 at least one, 2 usage or read error.",
+     "origin": "existing"
+    },
+    {
+     "text": "Its `gate_messages` is the rule set `hooks/guard_memory_index.py` applies before a Write or Edit lands, judging only what the write adds.",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "``hooks/guard_memory_index.py`` calls\n``gate_messages`` before a Write or Edit lands and refuses one that *adds*\na violation, so existing debt never blocks unrelated work.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only;",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Stdlib-only, because the hook and the ambient ``python3`` both run it.",
+     "origin": "existing"
+    },
+    {
+     "text": "executable,",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Executable, so the installer puts it on ``PATH``.",
+     "origin": "added"
+    },
+    {
+     "text": "so the installer puts it on `PATH`.",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Executable, so the installer puts it on ``PATH``.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests and canaries in `scripts/test_check_memory_index.py`",
+     "disposition": "carried",
+     "file": "scripts/check_memory_index.py",
+     "passage": "Tests and canaries are in\n``scripts/test_check_memory_index.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_paths_syntax.py`",
+   "parts": [
+    {
+     "text": "`check_paths_syntax.py` — Static check over `rules/**/*.md` `paths:` frontmatter forms.",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "What it does is read every `rules/**/*.md`,\nparse the frontmatter `paths:` declaration, classify the syntax form, and flag\nmulti-entry YAML block-lists as AT_RISK with a suggested inline-array rewrite.",
+     "origin": "existing"
+    },
+    {
+     "text": "Classifies each declaration as `inline-array` / `block-list-single` / `block-list-multi` / `single-string` / `unknown`,",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "The syntax forms are `inline-array`, `block-list-single`, `block-list-multi`,\n`single-string` and `unknown`.",
+     "origin": "added"
+    },
+    {
+     "text": "flags multi-entry YAML block-lists as `AT_RISK`",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "What it does is read every `rules/**/*.md`,\nparse the frontmatter `paths:` declaration, classify the syntax form, and flag\nmulti-entry YAML block-lists as AT_RISK with a suggested inline-array rewrite.",
+     "origin": "existing"
+    },
+    {
+     "text": "per upstream [anthropics/claude-code#16853](https://github.com/anthropics/claude-code/issues/16853) (the `_9A()` CSV parser reportedly mis-handles them),",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "Background — upstream issue anthropics/claude-code#16853\n(https://github.com/anthropics/claude-code/issues/16853, open as of 2026-05-12)\ndocuments that the `_9A()` CSV parser inside Claude Code expects a string and\nmis-handles YAML block-list inputs",
+     "origin": "added"
+    },
+    {
+     "text": "and prints a suggested inline-array rewrite.",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "What it does is read every `rules/**/*.md`,\nparse the frontmatter `paths:` declaration, classify the syntax form, and flag\nmulti-entry YAML block-lists as AT_RISK with a suggested inline-array rewrite.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json` for machine output, `--check` exits 1 on AT_RISK.",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "python3 scripts/check_paths_syntax.py --json     # machine-readable\n    python3 scripts/check_paths_syntax.py --check    # exit 1 if AT_RISK found",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "Stdlib-only by design (no PyYAML dependency); the frontmatter parser is\nsufficient for Praxion's rule shape (single `paths:` block, no nested YAML).",
+     "origin": "existing"
+    },
+    {
+     "text": "See `td-033` in `.ai-state/TECH_DEBT_LEDGER.md`",
+     "disposition": "carried",
+     "file": "scripts/check_paths_syntax.py",
+     "passage": "See `rules/swe/agent-behavioral-contract.md` and td-033 in\n`.ai-state/TECH_DEBT_LEDGER.md` for context.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`check_release_staleness.py`",
+   "parts": [
+    {
+     "text": "`check_release_staleness.py` — Advisory diagnostic:",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Exit code: 0 by default (advisory).",
+     "origin": "existing"
+    },
+    {
+     "text": "list plugin artifacts (agents from `plugin.json`, `skills/<name>/SKILL.md`)",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Artifact sources (mirroring `.claude-plugin/plugin.json`):\n  - agents:   the explicit `agents` array in plugin.json\n  - skills:   `skills/<name>/SKILL.md`",
+     "origin": "existing"
+    },
+    {
+     "text": "registered at a ref but absent from the last `v*` release tag",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "This diagnostic compares the artifact set registered at the last release tag\nagainst the set at a target ref (default HEAD) and lists what is unreleased,\nprompting the maintainer to cut a release.",
+     "origin": "existing"
+    },
+    {
+     "text": "— invisible to marketplace installs until a release is cut.",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Claude Code serves only *published releases* (the marketplace `version` field is\na cache key tied to a git tag), so any agent or skill added after the\nlast `v*` tag is invisible to every installed copy until a new release is cut.",
+     "origin": "existing"
+    },
+    {
+     "text": "Compares `HEAD` against",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "This diagnostic compares the artifact set registered at the last release tag\nagainst the set at a target ref (default HEAD) and lists what is unreleased,\nprompting the maintainer to cut a release.",
+     "origin": "existing"
+    },
+    {
+     "text": "the topologically-nearest release tag via `git describe`.",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "The last release tag is the\ntopologically nearest `v*` tag, found with `git describe`.",
+     "origin": "added"
+    },
+    {
+     "text": "`--json` for machine output,",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "check_release_staleness.py --json          # machine-readable",
+     "origin": "existing"
+    },
+    {
+     "text": "`--check` exits 1 when stale (opt-in),",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "check_release_staleness.py --check         # exit 1 when stale (opt-in CI)",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repo-root`/`--base-ref`/`--head-ref` for tests and post-hoc inspection.",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "`--base-ref`, `--head-ref` and `--repo-root` serve tests and post-hoc inspection.",
+     "origin": "added"
+    },
+    {
+     "text": "Non-blocking (exit 0) by default.",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Exit code: 0 by default (advisory).",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Stdlib-only: its only imports besides the standard library are the siblings\n`_git_runner` and `_script_cli`.",
+     "origin": "added"
+    },
+    {
+     "text": "Surfaced as the push-only `release-staleness` advisory job in `.github/workflows/test.yml`.",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Surfaced as the push-only `release-staleness`\nadvisory job in `.github/workflows/test.yml`.",
+     "origin": "added"
+    },
+    {
+     "text": "Praxion-only — does NOT install into user projects (the marketplace-cache-key concern is specific to Praxion shipping as a plugin)",
+     "disposition": "carried",
+     "file": "scripts/check_release_staleness.py",
+     "passage": "Praxion-only -- does NOT install\ninto user projects (the marketplace-cache-key concern is specific to Praxion\nshipping as a plugin).",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_lens_isolation.py`",
+   "parts": [
+    {
+     "text": "`check_lens_isolation.py` — Isolation guard",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Lens-isolation guard over a Workflow-tool run directory: every `Collect`\ntranscript must be free of its siblings' **artifact identity**.",
+     "origin": "existing"
+    },
+    {
+     "text": "for the same `Workflow` runs `workflow_run_cost.py` reads.",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Run-directory layout, journal parsing and transcript access are shared with\n`workflow_run_cost.py` through the sibling module `_workflow_run.py`; this file\nowns only the needle derivation, the search, and the report shape below.",
+     "origin": "existing"
+    },
+    {
+     "text": "Searches each `Collect` transcript for a sibling's *artifact identity* — a sibling's fragment path, agent id, or returned summary verbatim, never a bare lens label (an ordinary domain word) —",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Needle set -- artifact identity only. For a target transcript, every *other*\n`Collect` agent contributes up to three needles: its fragment path, its agent\nid, and its return summary verbatim when long enough to be unmistakable. A\nbare lens label (\"portability\") is an ordinary domain word every lens is free\nto use, so it is never a needle; matching on vocabulary would turn the guard\ninto a thesaurus and produce a finding on correct work.",
+     "origin": "existing"
+    },
+    {
+     "text": "emitting one `LI01` finding per (transcript, sibling, needle kind) that hit",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "{\"code\": \"LI01\", \"agent_id\": str, \"sibling_agent_id\": str,\n     \"needle_kind\": \"fragment_path\" | \"agent_id\" | \"summary\"}\n        one per violating (searched transcript, sibling, needle kind) triple",
+     "origin": "existing"
+    },
+    {
+     "text": "-- every kind, so a pointer-shaped hit never masks a payload-shaped one --",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "The needle search -- the single implementation, used for both a lens's\n    own transcript and (under `--include-main`) the main session's. One\n    finding per (sibling, needle kind) that hit -- every kind is reported, so\n    a pointer-shaped hit (`fragment_path`, which the main transcript carries\n    by construction) never masks a payload-shaped one (`summary`).",
+     "origin": "existing"
+    },
+    {
+     "text": "and exiting 1 on any hit;",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Exit codes: 0 clean, 1 when any `LI01` fired, 2 with a named reason\n(`run-not-found`, `journal-unreadable`, `insufficient-collect-agents`).",
+     "origin": "existing"
+    },
+    {
+     "text": "the fragment-path needle is the repo-relative `.ai-work/...` tail whatever prefix the lens returned;",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "The `.ai-work/...` tail of a fragment path, whatever prefix the lens\n    returned it with.",
+     "origin": "existing"
+    },
+    {
+     "text": "the aggregator is explicitly exempted, never by accident.",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Aggregator exemption, explicit: only `Collect`-phase agents are searched,\n    # and only `Collect`-phase agents contribute needles. The `Reconcile`\n    # aggregator legitimately holds every lens's fragment path -- reading the\n    # fragments is its whole job -- so searching its transcript would report\n    # the design as a violation. The exemption is this phase filter, stated\n    # here rather than emerging by accident from the shape of a fixture.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--include-main` extends the same needle search to the main-session transcript, reusing one needle implementation rather than a second.",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Under `--include-main` the main-session transcript is searched with the same\nneedle implementation, against every `Collect` agent's needles;",
+     "origin": "existing"
+    },
+    {
+     "text": "**Exits 2 rather than reporting clean** when fewer than two `Collect` transcripts are on disk",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "A run it could not actually compare (fewer than two\n`Collect` transcripts on disk) is refused with exit 2, never reported clean:\n\"no contamination found\" and \"nothing was searched\" must not share an exit\ncode.",
+     "origin": "existing"
+    },
+    {
+     "text": "(`insufficient-collect-agents`)",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Exit codes: 0 clean, 1 when any `LI01` fired, 2 with a named reason\n(`run-not-found`, `journal-unreadable`, `insufficient-collect-agents`).",
+     "origin": "existing"
+    },
+    {
+     "text": "— a vacuous pass being worse than no guard at all.",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "A **gate**, not a measurement instrument -- and a gate whose only real danger\nis passing vacuously.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--run <wf_id|latest>`, `--project-root`, `--json`.",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Run: `python3 scripts/check_lens_isolation.py --run <wf_id|latest>\n[--project-root DIR] [--include-main] [--json] [--table]`",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only;",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "The\nonly imports besides the standard library are the siblings `_workflow_run` and\n`_repo_root`.",
+     "origin": "added"
+    },
+    {
+     "text": "imports the shared resolver `_workflow_run.py`.",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Run-directory layout, journal parsing and transcript access are shared with\n`workflow_run_cost.py` through the sibling module `_workflow_run.py`; this file\nowns only the needle derivation, the search, and the report shape below.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests, including the mandatory positive-contamination and insufficient-agents fixtures: `scripts/test_check_lens_isolation.py`",
+     "disposition": "carried",
+     "file": "scripts/check_lens_isolation.py",
+     "passage": "Tests, including the mandatory positive-contamination and insufficient-agents\nfixtures: `scripts/test_check_lens_isolation.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

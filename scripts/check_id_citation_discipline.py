@@ -14,6 +14,13 @@ This is the inbound counterpart to
 artifacts from citing ``.ai-state/`` entries; this script prevents code from
 citing ephemeral ``.ai-work/`` entries.
 
+Wired into ``hooks/commit_gate.sh`` on ``git commit`` (PreToolUse: scopes to the
+staged set plus paths a ``git add`` earlier in the same Bash call will stage)
+and into ``.pre-commit-config.yaml`` as ``id-citation-discipline``, which
+receives the true staged set at commit time. The same-call staging scope (which
+files a ``git commit`` about to run records) is the sibling ``_commit_scope.py``,
+shared with ``check_decision_records.py``.
+
 Rationale lives in ``rules/swe/id-citation-discipline.md``.
 
 Escape hatch: add ``id-citation-discipline:ignore`` on the same line as an

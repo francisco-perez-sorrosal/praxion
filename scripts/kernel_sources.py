@@ -32,8 +32,12 @@ How text is cut, so that a pin taken by one tool equals the pin checked by anoth
   first part is a leading part with no prefix, unless it is only blank lines;
 - a *pin* is the sha1 of a section's or part's `pin_extent`: the text through its last
   non-blank line, so appending a section to a file leaves the previous section's pin intact.
+  A condensed text is tied to the source it stands for by that pin.
 
 Stdlib-only, like the generator it serves, so a bare `python3` can run it.
+
+No command line; imported by `generate_kernels.py` and `check_kernel_manifest.py`.
+Tests: `scripts/test_kernel_sources.py`.
 """
 
 from __future__ import annotations

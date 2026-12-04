@@ -3805,6 +3805,733 @@
      "passage": "The eval package's derivation from the registry's per-tier\nfloor is exercised in its own suite\n(eval/tests/test_harness_family1_task_manifest.py) since it imports the\nregistry as a package dependency rather than being source-parsed."
     }
    ]
+  },
+  {
+   "head": "`generate_kernels.py`",
+   "parts": [
+    {
+     "text": "`generate_kernels.py` — Generates the per-role kernels: the process each spawned agent needs,",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Generate the per-role kernels: the process each spawned agent needs,",
+     "origin": "existing"
+    },
+    {
+     "text": "cut from the always-loaded guidance by the audience manifest `rules/_audience.yaml`",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "reads the audience manifest\n(`rules/_audience.yaml`), the always-loaded sources it classifies",
+     "origin": "existing"
+    },
+    {
+     "text": "(scope `core` / `role` / `orchestrator-only` / `no-actor`;",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Text rendered is classified `core` or `role`; `orchestrator-only` and `no-actor` text never is.",
+     "origin": "existing"
+    },
+    {
+     "text": "form `verbatim` or `condensed`, the latter an authored text",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Verbatim sections are the source bytes; a condensed entry is its authored text.",
+     "origin": "existing"
+    },
+    {
+     "text": "under `claude/kernels/src/`).",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "the authored texts under\n`claude/kernels/src/`",
+     "origin": "existing"
+    },
+    {
+     "text": "Writes under `claude/kernels/` the module files,",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "and writes under `claude/kernels/`:\n\n- one file per module: `core.md` (the three universal blocks, then the rest of the core) and\n  one for each declared module;",
+     "origin": "existing"
+    },
+    {
+     "text": "`core-blocks.md` (the three universal blocks),",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "- `core-blocks.md`: the three universal blocks,",
+     "origin": "existing"
+    },
+    {
+     "text": "`principles.md` and",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "- `principles.md`: the principles of the template's `## Principles` section",
+     "origin": "existing"
+    },
+    {
+     "text": "`index.json` (per role, the strings packed into the fewest under the 10,000-character cap,",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "- `index.json`: per role the modules in each of its injected strings and the strings\n  themselves, packed into the fewest strings under the 10,000-character cap",
+     "origin": "added"
+    },
+    {
+     "text": "plus the kernel version and the hook slot count;",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "the kernel\n  version, a sha1 over every generated kernel byte; and the hook slot count: `slots` is the\n  most strings any role has plus a reserve for the working project's own `CLAUDE.md`.",
+     "origin": "added"
+    },
+    {
+     "text": "no adoption status).",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "The\n  index holds no adoption status",
+     "origin": "existing"
+    },
+    {
+     "text": "It also rewrites the three universal blocks into every agent definition (paragraphs only; a definition's own one sentence after the contract stays)",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "every agent definition carries the three universal blocks as generated output (the fallback\n  that stays when no hook delivers a kernel): a regeneration rewrites the block paragraphs and\n  nothing else, appends a block a definition lacks, and keeps the one per-agent sentence that\n  may follow the contract;",
+     "origin": "existing"
+    },
+    {
+     "text": "and regenerates `hooks/_kernel_preamble.py`,",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "- `hooks/_kernel_preamble.py`, the short preamble put ahead of host-native spawns",
+     "origin": "existing"
+    },
+    {
+     "text": "so nothing written by hand can drift from the blocks.",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Two more artifacts derive from the same blocks, so nothing written by hand can drift from them:",
+     "origin": "existing"
+    },
+    {
+     "text": "It also writes `claude/kernels/spawn_split.json` through `kernel_spawn_split.py`: for each managed core unit with orchestrator-only text, the unit minus those spans and the digests the spawn hook trusts it by.",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "`claude/kernels/spawn_split.json` is written beside them: for each always-loaded rule a spawned\nagent receives (the coordination protocol and the intermediate-documents rule), the text with\nthe manifest's `orchestrator-only` spans removed, under the digests that let the spawn hook\ntrust it (`kernel_spawn_split`).",
+     "origin": "added"
+    },
+    {
+     "text": "Every run over the same sources writes the same bytes.",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Every run over\nthe same sources writes the same bytes.",
+     "origin": "existing"
+    },
+    {
+     "text": "The principles pointer's count and names are generated from the `### ` headings of the philosophy template's Principles section.",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "The principles pointer's count and names are generated from the `### ` headings of the\nphilosophy template's Principles section.",
+     "origin": "added"
+    },
+    {
+     "text": "**Command line:** `python3 scripts/generate_kernels.py [--check] [--repo-root DIR]`;",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "`python3 scripts/generate_kernels.py [--check] [--repo-root DIR]`",
+     "origin": "existing"
+    },
+    {
+     "text": "`--check` writes nothing and exits 1 when anything on disk differs;",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "`--check` assembles in memory, writes nothing and exits\n1 when anything on disk differs.",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 written or fresh / 1 stale under `--check` / 2 input error.",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Exit 0 written or fresh, 1 stale under `--check`, 2 input error.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib plus PyYAML (read once, in `kernel_model`).",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Stdlib plus PyYAML (read once, in `kernel_model`).",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_generate_kernels.py` (synthetic repository), `scripts/test_generate_kernels_definitions.py` (definition blocks and preamble), `scripts/test_generate_kernels_live.py` (the real repository), their shared builders in `scripts/_generate_kernels_testkit.py` (not a test module), `scripts/test_kernel_authored_texts.py`.",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "Tests: `scripts/test_generate_kernels.py` (synthetic repository),\n`scripts/test_generate_kernels_definitions.py` (definition blocks and preamble),\n`scripts/test_generate_kernels_live.py` (the real repository), their shared builders in\n`scripts/_generate_kernels_testkit.py` (not a test module),\n`scripts/test_kernel_authored_texts.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "See `docs/lean-spawn-kernels.md`",
+     "disposition": "carried",
+     "file": "scripts/generate_kernels.py",
+     "passage": "See `docs/lean-spawn-kernels.md`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_kernel_manifest.py`",
+   "parts": [
+    {
+     "text": "`check_kernel_manifest.py` — The commit gate behind the kernels and the adoption ledger,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "is the commit gate behind the\nper-role kernels and the adoption ledger.",
+     "origin": "added"
+    },
+    {
+     "text": "and a liveness check over an observation log.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "`--liveness [--since REV] [--plugin-root DIR]` is a second mode, over an observation log instead\nof the kernels",
+     "origin": "existing"
+    },
+    {
+     "text": "The gate judges eleven invariants, each finding kind named for the one it breaks:",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "It reads the repository once, then judges eleven\ninvariants; a finding's kind names the invariant it breaks.",
+     "origin": "existing"
+    },
+    {
+     "text": "manifest totality and orphans (`I1-*`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I1-unclassified`            | every section and part of every always-loaded source (and of each rule a resident file names) has an audience entry; every line of a resident file is a line of its rule |\n| `I1-orphan`                  | every entry names a section or part that exists                         |\n| `I1-duplicate-heading`       | no source holds two sections of one heading (an entry could not tell apart) |",
+     "origin": "existing"
+    },
+    {
+     "text": "a core for every detected agent (`I2`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I2-missing-core`            | every detected agent has a kernel core: the index lists it with strings |",
+     "origin": "existing"
+    },
+    {
+     "text": "the contract's own lines (`I3`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I3-contract-drift`          | the core carries the contract rule's own lines, and the preamble is current |",
+     "origin": "existing"
+    },
+    {
+     "text": "the harness cap (`I4`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I4-over-cap`                | no committed kernel file and no injected string exceeds the harness cap |",
+     "origin": "existing"
+    },
+    {
+     "text": "the two role groups (`I5`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I5-group-mismatch`          | the ADR-author and ledger-writer groups equal the agents that write those |",
+     "origin": "existing"
+    },
+    {
+     "text": "condensed-form pins (`I6`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I6-stale-pin`               | every condensed form's pin matches the source it condenses              |",
+     "origin": "existing"
+    },
+    {
+     "text": "no orchestrator-only or no-actor text in a kernel (`I7`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I7-resident-text-in-kernel` | no orchestrator-only or no-actor paragraph is in any kernel or injected string |",
+     "origin": "existing"
+    },
+    {
+     "text": "kernels, index, definition blocks and preamble equal to what the generator writes now plus the hook's slot registration in `hooks/hooks.json` (`I8-*`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I8-stale-kernel`            | the committed kernels, index, definitions' blocks and preamble equal what the generator writes now |\n| `I8-slot-registration`       | `hooks/hooks.json` registers exactly the index's K synchronous spawn-hook slots, under the plugin's own matcher |",
+     "origin": "existing"
+    },
+    {
+     "text": "and the ledger's rules (`I9-*`:",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "The ledger's findings (I9, I10)\nare `kernel_ledger_checks`', over the run index `kernel_run_index` reads;",
+     "origin": "existing"
+    },
+    {
+     "text": "the flag only with a `switched` record and the record only with the flag,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-flag-without-record`     | `omitClaudeMd` is set on an agent only while its adoption record is switched |\n| `I9-switch-without-flag`     | an agent whose record is switched carries `omitClaudeMd`                |",
+     "origin": "existing"
+    },
+    {
+     "text": "a complete flip record and a stated reason on a `held` one,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-record-incomplete`       | a switched record is eligible and holds every piece of flip evidence, the passing run from the adherence eval; a held record states its reason |",
+     "origin": "existing"
+    },
+    {
+     "text": "no `eligible` key in the ledger (`I9-eligible-in-ledger`; the roles are pinned in `kernel_eligibility.py`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-eligible-in-ledger`      | the ledger carries no `eligible` key: the eligible roles are pinned in `scripts/kernel_eligibility.py` |",
+     "origin": "existing"
+    },
+    {
+     "text": "a pin left unmoved by any commit that changes an adoption record or an `omitClaudeMd` flag (`I9-eligible-with-move`)",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-eligible-with-move`      | a commit that changes the eligible roles carries no adoption record and no `omitClaudeMd` flag |",
+     "origin": "existing"
+    },
+    {
+     "text": "and a move to `switched` only of a role the pin listed at the parent commit (`I9-eligible-not-yet`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-eligible-not-yet`        | a role moves to switched only if the parent commit already listed it as eligible |",
+     "origin": "existing"
+    },
+    {
+     "text": "every run a switched record cites judged from its own results files (`kernel_run_evidence.py`), the run index (`kernel_run_index.py`) only locating them:",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "The `I9-run-*` kinds judge each run a switched record cites from its own results files\n(`kernel_run_evidence.py`), the run index (`kernel_run_index.py`) only locating them.",
+     "origin": "added"
+    },
+    {
+     "text": "a lineage the files chain, of that role, with the claimed complete pairs and a pass flag that agrees with a clear standing (`I9-run-missing`,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-run-missing`             | every run a switched record cites (new, changed or unchanged) has a readable results file in the index |\n| `I9-run-part-unreadable`     | ...whose lineage's results files all read: one that cannot be read is named, with why |\n| `I9-run-wrong-role`          | ...whose results measured that role                                     |\n| `I9-run-pairs-differ`        | ...whose lineage's complete pairs are the record's                      |\n| `I9-run-flag-disagrees`      | ...whose lineage's flip verdict agrees with the record's pass flag      |\n| `I9-run-passing-short`       | ...and the passing run's lineage is clear on at least 20 complete pairs |",
+     "origin": "existing"
+    },
+    {
+     "text": "also for a lineage the files cannot chain,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "A lineage\nthe files cannot chain is `I9-run-missing` too;",
+     "origin": "added"
+    },
+    {
+     "text": "`I9-run-part-unreadable`, for a lineage whose chain reaches a results file that cannot be read, named with why and judged no further,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "a lineage whose chain reaches a results file\nthat cannot be read is `I9-run-part-unreadable`, named with why and judged no further.",
+     "origin": "added"
+    },
+    {
+     "text": "`I9-run-wrong-role`, `I9-run-pairs-differ`, `I9-run-flag-disagrees`, `I9-run-passing-short`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-run-wrong-role`          | ...whose results measured that role                                     |\n| `I9-run-pairs-differ`        | ...whose lineage's complete pairs are the record's                      |\n| `I9-run-flag-disagrees`      | ...whose lineage's flip verdict agrees with the record's pass flag      |\n| `I9-run-passing-short`       | ...and the passing run's lineage is clear on at least 20 complete pairs |",
+     "origin": "existing"
+    },
+    {
+     "text": "a standing the lineage records and the pairs it states (`I9-run-standing-unrecorded`, `I9-run-recorded-pairs-differ`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "lineage records a standing and the pairs it states (`I9-run-standing-unrecorded`,\n`I9-run-recorded-pairs-differ`)",
+     "origin": "added"
+    },
+    {
+     "text": "an index that agrees with the files on the lineage, the pairs and the flip (`I9-run-lineage-differs`, `I9-run-index-pairs-differ`, `I9-run-index-flip-differs`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "the index agrees with the files on the lineage, the pairs and\nthe flip (`I9-run-lineage-differs`, `I9-run-index-pairs-differ`,\n`I9-run-index-flip-differs`)",
+     "origin": "added"
+    },
+    {
+     "text": "a passing run that scored the role's convention check (`I9-run-convention-unscored`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "a passing run scored the role's convention check\n(`I9-run-convention-unscored`)",
+     "origin": "added"
+    },
+    {
+     "text": "each with a canary in `scripts/test_kernel_ledger_checks_evidence.py` or `scripts/test_kernel_ledger_checks_scored.py`,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "Each `I9-run-*` kind has a canary in\n`scripts/test_kernel_ledger_checks_evidence.py` or\n`scripts/test_kernel_ledger_checks_scored.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "over an index that still matches the results directory (`I9-run-index-stale`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-run-index-stale`         | the run index lists every results file beside it, each with the sha256 of its bytes now |",
+     "origin": "existing"
+    },
+    {
+     "text": "only the legal moves since the parent commit (absent to `trial`, `trial` to `switched` or `held`, `held` back to `trial` with a later `since`: `I9-ledger-transition`, `I9-ledger-reopen-no-since`, `I9-ledger-reopen-before-parent`, `I9-ledger-reopen-after-commit`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-ledger-transition`       | since the parent commit's ledger a role stays or moves absent -> trial, trial -> switched or held, held -> trial |\n| `I9-ledger-reopen-no-since`  | a held role re-opened as a trial records its own `since`                |\n| `I9-ledger-reopen-before-parent` | that `since` is later than the commit the re-opening follows        |\n| `I9-ledger-reopen-after-commit` | ...and no later than the re-opening commit (the gate's clock while it is built) |",
+     "origin": "existing"
+    },
+    {
+     "text": "runs append-only and frozen while held (`I9-ledger-runs-rewritten`, `I9-ledger-held-run-added`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-ledger-runs-rewritten`   | a role's runs at the parent commit open its runs now: none dropped, reordered or rewritten |\n| `I9-ledger-held-run-added`   | a role that stays held keeps its runs unchanged                         |",
+     "origin": "existing"
+    },
+    {
+     "text": "no deletion),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I9-ledger-deleted`          | a ledger present at the parent commit is still there                    |",
+     "origin": "existing"
+    },
+    {
+     "text": "and the spawn hook reading every ledger record as PyYAML does (`I10-hook-misread`,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I10-hook-misread`           | the spawn hook reads every role's ledger status as PyYAML does          |",
+     "origin": "existing"
+    },
+    {
+     "text": "both ways: a record in any layout but the generated block shape would inject nothing, and one PyYAML discards, such as under a second `roles:` key, would inject with no record judged),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "`I10-hook-misread` holds both ways: a record in\nany layout but the generated block shape would inject nothing, and one PyYAML discards, such as\nunder a second `roles:` key, would inject with no record judged.",
+     "origin": "added"
+    },
+    {
+     "text": "and the spawn split a split recipient receives equal to the split its current sources give (`I11-spawn-split-drift`, naming the unit, a fallback to whole included;",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I11-spawn-split-drift`      | a split recipient receives, for each core unit, exactly the split its source and the audience manifest give now, never the whole unit a stale or edited entry falls back to (subject: the unit; detail: its source and the first differing line) |",
+     "origin": "existing"
+    },
+    {
+     "text": "`I11-spawn-split-unreadable` when the artifact cannot be parsed;",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "| `I11-spawn-split-unreadable` | `claude/kernels/spawn_split.json` exists and parses as the artifact's schema |",
+     "origin": "existing"
+    },
+    {
+     "text": "silent while `I1` fails, since unclassified sources cannot be cut).",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "`I11` is silent while `I1`\nfails, since unclassified sources cannot be cut.",
+     "origin": "added"
+    },
+    {
+     "text": "Agents and sources are detected from the tree, never listed, and no setting turns it off.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "Detected, never listed: the agents come from `agents/*.md`, the always-loaded sources from the\ntree, so a new agent or rule is covered the day it exists. No setting or variable turns any of\nthis off",
+     "origin": "existing"
+    },
+    {
+     "text": "**Command line:** `python3 scripts/check_kernel_manifest.py [--json] [--repo-root DIR]`;",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "`python3 scripts/check_kernel_manifest.py [--json] [--repo-root DIR]`",
+     "origin": "existing"
+    },
+    {
+     "text": "exit 0 clean / 1 findings / 2 input error (a gate that cannot read its input never passes).",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "Exit 0 clean, 1 findings, 2 input\nerror (no manifest, no plugin checkout, PyYAML absent, an unreadable file) -- a gate that cannot\nread its input never passes.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--liveness [--since REV] [--plugin-root DIR]` is the second mode:",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "`--liveness [--since REV] [--plugin-root DIR]` is a second mode, over an observation log instead\nof the kernels:",
+     "origin": "existing"
+    },
+    {
+     "text": "it names, as `liveness-missing-row`, each spawn of a role at `trial` or `switched`",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "`liveness-missing-row` names each spawn of a role at trial or switched",
+     "origin": "existing"
+    },
+    {
+     "text": "(from its record's `since`;",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "A role's spawns count from its record's `since`;",
+     "origin": "existing"
+    },
+    {
+     "text": "a `held` role is not judged)",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "A held role is not judged.",
+     "origin": "added"
+    },
+    {
+     "text": "that left no `kernel_injected` row,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "that left no `kernel_injected` row",
+     "origin": "existing"
+    },
+    {
+     "text": "and counts the spawns it judged.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "Every report counts the spawns it judged",
+     "origin": "existing"
+    },
+    {
+     "text": "A log segment inside the judged window that is missing or unreadable makes the reading unknown, never clean:",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "a segment inside the judged window\n(from the earliest instant any adopted role is judged from) that is missing from the archive\npositions, unreadable or holding a line that does not parse makes the result unknown:",
+     "origin": "existing"
+    },
+    {
+     "text": "it exits 2 naming each such segment (`liveness-unknown-segment`),",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "each such\nsegment is named, the findings from the rest are still listed, and the exit status is 2, never\n0. The kind of such a finding is `liveness-unknown-segment`.",
+     "origin": "added"
+    },
+    {
+     "text": "with the findings of the segments it did read still listed.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "the findings from the rest are still listed",
+     "origin": "existing"
+    },
+    {
+     "text": "The command line, `gather`, `check` and invariants `I1` to `I8` and `I11` are in the checker;",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "this module (its\ncommand line, `gather` and `check`) gathers the evidence, names the findings of I1 to I8\nand I11 and renders every report.",
+     "origin": "added"
+    },
+    {
+     "text": "the ledger's findings (`I9`, `I10`) are judged in the sibling `kernel_ledger_checks.py`",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "The ledger's findings (I9, I10)\nare `kernel_ledger_checks`',",
+     "origin": "existing"
+    },
+    {
+     "text": "and the liveness judgement and its log reading in `kernel_liveness.py`,",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "the liveness judgement\nand its log reading are `kernel_liveness`'.",
+     "origin": "existing"
+    },
+    {
+     "text": "whose names the checker re-exports for its tests.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "names marked below are re-exported: the tests and their testkit reach them through this one.",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired as the `kernel-manifest` pre-commit hook.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "Wired as the `kernel-manifest` pre-commit hook.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_check_kernel_manifest.py`, `scripts/test_check_kernel_manifest_flip.py`, `scripts/test_check_kernel_manifest_freshness.py`, `scripts/test_check_kernel_manifest_liveness.py`, `scripts/test_check_kernel_manifest_spawn_split.py`.",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "Tests: `scripts/test_check_kernel_manifest.py`,\n`scripts/test_check_kernel_manifest_flip.py`, `scripts/test_check_kernel_manifest_freshness.py`,\n`scripts/test_check_kernel_manifest_liveness.py`,\n`scripts/test_check_kernel_manifest_spawn_split.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "See `docs/lean-spawn-how-to.md`",
+     "disposition": "carried",
+     "file": "scripts/check_kernel_manifest.py",
+     "passage": "See `docs/lean-spawn-how-to.md`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_sources.py`",
+   "parts": [
+    {
+     "text": "`kernel_sources.py` — The source side of the kernel generator and checker:",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "The kernel generator and its manifest checker both begin from the same question:\nwhich text does every session of the main agent carry, and how is that text\ndivided?",
+     "origin": "existing"
+    },
+    {
+     "text": "finds the always-loaded sources",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "What is always loaded -- found by reading the tree, never from a list",
+     "origin": "existing"
+    },
+    {
+     "text": "(rules without a `paths:` scope,",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "every `rules/**/*.md` whose frontmatter declares no `paths:` key",
+     "origin": "existing"
+    },
+    {
+     "text": "the user template,",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "the user-level template `claude/config/CLAUDE.md.tmpl`",
+     "origin": "existing"
+    },
+    {
+     "text": "the project file)",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "the checkout's own root `CLAUDE.md`",
+     "origin": "existing"
+    },
+    {
+     "text": "from the repository,",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "This module answers it from the repository alone",
+     "origin": "existing"
+    },
+    {
+     "text": "and splits them into the sections (headings of level two to four)",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "a *section* runs from a heading of level two to four",
+     "origin": "existing"
+    },
+    {
+     "text": "and parts",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "a *part* of a section starts at the one line that begins with its prefix and\n  runs to the next part or the section's end.",
+     "origin": "existing"
+    },
+    {
+     "text": "the audience manifest classifies,",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "decides nothing about who the text is for (that is the audience manifest's job)",
+     "origin": "existing"
+    },
+    {
+     "text": "with the sha1 pin that ties a condensed text to the source it stands for.",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "a *pin* is the sha1 of a section's or part's `pin_extent`: the text through its last\n  non-blank line, so appending a section to a file leaves the previous section's pin intact.\n  A condensed text is tied to the source it stands for by that pin.",
+     "origin": "added"
+    },
+    {
+     "text": "No command line; imported by `generate_kernels.py` and `check_kernel_manifest.py`.",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "No command line; imported by `generate_kernels.py` and `check_kernel_manifest.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_sources.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_sources.py",
+     "passage": "Tests: `scripts/test_kernel_sources.py`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`kernel_spawn_split.py`",
+   "parts": [
+    {
+     "text": "`kernel_spawn_split.py` — The spawn split's one cutter:",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "One cutter serves the generator",
+     "origin": "existing"
+    },
+    {
+     "text": "a managed core unit's body with exactly the sections and parts the audience manifest classifies `orchestrator-only` removed",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "A rule file read for a split recipient keeps every byte except its *dropped spans*: the sections\nand parts the audience manifest classifies `orchestrator-only`.",
+     "origin": "existing"
+    },
+    {
+     "text": "(a section keeps its heading while any part of it stays;",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "so while any part of a section stays,\n  the heading and the lines up to its first part stay with it",
+     "origin": "existing"
+    },
+    {
+     "text": "a `condensed` form is ignored, kept text is source bytes),",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "a `condensed` form is ignored: kept text is source bytes, never the authored text.",
+     "origin": "existing"
+    },
+    {
+     "text": "plus the sha256 digests of the unit's body, the manifest and the split text that let the SubagentStart hook trust each unit on its own.",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "The result carries the sha256 digests of the unit's body, the manifest and the split text, which\nlet the SubagentStart hook trust each unit on its own.",
+     "origin": "added"
+    },
+    {
+     "text": "Serves the generator (which writes `claude/kernels/spawn_split.json`),",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "One cutter serves the generator\n(which stores the result in `claude/kernels/spawn_split.json`),",
+     "origin": "existing"
+    },
+    {
+     "text": "the commit gate's `I11` (which re-derives it)",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "the commit gate's `I11` (which\nre-derives it)",
+     "origin": "added"
+    },
+    {
+     "text": "and `count_spawn_shed.py`,",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "the shed count (`count_spawn_shed.py`)",
+     "origin": "added"
+    },
+    {
+     "text": "so the three cannot disagree.",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "so the three can never disagree about\nwhat a split recipient receives.",
+     "origin": "existing"
+    },
+    {
+     "text": "The body is the hooks' own definition (`hooks/_rule_delivery.rule_body`), read as the hook reads it.",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "The body is the\nhooks' own definition (`hooks/_rule_delivery.rule_body`), so a digest taken here is the one the\nhook takes at spawn.",
+     "origin": "added"
+    },
+    {
+     "text": "No command line.",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "No command line.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `scripts/test_kernel_spawn_split.py`",
+     "disposition": "carried",
+     "file": "scripts/kernel_spawn_split.py",
+     "passage": "Tests: `scripts/test_kernel_spawn_split.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

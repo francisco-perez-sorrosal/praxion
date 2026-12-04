@@ -14,15 +14,19 @@
   verbatim (the section's own heading and framing sentence are orchestrator-only text, so they
   stay behind), the file the principles pointer names;
 - `index.json`: per role the modules in each of its injected strings and the strings
-  themselves, packed into the fewest strings under the cap with modules in order and none
-  split (the first string opens with the core, blocks included); `slots` is the most strings
-  any role has plus a reserve for the working project's own `CLAUDE.md`. The index holds no
-  adoption status: the hook reads the plugin's own ledger.
+  themselves, packed into the fewest strings under the 10,000-character cap with modules in
+  order and none split (the first string opens with the core, blocks included); the kernel
+  version, a sha1 over every generated kernel byte; and the hook slot count: `slots` is the
+  most strings any role has plus a reserve for the working project's own `CLAUDE.md`. The
+  index holds no adoption status: the hook reads the plugin's own ledger.
 
-`spawn_split.json` is written beside them: for each always-loaded rule a spawned agent receives
-(the coordination protocol and the intermediate-documents rule), the text with the manifest's
-`orchestrator-only` spans removed, under the digests that let the spawn hook trust it
-(`kernel_spawn_split`). It is not part of the hash that versions `index.json`.
+The principles pointer's count and names are generated from the `### ` headings of the
+philosophy template's Principles section.
+
+`claude/kernels/spawn_split.json` is written beside them: for each always-loaded rule a spawned
+agent receives (the coordination protocol and the intermediate-documents rule), the text with
+the manifest's `orchestrator-only` spans removed, under the digests that let the spawn hook
+trust it (`kernel_spawn_split`). It is not part of the hash that versions `index.json`.
 
 Two more artifacts derive from the same blocks, so nothing written by hand can drift from them:
 
@@ -43,6 +47,12 @@ included; a definition that words its own stop line differently is aligned to it
 never carries a label its definition does not.
 
 Stdlib plus PyYAML (read once, in `kernel_model`).
+
+Tests: `scripts/test_generate_kernels.py` (synthetic repository),
+`scripts/test_generate_kernels_definitions.py` (definition blocks and preamble),
+`scripts/test_generate_kernels_live.py` (the real repository), their shared builders in
+`scripts/_generate_kernels_testkit.py` (not a test module),
+`scripts/test_kernel_authored_texts.py`. See `docs/lean-spawn-kernels.md`.
 """
 
 from __future__ import annotations

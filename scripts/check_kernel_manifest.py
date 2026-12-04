@@ -1,10 +1,10 @@
 """The kernel manifest checker: holds the always-loaded guidance, the manifest and the kernels together.
 
 `python3 scripts/check_kernel_manifest.py [--json] [--repo-root DIR]` is the commit gate behind the
-per-role kernels. It reads the repository once, then judges eleven invariants; a finding's kind
-names the invariant it breaks. Exit 0 clean, 1 findings, 2 input error (no manifest, no plugin
-checkout, PyYAML absent, an unreadable file) -- a gate that cannot read its input never passes.
-(`--liveness` also exits 2 when its log is unknown, below.)
+per-role kernels and the adoption ledger. It reads the repository once, then judges eleven
+invariants; a finding's kind names the invariant it breaks. Exit 0 clean, 1 findings, 2 input
+error (no manifest, no plugin checkout, PyYAML absent, an unreadable file) -- a gate that cannot
+read its input never passes. (`--liveness` also exits 2 when its log is unknown, below.)
 
 | Kind                         | Holds when                                                              |
 | ---------------------------- | ----------------------------------------------------------------------- |
@@ -44,20 +44,37 @@ checkout, PyYAML absent, an unreadable file) -- a gate that cannot read its inpu
 | `I11-spawn-split-drift`      | a split recipient receives, for each core unit, exactly the split its source and the audience manifest give now, never the whole unit a stale or edited entry falls back to (subject: the unit; detail: its source and the first differing line) |
 | `I11-spawn-split-unreadable` | `claude/kernels/spawn_split.json` exists and parses as the artifact's schema |
 
+The `I9-run-*` kinds judge each run a switched record cites from its own results files
+(`kernel_run_evidence.py`), the run index (`kernel_run_index.py`) only locating them. A lineage
+the files cannot chain is `I9-run-missing` too; a lineage whose chain reaches a results file
+that cannot be read is `I9-run-part-unreadable`, named with why and judged no further. A
+lineage records a standing and the pairs it states (`I9-run-standing-unrecorded`,
+`I9-run-recorded-pairs-differ`); the index agrees with the files on the lineage, the pairs and
+the flip (`I9-run-lineage-differs`, `I9-run-index-pairs-differ`,
+`I9-run-index-flip-differs`); a passing run scored the role's convention check
+(`I9-run-convention-unscored`). Each `I9-run-*` kind has a canary in
+`scripts/test_kernel_ledger_checks_evidence.py` or
+`scripts/test_kernel_ledger_checks_scored.py`. `I10-hook-misread` holds both ways: a record in
+any layout but the generated block shape would inject nothing, and one PyYAML discards, such as
+under a second `roles:` key, would inject with no record judged. `I11` is silent while `I1`
+fails, since unclassified sources cannot be cut.
+
 `--liveness [--since REV] [--plugin-root DIR]` is a second mode, over an observation log instead
 of the kernels: `liveness-missing-row` names each spawn of a role at trial or switched (by the
 plugin's ledger) that left no `kernel_injected` row -- the only sign that the spawn hook did not
-run for it. A role's spawns count from its record's `since`; `--since` keeps spawns at or after
-that revision's commit time. The log is the one under `--repo-root`: a log it cannot find is an
-input error, and a segment inside the judged window (from the earliest instant any adopted role is
-judged from) that is missing from the archive positions, unreadable or holding a line that does
-not parse makes the result unknown: each such segment is named, the findings from the rest are
-still listed, and the exit status is 2, never 0. A segment wholly before the window changes
-nothing. Every report counts the spawns it judged, so a clean one never means that nothing was
-judged.
+run for it. A held role is not judged. A role's spawns count from its record's `since`;
+`--since` keeps spawns at or after that revision's commit time. The log is the one under
+`--repo-root`: a log it cannot find is an input error, and a segment inside the judged window
+(from the earliest instant any adopted role is judged from) that is missing from the archive
+positions, unreadable or holding a line that does not parse makes the result unknown: each such
+segment is named, the findings from the rest are still listed, and the exit status is 2, never
+0. The kind of such a finding is `liveness-unknown-segment`. A segment wholly before the window
+changes nothing. Every report counts the spawns it judged, so a clean one never means that
+nothing was judged.
 
-The totality, pin, transition and group judgements are `kernel_model`'s; this module gathers the
-evidence, names the findings of I1 to I8 and I11 and renders every report. I11 judges the delivery
+The totality, pin, transition and group judgements are `kernel_model`'s; this module (its
+command line, `gather` and `check`) gathers the evidence, names the findings of I1 to I8
+and I11 and renders every report. I11 judges the delivery
 with the hook's own `_rule_delivery.spawn_units` over the committed artifact, against the split
 `kernel_spawn_split.expected_split` cuts now, so the gate, the hook and the generator share one
 reading of the artifact and one cutter. The ledger's findings (I9, I10)
@@ -69,6 +86,11 @@ parse time and I4 must report one, not die on it.
 Detected, never listed: the agents come from `agents/*.md`, the always-loaded sources from the
 tree, so a new agent or rule is covered the day it exists. No setting or variable turns any of
 this off: the gate that cannot be disabled is the point.
+
+Wired as the `kernel-manifest` pre-commit hook. Tests: `scripts/test_check_kernel_manifest.py`,
+`scripts/test_check_kernel_manifest_flip.py`, `scripts/test_check_kernel_manifest_freshness.py`,
+`scripts/test_check_kernel_manifest_liveness.py`,
+`scripts/test_check_kernel_manifest_spawn_split.py`. See `docs/lean-spawn-how-to.md`.
 """
 
 from __future__ import annotations

@@ -2,8 +2,12 @@
 
 A rule file read for a split recipient keeps every byte except its *dropped spans*: the sections
 and parts the audience manifest classifies `orchestrator-only`. One cutter serves the generator
-(which stores the result in `claude/kernels/spawn_split.json`), the commit gate (which re-derives
-it) and the shed count, so the three can never disagree about what a split recipient receives.
+(which stores the result in `claude/kernels/spawn_split.json`), the commit gate's `I11` (which
+re-derives it) and the shed count (`count_spawn_shed.py`), so the three can never disagree about
+what a split recipient receives.
+
+The result carries the sha256 digests of the unit's body, the manifest and the split text, which
+let the SubagentStart hook trust each unit on its own.
 
 How a section is cut:
 
@@ -17,8 +21,10 @@ How a section is cut:
 - a `condensed` form is ignored: kept text is source bytes, never the authored text.
 
 Stdlib plus the manifest model (PyYAML is read in `kernel_model`, never here). The body is the
-hooks' own definition (`_rule_delivery.rule_body`), so a digest taken here is the one the hook
-takes at spawn.
+hooks' own definition (`hooks/_rule_delivery.rule_body`), so a digest taken here is the one the
+hook takes at spawn.
+
+No command line. Tests: `scripts/test_kernel_spawn_split.py`.
 """
 
 from __future__ import annotations

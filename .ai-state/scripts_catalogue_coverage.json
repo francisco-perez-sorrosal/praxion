@@ -10588,7 +10588,7 @@
      "text": "Plain mode (no `--json`) emits shell-runnable, runner-prefixed commands on stdout with context on stderr — pipe-safe (`resolve_test_scope.py \\| sh -e`).",
      "disposition": "carried",
      "file": "scripts/resolve_test_scope.py",
-     "passage": "otherwise runnable, runner-prefixed\ncommands go to stdout and context to stderr, so `resolve_test_scope.py | sh -e`\nruns the selection.",
+     "passage": "`--json` emits the schema-2 object; otherwise runnable, runner-prefixed\ncommands go to stdout and context to stderr, so `resolve_test_scope.py | sh -e`\nruns the selection.",
      "origin": "existing"
     },
     {
@@ -10799,15 +10799,15 @@
      "text": "the change sets of the last N non-merge commits before `--ref`, each handed to `resolve_test_scope.py --json --changed`,",
      "disposition": "carried",
      "file": "scripts/measure_selection_size.py",
-     "passage": "take the change sets of the last N non-merge commits before a ref, hand each\nto `resolve_test_scope.py --json --changed`, and report, for one pocket:",
-     "origin": "existing"
+     "passage": "take the change sets of the last N non-merge commits before a ref (`--ref`),\nhand each to `resolve_test_scope.py --json --changed`,",
+     "origin": "added"
     },
     {
      "text": "summarized for one `--pocket` as widened count, narrow and all-runs median/p90 (test files and share of the pocket's test-file corpus) and `via` attribution.",
      "disposition": "carried",
      "file": "scripts/measure_selection_size.py",
-     "passage": "- how many change sets widened that pocket to its full suite;\n- median and p90 selection size for the narrow runs, in test files and as a\n  share of the pocket's test-file corpus;\n- the same with widened runs counted as the whole corpus;\n- the edge attribution (`via`) across the narrow selections.",
-     "origin": "existing"
+     "passage": "and report, for one\npocket (`--pocket`):\n\n- how many change sets widened that pocket to its full suite;\n- median and p90 selection size for the narrow runs, in test files and as a\n  share of the pocket's test-file corpus;\n- the same with widened runs counted as the whole corpus;\n- the edge attribution (`via`) across the narrow selections.",
+     "origin": "added"
     },
     {
      "text": "Every run is over the current working tree.",
@@ -10820,7 +10820,7 @@
      "text": "`--compare-ref REF` also runs the resolver exported from REF of this script's own checkout (the resolver ships with the script, not with the measured project) over the same tree and change sets, for a before/after of a resolver change.",
      "disposition": "carried",
      "file": "scripts/measure_selection_size.py",
-     "passage": "exactly as it was at REF of this script's own repository (the resolver ships\nwith the script, not with the measured project) over the same tree and change\nsets, so a change to the resolver itself can be measured before and after.",
+     "passage": "`--compare-ref REF` also runs the resolver\nexactly as it was at REF of this script's own repository (the resolver ships\nwith the script, not with the measured project) over the same tree and change\nsets, so a change to the resolver itself can be measured before and after.",
      "origin": "existing"
     },
     {

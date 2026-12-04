@@ -3,8 +3,9 @@
 
 The method behind `skills/testing-strategy/references/test-selection.md`
 § Selection-Size Baseline, as code so every re-measurement is comparable:
-take the change sets of the last N non-merge commits before a ref, hand each
-to `resolve_test_scope.py --json --changed`, and report, for one pocket:
+take the change sets of the last N non-merge commits before a ref (`--ref`),
+hand each to `resolve_test_scope.py --json --changed`, and report, for one
+pocket (`--pocket`):
 
 - how many change sets widened that pocket to its full suite;
 - median and p90 selection size for the narrow runs, in test files and as a

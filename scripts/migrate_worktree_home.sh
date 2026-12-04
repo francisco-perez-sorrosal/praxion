@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# migrate_worktree_home.sh — emit copy-paste-ready commands to migrate
+# migrate_worktree_home.sh — emit copy-paste-ready `git worktree move` commands to migrate
 # legacy `.trees/<name>/` worktrees to the unified home `.claude/worktrees/<name>/`.
 #
 # Behavior:

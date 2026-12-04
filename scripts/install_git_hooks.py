@@ -30,13 +30,18 @@ Observation -> action table (five branches, ``install_or_heal``):
 
 A slot holding, byte for byte, a hook an earlier release's onboarding wrote is Praxion's own,
 not an occupant: those releases' hooks carried no header marker this script knows, so they are
-recognised by the digests the contract history records (`_project_renders.read_past_digests`,
-the same digests the upgrade plan judges the slot by) and replaced in place. A past hook the
-team edited matches no digest and is chained like any other occupant.
+recognised by the digests the contract history records (`hooks` in
+`claude/project-contract/history.json`, read by `_project_renders.read_past_digests`, the same
+digests the upgrade plan judges the slot by) and replaced in place. A past hook the team edited
+matches no digest and is chained like any other occupant.
 
-A slot that is a link is judged by `_hook_slots.judge_link`, the judgement the upgrade plan
-uses too: a link to the dispatcher, wherever it points and whether or not it leads anywhere, is
-replaced in place with no copy kept; a link to anything else is chained like any other occupant.
+Which hook in a slot is Praxion's is read by the pure leaf `_hook_slots.py`
+(`classify_hook_slot`). A slot that is a link is judged by its `judge_link(target)`, the one
+judgement the upgrade plan (`_project_classify.py`) also calls, so the plan and the writer cannot
+disagree: a link to the dispatcher, wherever it points and whether or not it leads anywhere, is
+Praxion's and is replaced in place by the shim's finalize hook with no copy kept (the shim runs a
+checkout's own scripts, so a link to a self-hosted checkout is redundant); a link to anything
+else is chained like any other occupant.
     Foreign(d)                -> wrapper directory in the git COMMON dir, delegate
                                  recorded, core.hooksPath re-pointed
     PraxionWrapper            -> refresh wrapper bodies only, no config write
@@ -47,6 +52,12 @@ Whatever the branch, the hooks directory ends up holding the ``praxion-run`` shi
 project's full capability set; a chaining wrapper calls the composed gate file,
 never the bare template, so a capability's block runs beside a foreign manager.
 
+The wrapper text it writes is composed in the pure leaf `_hook_composition.py`
+(`compose_wrapper(template, ...)` and `chain_call_marker`, no file or repository read; the writer
+reads the template and hands it in). `_hook_files.py` holds the rest of what the writer puts
+down: the shim, the commit gate composed from the project's capability set, the finalize hook,
+the idempotent write and the merge driver's git setting.
+
 The non-ping-pong invariant (``delegate.resolve() != wrapper_dir``) is
 enforced at every site that would write a delegate or re-point
 ``core.hooksPath``; a violation refuses the write rather than looping.
@@ -55,7 +66,13 @@ CLI: ``--install | --heal | --status | --uninstall`` (exactly one),
 ``--repo-root``, ``--plugin-root``, ``--json``. Exit codes: 0 ok, 1
 actionable (``--status`` found a slot Praxion cannot fire), 2 usage
 (argparse), 3 refused (``Unresolvable`` / non-ping-pong), 4 environment (not
-a git repository).
+a git repository). ``--status`` is the read-only inventory; it also feeds
+`praxion-sidecar doctor`'s `hooks-path` row.
+
+Tests: `scripts/test_install_git_hooks.py`, `scripts/test_install_git_hooks_past.py`,
+`scripts/test_install_git_hooks_uninstall.py`, `scripts/test__hook_composition.py` and
+`scripts/test_hook_slot_plan_matches_writer.py` (the plan's verdict for each shape of finalize
+slot against what the writer then does).
 """
 
 from __future__ import annotations
@@ -195,10 +212,10 @@ def wrapper_dir_path(repo_root: Path) -> Path | None:
 
 
 def hooks_dir_for(repo_root: Path) -> Path:
-    """The plain-slot hooks directory: the git COMMON dir's ``hooks/``, never
-    ``repo_root/.git/hooks`` -- in a linked worktree ``.git`` is a file, not
-    that directory, so the plain slots, ``--status``, and ``--uninstall`` must
-    all resolve through here rather than re-deriving the path."""
+    """`hooks_dir_for(repo_root)`: the plain-slot hooks directory, resolved through
+    `git_common_dir()` -- the COMMON dir's ``hooks/``, never ``repo_root/.git/hooks``. In a linked
+    worktree ``.git`` is a file, not that directory, so ``--install``'s plain slots, ``--status``
+    and ``--uninstall`` must all resolve through here rather than re-deriving the path."""
     common_dir = git_common_dir(repo_root)
     return (common_dir if common_dir is not None else repo_root / ".git") / "hooks"
 
@@ -623,8 +640,8 @@ def _take_praxion_slots_out(
     past_hooks: Mapping[str, frozenset[str]],
     messages: list[str],
 ) -> bool:
-    """Empty each of `hook_names` that holds Praxion's own hook, putting back the hook it replaced
-    from `<name>.pre-praxion`. Returns whether any slot changed."""
+    """Empty each of `hook_names` that holds Praxion's own hook, putting back, byte for byte, the
+    hook it replaced from `<name>.pre-praxion`. Returns whether any slot changed."""
     changed = False
     for name in (name for name in ALL_HOOK_NAMES if name in hook_names):
         slot_state = classify_hook_slot(hooks_dir, name, past_hooks.get(name, frozenset()))
@@ -646,11 +663,11 @@ def uninstall(
     plugin_root: Path | None = None,
     hook_names: Collection[str] = ALL_HOOK_NAMES,
 ) -> InstallResult:
-    """Reverse Praxion's hook chain: unchain a delegate, drop the shim, the gate and the merge
-    driver, and take each of `hook_names` that is Praxion's own out of its slot, putting back the
-    hook it replaced. With `plugin_root` a hook an earlier release wrote, untouched, is Praxion's
-    too; without it that hook is left, as it may be the team's. A slot left out of `hook_names`
-    belongs to another manager and is never read."""
+    """Reverse Praxion's hook chain (`--uninstall`): unchain a delegate, drop the shim, the gate and
+    the merge driver, and take each of `hook_names` that is Praxion's own out of its slot, putting
+    back the hook it replaced. With `plugin_root` a hook an earlier release wrote, untouched, is
+    Praxion's too; without it that hook is left, as it may be the team's. A slot left out of
+    `hook_names` belongs to another manager and is never read."""
     hooks_state = observe_hooks_path(repo_root)
     past_hooks, messages = (
         _read_past_hooks(plugin_root, "an earlier release's hook is left in place")

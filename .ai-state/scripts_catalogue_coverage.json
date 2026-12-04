@@ -8997,6 +8997,258 @@
      "origin": "existing"
     }
    ]
+  },
+  {
+   "head": "`build_contract_history.py`",
+   "parts": [
+    {
+     "text": "`build_contract_history.py` — Writes `claude/project-contract/history.json`:",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "Write `claude/project-contract/history.json`: what each release's onboarding gave a project.",
+     "origin": "existing"
+    },
+    {
+     "text": "for each project-contract row whose past is a template or an element set",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "It covers the rows whose\npast is a template or an element set:",
+     "origin": "existing"
+    },
+    {
+     "text": "(seeds, ledger headers, the gitignore and gitattributes lines, the settings entries;",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "Those rows are the seeds, the ledger headers, the gitignore and gitattributes lines and the\nsettings entries.",
+     "origin": "added"
+    },
+    {
+     "text": "the commit gate's digest sits under `hooks`),",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "The commit gate has a history of its own under `hooks`, keyed by hook name, then release, holding\nthe sha256 of the file the release's onboarding put in `.git/hooks/`:",
+     "origin": "existing"
+    },
+    {
+     "text": "what each release from v0.60.0 to v0.69.0 (plus v0.8.0 and v0.9.0, which the older fixtures were built by)",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "The tags read are `v0.8.0` and `v0.9.0`, which\nthe older fixtures were built by, and every release from `v0.60.0` to `v0.69.0`.",
+     "origin": "added"
+    },
+    {
+     "text": "gave a project,",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "Write `claude/project-contract/history.json`: what each release's onboarding gave a project.",
+     "origin": "existing"
+    },
+    {
+     "text": "read from `git archive` of the tag through the extractors that froze the past-release fixtures (`tests/acceptance/fixtures/past_releases/build_fixtures.py`).",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "The generator `git archive`s each release and reads those\nsources through the same extractors that froze the past-release fixtures\n(`tests/acceptance/fixtures/past_releases/build_fixtures.py`),",
+     "origin": "existing"
+    },
+    {
+     "text": "A release with no template for a covered row is reported on stderr and not recorded.",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "A release that shipped no template for a covered row is\nreported on stderr, not recorded.",
+     "origin": "added"
+    },
+    {
+     "text": "Run by hand from a checkout holding the tags;",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "Praxion-only and run by hand, never shipped to a managed project and never at collection: it\nreads git history, which the suite must not (CI clones at depth 1). From a checkout holding the\nrelease tags:",
+     "origin": "existing"
+    },
+    {
+     "text": "the suite never reads git history.",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "never at collection: it\nreads git history, which the suite must not (CI clones at depth 1).",
+     "origin": "existing"
+    },
+    {
+     "text": "**Praxion-only,",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "Praxion-only and run by hand, never shipped to a managed project and never at collection:",
+     "origin": "existing"
+    },
+    {
+     "text": "so deliberately not executable**.",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "It is deliberately not executable.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests: `tests/test_contract_history.py`",
+     "disposition": "carried",
+     "file": "scripts/build_contract_history.py",
+     "passage": "Its tests are in `tests/test_contract_history.py`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`migrate_worktree_home.sh`",
+   "parts": [
+    {
+     "text": "`migrate_worktree_home.sh` — Print copy-paste-ready `git worktree move` commands to migrate legacy `.trees/<name>/` worktrees to `.claude/worktrees/<name>/`.",
+     "disposition": "carried",
+     "file": "scripts/migrate_worktree_home.sh",
+     "passage": "migrate_worktree_home.sh — emit copy-paste-ready `git worktree move` commands to migrate\n# legacy `.trees/<name>/` worktrees to the unified home `.claude/worktrees/<name>/`.",
+     "origin": "added"
+    },
+    {
+     "text": "Performs no automatic move",
+     "disposition": "carried",
+     "file": "scripts/migrate_worktree_home.sh",
+     "passage": "Performs NO automatic move.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`install_git_hooks.py`",
+   "parts": [
+    {
+     "text": "`install_git_hooks.py` — Observe, then compose: install/heal/status/uninstall Praxion's git hooks.",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "Observe, then compose: install/heal/status/uninstall Praxion's git hooks.",
+     "origin": "existing"
+    },
+    {
+     "text": "Single writer of both `core.hooksPath` (husky/lefthook/`pre-commit`-framework-owned repos) and `.git/hooks/` directly,",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "That is silently inert in any repo managed by husky, lefthook, or the\n``pre-commit`` framework -- most of which set ``core.hooksPath`` to a\ndirectory Praxion never inspected, or occupy ``.git/hooks/pre-commit``\ndirectly. This script is the single writer of both surfaces:",
+     "origin": "existing"
+    },
+    {
+     "text": "replacing the prior behavior of blindly overwriting `.git/hooks/` and never checking `core.hooksPath` at all —",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "Praxion previously wrote straight into ``.git/hooks``, backing up (and\ndisplacing) whatever it found there and never looking at ``core.hooksPath``\nat all.",
+     "origin": "existing"
+    },
+    {
+     "text": "which was silently inert in most `pre-commit`-managed repos.",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "That is silently inert in any repo managed by husky, lefthook, or the\n``pre-commit`` framework",
+     "origin": "existing"
+    },
+    {
+     "text": "`hooks_dir(repo_root)` resolves through `git_common_dir()`,",
+     "disposition": "superseded",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "`hooks_dir_for(repo_root)`: the plain-slot hooks directory, resolved through\n    `git_common_dir()` -- the COMMON dir's ``hooks/``, never ``repo_root/.git/hooks``."
+    },
+    {
+     "text": "so `--install`/`--status`/`--uninstall` all agree from a linked worktree (`.git` is a file there, not a directory).",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "In a linked\n    worktree ``.git`` is a file, not that directory, so ``--install``'s plain slots, ``--status``\n    and ``--uninstall`` must all resolve through here rather than re-deriving the path.",
+     "origin": "added"
+    },
+    {
+     "text": "`--status` for a read-only inventory (also feeds `praxion-sidecar doctor`'s `hooks-path` row).",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "``--status`` is the read-only inventory; it also feeds\n`praxion-sidecar doctor`'s `hooks-path` row.",
+     "origin": "added"
+    },
+    {
+     "text": "The wrapper text it writes is composed in the pure leaf `_hook_composition.py` (`compose_wrapper(template, ...)` and `chain_call_marker`, no file or repository read; the writer reads the template and hands it in).",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "The wrapper text it writes is composed in the pure leaf `_hook_composition.py`\n(`compose_wrapper(template, ...)` and `chain_call_marker`, no file or repository read; the writer\nreads the template and hands it in).",
+     "origin": "added"
+    },
+    {
+     "text": "`_hook_files.py` holds the rest of what the writer puts down: the shim, the commit gate composed from the project's capability set, the finalize hook, the idempotent write and the merge driver's git setting.",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "`_hook_files.py` holds the rest of what the writer puts\ndown: the shim, the commit gate composed from the project's capability set, the finalize hook,\nthe idempotent write and the merge driver's git setting.",
+     "origin": "added"
+    },
+    {
+     "text": "Which hook in a slot is Praxion's is read by the pure leaf `_hook_slots.py` (`classify_hook_slot`);",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "Which hook in a slot is Praxion's is read by the pure leaf `_hook_slots.py`\n(`classify_hook_slot`).",
+     "origin": "added"
+    },
+    {
+     "text": "a slot that is a link is judged by its `judge_link(target)`, the one judgement the upgrade plan (`_project_classify.py`) also calls, so the plan and the writer cannot disagree:",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "A slot that is a link is judged by its `judge_link(target)`, the one\njudgement the upgrade plan (`_project_classify.py`) also calls, so the plan and the writer cannot\ndisagree:",
+     "origin": "added"
+    },
+    {
+     "text": "a link to the dispatcher, wherever it points and whether or not it leads anywhere, is Praxion's and is replaced in place by the shim's finalize hook with no copy kept",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "a link to the dispatcher, wherever it points and whether or not it leads anywhere, is\nPraxion's and is replaced in place by the shim's finalize hook with no copy kept",
+     "origin": "added"
+    },
+    {
+     "text": "(the shim runs a checkout's own scripts, so a link to a self-hosted checkout is redundant),",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "(the shim runs a\ncheckout's own scripts, so a link to a self-hosted checkout is redundant)",
+     "origin": "added"
+    },
+    {
+     "text": "any other link is chained;",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "a link to anything\nelse is chained like any other occupant.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--uninstall` takes the slots Praxion owns out and puts back the hook each replaced,",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "Reverse Praxion's hook chain (`--uninstall`): unchain a delegate, drop the shim, the gate and\n    the merge driver, and take each of `hook_names` that is Praxion's own out of its slot, putting\n    back the hook it replaced.",
+     "origin": "added"
+    },
+    {
+     "text": "byte for byte, from `<name>.pre-praxion`.",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "Empty each of `hook_names` that holds Praxion's own hook, putting back, byte for byte, the\n    hook it replaced from `<name>.pre-praxion`.",
+     "origin": "added"
+    },
+    {
+     "text": "A slot holding, byte for byte, a commit gate an earlier release's onboarding wrote (the digests under `hooks` in `claude/project-contract/history.json`, the ones the upgrade plan reads) is Praxion's own and is replaced in place;",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "A slot holding, byte for byte, a hook an earlier release's onboarding wrote is Praxion's own,\nnot an occupant: those releases' hooks carried no header marker this script knows, so they are\nrecognised by the digests the contract history records (`hooks` in\n`claude/project-contract/history.json`, read by `_project_renders.read_past_digests`, the same\ndigests the upgrade plan judges the slot by) and replaced in place.",
+     "origin": "added"
+    },
+    {
+     "text": "an edited one is chained like any occupant.",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "A past hook the team edited\nmatches no digest and is chained like any other occupant.",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests: `scripts/test_install_git_hooks.py`, `scripts/test_install_git_hooks_past.py`, `scripts/test_install_git_hooks_uninstall.py`, `scripts/test__hook_composition.py`, `scripts/test_hook_slot_plan_matches_writer.py` (the plan's verdict for each shape of finalize slot against what the writer then does)",
+     "disposition": "carried",
+     "file": "scripts/install_git_hooks.py",
+     "passage": "Tests: `scripts/test_install_git_hooks.py`, `scripts/test_install_git_hooks_past.py`,\n`scripts/test_install_git_hooks_uninstall.py`, `scripts/test__hook_composition.py` and\n`scripts/test_hook_slot_plan_matches_writer.py` (the plan's verdict for each shape of finalize\nslot against what the writer then does).",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

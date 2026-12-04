@@ -10,7 +10,8 @@ A past onboarding was model-executed skill prose, so a release's templates live 
 own prose or in files of its own tree. The generator `git archive`s each release and reads those
 sources through the same extractors that froze the past-release fixtures
 (`tests/acceptance/fixtures/past_releases/build_fixtures.py`), so a fixture and the history it is
-checked against come from one reading of the tags.
+checked against come from one reading of the tags. The tags read are `v0.8.0` and `v0.9.0`, which
+the older fixtures were built by, and every release from `v0.60.0` to `v0.69.0`.
 
 The history is keyed by the contract's surface ids, then by release. It covers the rows whose
 past is a template or an element set:
@@ -19,16 +20,21 @@ past is a template or an element set:
     EnsureLines           {"block_id": ..., "lines": [...]} the heading and lines the block held
     JsonEntries           {"entries": [...]}                the entries the release wrote
 
+Those rows are the seeds, the ledger headers, the gitignore and gitattributes lines and the
+settings entries.
+
 Links, the merge driver and the instruction-file blocks have no history here, and the blocks
 keep theirs in `block-history.json`. A release that shipped no template for a covered row is
-reported, not recorded. Only a row that is untouched can be told from its template's hash: rows a
-project appends below a header are the project's own.
+reported on stderr, not recorded. Only a row that is untouched can be told from its template's
+hash: rows a project appends below a header are the project's own.
 
 The commit gate has a history of its own under `hooks`, keyed by hook name, then release, holding
 the sha256 of the file the release's onboarding put in `.git/hooks/`: every release's hook
 resolved the plugin when it ran, so those bytes hold no machine path and an upgrade can tell
 Praxion's own old gate from a hook the team wrote. A hook that does hold the scratch path would
 match no project, so it is reported and not recorded.
+
+It is deliberately not executable. Its tests are in `tests/test_contract_history.py`.
 """
 
 from __future__ import annotations

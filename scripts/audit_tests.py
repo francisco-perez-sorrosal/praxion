@@ -3,7 +3,7 @@
 
     python3 scripts/audit_tests.py --junit FILE [--rerun FILE]
                                    [--changed PATH… | --changed-from REF]
-                                   [--slow N] [--json]
+                                   [--slow N] [--json] [--repo-root DIR]
 
 Closes the loop the derived resolver (`resolve_test_scope.py`) opens: every
 failure from a full-suite run is classified `real`/`flaky`/`unclassified`, and
@@ -13,6 +13,10 @@ caught it), `widened` (the resolver would have run the full suite for that
 pocket anyway), `missed` (the narrow run would have missed it -- a resolver
 gap), or `unattributable` (no change set was given, or the failing test's own
 file is untracked).
+
+A failure is `flaky` iff it failed in `--junit` and passed in `--rerun`, a rerun of
+just the failures. `--slow N` adds the top-N slowest cases from the junit `time`
+attributes.
 
 A `missed` failure's `suggested_edge` is a shortlist for a
 `tests/declared-deps.toml` entry: selection is a union of sources, so if the
@@ -31,15 +35,19 @@ junit carries no `file` attribute by default, so the file is rebuilt from the
 dotted `classname` (`scripts.test_x.TestFoo`): the longest dotted prefix that
 names a real `.py` file, with the rest as enclosing classes. A `file` attribute,
 when a reporter does write one, wins. Two consequences: a pocket with its own
-rootdir writes pocket-relative classnames, so audit its junit with `--repo-root`
-set to that pocket; and vitest writes file paths as classnames, so a JavaScript
-pocket's junit is always `unattributable`.
+rootdir (a non-root pocket's own `pyproject.toml` makes it one) writes
+classnames with no pocket prefix, so audit its junit with `--repo-root` set to that
+pocket, matched to that pocket's own working directory; and vitest writes file paths
+as classnames, so a JavaScript pocket's junit is always `unattributable`.
 
 Exit codes: `0` no `missed`/`flaky` failures; `1` at least one; `2` usage or a
 junit file that will not parse.
 
-Stdlib-only: it runs under a bare `python3` (gate-liveness GL05).
-Tests and canaries: `scripts/test_audit_tests.py`.
+Stdlib-only: it runs under a bare `python3` (gate-liveness GL05). It imports the
+resolver's pure core rather than re-deriving selection.
+Tests and canaries: `scripts/test_audit_tests.py`. Wired into
+`.github/workflows/test-scheduled.yml`; see
+`skills/testing-strategy/references/test-selection.md`.
 """
 
 from __future__ import annotations

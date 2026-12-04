@@ -19,6 +19,9 @@ one `Selection` per pocket. A Python test is connected to a changed path by five
 sources, unioned: layout, import, path-literal, declared and pocket-drive (a
 module holding `--project` and another pocket's root path starts that pocket in a
 child process, so a change inside the pocket selects the tests reaching it).
+The order listed decides only the `via` attribution, never which tests run.
+It replaces the hand-kept `.ai-state/TEST_TOPOLOGY.md`: a static document drifts,
+derivation runs fresh per call.
 Contract: `skills/testing-strategy/references/test-selection.md`.
 
 

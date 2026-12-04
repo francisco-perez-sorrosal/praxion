@@ -10441,6 +10441,431 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`resolve_test_scope.py`",
+   "parts": [
+    {
+     "text": "`resolve_test_scope.py` — Derives the tests a change needs,",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "Derived test selection: which tests does this change need?",
+     "origin": "existing"
+    },
+    {
+     "text": "replacing the hand-kept `.ai-state/TEST_TOPOLOGY.md` it used to read (a static document drifts; derivation runs fresh per call).",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "It replaces the hand-kept `.ai-state/TEST_TOPOLOGY.md`: a static document drifts,\nderivation runs fresh per call.",
+     "origin": "added"
+    },
+    {
+     "text": "A changed path's test files are the union of five sources —",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "A Python test is connected to a changed path by five\nsources, unioned:",
+     "origin": "existing"
+    },
+    {
+     "text": "**layout** (co-located/mirrored basename match, including `conftest.py`), **import** (a stdlib `ast` scan of every pocket module's import statements, siblings/`sys.path` roots/flat-stem resolution, transitive through non-test modules), **path-literal** (an `ast.Constant` string naming the path or matching it as a glob, in any pocket module, unless its line carries `test-scope:not-a-path`, the marker for a string that names a path in another tree), **declared** (`tests/declared-deps.toml`, for non-code dependencies the other sources cannot see), and **pocket-drive** (a change inside a pocket selects every test that starts that pocket through `uv run --project` in a child process, itself or through a module it imports) —",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "**layout** (co-located/mirrored basename match, including `conftest.py`), **import** (a stdlib `ast` scan of every pocket module's import statements, siblings/`sys.path` roots/flat-stem resolution, transitive through non-test modules), **path-literal** (an `ast.Constant` string naming the path or matching it as a glob, in any pocket module, unless its line carries `test-scope:not-a-path`, the marker for a string that names a path in another tree), **declared** (`tests/declared-deps.toml`, for non-code dependencies the other sources cannot see), and **pocket-drive** (a change inside a pocket selects every test that starts that pocket through `uv run --project` in a child process, itself or through a module it imports) —"
+    },
+    {
+     "text": "with the checked-in-order-above deciding only the `via` attribution, never which tests run.",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "The order listed decides only the `via` attribution, never which tests run.",
+     "origin": "added"
+    },
+    {
+     "text": "A bare file name, a single-segment import stem and a layout pairing connect only within one pocket (a stem exactly one file in the repository bears still crosses); slash literals, globs, dotted imports and declared dependencies still cross pockets.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "A bare file name, a single-segment import stem and a layout pairing connect only within one pocket (a stem exactly one file in the repository bears still crosses); slash literals, globs, dotted imports and declared dependencies still cross pockets."
+    },
+    {
+     "text": "**Its load-bearing property is that an unmatched path WIDENS the radius**:",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "**A change the resolver cannot account for widens the run; it never narrows\nit.**",
+     "origin": "existing"
+    },
+    {
+     "text": "a changed file that reaches no test, or a change to the resolver's own sources / `tests/declared-deps.toml` / a pocket's runner config or lockfile, escalates to the full suite (or, for a pocket-scoped cause, just that pocket)",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "So every pocket runs its full suite when:\n\n- a changed path is not a test, reaches no test, and is not non-source\n  (`unmapped-path`);\n- a resolver source file changed (`selector-changed`) -- the selector never\n  vouches for its own edits;\n- the declared list changed (`declared-deps-changed`) or fails to parse or\n  validate (`declared-deps-invalid`) -- an entry is never dropped silently.\n\nA pocket's own runner configuration or lockfile changing widens that pocket\nalone (`pocket-config-changed`), as does a pocket no adapter can derive for\n(`no-adapter`).",
+     "origin": "existing"
+    },
+    {
+     "text": "and names the path under `widen[].paths` —",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "and names the path under `widen[].paths` —"
+    },
+    {
+     "text": "returning \"no tests\" there would be a false all-clear",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "Returning \"no tests\" for a change nothing covers is a false all-clear\n(`rules/swe/gate-liveness.md`).",
+     "origin": "existing"
+    },
+    {
+     "text": "of the same class as a gate whose computed scope is narrower than its documented one.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "of the same class as a gate whose computed scope is narrower than its documented one."
+    },
+    {
+     "text": "A non-Python pocket is handed to its own ecosystem's native tool (vitest `related`, cargo/`go list` plus dependents, Maven/Gradle/nx/turbo/pants) via `_native_selection.py`, widening that pocket with `tool-unavailable`/`no-adapter` when none exists.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "A non-Python pocket is handed to its own ecosystem's native tool (vitest `related`, cargo/`go list` plus dependents, Maven/Gradle/nx/turbo/pants) via `_native_selection.py`, widening that pocket with `tool-unavailable`/`no-adapter` when none exists."
+    },
+    {
+     "text": "A Python selection at or below the serial threshold (`SERIAL_BELOW_TESTS = 20`, an estimated `def test_` count) carries `-n 0` in its argv, skipping xdist worker start-up for tiny runs.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "A Python selection at or below the serial threshold (`SERIAL_BELOW_TESTS = 20`, an estimated `def test_` count) carries `-n 0` in its argv, skipping xdist worker start-up for tiny runs."
+    },
+    {
+     "text": "**Stdlib-only for a specific reason** — it is invoked as a bare `python3`",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "Stdlib-only: agent prose and hooks invoke it through a bare `python3`,",
+     "origin": "existing"
+    },
+    {
+     "text": "(or, executable, directly on `PATH`) from agent prose and CI,",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "(or, executable, directly on `PATH`) from agent prose and CI,"
+    },
+    {
+     "text": "so a third-party import would make it a finding of `check_gate_liveness.py`'s own `ambient-import` check.",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "so a\nthird-party import here or in a private sibling would be a gate-liveness GL05\nfinding.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--changed PATH…`, `--changed-from REF`, `--full`, `--json`, `--per-path`",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "[--changed PATH ... | --changed-from REF | --full]\n                                          [--json [--per-path]] [--repo-root DIR]",
+     "origin": "existing"
+    },
+    {
+     "text": "(with `--changed` and `--json`: one single-line schema-2 object per distinct path, each equal to that path's own `--changed <path> --json` answer,",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "one single-line schema-2 object per distinct path, in sorted\norder, each exactly what `--changed <path> --json` prints for that path alone",
+     "origin": "existing"
+    },
+    {
+     "text": "from one process that reads the pockets, the declared list and the workflows once and builds the import graph once; the selection audit's oracle query),",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "from one process that reads the pockets, the declared list and the workflows once and builds the import graph once; the selection audit's oracle query),"
+    },
+    {
+     "text": "`--repo-root`;",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "[--repo-root DIR]",
+     "origin": "existing"
+    },
+    {
+     "text": "no arguments reads the working-tree diff plus untracked files.",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "the working tree alone -- the\ntracked diff against `HEAD` plus untracked files.",
+     "origin": "existing"
+    },
+    {
+     "text": "Plain mode (no `--json`) emits shell-runnable, runner-prefixed commands on stdout with context on stderr — pipe-safe (`resolve_test_scope.py \\| sh -e`).",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "otherwise runnable, runner-prefixed\ncommands go to stdout and context to stderr, so `resolve_test_scope.py | sh -e`\nruns the selection.",
+     "origin": "existing"
+    },
+    {
+     "text": "A JavaScript pocket with no `node_modules` (a fresh worktree) carries a `notes` entry, printed as `# NOTE`, saying its package manager's runner installs before the tests run.",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "A pocket entry carries `notes` only when it has\nsomething to say: a JavaScript pocket with no `node_modules` (a fresh worktree)\nsays its package manager's runner installs before the tests run, and the human\nform prints that as a `# NOTE` line.",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 0 always resolves (including widened); exit 2 (usage/internal error) means \"run the full suite\".",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "Exit codes:\n0 resolved (widened included), 2 usage or internal error -- callers treat 2 as\n\"run the full suite\".",
+     "origin": "existing"
+    },
+    {
+     "text": "Private siblings: `_test_inventory.py` (pocket discovery, glob engine, the `-m large` marker/collection-scope inventory GL07 also reads), `_python_selection.py` (the import-graph derivation), `_declared_deps.py` (`tests/declared-deps.toml`'s smart-constructor parser), `_native_selection.py` (the per-ecosystem adapters).",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "Private siblings: `_test_inventory.py` (pocket discovery, glob engine, the `-m large` marker/collection-scope inventory GL07 also reads), `_python_selection.py` (the import-graph derivation), `_declared_deps.py` (`tests/declared-deps.toml`'s smart-constructor parser), `_native_selection.py` (the per-ecosystem adapters)."
+    },
+    {
+     "text": "Canaries in `scripts/test_resolve_test_scope.py`,",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "Tests and canaries: `scripts/test_resolve_test_scope.py`.",
+     "origin": "existing"
+    },
+    {
+     "text": "`scripts/test__python_selection.py`, `scripts/test__python_selection_pockets.py`, `scripts/test__declared_deps.py`, `scripts/test__test_inventory.py`, `scripts/test__native_selection.py`.",
+     "disposition": "kept",
+     "reason": "line-ceiling",
+     "readme_passage": "`scripts/test__python_selection.py`, `scripts/test__python_selection_pockets.py`, `scripts/test__declared_deps.py`, `scripts/test__test_inventory.py`, `scripts/test__native_selection.py`."
+    },
+    {
+     "text": "See `skills/testing-strategy/references/test-selection.md`",
+     "disposition": "carried",
+     "file": "scripts/resolve_test_scope.py",
+     "passage": "Contract: `skills/testing-strategy/references/test-selection.md`.",
+     "origin": "existing"
+    }
+   ]
+  },
+  {
+   "head": "`audit_tests.py`",
+   "parts": [
+    {
+     "text": "`audit_tests.py` — Closes the loop `resolve_test_scope.py` opens:",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "Closes the loop the derived resolver (`resolve_test_scope.py`) opens:",
+     "origin": "existing"
+    },
+    {
+     "text": "given a junit run (and optionally a rerun of just its failures), classifies each failure `real`/`flaky`/`unclassified`",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "every\nfailure from a full-suite run is classified `real`/`flaky`/`unclassified`",
+     "origin": "existing"
+    },
+    {
+     "text": "(`flaky` iff it failed in `--junit` and passed in `--rerun`),",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "A failure is `flaky` iff it failed in `--junit` and passed in `--rerun`, a rerun of\njust the failures.",
+     "origin": "added"
+    },
+    {
+     "text": "then — for `real`/`unclassified` failures with a change set — checks whether the resolver would have caught it:",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "every `real`/`unclassified` failure is checked against what the resolver would\nhave selected for the same change set",
+     "origin": "existing"
+    },
+    {
+     "text": "`selected` (the narrow run would have), `widened` (the resolver would have run that pocket's full suite anyway), `missed` (a resolver gap), or `unattributable` (no change set, or the failing test's own file is untracked).",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "`selected` (the narrow run would have\ncaught it), `widened` (the resolver would have run the full suite for that\npocket anyway), `missed` (the narrow run would have missed it -- a resolver\ngap), or `unattributable` (no change set was given, or the failing test's own\nfile is untracked).",
+     "origin": "existing"
+    },
+    {
+     "text": "A `missed` failure's `suggested_edge` is a shortlist of at most five candidate paths (existing, non-test, data files before code, nearer directories first) drawn from the full changed set —",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "A `missed` failure's `suggested_edge` is a shortlist for a\n`tests/declared-deps.toml` entry: selection is a union of sources, so if the\nfull changed set didn't connect to the test, no single path in it did either.\nThe shortlist keeps at most five changed paths that still exist and are not\ntests, data files ahead of code and nearer directories first; a human picks\nthe one the test actually reads.",
+     "origin": "existing"
+    },
+    {
+     "text": "selection is a union of sources, so if the full changed set didn't connect to the test, no single path in it did either;",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "selection is a union of sources, so if the\nfull changed set didn't connect to the test, no single path in it did either.",
+     "origin": "existing"
+    },
+    {
+     "text": "a human still picks the one the test actually reads.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "a human picks\nthe one the test actually reads.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--slow N` adds the top-N slowest cases from the junit `time` attributes.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "`--slow N` adds the top-N slowest cases from the junit `time`\nattributes.",
+     "origin": "added"
+    },
+    {
+     "text": "`test`/`file` are read from junit's own `classname`/`name`: pytest's junit carries no `file` attribute by default, so the file is rebuilt from the dotted `classname` (`scripts.test_x.TestFoo`) as the longest dotted prefix that names a real `.py` file, with the rest as enclosing classes — a `file` attribute, when a reporter does write one, wins.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "`test`/`file` come from each `<testcase>`'s `classname` and `name`. pytest's\njunit carries no `file` attribute by default, so the file is rebuilt from the\ndotted `classname` (`scripts.test_x.TestFoo`): the longest dotted prefix that\nnames a real `.py` file, with the rest as enclosing classes. A `file` attribute,\nwhen a reporter does write one, wins.",
+     "origin": "existing"
+    },
+    {
+     "text": "A non-root pocket's own `pyproject.toml` makes its rootdir that pocket, so its classname carries no pocket prefix;",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "rootdir (a non-root pocket's own `pyproject.toml` makes it one) writes\nclassnames with no pocket prefix",
+     "origin": "added"
+    },
+    {
+     "text": "pass `--repo-root <pocket>` matched to that pocket's own working directory when auditing a non-root pocket's junit;",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "so audit its junit with `--repo-root` set to that\npocket, matched to that pocket's own working directory",
+     "origin": "added"
+    },
+    {
+     "text": "vitest writes file paths as classnames, so a JavaScript pocket's junit is always `unattributable`.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "vitest writes file paths\nas classnames, so a JavaScript pocket's junit is always `unattributable`.",
+     "origin": "added"
+    },
+    {
+     "text": "Persistence is deliberately not a new `.ai-state` file — the record lands in the integration checkpoint's `TEST_RESULTS.md` `Audit:` line or the scheduled workflow's job summary/artifact; the closing commit (the added edge) is the durable record.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "Persistence is deliberately not a new `.ai-state` file: a record lands in the\nintegration checkpoint's `TEST_RESULTS.md` `Audit:` line, the scheduled\nworkflow's job summary, or a human's terminal. The closing commit -- the added\nedge -- is the durable record.",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit codes: `0` no `missed`/`flaky`; `1` at least one; `2` usage or an unparseable junit file.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "Exit codes: `0` no `missed`/`flaky` failures; `1` at least one; `2` usage or a\njunit file that will not parse.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only for the same ambient-`python3` reason as the resolver;",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "Stdlib-only: it runs under a bare `python3` (gate-liveness GL05).",
+     "origin": "existing"
+    },
+    {
+     "text": "imports the resolver's pure core rather than re-deriving selection.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "It imports the\nresolver's pure core rather than re-deriving selection.",
+     "origin": "added"
+    },
+    {
+     "text": "`--junit FILE`, `--rerun FILE`, `--changed PATH…`/`--changed-from REF`, `--slow N`, `--json`, `--repo-root`.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "python3 scripts/audit_tests.py --junit FILE [--rerun FILE]\n                                   [--changed PATH… | --changed-from REF]\n                                   [--slow N] [--json] [--repo-root DIR]",
+     "origin": "added"
+    },
+    {
+     "text": "Tests in `scripts/test_audit_tests.py`.",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "Tests and canaries: `scripts/test_audit_tests.py`.",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired into `.github/workflows/test-scheduled.yml`;",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "Wired into\n`.github/workflows/test-scheduled.yml`;",
+     "origin": "added"
+    },
+    {
+     "text": "see `skills/testing-strategy/references/test-selection.md`",
+     "disposition": "carried",
+     "file": "scripts/audit_tests.py",
+     "passage": "see\n`skills/testing-strategy/references/test-selection.md`.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`measure_selection_size.py`",
+   "parts": [
+    {
+     "text": "`measure_selection_size.py` — The selection-size measurement as code:",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "The method behind `skills/testing-strategy/references/test-selection.md`\n§ Selection-Size Baseline, as code so every re-measurement is comparable:",
+     "origin": "existing"
+    },
+    {
+     "text": "the change sets of the last N non-merge commits before `--ref`, each handed to `resolve_test_scope.py --json --changed`,",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "take the change sets of the last N non-merge commits before a ref, hand each\nto `resolve_test_scope.py --json --changed`, and report, for one pocket:",
+     "origin": "existing"
+    },
+    {
+     "text": "summarized for one `--pocket` as widened count, narrow and all-runs median/p90 (test files and share of the pocket's test-file corpus) and `via` attribution.",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "- how many change sets widened that pocket to its full suite;\n- median and p90 selection size for the narrow runs, in test files and as a\n  share of the pocket's test-file corpus;\n- the same with widened runs counted as the whole corpus;\n- the edge attribution (`via`) across the narrow selections.",
+     "origin": "existing"
+    },
+    {
+     "text": "Every run is over the current working tree.",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "Every run is over the current working tree: the graph is today's, not the\ngraph as it stood at each commit.",
+     "origin": "existing"
+    },
+    {
+     "text": "`--compare-ref REF` also runs the resolver exported from REF of this script's own checkout (the resolver ships with the script, not with the measured project) over the same tree and change sets, for a before/after of a resolver change.",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "exactly as it was at REF of this script's own repository (the resolver ships\nwith the script, not with the measured project) over the same tree and change\nsets, so a change to the resolver itself can be measured before and after.",
+     "origin": "existing"
+    },
+    {
+     "text": "p90 uses Python's default quantile method, matching the published baseline.",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "p90 uses Python's default quantile method, matching\nthe published baseline.",
+     "origin": "added"
+    },
+    {
+     "text": "Pure `summarize` core; stdlib-only (bare `python3`);",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "Functional core: `summarize` is pure over parsed resolver output. The git and\nsubprocess calls live in the shell below it. Stdlib-only (it runs under a bare\n`python3`).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json`, `--repo-root`;",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "Other options: `--json`, `--repo-root`.",
+     "origin": "added"
+    },
+    {
+     "text": "exit 2 on an input it cannot trust (no commits, unknown pocket, resolver failure, plugin-cache root).",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "Exit 0 measured, 2 on an input\nit cannot trust (no commits, unknown pocket, resolver failure, plugin-cache root).",
+     "origin": "added"
+    },
+    {
+     "text": "Tests in `scripts/test_measure_selection_size.py`.",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "Tests: `scripts/test_measure_selection_size.py`.",
+     "origin": "added"
+    },
+    {
+     "text": "See `skills/testing-strategy/references/test-selection.md § Selection-Size Baseline`",
+     "disposition": "carried",
+     "file": "scripts/measure_selection_size.py",
+     "passage": "The method behind `skills/testing-strategy/references/test-selection.md`\n§ Selection-Size Baseline",
+     "origin": "existing"
+    }
+   ]
   }
  ]
 }

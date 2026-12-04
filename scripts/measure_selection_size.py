@@ -18,12 +18,14 @@ exactly as it was at REF of this script's own repository (the resolver ships
 with the script, not with the measured project) over the same tree and change
 sets, so a change to the resolver itself can be measured before and after. `via` names only the
 first source connecting a test, so the attribution is an upper bound on what
-removing one source would drop.
+removing one source would drop. p90 uses Python's default quantile method, matching
+the published baseline.
 
 Functional core: `summarize` is pure over parsed resolver output. The git and
 subprocess calls live in the shell below it. Stdlib-only (it runs under a bare
-`python3`). Exit 0 measured, 2 input error (no commits, unknown pocket,
-resolver failure).
+`python3`). Other options: `--json`, `--repo-root`. Exit 0 measured, 2 on an input
+it cannot trust (no commits, unknown pocket, resolver failure, plugin-cache root).
+Tests: `scripts/test_measure_selection_size.py`.
 """
 
 from __future__ import annotations

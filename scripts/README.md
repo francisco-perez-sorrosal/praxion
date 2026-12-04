@@ -1,12 +1,12 @@
 # Scripts
 
-Catalogue entries for the listed scripts under `scripts/` (two of them live under `hooks/`); not every module here has one. One entry per script or script family, each a single list line, in the order the directory guide once held them. The guide, `scripts/CLAUDE.md`, keeps a one-line index of these entries for agents.
+One entry for each listed script under `scripts/` (two of them live under `hooks/`); not every module here has one. Each entry is a single list line that points to the file specifying the script, in the order the directory guide once held them. The guide, `scripts/CLAUDE.md`, keeps a one-line index of these entries for agents.
 
-Each script's docstring is its specification; a shell script's docstring is its header comment. An entry states what the docstring does not hold yet, or points to the docstring.
+Each script's docstring is its specification; a shell script's docstring is its header comment. A statement the docstring does not hold yet stays on the entry's line after the pointer, because the file is over the 800-line ceiling; it moves into the docstring when the module is split by cohesion. What spans several scripts is in the last section.
 
 Reach one entry with a search rather than reading the whole file: ``grep -n '^- `step_loop.py`' scripts/README.md``.
 
-The coverage record `.ai-state/scripts_catalogue_coverage.json`, written as statements leave the entries, says where each one now lives. It is kept for audit, not for reading.
+The coverage record `.ai-state/scripts_catalogue_coverage.json` says where each statement of the former entries now lives. It is kept for audit, not for reading.
 
 - `praxion-hackathon` — specification: `scripts/praxion-hackathon` docstring
 - `praxion-claude-dev` — specification: `scripts/praxion-claude-dev` docstring
@@ -106,3 +106,5 @@ The coverage record `.ai-state/scripts_catalogue_coverage.json`, written as stat
 - `context_baseline.py` — specification: `scripts/context_baseline.py` docstring
 
 ## Cross-script notes
+
+A statement that belongs to several scripts and to no one docstring is written here as prose, never as a list item that opens with a code span, because such an item would read as an entry. The reduction of the former entries found none: each statement was carried into the docstring of a script its entry named, replaced by a statement of what now holds, or kept on that script's line above.

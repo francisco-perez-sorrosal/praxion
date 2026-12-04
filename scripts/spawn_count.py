@@ -23,7 +23,7 @@ Other `agent_stop`/`tool_use` rows never contribute.
 Attribution: each agent counts toward exactly one slug, its owner, decided by the first
 rule that applies. (1) Its first `agent_start` lacks `slug_attribution` (a row written
 before spawns were attributed by prompt): the row's `project`. (2) A spawn-result row
-names it: that row's `task_slug` (the slug the spawn's prompt stated) whichever checkout or
+names it: that row's `task_slug` (the `Task slug:` the spawn's prompt stated) whichever checkout or
 session kind spawned it; when the prompt stated none, by the spawning session's kind -- a
 `headless` session's agent is left out of every slug; any other session's agent belongs to
 the checkout it ran in (the row's `checkout`, else its `project`), except that a checkout

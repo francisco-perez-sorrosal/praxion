@@ -53,7 +53,7 @@ while re-emitting its members under the one disposition that retires a decision.
 Decisions at a terminal status are excluded: their references are history, not
 a live index. They are counted in `skipped_terminal`. `retired` ones are still
 probed in the other direction -- when a retired decision's paths resolve again
-its subject has returned, and it is offered as a **re-open candidate** so
+its subject has returned, and it is offered as a **re-open candidate** (`reopen_candidates`) so
 architecture that comes back finds its prior reasoning waiting instead of being
 re-litigated from zero. A path only qualifies once its prior *absence* is
 confirmed by the deletion index -- a decision retired before its subject was

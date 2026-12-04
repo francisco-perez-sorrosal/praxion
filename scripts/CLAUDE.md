@@ -9,18 +9,18 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `praxion-hackathon` — Launches Claude Code in hackathon mode, trimming launch-time context (no slash commands, low effort, the hackathon directive and settings).
 - `praxion-claude-dev` — Launches Claude Code with a Praxion working tree as the plugin source (`claude --plugin-dir`) and names the chosen tree on stderr.
 - `praxion-parallel` — Launches N parallel Claude Code sessions in Warp or iTerm2, each in its own git worktree with its own tab colour and title.
-- `praxion-parallel-ui` — Localhost single-page launcher that composes a multi-session `praxion-parallel` run behind a single-use URL token.
+- `praxion-parallel-ui` — Localhost single-page launcher that composes a multi-session `praxion-parallel` run behind a URL token that stays valid for every request until the server exits.
 - `chronograph-ctl` — Development helper for the Task Chronograph MCP server (start/stop/restart/status/logs from source)
 - `phoenix-ctl` — Manage the Phoenix observability daemon (install/start/stop/restart/status/uninstall via launchd)
 - `reconcile_ai_state.py` — Post-merge reconciliation of `.ai-state/` (observation dedup, ADR renumbering, index regeneration), called by `/merge-worktree`; run: `python3 scripts/reconcile_ai_state.py [--theirs PATH] [--target-mount PATH]`
 - `reconcile_pipeline_state.py` — Read-only reconciler that classifies every `WIP.md` step against git and `TEST_RESULTS.md`, for truncation recovery; run: `python3 scripts/reconcile_pipeline_state.py <slug> --json`
-- `_loop_fields.py` — The one parser each for the two step-loop fields a plan or `WIP.md` declares, `Check:` and `Attempts:`; never runs a check.
+- `_loop_fields.py` — The one parser each for the three step-loop fields a plan or `WIP.md` declares, `Check:`, `Iterations:` and `Attempts:`; never runs a check.
 - `_step_verdict.py` — The reconciler's pure verdict core: `classify_step` decides a step's verdict from the evidence it is handed and reads nothing itself.
 - `iteration_ledger.py` — Only reader and writer of the append-only iteration ledger, one row per implementer return; run: `python3 scripts/iteration_ledger.py append <slug> --step ID --attempt N --agent-id ID --stop-reason REASON --commit SHA`
 - `spawn_count.py` — Tallies a pipeline's spawns and resumes against the Standard/Full spawn budget from every worktree's observation log; run: `python3 scripts/spawn_count.py --slug <slug> --budget N`
 - `step_loop.py` — The step-loop driver: says which agent the orchestrator starts next, re-deriving state from the plan, `WIP.md` and git; run: `python3 scripts/step_loop.py next|record|status|goal|run <slug>` (exit 0 spawn, withdrawn or complete; 2 a human decides; 3 budget exhausted; 4 error).
 - `shared_state.py` — Takes, checks, accepts and restores a pipeline's reference of the machine-wide state every checkout shares; run: `python3 scripts/shared_state.py check <slug> [--at recheck|agent-return|exit] [--json]`
-- `remind_turn_budget.py` — Turn-budget reminder hook, see `hooks/`: one `[turn-budget]` line at 60 and 80 percent of a subagent's `maxTurns`, counted through `hooks/_agent_transcript.py`, the one transcript reader the driver shares. Tests: `hooks/test_remind_turn_budget.py`
+- `remind_turn_budget.py` — Turn-budget reminder hook in `hooks/remind_turn_budget.py`: one `[turn-budget]` line at 60 and 80 percent of a subagent's `maxTurns`, counted through `hooks/_agent_transcript.py`, the one transcript reader the driver shares. Tests: `hooks/test_remind_turn_budget.py`
 - `_commit_command.py` — The commit gate's command reader, behind `hooks/commit_gate.sh`: prints `commit`, `not-a-commit` or `uncertain` for a Bash command read as a shell splits it, stdlib only, started with `-I -S`. Tests: `hooks/test_commit_command.py`
 - `merge_worktree_log.py` — Copies a worktree's observation-log rows the primary checkout's log lacks, through the log writer's lock; called by `/merge-worktree` and the finalize hooks.
 - `check_observation_log_health.py` — Read-only observation-log substrate checks behind the sentinel's P-family rows (archives, rotation, segments, unmerged worktree logs); run: `python3 scripts/check_observation_log_health.py --json`
@@ -51,7 +51,7 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `spec_drift.py` — Pure detector of drift between a spec and its artifacts, for an in-flight task or an archived spec.
 - `check_squash_safety.py` — Post-merge diagnostic that detects `.ai-state/` entries erased by a squash-merge and prints a recovery warning; never blocks.
 - `finalize_chain.sh` — Sourceable bash library behind the finalize hook chain, including the self-repair backstop for a broken Block D gate.
-- `git-finalize-hook.sh` — Dispatcher every finalize git hook symlinks to; git runs it, never run it by hand. The hook names are declared once in `install_git_hooks.py`.
+- `git-finalize-hook.sh` — Dispatcher every finalize git hook runs through the `praxion-run` shim; git runs it, never run it by hand. The hook names are declared once in `install_git_hooks.py`.
 - `check_id_citation_discipline.py` — Inbound check that committed code cites no ephemeral pipeline identifier; wired into the commit gate; run: `python3 scripts/check_id_citation_discipline.py --files FILE...`
 - `check_decision_records.py` — The decision-record gate: judges whether a change leaves `.ai-state/decisions/` in a shape `finalize_adrs.py` cannot carry.
 - `_commit_scope.py` — Resolves which files a `git commit` about to run would record, from a PreToolUse Bash payload.
@@ -91,7 +91,7 @@ The index below has one line per script; the catalogue itself is `scripts/README
 - `check_release_staleness.py` — Lists plugin artifacts present at a ref but absent from the last release tag; run: `python3 scripts/check_release_staleness.py [--json]`
 - `self_healing_metrics.py` — Read-only metrics-baseline collector for the self-healing loop's GitHub Actions run history.
 - `artifact_registry.py` — Canonical registry of the pipeline artifacts under `.ai-work/<slug>/`, with one projection per consumer.
-- `test_artifact_registry.py` — Drift gate that holds each consumer of `artifact_registry.py` equal to its registry projection, parsed from source.
+- `test_artifact_registry.py` — Drift gate that holds the dashboard and precompact hook consumers of `artifact_registry.py` equal to its registry projection, parsed from source.
 - `clean_work_safety.py` — Read-only deletion-safety classifier for `.ai-work/<slug>/` task directories (block, warn or safe); run: `python3 scripts/clean_work_safety.py --json [slug ...]`
 - `praxion-project` — The project lifecycle tool that sets Praxion up in, keeps current and removes it from a managed project; run: `praxion-project init|status|plan|apply|upgrade|remove|list`
 - `reconcile_aac_surfaces.py` — Reconciles a project's two AaC surfaces against the plugin's templates; keep in lock-step with the two `claude/aac-templates/` anchor lines.

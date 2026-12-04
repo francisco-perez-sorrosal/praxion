@@ -97,8 +97,8 @@
      "text": "`retired` ones are probed in the reverse direction, so a retired decision whose paths resolve again surfaces in `reopen_candidates` — retirement stays reversible instead of becoming a one-way delete.",
      "disposition": "carried",
      "file": "scripts/adr_health.py",
-     "passage": "`retired` ones are still\nprobed in the other direction -- when a retired decision's paths resolve again\nits subject has returned, and it is offered as a **re-open candidate** so\narchitecture that comes back finds its prior reasoning waiting instead of being\nre-litigated from zero.",
-     "origin": "existing"
+     "passage": "`retired` ones are still\nprobed in the other direction -- when a retired decision's paths resolve again\nits subject has returned, and it is offered as a **re-open candidate** (`reopen_candidates`) so\narchitecture that comes back finds its prior reasoning waiting instead of being\nre-litigated from zero.",
+     "origin": "added"
     },
     {
      "text": "Also reports `category_mix`",
@@ -1685,8 +1685,8 @@
      "text": "spawns counted by the `Task slug:` their prompt states (the `Agent` result row's `task_slug`,",
      "disposition": "carried",
      "file": "scripts/spawn_count.py",
-     "passage": "(2) A spawn-result row\nnames it: that row's `task_slug` (the slug the spawn's prompt stated)",
-     "origin": "existing"
+     "passage": "(2) A spawn-result row\nnames it: that row's `task_slug` (the `Task slug:` the spawn's prompt stated)",
+     "origin": "added"
     },
     {
      "text": "else the agent's own transcript prompt;",
@@ -2047,7 +2047,14 @@
      "origin": "added"
     },
     {
-     "text": "`--worktree PATH` (from `/merge-worktree` step 9.5,",
+     "text": "`--worktree PATH`",
+     "disposition": "carried",
+     "file": "scripts/merge_worktree_log.py",
+     "passage": "merge_worktree_log.py --worktree PATH   # one named worktree (/merge-worktree)",
+     "origin": "existing"
+    },
+    {
+     "text": "(from `/merge-worktree` step 9.5,",
      "disposition": "carried",
      "file": "scripts/merge_worktree_log.py",
      "passage": "``--worktree`` is what `/merge-worktree` runs at its step 9.5",
@@ -2304,7 +2311,14 @@
      "origin": "existing"
     },
     {
-     "text": "`finalize_chain_post_merge` also runs step 1.5 (primary working tree, in-repo placement only):",
+     "text": "`finalize_chain_post_merge` also runs",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "finalize_chain_post_merge       — reconcile + worktree-log merge-in + state-driven finalize\n#                                     + squash-safety",
+     "origin": "existing"
+    },
+    {
+     "text": "step 1.5 (primary working tree, in-repo placement only):",
      "disposition": "carried",
      "file": "scripts/finalize_chain.sh",
      "passage": "1.5. merge logs of the worktrees this merge brought in — primary working tree, in-repo only",
@@ -2321,7 +2335,7 @@
      "text": "`finalize_chain_post_commit` runs the same merge-in first for a merge commit finished by a commit",
      "disposition": "carried",
      "file": "scripts/finalize_chain.sh",
-     "passage": "Post-commit entry point. Two steps, in order: merge-in for a merge finished\n# by a commit (only when _finalize_chain_finished_merge_parent prints a\n# parent)",
+     "passage": "finalize_chain_post_commit      — worktree-log merge-in for a merge commit finished by a\n#                                     commit, then state-driven finalize on main (ADR promotion\n#                                     sub-gated on drafts)",
      "origin": "existing"
     },
     {
@@ -2332,7 +2346,14 @@
      "origin": "existing"
     },
     {
-     "text": "and `finalize_chain_post_rewrite` runs only it after a rebase (`--before ORIG_HEAD`).",
+     "text": "and `finalize_chain_post_rewrite` runs only it after a rebase",
+     "disposition": "carried",
+     "file": "scripts/finalize_chain.sh",
+     "passage": "finalize_chain_post_rewrite     — worktree-log merge-in after a finished rebase; merge-in\n#                                     only, since the next commit or checkout on main runs the\n#                                     finalize",
+     "origin": "existing"
+    },
+    {
+     "text": "(`--before ORIG_HEAD`).",
      "disposition": "carried",
      "file": "scripts/finalize_chain.sh",
      "passage": "Only a finished rebase in the primary working tree runs\n# merge-in, against ORIG_HEAD; an amend brings in nothing its original commit\n# had not. An abandoned rebase never reaches this hook, and neither does a\n# rebase that rewrites no commit (a fast-forward, or one that drops every local\n# commit): git runs no post-rewrite for an empty rewrite list, so that rebase is\n# left to /merge-worktree step 9.5 and P14. Merge-in only: the on-main\n# finalize is state-driven, so the next commit or checkout on main runs it,\n# while merge-in is relative to this operation's before-revision, which only\n# this hook still knows.",
@@ -2440,7 +2461,7 @@
      "text": "Meanwhile `finalize_chain_post_checkout` unconditionally links a new project worktree's own state mount (`praxion-sidecar link --quiet`)",
      "disposition": "carried",
      "file": "scripts/finalize_chain.sh",
-     "passage": "unconditional (branch-independent) `praxion-sidecar link\n#                                     --quiet` under sidecar placement -- the primary channel that\n#                                     materializes a new project worktree's state mount",
+     "passage": "finalize_chain_post_checkout    — state-driven finalize on branch switch to main, plus an\n#                                     unconditional (branch-independent) `praxion-sidecar link\n#                                     --quiet` under sidecar placement -- the primary channel that\n#                                     materializes a new project worktree's state mount",
      "origin": "added"
     },
     {

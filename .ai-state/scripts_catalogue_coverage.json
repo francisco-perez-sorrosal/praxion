@@ -1994,10 +1994,9 @@
     },
     {
      "text": "(ARCH_WT_RULING.md § 8),",
-     "disposition": "carried",
+     "disposition": "superseded",
      "file": "scripts/reconcile_ai_state.py",
-     "passage": "Under sidecar placement the project repository no longer owns `.ai-state/`\nwhen it is `SidecarOwned`",
-     "origin": "added"
+     "passage": "Under sidecar placement the project repository no longer owns `.ai-state/`\nwhen it is `SidecarOwned`"
     },
     {
      "text": "and the project-side call is a no-op",
@@ -4798,7 +4797,7 @@
      "text": "the lenient readers the move check (status, `since`, run ids), the liveness check (`trial` and `switched` only) and the generator use,",
      "disposition": "carried",
      "file": "scripts/kernel_ledger.py",
-     "passage": "`parse_entries` reads each role's\nstatus, start and run ids (the move check, at this commit and its parent); `load_adoptions`\nreads the status and start of each role that receives a kernel (the liveness check,\n`trial` and `switched` only);\n`kernel_model.load_statuses` reads only the status (the generator). The three lenient readers\nsurvive a record the gate is about to refuse.",
+     "passage": "`parse_entries` reads each role's\nstatus, `since` and run ids (the move check, at this commit and its parent); `load_adoptions`\nreads the status and start of each role that receives a kernel (the liveness check,\n`trial` and `switched` only);\n`kernel_model.load_statuses` reads only the status (the generator). The three lenient readers\nsurvive a record the gate is about to refuse.",
      "origin": "added"
     },
     {

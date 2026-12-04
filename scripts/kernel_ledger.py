@@ -23,7 +23,7 @@ append-only.
 
 The ledger has four readers, each for a caller that trusts different things: `load_ledger`
 builds the evidence-checked record (the commit gate); `parse_entries` reads each role's
-status, start and run ids (the move check, at this commit and its parent); `load_adoptions`
+status, `since` and run ids (the move check, at this commit and its parent); `load_adoptions`
 reads the status and start of each role that receives a kernel (the liveness check,
 `trial` and `switched` only);
 `kernel_model.load_statuses` reads only the status (the generator). The three lenient readers

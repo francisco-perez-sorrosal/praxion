@@ -10,6 +10,8 @@ silently and the agent runs on without the missing content). So the block stays
 physically inline in all fifteen files, and the only available remedy is the
 other one ``rules/swe/gate-liveness.md`` names for its two-textual-sites
 anti-pattern: **a single source of truth, with every site checked against it**.
+Four blocks are held this way: the task-slug sentence and the three universal blocks
+below.
 
 It had already forked. Four textually distinct tails were in circulation --
 ``for all document reads and writes.``, ``for reads.``, no tail at all (the
@@ -96,6 +98,14 @@ Three finding kinds:
 Stdlib-only, deliberately: this gate is registered with ``language: system`` and
 is named in prose, so a third-party import would make it a finding of
 ``check_gate_liveness.py --check ambient-import``.
+
+Wired as the pre-commit hook ``agent-shared-blocks`` (Block B6), with this script
+itself in the hook's ``files:`` pattern so that editing the source of truth re-runs
+the comparison.
+
+Tests: canaries in ``scripts/test_check_agent_shared_blocks.py`` cover the three
+historical task-slug tails and, for each universal block, a missing and a drifted
+case.
 
 Exit codes: 0 clean, 1 findings, 2 script error.
 

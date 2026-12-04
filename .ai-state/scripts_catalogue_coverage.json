@@ -6643,6 +6643,714 @@
      "origin": "added"
     }
    ]
+  },
+  {
+   "head": "`check_frontmatter_parses.py`",
+   "parts": [
+    {
+     "text": "`check_frontmatter_parses.py` — Parses the YAML frontmatter of every shipped artifact **with a real parser**.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "Parse the YAML frontmatter of every shipped artifact -- with a real parser.",
+     "origin": "existing"
+    },
+    {
+     "text": "Nothing in the repo did: the sentinel's `C04`/`S01`/`S02` grep for field *presence*, and a grep for `description:` succeeds on a file no loader can read — verbatim the anti-pattern `rules/swe/gate-liveness.md` names.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "Before this gate, nothing in this repository parsed artifact frontmatter.\nThe checks that exist -- the sentinel's ``C04``/``S01``/``S02`` -- grep for\nfield *presence*, and a grep for ``description:`` succeeds on a file no YAML\nloader can read.  That is verbatim the anti-pattern\n``rules/swe/gate-liveness.md`` names:",
+     "origin": "existing"
+    },
+    {
+     "text": "Two commands shipped with unparseable frontmatter (`argument-hint: [<a>] [--b <c>]` is two flow sequences on one line)",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "The defect that shipped: two command files carried\n\n    argument-hint: [<run_tag>] [--task-slug <slug>]\n\nUnquoted, that is two flow sequences on one line, which no YAML parser accepts.",
+     "origin": "existing"
+    },
+    {
+     "text": "and every presence-grep stayed green throughout;",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "Every presence-grep in the repo was green\nthroughout.",
+     "origin": "existing"
+    },
+    {
+     "text": "an artifact whose frontmatter does not load cannot register its `description`, the sole model-invocation mechanism.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "an artifact whose\nfrontmatter does not load cannot register its ``description`` -- the sole\nmodel-invocation mechanism.",
+     "origin": "existing"
+    },
+    {
+     "text": "It scans `agents/*.md`, `skills/*/SKILL.md` and `rules/**/*.md`.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "It scans ``agents/*.md``, ``skills/*/SKILL.md`` and ``rules/**/*.md``.",
+     "origin": "added"
+    },
+    {
+     "text": "Scope is deliberately narrow — *if a file declares frontmatter, it must load and must be a mapping* —",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "The contract is narrow and deliberately so: *if a file\ndeclares frontmatter, that frontmatter must load and must be a mapping.*",
+     "origin": "existing"
+    },
+    {
+     "text": "with **one named exception**: `argument-hint` must load as `str`.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "**One named exception, and it is an exception rather than a widened rule.**\n``argument-hint`` must load as a ``str``.",
+     "origin": "existing"
+    },
+    {
+     "text": "That field alone earns a type assertion because the corpus was read by two parser classes that disagreed (the retired Cursor/Codex command exporters parsed line-by-line with a regex and coerced to `str`, never erroring; Claude Code and this gate use real YAML and see a `list`), which is how 21 string-valued and 15 list-valued hints coexisted unnoticed.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "The\nfield earns its own assertion for a reason no other field currently shares:\nthe corpus was read by **two parser classes that disagreed**.  The retired\nCursor and Codex command exporters parsed frontmatter line-by-line with a regex\nand coerced every value to ``str``, so they never errored; Claude Code and this\ngate use a real YAML loader, which sees ``argument-hint: [--init]`` as a\none-element *list*.  The divergence was therefore invisible from either side\nalone -- which is how 21 string-valued and 15 list-valued hints coexisted\nunnoticed.",
+     "origin": "existing"
+    },
+    {
+     "text": "PyYAML is required rather than hand-rolled — a parser free to disagree with the loader it stands in for is not a gate — and deferred behind `_require_yaml` so a bare `python3` *raises naming `sys.executable`* instead of reporting clean (GL05).",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "PyYAML dependency (gate-liveness GL05).**  This gate needs a real parser, and\na hand-rolled one would be free to disagree with the loader it stands in for --\na gate that can differ from the thing it certifies is not a gate.  So the\ndependency is kept and made honest on both ends: the ``.pre-commit-config.yaml``\nhook declares ``language: python`` with ``additional_dependencies: ['pyyaml']``\n(the invocation path resolves an interpreter that has it, matching the two\nsibling hooks with the same need), and the import is deferred behind\n``_require_yaml`` so a bare ``python3`` run *raises naming ``sys.executable``*\ninstead of dying on import or, worse, reporting clean.",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired as pre-commit `artifact-frontmatter-parse` (Block B5)",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "Wired as the pre-commit hook ``artifact-frontmatter-parse`` (Block B5).",
+     "origin": "added"
+    },
+    {
+     "text": "with `additional_dependencies: ['pyyaml']`.",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "the ``.pre-commit-config.yaml``\nhook declares ``language: python`` with ``additional_dependencies: ['pyyaml']``",
+     "origin": "existing"
+    },
+    {
+     "text": "Four finding kinds;",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "Four finding kinds:",
+     "origin": "existing"
+    },
+    {
+     "text": "canary + inverse guard per kind in `scripts/test_check_frontmatter_parses.py`",
+     "disposition": "carried",
+     "file": "scripts/check_frontmatter_parses.py",
+     "passage": "Tests: ``scripts/test_check_frontmatter_parses.py`` holds a canary for each finding\nkind and the inverse guards that leave well-formed frontmatter, a quoted\n``argument-hint`` and a file with no frontmatter unflagged.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_agent_shared_blocks.py`",
+   "parts": [
+    {
+     "text": "`check_agent_shared_blocks.py` — Holds the prose blocks replicated inline across agent definitions byte-identical",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Hold the shared prose blocks replicated across agent definitions byte-identical.",
+     "origin": "existing"
+    },
+    {
+     "text": "to a single source of truth,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "a single source of truth, with every site checked against it",
+     "origin": "existing"
+    },
+    {
+     "text": "and requires the universal ones in every definition.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Their scope is *every agent\ndefinition*, which is computed, not listed: a file under the glob whose\nfrontmatter declares a ``name:``. The directory's ``CLAUDE.md`` and\n``README.md`` declare none, so they are guides, not definitions. A definition\nthat lacks a universal block's anchor is a ``missing`` finding.",
+     "origin": "existing"
+    },
+    {
+     "text": "Four blocks:",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Four blocks are held this way: the task-slug sentence and the three universal blocks\nbelow.",
+     "origin": "added"
+    },
+    {
+     "text": "the task-slug scoping sentence (15 carriers)",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "One paragraph -- the task-slug scoping statement -- is inlined into fifteen\nfiles under ``agents/``.",
+     "origin": "existing"
+    },
+    {
+     "text": "and three universal blocks every agent carries — the behavioral contract with its self-test, the Praxion-links rule and the return contract with its terminal marker.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Three\nblocks are the Praxion process core every agent must carry: the behavioral\ncontract with its self-test, the rule for resolving Praxion links, and the\nreturn contract with its terminal marker.",
+     "origin": "existing"
+    },
+    {
+     "text": "They stay inline because an agent that must read a file to learn how to finish has already failed when it skips the read;",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "The blocks themselves stay inline anyway: they are a few sentences,\nand an agent that must read a file to learn how to finish has already failed\nonce it skips the read.",
+     "origin": "existing"
+    },
+    {
+     "text": "a relative link in a plugin agent resolves against the consumer's working directory,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "a sub-agent's ``Read`` resolves against\nthe *consumer's* working directory, not the plugin cache,",
+     "origin": "existing"
+    },
+    {
+     "text": "which is why the links block points at `${CLAUDE_PLUGIN_ROOT}` (substituted in plugin agent bodies).",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Claude Code substitutes ``${CLAUDE_PLUGIN_ROOT}`` in a\nplugin agent's body (probed 2026-10-11), so a link written against it resolves\nin any project, where a relative one does not. That is what the links block\nrelies on.",
+     "origin": "existing"
+    },
+    {
+     "text": "The three universal canonical texts are read from the generated `claude/kernels/core-blocks.md` (written by `generate_kernels.py`, which also rewrites them into every definition),",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "``scripts/generate_kernels.py`` cuts the three\nblocks from the rules and writes them to ``claude/kernels/core-blocks.md``, then\nputs them into every definition; this gate reads that file,",
+     "origin": "existing"
+    },
+    {
+     "text": "and the task-slug sentence is a module constant here;",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "So the canonical text is a constant in this file -- the one place that reads it\n--",
+     "origin": "existing"
+    },
+    {
+     "text": "none is a `claude/canonical-blocks/` entry:",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Not in\n``claude/canonical-blocks/``.",
+     "origin": "existing"
+    },
+    {
+     "text": "every mechanism in that directory keys off the `BLOCKS` registry, so an unregistered file there is a stowaway,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Every one of those keys off the registry, never off a directory\nlisting, so a file dropped in there without a registry entry is a stowaway that\nno mechanism governing the directory can see.",
+     "origin": "existing"
+    },
+    {
+     "text": "and these are single sentences with per-agent lead-ins, not fenced sections.",
+     "disposition": "superseded",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "this block is a mid-paragraph *sentence* with per-agent lead-in clauses, not a\nfenced section."
+    },
+    {
+     "text": "Carriers are **detected, not enumerated**,",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Carriers are detected, never enumerated.",
+     "origin": "existing"
+    },
+    {
+     "text": "and the universal scope is computed (a file under `agents/*.md` whose frontmatter declares `name:`),",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Their scope is *every agent\ndefinition*, which is computed, not listed: a file under the glob whose\nfrontmatter declares a ``name:``.",
+     "origin": "existing"
+    },
+    {
+     "text": "so no roster exists to drift.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Universal blocks are the one exception, and they need no roster.",
+     "origin": "existing"
+    },
+    {
+     "text": "Finding kinds: `drifted`, `anchor-missing`, `missing`.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Three finding kinds:\n\n``missing``\n    An agent definition lacks a universal block's anchor entirely.\n\n``drifted``\n    The anchor is present and the bytes following it are not the canonical\n    sentence. Carries the first differing column and a unified diff.\n\n``anchor-missing``",
+     "origin": "existing"
+    },
+    {
+     "text": "`--print-canonical <slug>` emits the exact bytes.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "``--print-canonical`` makes it obtainable rather than merely asserted, so\nan author changing the block can paste the exact bytes into all fifteen sites",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Stdlib-only, deliberately: this gate is registered with ``language: system`` and\nis named in prose, so a third-party import would make it a finding of\n``check_gate_liveness.py --check ambient-import``.",
+     "origin": "existing"
+    },
+    {
+     "text": "Wired as pre-commit `agent-shared-blocks` (Block B6), with the script itself in the hook's `files:` pattern so editing the source of truth re-runs the comparison.",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Wired as the pre-commit hook ``agent-shared-blocks`` (Block B6), with this script\nitself in the hook's ``files:`` pattern so that editing the source of truth re-runs\nthe comparison.",
+     "origin": "added"
+    },
+    {
+     "text": "Canaries in `scripts/test_check_agent_shared_blocks.py`: the three historical task-slug tails, and a missing and a drifted case per universal block",
+     "disposition": "carried",
+     "file": "scripts/check_agent_shared_blocks.py",
+     "passage": "Tests: canaries in ``scripts/test_check_agent_shared_blocks.py`` cover the three\nhistorical task-slug tails and, for each universal block, a missing and a drifted\ncase.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_model_routing_parity.py`",
+   "parts": [
+    {
+     "text": "`check_model_routing_parity.py` — Holds each agent definition's `model:` frontmatter equal to its row's alias in the tier table of `rules/swe/agent-model-routing.md`,",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Hold every agent definition's ``model:`` equal to its row in the model-routing tier table.\n\nThe tier table in ``rules/swe/agent-model-routing.md`` says which model each agent runs at,",
+     "origin": "existing"
+    },
+    {
+     "text": "so a spawn that passes no `model` still reaches its tier:",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "each definition's ``model:`` frontmatter is what the harness applies when a spawn passes no\n``model`` of its own. When the two agree, a spawn reaches its tier whatever the orchestrator\nremembers;",
+     "origin": "existing"
+    },
+    {
+     "text": "the harness applies the definition's model,",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "each definition's ``model:`` frontmatter is what the harness applies when a spawn passes no\n``model`` of its own.",
+     "origin": "existing"
+    },
+    {
+     "text": "and before this nothing checked the two against each other.",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Nothing checked\nthem against each other, so this does.",
+     "origin": "existing"
+    },
+    {
+     "text": "The one sanctioned difference is declared in the script, not inferred: the discipline-consultant's frontmatter floor is `sonnet` against an `opus` row, so a routine consult can route down;",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "One difference is deliberate and declared here, never inferred: the discipline-consultant's\nfrontmatter floor is ``sonnet`` while its row is ``opus``, so a routine consult can route down",
+     "origin": "existing"
+    },
+    {
+     "text": "a declared floor the files no longer show is itself a finding.",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "A declared floor that no longer differs from the row, or that the\ndefinition no longer carries, is reported too, so the exception cannot outlive its reason.",
+     "origin": "existing"
+    },
+    {
+     "text": "Finding kinds: `mismatch`, `no-row`, `no-agent`, `stale-floor`, `no-table`.",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Findings: ``mismatch`` (a definition's model is not its row's alias), ``no-row`` (an agent the\ntable does not list), ``no-agent`` (a row naming no definition), ``stale-floor`` (a declared floor\nthe files no longer show), ``no-table`` (the rule has no readable tier table).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--repo-root`; exit 0 in parity / 1 findings / 2 unreadable checkout.",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Usage: python3 scripts/check_model_routing_parity.py [--repo-root PATH]\nExit codes: 0 in parity, 1 findings, 2 input error (the rule cannot be read).",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only (ambient interpreter);",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Stdlib-only, since it runs under the ambient interpreter.",
+     "origin": "existing"
+    },
+    {
+     "text": "Praxion-only, so not executable.",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Praxion-only, so not executable.",
+     "origin": "added"
+    },
+    {
+     "text": "Wired as the `model-routing-parity` pre-commit hook on `agents/*.md` and the rule.",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Wired as the ``model-routing-parity`` pre-commit hook, on ``agents/*.md``, the rule and this\nscript.",
+     "origin": "added"
+    },
+    {
+     "text": "Canaries in `scripts/test_check_model_routing_parity.py`",
+     "disposition": "carried",
+     "file": "scripts/check_model_routing_parity.py",
+     "passage": "Tests: canaries in ``scripts/test_check_model_routing_parity.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_spawn_models.py`",
+   "parts": [
+    {
+     "text": "`check_spawn_models.py` — Re-checks from recorded transcripts that each `praxion:` spawn ran where its definition routes it,",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Check from recorded transcripts that each subagent spawn ran where its definition routes it.\n\nA spawn that passes no ``model`` runs at its definition's ``model:`` floor, which the parity gate\nholds equal to the routing rule's tier table. This reads Claude Code's recorded transcripts and\nclassifies every ``praxion:`` spawn:",
+     "origin": "existing"
+    },
+    {
+     "text": "the reading the routing rule's session-start text no longer carries.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "The check is the reading the routing rule's session-start text no longer carries.",
+     "origin": "added"
+    },
+    {
+     "text": "`python3 scripts/check_spawn_models.py <transcripts-dir> [--repo-root DIR] [--json]`",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Usage: python3 scripts/check_spawn_models.py <transcripts-dir> [--repo-root DIR] [--json]",
+     "origin": "existing"
+    },
+    {
+     "text": "takes the spawns `spawn_transcripts.py` parses (the one reader of the transcript layout) and the definitions' `model:` floors,",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "It takes the\nspawns ``spawn_transcripts.py`` parses (the one place the check reads the transcript layout) and\nthe definitions' ``model:`` floors.",
+     "origin": "added"
+    },
+    {
+     "text": "and classifies each spawn `floor`, `override`, `unexplained` or `unknown`",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "classifies every ``praxion:`` spawn:\n\n- ``floor``: it ran on its floor's model family and nothing in its request contradicts that.\n- ``override``: it ran on a sanctioned deviation the routing rule's directive lists, or the\n  step-loop driver issued it and it ran on the model the driver's request implies.\n- ``unexplained``: it ran off its floor with no sanctioned reason; the check fails on these.\n- ``unknown``: the transcripts cannot say (no recorded model, an unknown role, or a spawn off its\n  floor in a session whose recorded models leave a forced model possible); reported, not failed.",
+     "origin": "existing"
+    },
+    {
+     "text": "with a reason, by a pure `classify(spawn, session_spawns, floors)`.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Each verdict carries a reason, and ``classify(spawn,\nsession_spawns, floors)``, which yields both, is pure.",
+     "origin": "added"
+    },
+    {
+     "text": "Model identity is by family: `haiku` matches any `claude-haiku-*`, `sonnet` any `claude-sonnet-*`, `opus` any `claude-opus-*` and `fable` any `claude-fable-*`, so no alias is pinned to one version (`haiku` is the model the L tier passes).",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Aliases compare by family: ``haiku`` matches any ``claude-haiku-*``, ``sonnet`` any\n  ``claude-sonnet-*``, ``opus`` any ``claude-opus-*`` and ``fable`` any ``claude-fable-*``. No alias\n  maps to a single version: ``haiku`` is Haiku 5.5 on the Anthropic API and Haiku 4.5 elsewhere, and\n  it is the model the L tier passes.",
+     "origin": "existing"
+    },
+    {
+     "text": "One spawn is counted per Agent `tool_use` id.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Each Agent call is one spawn, keyed on its ``tool_use`` id (``spawn_transcripts.py``).",
+     "origin": "existing"
+    },
+    {
+     "text": "Prompt markers (`Mode: light-review`, `tier: H`, `routine`) count as whole phrases anywhere in the prompt, never inside a longer word.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "A prompt marker (``Mode: light-review``, ``tier: H``, ``routine``, ...) counts when it appears as\n  a whole phrase anywhere in the prompt (mid-line, indented, negated or inside backticks); one held\n  only inside a longer word (``tier: High``) never sanctions a deviation.",
+     "origin": "existing"
+    },
+    {
+     "text": "A spawn the step-loop driver issued (a `Spawn request:` line) is judged against the routing its request implies:",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "A spawn the step-loop driver issued is judged against the routing its request implies. Its\n  prompt's first line is ``Task slug: <slug>``, a later line starts with ``Spawn request: <id>``",
+     "origin": "existing"
+    },
+    {
+     "text": "a light review stated in the pointer prompt `sonnet`, else the step's own `tier:` field in the rendered request it read (`H` `opus`, `L` `haiku`, none the floor; a marker in prose or a code fence sets nothing);",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "A light review stated in\n  the prompt implies ``sonnet``; otherwise the routing is that of the step's own ``tier:`` field\n  in the rendered request, read with the driver's field grammar: ``H`` ``opus``, ``L`` ``haiku``,\n  none (the whole request read) the floor. A marker in the step's prose, a code fence or a later\n  section sets nothing.",
+     "origin": "existing"
+    },
+    {
+     "text": "off that family it is `unexplained`, and `unknown` when the transcripts do not show the request.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Off its floor, the spawn reads ``override`` on the family its request\n  implies, ``unexplained`` on any other (a request that implies the floor included), and\n  ``unknown`` when the transcripts do not show the request (nothing read, only a part that held\n  no ``tier:`` field, or a part asked for by ``offset``/``limit`` with no line counts) and the\n  prompt states no light review, or (for ``unexplained``) when a forced model cannot be excluded,\n  as below.",
+     "origin": "existing"
+    },
+    {
+     "text": "Order: no recorded model or an unknown role is unknown; a request in the `SANCTIONED` constant that ran as requested is override; the floor's family with no contradicting request is floor; otherwise unexplained.",
+     "disposition": "superseded",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "A spawn is judged in this order: no recorded\nmodel, or a role no definition declares, is ``unknown``; a spawn on its floor's family with no\ncontradicting request is ``floor``; a driver-issued spawn takes the verdict of its request; a\nrequest in ``SANCTIONED`` that ran as requested is ``override``; a spawn off its floor in a session\nwhere a forced model cannot be excluded is ``unknown``; any other is ``unexplained``."
+    },
+    {
+     "text": "The transcripts do not record `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, so a session where no spawn passed a `model` and either a lone spawn or differing floors on one family leaves a forced model possible: a spawn off its floor reads unknown there (one-model sessions are unknown, not unexplained).",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "The transcripts do not record whether ``CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`` was set, and under\n  it Claude cannot pass a per-spawn ``model`` (code.claude.com/docs/en/sub-agents.md). So when no\n  spawn of a session passed a ``model`` and the session is a lone spawn, or its spawns' floors\n  differ while all ran on one family, a forced model cannot be excluded: a spawn off its floor\n  reads ``unknown`` and one on its floor reads ``floor``. Any other session, including one where\n  any spawn passed a ``model`` and one on a single model whose floors agree, is judged spawn by\n  spawn.",
+     "origin": "existing"
+    },
+    {
+     "text": "`SANCTIONED` mirrors the deviation list of the routing rule's directive, with a checklist comment at both sites: a new deviation lands in both.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "The directive's closed deviation list, by role. A new deviation lands here AND in the bullet list\n# of the Orchestrator directive in rules/swe/agent-model-routing-resident.md (and in its parent\n# rule's directive paragraph); a deviation in one place only reads as unexplained here or as\n# unlisted there.",
+     "origin": "existing"
+    },
+    {
+     "text": "Exit 0 no spawn unexplained (unknowns are reported) / 1 any unexplained / 2 input error (no transcripts directory, no readable definitions, or a directory that holds no session transcript).",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Exit codes: 0 no spawn unexplained, 1 some spawn unexplained, 2 input error (the transcripts\ndirectory or the agent definitions cannot be read, or the directory holds no session transcript).",
+     "origin": "existing"
+    },
+    {
+     "text": "`--json` is schema 1 (`spawns`, `counts`).",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "``--json`` prints schema 1: ``spawns`` and ``counts``.",
+     "origin": "added"
+    },
+    {
+     "text": "Advisory and re-runnable, not a commit gate (transcripts are local and unversioned);",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Advisory and re-runnable, not a commit gate (transcripts are local and unversioned).",
+     "origin": "existing"
+    },
+    {
+     "text": "its only named reader is the verifier of any routing change.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Its reader is\nthe verifier of any routing change.",
+     "origin": "existing"
+    },
+    {
+     "text": "Starts no model session",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "It starts no model session.",
+     "origin": "existing"
+    },
+    {
+     "text": "and no subprocess;",
+     "disposition": "superseded",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "With ``--repo-root`` it starts no process at all; without it, the one process is the ``git\nrev-parse --show-toplevel`` that finds the repository root."
+    },
+    {
+     "text": "stdlib-only and 3.9-safe,",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Stdlib-only and Python 3.9-safe, since it runs under the ambient interpreter.",
+     "origin": "existing"
+    },
+    {
+     "text": "Praxion-only, so not executable.",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Praxion-only, so not\nexecutable.",
+     "origin": "added"
+    },
+    {
+     "text": "Tests and canaries in `scripts/test_check_spawn_models.py`",
+     "disposition": "carried",
+     "file": "scripts/check_spawn_models.py",
+     "passage": "Tests and canaries: ``scripts/test_check_spawn_models.py``.",
+     "origin": "added"
+    }
+   ]
+  },
+  {
+   "head": "`check_architecture_projection.py`",
+   "parts": [
+    {
+     "text": "`check_architecture_projection.py` — Reconciles the LikeC4 model against `.ai-state/DESIGN.md` §3a:",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Reconcile the LikeC4 model against DESIGN.md's structural-component table.",
+     "origin": "existing"
+    },
+    {
+     "text": "every structural component must have a row and every row must name an element.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "every structural row must name a model element and\nevery model component must have a row, asserted mechanically.",
+     "origin": "existing"
+    },
+    {
+     "text": "The binding is **explicit** — each row carries the element id in an `Element` column — because row and element titles legitimately differ (\"Agent runtime / Pipeline\" vs \"Agent Pipeline\"), so title matching would both miss real drift and invent false drift on a rename;",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "The binding is explicit, not inferred.** Row titles and element titles differ\nby design -- a row reads \"Agent runtime / Pipeline\" where the element reads\n\"Agent Pipeline\" -- so matching on titles would either miss real drift or\ninvent false drift on a rename. Each row carries the element's id instead, in\nits own column,",
+     "origin": "existing"
+    },
+    {
+     "text": "carrying the id in the doc also puts the binding in front of a human reader.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "which also puts the binding in front of a human reading the\ndoc rather than hiding it in a script.",
+     "origin": "existing"
+    },
+    {
+     "text": "*Structural* means no child component: the four layer containers get no row, while a component whose only children are agents or documents does.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "*Structural* components are those with no child component. Layer containers\n(Knowledge, Orchestration, Persistence, Tooling) group components and get no\nrow; a component whose only children are agents or documents is still\nstructural and does get one.",
+     "origin": "existing"
+    },
+    {
+     "text": "Four finding kinds (`element-without-row`, `row-without-element`, `unknown-element`, `not-structural`);",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Structural half (model <-> 3a):\n`element-without-row` (a modelled component the doc never documents),\n`row-without-element` (a documented component carrying no structural\nenforcement -- the shape that let most of the table drift), `unknown-element`\n(the doc names an element the model does not declare, typically a rename the\ndoc did not follow), `not-structural` (a row for a layer container, which\ndouble-counts its children).",
+     "origin": "existing"
+    },
+    {
+     "text": "resolving one is a judgment about which side is right,",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Resolving one is a judgment about which side is right: the model\nwins when its edges encode enforced structure, the doc wins when the model is\nover-granular.",
+     "origin": "existing"
+    },
+    {
+     "text": "so it never edits either.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Reports; never\nedits either side.",
+     "origin": "existing"
+    },
+    {
+     "text": "A **second reconciliation covers the published half**:",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "A second reconciliation covers the *published* half.",
+     "origin": "existing"
+    },
+    {
+     "text": "§4's canonical-block rows against the `BLOCKS` registry in `sync_canonical_blocks.py`",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "The registry is `BLOCKS` in\n`sync_canonical_blocks.py`, and its blocks are compared with the canonical-block rows of section 4.",
+     "origin": "added"
+    },
+    {
+     "text": "(`block-without-row` / `row-without-block`)",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Published half (registry <-> section 4):\n`block-without-row` (a block installed into every managed project's\n`CLAUDE.md` that the doc does not record -- the highest blast radius finding\nthis dimension produces, since it costs N repositories rather than one),\n`row-without-block` (a retired block still advertised as part of the\ncontract).",
+     "origin": "existing"
+    },
+    {
+     "text": "— those blocks are installed into every managed project's own `CLAUDE.md`, so an undocumented one costs N repositories rather than this one.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "The Interfaces section\ndocuments the canonical blocks installed into every managed project's own\n`CLAUDE.md`, where the shipped-block registry is the authority and the table\nis a projection of it. Those rows carry the highest blast radius in the repo\n-- a break costs N repositories rather than this one -- so a block shipping\nundocumented, or a documented block the registry does not declare, is drift on\nthe same footing as a missing component row.",
+     "origin": "existing"
+    },
+    {
+     "text": "The registry is **parsed from `repo_root`, not imported from `sys.path`**,",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Read by parsing rather than importing, for two reasons. It resolves against\n    `repo_root` like every other input,",
+     "origin": "existing"
+    },
+    {
+     "text": "so `--repo-root` relocates both authorities instead of reconciling one tree's design doc against another tree's registry,",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "so `--repo-root` relocates *both*\n    authorities instead of silently reconciling one tree's design doc against\n    another tree's registry",
+     "origin": "existing"
+    },
+    {
+     "text": "and the checker never executes code from the tree it inspects;",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "And\n    parsing executes nothing, so a checker can never be made to run code from\n    the tree it is inspecting.",
+     "origin": "existing"
+    },
+    {
+     "text": "a non-literal registry key withholds rather than part-reading.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "A non-literal key withholds\n    for the same reason -- a partial read is a wrong answer, not a smaller one.",
+     "origin": "existing"
+    },
+    {
+     "text": "An unreadable registry **withholds** that half rather than reporting that nothing ships.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "None means *withhold*, never *empty*: reporting \"no blocks ship\" because the\n    registry could not be read would turn a tooling problem into a claim that\n    the entire published contract is undocumented.",
+     "origin": "existing"
+    },
+    {
+     "text": "Stdlib-only, `--json`, `--repo-root`;",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Stdlib-only; `--json` prints the report as JSON and `--repo-root` names the tree\nto reconcile.",
+     "origin": "added"
+    },
+    {
+     "text": "exit 1 on findings, so it doubles as the `architecture-projection` pre-commit gate",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Exit 1 when findings exist, so this doubles as a commit gate. That gate is the\n`architecture-projection` pre-commit hook.",
+     "origin": "added"
+    },
+    {
+     "text": "(which must stay wired to `claude/canonical-blocks/` as well as the model and DESIGN.md, since adding a block touches neither of the latter).",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "It must stay wired to `claude/canonical-blocks/` as\nwell as the model and DESIGN.md, since adding a block touches neither of the latter.",
+     "origin": "added"
+    },
+    {
+     "text": "Also consumed by sentinel AC13.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "AC13 (this\nscript's original scope) is the exit-code-bearing check; `check_projection()`\nreturns its own pre-existing flat envelope (`findings`/`skipped`/`withheld`/\n`rows`/`elements`) unchanged, so callers of that function see byte-identical\nbehavior. `classify()` is the wider envelope `main()` and sentinel actually\nconsume:",
+     "origin": "existing"
+    },
+    {
+     "text": "`classify()` additionally covers AC04 (every inline `dec-NNN` in `.ai-state/DESIGN.md`/`docs/architecture.md` resolves to a finalized ADR) and AC05 (`docs/architecture.md` exists and is non-empty);",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "`classify()` is the wider envelope `main()` and sentinel actually\nconsume: it wraps AC13's findings (adding `check`/`severity` to a copy, never\nmutating the originals) alongside two new checks -- AC04 (every inline\n`dec-NNN` in `.ai-state/DESIGN.md` or `docs/architecture.md` resolves to a\nfinalized ADR) and AC05 (`docs/architecture.md` exists and is non-empty)",
+     "origin": "existing"
+    },
+    {
+     "text": "both ride AC13's own substrate gate",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "sharing AC13's own substrate trigger (`.c4` model and `.ai-state/DESIGN.md`\nboth present; all three skip together otherwise).",
+     "origin": "existing"
+    },
+    {
+     "text": "and always report `severity: \"warn\"` -- advisory, never exit-code-bearing,",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "AC04 and AC05 findings always carry\n`severity: \"warn\"` and never affect the exit code -- both are advisory\nfindings living inside a script that otherwise blocks the commit,",
+     "origin": "existing"
+    },
+    {
+     "text": "so the pre-commit gate cannot redden on them.",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "because a\nstale decision reference or an empty developer guide is real drift but not\nworth reddening every commit over (measured against the live corpus before\nshipping).",
+     "origin": "existing"
+    },
+    {
+     "text": "Tests + canaries for all four kinds plus AC04/AC05 in `scripts/test_check_architecture_projection.py`",
+     "disposition": "carried",
+     "file": "scripts/check_architecture_projection.py",
+     "passage": "Tests and canaries for all four structural kinds plus AC04/AC05 are in\n`scripts/test_check_architecture_projection.py`.",
+     "origin": "added"
+    }
+   ]
   }
  ]
 }

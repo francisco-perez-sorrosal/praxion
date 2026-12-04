@@ -30,7 +30,8 @@ documents the canonical blocks installed into every managed project's own
 is a projection of it. Those rows carry the highest blast radius in the repo
 -- a break costs N repositories rather than this one -- so a block shipping
 undocumented, or a documented block the registry does not declare, is drift on
-the same footing as a missing component row.
+the same footing as a missing component row. The registry is `BLOCKS` in
+`sync_canonical_blocks.py`, and its blocks are compared with the canonical-block rows of section 4.
 
 **Six finding kinds, one per drift shape.** Structural half (model <-> 3a):
 `element-without-row` (a modelled component the doc never documents),
@@ -47,8 +48,11 @@ contract). Resolving one is a judgment about which side is right: the model
 wins when its edges encode enforced structure, the doc wins when the model is
 over-granular.
 
-Exit 1 when findings exist, so this doubles as a commit gate. Reports; never
-edits either side.
+Exit 1 when findings exist, so this doubles as a commit gate. That gate is the
+`architecture-projection` pre-commit hook. It must stay wired to `claude/canonical-blocks/` as
+well as the model and DESIGN.md, since adding a block touches neither of the latter. Reports; never
+edits either side. Stdlib-only; `--json` prints the report as JSON and `--repo-root` names the tree
+to reconcile.
 
 **AC04/AC05 ride the same substrate gate, at a different severity.** AC13 (this
 script's original scope) is the exit-code-bearing check; `check_projection()`
@@ -78,6 +82,9 @@ path in the developer guide resolves) need only `docs/architecture.md`. Each
 runs whenever its own input exists, independent of whether the other two
 authorities are present. All three are `severity: "warn"`, same reasoning as
 AC04/AC05 (measured against the live corpus before shipping).
+
+Tests and canaries for all four structural kinds plus AC04/AC05 are in
+`scripts/test_check_architecture_projection.py`.
 
 Cites: rules/writing/aac-dac-conventions.md (model is the structural
 authority, prose is authored); CLAUDE.md§Context Engineering.

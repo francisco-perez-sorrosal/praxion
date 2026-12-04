@@ -12,6 +12,15 @@ classifies every ``praxion:`` spawn:
 - ``unknown``: the transcripts cannot say (no recorded model, an unknown role, or a spawn off its
   floor in a session whose recorded models leave a forced model possible); reported, not failed.
 
+The check is the reading the routing rule's session-start text no longer carries. It takes the
+spawns ``spawn_transcripts.py`` parses (the one place the check reads the transcript layout) and
+the definitions' ``model:`` floors. Each verdict carries a reason, and ``classify(spawn,
+session_spawns, floors)``, which yields both, is pure. A spawn is judged in this order: no recorded
+model, or a role no definition declares, is ``unknown``; a spawn on its floor's family with no
+contradicting request is ``floor``; a driver-issued spawn takes the verdict of its request; a
+request in ``SANCTIONED`` that ran as requested is ``override``; a spawn off its floor in a session
+where a forced model cannot be excluded is ``unknown``; any other is ``unexplained``.
+
 Rules that refine the reading of production transcripts:
 
 - A spawn the step-loop driver issued is judged against the routing its request implies. Its
@@ -47,11 +56,15 @@ Each Agent call is one spawn, keyed on its ``tool_use`` id (``spawn_transcripts.
 
 Advisory and re-runnable, not a commit gate (transcripts are local and unversioned). Its reader is
 the verifier of any routing change. It starts no model session.
+With ``--repo-root`` it starts no process at all; without it, the one process is the ``git
+rev-parse --show-toplevel`` that finds the repository root.
 
 Usage: python3 scripts/check_spawn_models.py <transcripts-dir> [--repo-root DIR] [--json]
+``--json`` prints schema 1: ``spawns`` and ``counts``.
 Exit codes: 0 no spawn unexplained, 1 some spawn unexplained, 2 input error (the transcripts
 directory or the agent definitions cannot be read, or the directory holds no session transcript).
-Stdlib-only and Python 3.9-safe, since it runs under the ambient interpreter.
+Stdlib-only and Python 3.9-safe, since it runs under the ambient interpreter. Praxion-only, so not
+executable. Tests and canaries: ``scripts/test_check_spawn_models.py``.
 """
 
 from __future__ import annotations

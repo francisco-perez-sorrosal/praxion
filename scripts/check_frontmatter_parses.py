@@ -18,6 +18,8 @@ frontmatter does not load cannot register its ``description`` -- the sole
 model-invocation mechanism.  Every presence-grep in the repo was green
 throughout.
 
+It scans ``agents/*.md``, ``skills/*/SKILL.md`` and ``rules/**/*.md``.
+
 **Scope fidelity.**  The contract is narrow and deliberately so: *if a file
 declares frontmatter, that frontmatter must load and must be a mapping.*  A
 file with no frontmatter at all is counted and skipped, never flagged --
@@ -72,6 +74,12 @@ sibling hooks with the same need), and the import is deferred behind
 instead of dying on import or, worse, reporting clean.  A gate that cannot load
 is indistinguishable from no gate; a gate that reports clean because it could
 not read its input is worse than none.
+
+Wired as the pre-commit hook ``artifact-frontmatter-parse`` (Block B5).
+
+Tests: ``scripts/test_check_frontmatter_parses.py`` holds a canary for each finding
+kind and the inverse guards that leave well-formed frontmatter, a quoted
+``argument-hint`` and a file with no frontmatter unflagged.
 
 Exit codes: 0 clean, 1 findings, 2 script error (including a missing parser).
 

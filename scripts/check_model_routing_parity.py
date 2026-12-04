@@ -20,6 +20,10 @@ the files no longer show), ``no-table`` (the rule has no readable tier table).
 Usage: python3 scripts/check_model_routing_parity.py [--repo-root PATH]
 Exit codes: 0 in parity, 1 findings, 2 input error (the rule cannot be read).
 Stdlib-only, since it runs under the ambient interpreter.
+Praxion-only, so not executable.
+
+Wired as the ``model-routing-parity`` pre-commit hook, on ``agents/*.md``, the rule and this
+script. Tests: canaries in ``scripts/test_check_model_routing_parity.py``.
 """
 
 from __future__ import annotations

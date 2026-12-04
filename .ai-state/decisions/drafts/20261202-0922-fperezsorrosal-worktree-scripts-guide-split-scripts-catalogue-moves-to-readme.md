@@ -64,7 +64,7 @@ Zero risk to discovery. Keeps paying 49,183 tokens per touch while the file grow
 ## Consequences
 
 - Positive:
-  - The scripts guide reads an index-sized figure on touch (recorded after, FC-01; the intake draft read 5,639 tokens; the context review expects about 6,300 to 6,600 with the guidance and usage shapes).
+  - The scripts guide reads an index-sized figure on touch (recorded after, FC-01; the intake draft read 5,639 tokens; the context review expected about 6,300 to 6,600 with the guidance and usage shapes; the estimate was low: measured on the `claude-sonnet-5-5` ruler it is 7,988 tokens after the move and 8,166 after the dedupe, 2026-12-04, the difference being index lines split per script name and corrected).
   - The catalogue's text is unchanged at the move.
   - The README-catalogue half matches `agents/`, `skills/` and `rules/`. The index in the guide is new to this directory: with 275 modules and no per-file frontmatter, it plays the role a skill's listing line plays.
 - Negative:
@@ -88,7 +88,7 @@ Zero risk to discovery. Keeps paying 49,183 tokens per touch while the file grow
 | | Baseline (30 days to f50b11a0, three transcript directories) | After-reading (first pipeline on the new guide) |
 |---|---|---|
 | Spawns receiving the guide | 363 of 965 (path match); 382 of 953 (opening sentence) | same two methods |
-| Tokens per attachment | 49,183 (`claude-sonnet-5-5`) | FC-01 final |
+| Tokens per attachment | 49,183 (`claude-sonnet-5-5`) | 8,166 (`claude-sonnet-5-5`, measured 2026-12-04; 21,449 bytes) |
 | First reach of a catalogued script through the guide | 81 (bare name) to 102 (file name) of 382 | same method, counting the index as the guide |
 | README opens or docstring reads before first run | n/a | count and share |
 | First-use usage errors of catalogued scripts | 6 of 575 first runs, in 5 of the 294 spawns that ran a catalogued script after receiving the guide (383 of 955 spawns received it), over the 30 days to 2026-12-02T07:33Z. A first run is the first command line in a spawn that starts a given catalogued script; a usage error is an output line `<script>: error:` naming an argument problem. The six: `check_id_citation_discipline.py` three times (paths given without its files option), `step_loop.py`, `check_shipped_artifact_isolation.py` and `reconcile_pipeline_state.py` once each. All six happened with the whole catalogue attached | count, by the same method |

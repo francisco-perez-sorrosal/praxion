@@ -12,9 +12,9 @@ measurement, unregistered footprint, registry defect) and the stages
 `_footprint_grammar.py`, which also holds the parsers. This docstring specifies
 the command that runs them.
 
-At `verify` the findings that fail are a missing, withheld, stale, late-baseline,
-incomparable or wrong-instrument (`wrong-command`) reading. Whether a value is within
-its limit stays the verifier's judgment.
+At `verify` the stage also fails a missing, withheld, stale, late-baseline,
+incomparable or wrong-instrument (`wrong-command`) reading, besides a malformed row.
+Whether a value is within its limit stays the verifier's judgment.
 
 CLI. `--stage` defaults to `verify`. `--paths` is required for `plan` and
 rejected for the other stages. `--base-ref` is used only by `verify`; its default

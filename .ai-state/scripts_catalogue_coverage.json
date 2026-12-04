@@ -8011,11 +8011,18 @@
      "text": "The `verify` stage fails a missing, withheld, stale, late-baseline, incomparable or wrong-instrument reading",
      "disposition": "carried",
      "file": "scripts/check_footprint_criteria.py",
-     "passage": "At `verify` the findings that fail are a missing, withheld, stale, late-baseline,\nincomparable or wrong-instrument (`wrong-command`) reading.",
+     "passage": "At `verify` the stage also fails a missing, withheld, stale, late-baseline,\nincomparable or wrong-instrument (`wrong-command`) reading, besides a malformed row.",
      "origin": "added"
     },
     {
-     "text": "(`wrong-command`: the logged command must be the criterion's command plus options and their values, so a narrowed run is a different instrument);",
+     "text": "(`wrong-command`:",
+     "disposition": "carried",
+     "file": "scripts/check_footprint_criteria.py",
+     "passage": "At `verify` the stage also fails a missing, withheld, stale, late-baseline,\nincomparable or wrong-instrument (`wrong-command`) reading, besides a malformed row.",
+     "origin": "added"
+    },
+    {
+     "text": "the logged command must be the criterion's command plus options and their values, so a narrowed run is a different instrument);",
      "disposition": "carried",
      "file": "scripts/check_footprint_criteria.py",
      "passage": "The logged command is the criterion's command plus options and their values, nothing else.\n\n    A bare positional after the criterion's tokens (a test path, say) narrows the run to a\n    different instrument.",
@@ -8025,7 +8032,7 @@
      "text": "whether a value is within its limit stays the verifier's judgment.",
      "disposition": "carried",
      "file": "scripts/check_footprint_criteria.py",
-     "passage": "Whether a value is within\nits limit stays the verifier's judgment.",
+     "passage": "Whether a value is within its limit stays the verifier's judgment.",
      "origin": "added"
     },
     {
@@ -8508,8 +8515,8 @@
      "text": "exit `0` clean, `1` findings (blocking, or a stale or missing extract under `--check`), `2` input error (plan absent, criteria or requirements absent or empty, no requirement block, no resolvable root).",
      "disposition": "carried",
      "file": "scripts/extract_spec.py",
-     "passage": "Exit codes: `0` clean (extract written, or fresh under `--check`); `1`\nfindings (a stale or missing extract under `--check`); `2` input error (plan\nmissing, `## Acceptance Criteria` or `## Behavioral Specification` absent or\nempty, no requirement block, no resolvable root, bad arguments).",
-     "origin": "existing"
+     "passage": "Exit codes: `0` clean (extract written, or fresh under `--check`); `1`\nfindings (a blocking finding, or a stale or missing extract under `--check`); `2` input error (plan\nmissing, `## Acceptance Criteria` or `## Behavioral Specification` absent or\nempty, no requirement block, no resolvable root, bad arguments).",
+     "origin": "added"
     },
     {
      "text": "The root comes from `--repo-root`, else the git toplevel of the cwd, and is **never derived from `__file__`**: managed projects run this through a `~/.local/bin` symlink, where the script's own location is the plugin.",

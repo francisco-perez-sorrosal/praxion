@@ -63,7 +63,7 @@ proof; accepted false negatives are single-word identifiers (`validate`) and a
 design paraphrased in prose ("the adapter layer").
 
 Exit codes: `0` clean (extract written, or fresh under `--check`); `1`
-findings (a stale or missing extract under `--check`); `2` input error (plan
+findings (a blocking finding, or a stale or missing extract under `--check`); `2` input error (plan
 missing, `## Acceptance Criteria` or `## Behavioral Specification` absent or
 empty, no requirement block, no resolvable root, bad arguments). A message on
 stderr names the input. Advisory findings never change the exit status.

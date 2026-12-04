@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Canonical registry of Praxion pipeline artifacts — the single source of truth.
+"""Canonical registry of Praxion pipeline artifacts — the single source of truth
+for the `.ai-work/<slug>/` set.
 
 Three hard-coded `.ai-work/<slug>/` artifact lists historically drifted apart:
 the dashboard's workshop discovery (`dashboard_app/src/server/artifacts/files.ts`),
@@ -8,9 +9,8 @@ compaction snapshot hook (`hooks/precompact_state.py`). Each lists a *different*
 subset for a *different* purpose, so they cannot share one structure — but they
 must agree on the underlying artifact set.
 
-This is the single source of truth for the `.ai-work/<slug>/` set. It is a typed
-Python module: `ARTIFACTS` plus the projection helpers `dashboard_artifacts()`,
-`snapshot_artifacts()` and `floor(tier)`.
+It is a typed Python module: `ARTIFACTS` plus the projection helpers
+`dashboard_artifacts()`, `snapshot_artifacts()` and `floor(tier)`.
 
 This registry is the authority. `scripts/test_artifact_registry.py` asserts
 every consumer's list matches this registry's projection for that consumer (the

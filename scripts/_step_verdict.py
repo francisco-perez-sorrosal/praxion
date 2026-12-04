@@ -1,7 +1,6 @@
 """The pure verdict core: classify one plan step from ground-truth evidence.
 
-The reconciler's pure verdict core is ``classify_step(evidence, declared_check, attempts)``:
-it returns the verdict dict from its arguments alone.
+The reconciler's pure verdict core is ``classify_step(evidence, declared_check, attempts)``.
 
 Tier-1 evidence (repository changes plus recorded tests) is the arbiter of
 "done"; the WIP checkbox is a Tier-3 claim validated here, never trusted.
@@ -23,7 +22,7 @@ Policy, in order:
    verdict names what the check lacks and says to run it and record its result. A
    check that cannot be read is surfaced to a human, and so is an ``Iterations:``
    value that cannot be read, whatever the check says.
-2. A step that declares no check is decided by the file and test evidence.
+2. A step that declares no check is decided by the file (``Files:``) and test evidence.
 3. A step not verified complete whose latest attempt is outstanding (started by
    the step-loop driver, not yet in the iteration ledger) is ``in-flight``
    whatever it was classified as, and never ``attempts-exhausted``: the cap
@@ -32,8 +31,8 @@ Policy, in order:
 4. A step that has used its fresh attempts (``ATTEMPT_CAP``) without being
    verified complete becomes ``attempts-exhausted``, routed to a human whatever it was
    classified as; the verdict it would have had stays in the evidence. A step whose attempt record
-   cannot be read is routed to a human the same way (as `unknown`), because a
-   count that cannot be read cannot be trusted to be below the cap. That covers
+   (its ``Attempts:`` line) cannot be read is routed to a human the same way (as `unknown`),
+   because a count that cannot be read cannot be trusted to be below the cap. That covers
    an outstanding attempt while the iteration ledger holds a line that breaks its
    shape: that line may be the attempt's end, so the attempt cannot be read as
    still running either. A goal step (one with an ``Iterations:`` budget) has no

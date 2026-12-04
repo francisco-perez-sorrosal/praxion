@@ -101,7 +101,14 @@
      "origin": "existing"
     },
     {
-     "text": "Also reports `category_mix` (corpus + recent-window counts and the recent `architectural` share) —",
+     "text": "Also reports `category_mix`",
+     "disposition": "carried",
+     "file": "scripts/adr_health.py",
+     "passage": "Also reports `category_mix`: whether a decision changed the component\ninventory is not derivable from its frontmatter, so the `architectural` test\ncannot be checked here -- only its *effect* can be watched, against the\nadoption baseline recorded in `adr-authoring-protocols.md`.",
+     "origin": "existing"
+    },
+    {
+     "text": "(corpus + recent-window counts and the recent `architectural` share) —",
      "disposition": "carried",
      "file": "scripts/adr_health.py",
      "passage": "Corpus and recent-window category counts, plus the architectural share.",
@@ -673,7 +680,14 @@
      "origin": "existing"
     },
     {
-     "text": "and `run` (the terminal form of a goal loop: `drive` over",
+     "text": "and `run`",
+     "disposition": "carried",
+     "file": "scripts/step_loop.py",
+     "passage": "step_loop.py run    <slug> [--repo-root DIR] [--worktree-root DIR] [--base-ref REF]\n                        [--max-turns T (40)] [--max-budget-usd X (2.00)]",
+     "origin": "existing"
+    },
+    {
+     "text": "(the terminal form of a goal loop: `drive` over",
      "disposition": "carried",
      "file": "scripts/step_loop.py",
      "passage": "The terminal form of the goal loop: `drive` with a headless worker; its last envelope.",
@@ -1331,21 +1345,14 @@
    "head": "`_step_verdict.py`",
    "parts": [
     {
-     "text": "`_step_verdict.py` — The reconciler's pure verdict core:",
+     "text": "`_step_verdict.py` — The reconciler's pure verdict core: `classify_step(evidence, declared_check, attempts)`",
      "disposition": "carried",
      "file": "scripts/_step_verdict.py",
-     "passage": "The reconciler's pure verdict core is",
+     "passage": "The reconciler's pure verdict core is ``classify_step(evidence, declared_check, attempts)``.",
      "origin": "added"
     },
     {
-     "text": "`classify_step(evidence, declared_check, attempts)` returns the verdict dict from its arguments alone",
-     "disposition": "carried",
-     "file": "scripts/_step_verdict.py",
-     "passage": "``classify_step(evidence, declared_check, attempts)``:\nit returns the verdict dict from its arguments alone.",
-     "origin": "added"
-    },
-    {
-     "text": "(no file read, no command, no clock; the reconciler gathers the evidence).",
+     "text": "returns the verdict dict from its arguments alone (no file read, no command, no clock; the reconciler gathers the evidence).",
      "disposition": "carried",
      "file": "scripts/_step_verdict.py",
      "passage": "Nothing in this module reads a file, runs a command or consults the clock:\nthe reconciler gathers the evidence and hands it in, so every verdict is a\nfunction of its arguments alone.",
@@ -1390,8 +1397,8 @@
      "text": "a step with no check is decided by its changed `Files:` and test status;",
      "disposition": "carried",
      "file": "scripts/_step_verdict.py",
-     "passage": "2. A step that declares no check is decided by the file and test evidence.",
-     "origin": "existing"
+     "passage": "2. A step that declares no check is decided by the file (``Files:``) and test evidence.",
+     "origin": "added"
     },
     {
      "text": "a step at `ATTEMPT_CAP` that is not verified complete becomes `attempts-exhausted` with the replaced verdict kept in its evidence,",
@@ -1404,8 +1411,8 @@
      "text": "and an unreadable `Attempts:` line routes the step to `unknown` the same way, because a count that cannot be read cannot be trusted to be below the cap.",
      "disposition": "carried",
      "file": "scripts/_step_verdict.py",
-     "passage": "A step whose attempt record\n   cannot be read is routed to a human the same way (as `unknown`), because a\n   count that cannot be read cannot be trusted to be below the cap.",
-     "origin": "existing"
+     "passage": "A step whose attempt record\n   (its ``Attempts:`` line) cannot be read is routed to a human the same way (as `unknown`),\n   because a count that cannot be read cannot be trusted to be below the cap.",
+     "origin": "added"
     },
     {
      "text": "`make_verdict` is the only place a verdict dict is built, so the stamps (`decided_by`, `outcome_source`, `attempt`) follow from its inputs.",
@@ -1499,7 +1506,7 @@
      "text": "an absent `commit` key is a finding (never read as null),",
      "disposition": "carried",
      "file": "scripts/iteration_ledger.py",
-     "passage": "An absent key is a finding, never read as ``null``.",
+     "passage": "``commit``: a 7 to 40 character lowercase hex sha, or JSON ``null`` stating that\n  no commit holds the work. An absent key is a finding, never read as ``null``.",
      "origin": "existing"
     },
     {
@@ -1598,7 +1605,7 @@
      "disposition": "carried",
      "file": "scripts/iteration_ledger.py",
      "passage": "``--worktree-root`` locates ``.ai-work/`` outside it.",
-     "origin": "added"
+     "origin": "existing"
     },
     {
      "text": "The reconciler is imported only when `append` runs, so the library half stays importable from `scripts/` alone.",
@@ -1608,24 +1615,10 @@
      "origin": "existing"
     },
     {
-     "text": "Stdlib-only and 3.9-safe;",
+     "text": "Stdlib-only and 3.9-safe; **executable**, so the installer puts it on `PATH`.",
      "disposition": "carried",
      "file": "scripts/iteration_ledger.py",
-     "passage": "Stdlib-only and 3.9-safe;",
-     "origin": "added"
-    },
-    {
-     "text": "**executable**,",
-     "disposition": "carried",
-     "file": "scripts/iteration_ledger.py",
-     "passage": "executable,",
-     "origin": "added"
-    },
-    {
-     "text": "so the installer puts it on `PATH`.",
-     "disposition": "carried",
-     "file": "scripts/iteration_ledger.py",
-     "passage": "so the installer puts it on ``PATH``.",
+     "passage": "Stdlib-only and 3.9-safe; executable, so the installer puts it on ``PATH``.",
      "origin": "added"
     },
     {
@@ -2025,7 +2018,7 @@
      "disposition": "carried",
      "file": "scripts/reconcile_ai_state.py",
      "passage": "the project repository no longer owns `.ai-state/`\nwhen it is `SidecarOwned`",
-     "origin": "added"
+     "origin": "existing"
     }
    ]
   },
@@ -2160,7 +2153,7 @@
      "text": "behind the sentinel's P-family rows:",
      "disposition": "carried",
      "file": "scripts/check_observation_log_health.py",
-     "passage": "Consumers of the output: the sentinel report's Pipeline Discipline section\nreads each check's verdict;",
+     "passage": "Invoked by the sentinel's P dimension (`--json`); also runnable standalone.",
      "origin": "existing"
     },
     {
@@ -2301,7 +2294,7 @@
      "disposition": "carried",
      "file": "scripts/finalize_chain.sh",
      "passage": "Public entry points (called from hooks):\n#\n#   finalize_chain_post_merge       — reconcile + worktree-log merge-in + state-driven finalize\n#                                     + squash-safety\n#   finalize_chain_post_commit      — worktree-log merge-in for a merge commit finished by a\n#                                     commit, then state-driven finalize on main (ADR promotion\n#                                     sub-gated on drafts)\n#   finalize_chain_post_checkout    — state-driven finalize on branch switch to main, plus an\n#                                     unconditional (branch-independent) `praxion-sidecar link\n#                                     --quiet` under sidecar placement -- the primary channel that\n#                                     materializes a new project worktree's state mount\n#   finalize_chain_post_rewrite     — worktree-log merge-in after a finished rebase; merge-in\n#                                     only, since the next commit or checkout on main runs the\n#                                     finalize",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "State-triggered semantics ensure draft ADRs landing on main via any path eventually promote.",
@@ -2626,7 +2619,7 @@
      "text": "Idempotent;",
      "disposition": "carried",
      "file": "scripts/finalize_adrs.py",
-     "passage": "0 -- success, or no drafts to promote (idempotent no-op)",
+     "passage": "Enables idempotent re-runs (td-198): a draft can reappear in `drafts/`\n    after a rebase-style merge or a duplicated fragment write even though\n    another finalizer already promoted it, and this is the check that stops\n    a second run from claiming a second NNN for the same decision.",
      "origin": "existing"
     },
     {
@@ -3170,17 +3163,10 @@
      "origin": "existing"
     },
     {
-     "text": "**executable**,",
+     "text": "**executable**, so the installer puts it on `PATH`.",
      "disposition": "carried",
      "file": "scripts/check_decision_records.py",
-     "passage": "executable,",
-     "origin": "added"
-    },
-    {
-     "text": "so the installer puts it on `PATH`.",
-     "disposition": "carried",
-     "file": "scripts/check_decision_records.py",
-     "passage": "so the installer puts it on ``PATH``.",
+     "passage": "It is executable, so the installer puts it on ``PATH``.",
      "origin": "added"
     },
     {
@@ -3322,7 +3308,7 @@
      "disposition": "carried",
      "file": "scripts/check_state_ledgers.py",
      "passage": "``.ai-state/`` is a data format with a specification and no parser.  Every\nwriter is an agent following prose; every invariant lives in a sibling markdown\nfile; the only feedback is whether a downstream reader happens to notice.  That\nis why the same defect keeps arriving in new costumes.  That is how 49 rows\ndrifted their ``dedup_key`` with every commit green.  This is the missing\nparser.",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "Its ledgers are a data format with a written specification and no reader:",
@@ -3357,7 +3343,7 @@
      "disposition": "carried",
      "file": "scripts/check_state_ledgers.py",
      "passage": "Five defect shapes, each observed live in this repository rather than imagined:\n\n``field-count``\n    A row whose cell count differs from its table's declared schema.  A single\n    literal ``|`` inside a free-text cell splits one row into two extra fields;\n    the tech-debt pair's own finalize script skips such a row and reports it,\n    but only at merge time, and only for that one file.\n\n``unterminated-row``\n    A data row that starts with ``|`` but does not end with one.  Both\n    ``finalize_tech_debt_ledger.py`` and every published ``grep`` recipe require\n    both delimiters, so such a row is *silently skipped* -- present to a human\n    reader, absent from every count.  ``unterminated-row`` is the shape nobody had\n    named.\n\n``stray-row``\n    A data row outside the parsed data table.  ``CONSULT_LEDGER.md`` and\n    ``CONSULT_COSTS.md`` both told their single writer to append \"at the end of\n    the file\", which is not the end of the *table*: the files carry prose\n    sections after their tables.  A row appended at EOF renders as a plausible\n    table to a human and is invisible to every counting recipe and to the\n    cost-coverage gate.  Note the structural asymmetry this check must survive:\n    the tech-debt tables run to end-of-file, the CONSULT tables do not.\n\n``literal-pipe``\n    A cell containing an escaped ``\\\\|``.  The tech-debt schema specifies\n    ``\" // \"`` as its notes separator *precisely* to avoid the Markdown table\n    delimiter, so there this is blocking.  The CONSULT files document ``\\\\|`` as\n    a legal escape, yet their own published reading recipes are ``cut -d'|'``\n    one-liners that do not understand escapes -- an escaped pipe silently\n    inflates their denominators, which is the fail-open direction their\n    § Falsifier forbids.  Advisory there, and named as such.\n\n``dedup_key`` (tech-debt pair only)\n    Format (12 lowercase hex), value (recomputed from the documented formula),\n    and uniqueness across the pair.  ``dedup_key`` drives the post-merge\n    collapse and the re-open-on-recurrence semantics: a wrong key silently\n    merges unrelated debt or silently fails to re-open a recurrence.",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "`unterminated-row` is the shape nobody had named:",
@@ -3452,7 +3438,7 @@
      "text": "`check_metrics_freshness.py` — **TD06**: does the newest `METRICS_REPORT_*.json` still describe current `HEAD`?",
      "disposition": "carried",
      "file": "scripts/check_metrics_freshness.py",
-     "passage": "This is **TD06**: does the newest `METRICS_REPORT_*.json` still describe current `HEAD`?",
+     "passage": "Is the latest metrics report (TD06, `METRICS_REPORT_*.json`) still describing current ``HEAD``?",
      "origin": "added"
     },
     {
@@ -3533,11 +3519,18 @@
      "origin": "existing"
     },
     {
-     "text": "`--json`, `--repo-root`, `--reports-dir`; exit 1 on `stale`.",
+     "text": "`--json`, `--repo-root`, `--reports-dir`;",
      "disposition": "carried",
      "file": "scripts/check_metrics_freshness.py",
-     "passage": "Options: `--json`, `--repo-root`, `--reports-dir`; exit 1 on `stale`.",
+     "passage": "Options: `--json`, `--repo-root`, `--reports-dir`.",
      "origin": "added"
+    },
+    {
+     "text": "exit 1 on `stale`.",
+     "disposition": "carried",
+     "file": "scripts/check_metrics_freshness.py",
+     "passage": "Exit codes: ``0`` fresh / not applicable, ``1`` stale findings, ``2`` script error.",
+     "origin": "existing"
     },
     {
      "text": "Enabled by the `generated_at`/`commit`/`dirty` provenance fields `scripts.project_metrics` writes into `run_metadata` (a deliberate **patch** bump — trends compare major.minor, so a minor bump would sever trend continuity for an additive change).",
@@ -3679,21 +3672,21 @@
      "text": "`artifact_registry.py` — Canonical registry of Praxion pipeline artifacts",
      "disposition": "carried",
      "file": "scripts/artifact_registry.py",
-     "passage": "Canonical registry of Praxion pipeline artifacts — the single source of truth.",
-     "origin": "existing"
+     "passage": "Canonical registry of Praxion pipeline artifacts — the single source of truth\nfor the `.ai-work/<slug>/` set.",
+     "origin": "added"
     },
     {
      "text": "(the single source of truth for the `.ai-work/<slug>/` set).",
      "disposition": "carried",
      "file": "scripts/artifact_registry.py",
-     "passage": "This is the single source of truth for the `.ai-work/<slug>/` set.",
+     "passage": "Canonical registry of Praxion pipeline artifacts — the single source of truth\nfor the `.ai-work/<slug>/` set.",
      "origin": "added"
     },
     {
      "text": "A typed Python module (`ARTIFACTS` + projection helpers `dashboard_artifacts()` / `snapshot_artifacts()` / `floor(tier)`);",
      "disposition": "carried",
      "file": "scripts/artifact_registry.py",
-     "passage": "It is a typed\nPython module: `ARTIFACTS` plus the projection helpers `dashboard_artifacts()`,\n`snapshot_artifacts()` and `floor(tier)`.",
+     "passage": "It is a typed Python module: `ARTIFACTS` plus the projection helpers\n`dashboard_artifacts()`, `snapshot_artifacts()` and `floor(tier)`.",
      "origin": "added"
     },
     {
@@ -5012,7 +5005,7 @@
      "disposition": "carried",
      "file": "scripts/kernel_run_index.py",
      "passage": "An index whose root is not listed or is not its own root\nis refused",
-     "origin": "existing"
+     "origin": "added"
     },
     {
      "text": "or which is not UTF-8 (naming the file).",
@@ -10212,15 +10205,15 @@
      "text": "opens the user's default browser.",
      "disposition": "carried",
      "file": "scripts/praxion-parallel-ui",
-     "passage": "opens the user's\n# browser at it",
-     "origin": "existing"
+     "passage": "opens the user's default\n# browser at it",
+     "origin": "added"
     },
     {
      "text": "The single-page UI composes a multi-session launch",
      "disposition": "carried",
      "file": "scripts/praxion-parallel-ui",
-     "passage": "Spawns a single-page web app on 127.0.0.1:<random-port>, opens the user's\n# browser at it, lets them compose a multi-session launch",
-     "origin": "existing"
+     "passage": "Spawns a single-page web app on 127.0.0.1:<random-port>, opens the user's default\n# browser at it, lets them compose a multi-session launch",
+     "origin": "added"
     },
     {
      "text": "— project, terminal, worktree mode, per-session name/task/system-prompt/`/color` —",
@@ -10725,7 +10718,7 @@
      "disposition": "carried",
      "file": "scripts/audit_tests.py",
      "passage": "vitest writes file paths\nas classnames, so a JavaScript pocket's junit is always `unattributable`.",
-     "origin": "added"
+     "origin": "existing"
     },
     {
      "text": "Persistence is deliberately not a new `.ai-state` file — the record lands in the integration checkpoint's `TEST_RESULTS.md` `Audit:` line or the scheduled workflow's job summary/artifact; the closing commit (the added edge) is the durable record.",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # praxion-parallel-ui — ephemeral localhost launcher for praxion-parallel
 #
-# Spawns a single-page web app on 127.0.0.1:<random-port>, opens the user's
+# Spawns a single-page web app on 127.0.0.1:<random-port>, opens the user's default
 # browser at it, lets them compose a multi-session launch (project, terminal,
 # sessions, per-session task + system-prompt + claude /color), then exec's the
 # `praxion-parallel` bash script with the composed arguments.

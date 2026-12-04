@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Is the latest metrics report still describing current ``HEAD``?
-
-This is **TD06**: does the newest `METRICS_REPORT_*.json` still describe current `HEAD`?
+"""Is the latest metrics report (TD06, `METRICS_REPORT_*.json`) still describing current ``HEAD``?
 
 A `/project-metrics` report is a photograph of the repository at one commit.
 Consumers act on it later — the sentinel's TD dimension reads the newest report
@@ -41,7 +39,7 @@ Stdlib-only, deliberately: the sentinel invokes this through the ambient
 interpreter, so a third-party import would make it a finding of
 `check_gate_liveness.py`'s own `ambient-import` check.
 
-Options: `--json`, `--repo-root`, `--reports-dir`; exit 1 on `stale`. Enabled by the
+Options: `--json`, `--repo-root`, `--reports-dir`. Enabled by the
 `generated_at`/`commit`/`dirty` provenance fields `scripts.project_metrics` writes into
 `run_metadata` (a deliberate **patch** bump — trends compare major.minor, so a minor
 bump would sever trend continuity for an additive change).

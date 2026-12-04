@@ -14,7 +14,7 @@ deletion indexes plus one commit index, never a per-row git call.
 Two halves, split on the effect boundary:
 
     gather(repo_root) -> StateSnapshot     here; the only function that reads the world
-    row_delta(snapshot, row) -> RowDelta   `ledger_delta.py`; pure, every signal lives there
+    row_delta(snapshot, row) -> RowDelta   `ledger_delta_signals.py`; pure, every signal lives there
 
 This module is the reader's public surface: it re-exports `row_delta` and
 `signal_class_name` from its pure core, whose types callers import directly.

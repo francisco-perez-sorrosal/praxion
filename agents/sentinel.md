@@ -349,7 +349,7 @@ GL03 is the sentinel auditing its own bite — when it flags one of its own chec
 Audits whether the decision corpus still *anchors* to the system it describes. Every other dimension
 asks whether an artifact is well-formed or well-connected; DH asks whether a recorded decision's
 subject still exists, and — when it does not — **why**, because the cause determines the fix and only
-one of seven causes means "retire".
+one of nine causes means "retire".
 
 Delegated to `scripts/adr_health.py --json` (a state+history question a regex cannot answer). The
 detector is **advisory by construction**: it emits candidates, never edits an ADR, never changes a

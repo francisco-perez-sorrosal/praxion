@@ -105,7 +105,7 @@ def test_read_on_touch_reads_the_guides_git_names_in_the_repository_it_was_given
 def test_read_on_touch_hands_back_the_reason_when_git_could_not_list(tmp_path):
     readings = gb.read_on_touch(tmp_path, by_length, BASIS, None, answer(returncode=128))
 
-    assert readings == gb.NotListed("git ls-files exited 128: ")
+    assert readings == gb.NotListed("git ls-files exited 128")
 
 
 # -- What each guide costs ----------------------------------------------------------------

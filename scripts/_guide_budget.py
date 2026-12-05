@@ -78,7 +78,8 @@ def guide_paths(repo_root: Path, run: Callable = run_git) -> Union[tuple[str, ..
         return NotListed(f"git could not run: {exc}")
     if listing.returncode != 0:
         detail = (listing.stderr or "").strip().splitlines()
-        return NotListed(f"git ls-files exited {listing.returncode}: {detail[0] if detail else ''}")
+        reason = f"git ls-files exited {listing.returncode}"
+        return NotListed(f"{reason}: {detail[0]}" if detail else reason)
     return select_guides(listing.stdout)
 
 

@@ -292,7 +292,9 @@ def compose(
         "conflicts": conflicts,
         "input_state": state.value,
         "boundary": boundary,
-        "continuation_prompt": continuation_prompt(slug, repo_root, session=False),
+        "continuation_prompt": continuation_prompt(
+            slug, repo_root, session=False, base_option=_base_option(context)
+        ),
     }
 
 
@@ -432,10 +434,19 @@ def _section_bodies(
             if context.next_action is None
             else context.next_action
         ),
-        SECTION_HEADINGS[7]: _render_start_here(slug),
+        SECTION_HEADINGS[7]: _render_start_here(slug, context),
     }
     bodies.update(_judgement_bodies(state, prior))
     return bodies
+
+
+def _base_option(context: ComposeContext) -> str:
+    """The ` --base-ref` option for the commands this document prints, empty for an unknown base.
+
+    §1's position is diffed against the fork point. A printed command that left the base out
+    would diff the working tree against `HEAD` and read every committed step as a mismatch.
+    """
+    return "" if context.base_sha == UNKNOWN else f" --base-ref {context.base_sha}"
 
 
 def _render_preflight(slug: str, context: ComposeContext) -> str:
@@ -448,7 +459,8 @@ def _render_preflight(slug: str, context: ComposeContext) -> str:
             f"- `git rev-parse --abbrev-ref HEAD` — expect `{context.branch}`.",
             f"- `git merge-base HEAD <default-branch>` — expect `{context.base_sha}`. §1's "
             "position is diffed against that fork point, not against HEAD.",
-            f"- `python3 scripts/reconcile_pipeline_state.py {slug} --json` — the authority on "
+            f"- `python3 scripts/reconcile_pipeline_state.py {slug}{_base_option(context)} --json`"
+            " — the authority on "
             "position. This document is not.",
             "- The project's own test command — expect the baseline recorded in "
             f"`.ai-work/{slug}/TEST_BASELINE.md`, when one exists.",
@@ -492,12 +504,12 @@ def _render_state(context: ComposeContext, conflicts: Sequence[dict[str, Any]]) 
     return "\n".join(lines)
 
 
-def _render_start_here(slug: str) -> str:
+def _render_start_here(slug: str, context: ComposeContext) -> str:
     return "\n".join(
         [
             "1. Run §0 Preflight and reconcile what it reports against §1.",
             "2. Read §4–§6 before acting — the user's standing instructions, carried unchanged.",
-            f"3. /resume-pipeline {slug}",
+            f"3. /resume-pipeline {slug}{_base_option(context)}",
         ]
     )
 

@@ -26,7 +26,7 @@ is the one `kernel_run_standing.py` defines. A parity test holds the derived fig
 committed index for every results file and role, and the convention-check name equal to the eval's.
 
 No command line. Tests: `scripts/test_kernel_run_evidence.py`,
-`scripts/test_kernel_run_evidence_parity.py`
+`scripts/test_kernel_run_evidence_parity.py`, `scripts/test_kernel_run_evidence_unreadable.py`
 """
 
 from __future__ import annotations

@@ -46,6 +46,7 @@ regression pair (the fixed fragment gates; the legacy fragment demonstrably skip
 Usage:
   reconcile_aac_surfaces.py --plugin-root PATH [--repo-root PATH]
                             [--mode check|dry-run|apply] [--no-stage]
+                            [--surface workflow|block-d|all]
 
 Exit codes: 0 = reconciled / no drift (also dry-run and apply);
 1 = drift found under --mode check; 2 = precondition or runtime error.

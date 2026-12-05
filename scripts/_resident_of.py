@@ -11,7 +11,8 @@ The Cursor exporter (`cursor/config/export-cursor-rules.py`) and the Codex bridg
 that carries their own directory alone: each keeps a deliberate copy of the check, since it cannot
 import from `scripts/`. `tests/test_export_cursor_rules_resident.py` and
 `tests/test_codex_rules_bridge_parsing.py` hold each copy equal to this reader over a table of
-shapes, so a drift fails there.
+shapes, so a drift fails there. The rule injector (`hooks/_rule_blacklist.py`) keeps a third copy
+for the same reason, held equal by a parity test in `hooks/test_inject_rules.py`.
 
 Stdlib-only and Python 3.9-safe.
 

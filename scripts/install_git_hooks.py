@@ -72,7 +72,8 @@ a git repository). ``--status`` is the read-only inventory; it also feeds
 Tests: `scripts/test_install_git_hooks.py`, `scripts/test_install_git_hooks_past.py`,
 `scripts/test_install_git_hooks_uninstall.py`, `scripts/test__hook_composition.py` and
 `scripts/test_hook_slot_plan_matches_writer.py` (the plan's verdict for each shape of finalize
-slot against what the writer then does).
+slot against what the writer then does). `scripts/test_install_git_hooks_profile.py` covers the
+slots the writer is told to install, a slot left out being another manager's.
 """
 
 from __future__ import annotations

@@ -1,3 +1,21 @@
+## v0.72.0 (2026-12-05)
+
+### Feat
+
+- Read the primary checkout's and every worktree's transcripts in one call (`--include-worktrees`)
+- Report each directory guide's cost on touch from `measure_token_budget.py`
+
+### Fix
+
+- Drop the dangling colon in NotListed reason
+- Print the diff base in handoff commands
+
+### Refactor
+
+- Take the parser and the read step out of context_baseline main
+- Move the T02 helpers of `measure_token_budget.py` into `scripts/_token_budget_t02.py`
+- Move the catalogue to `scripts/README.md` and put the guidance and index in the guide
+
 ## v0.71.0 (2026-12-02)
 
 ### Feat

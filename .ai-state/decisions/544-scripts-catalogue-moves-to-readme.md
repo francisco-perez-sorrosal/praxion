@@ -1,7 +1,8 @@
 ---
-id: dec-draft-9972843c
+id: dec-544
+draft_id: dec-draft-9972843c
 title: The scripts catalogue moves to scripts/README.md; scripts/CLAUDE.md keeps its conventions and a hand-kept index
-status: proposed
+status: accepted
 category: architectural
 date: 2026-12-02
 summary: "The 92-entry scripts catalogue (47,527 of the 49,183 tokens `scripts/CLAUDE.md` attached on every touch of `scripts/`) moves byte for byte into a new `scripts/README.md`. The directory guide keeps its three conventions sections byte-identical, plus a guidance paragraph and one index line per entry (head, purpose, and a usage shape for the 34 scripts agents are shown running), bound to the README by acceptance tests both ways. The record states the 30-day baseline, the after-reading and the reversal trigger."

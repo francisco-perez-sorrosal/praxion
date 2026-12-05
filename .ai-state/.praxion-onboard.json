@@ -8,7 +8,7 @@
     "mode": "full",
     "placement": "in-repo"
   },
-  "contract": "0.70.0",
+  "contract": "0.71.0",
   "first": {
     "at": null,
     "version": null
@@ -25,6 +25,9 @@
     },
     "consult-priors": {
       "baseline": "5f14ce5a776554d723a3b9cf564e3d4225e0159862051c4b701be69bdec59848"
+    },
+    "quality-editorconfig": {
+      "baseline": "adfb17935b833aff6093bc46f0a96f25070e17f4a89811f234635fc7867070f2"
     },
     "tech-debt-ledger": {
       "baseline": "a3fe8a7691098ae7d2e61554a2f4325067b05df7834470283c7072f5741ad1eb"

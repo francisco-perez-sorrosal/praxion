@@ -1,7 +1,8 @@
 ---
-id: dec-draft-978cb187
+id: dec-543
+draft_id: dec-draft-978cb187
 title: Each script's docstring is its single specification; the README dedupe is recorded statement by statement in .ai-state/scripts_catalogue_coverage.json
-status: proposed
+status: accepted
 category: architectural
 date: 2026-12-02
 summary: "Per-script facts move from the scripts catalogue into each script's module docstring (or shell header comment). `scripts/README.md` keeps one pointer per script, text spanning several scripts, and text a file over the 800-line ceiling cannot take. Every reduced entry is split into parts with one disposition each (carried, kept or superseded) in a committed JSON record under `.ai-state/`. The record is checked at its landing commit and pins no docstring afterwards."

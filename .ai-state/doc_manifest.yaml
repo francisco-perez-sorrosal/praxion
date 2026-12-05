@@ -1,6 +1,6 @@
 schema_version: 2
 generator_version: praxion-0.7.0
-generated_at: '2026-12-02T05:50:14Z'
+generated_at: '2026-12-05T04:48:30Z'
 project_name: praxion
 project_slug: praxion
 surfaces:
@@ -54,7 +54,7 @@ surfaces:
   path: CHANGELOG.md
   type: markdown
   title: CHANGELOG.md
-  last_modified: '2026-11-28'
+  last_modified: '2026-12-02'
   renderer: default_markdown
 - id: docs-readme
   path: docs/README.md
@@ -667,7 +667,7 @@ surfaces:
   path: docs/multi-session.md
   type: markdown
   title: Multi-Session Workflows
-  last_modified: '2026-08-07'
+  last_modified: '2026-12-04'
   renderer: default_markdown
   surfaces_referenced:
   - docs-rework-dispatch
@@ -780,7 +780,7 @@ surfaces:
   path: .ai-state/TECH_DEBT_LEDGER.md
   type: markdown
   title: Technical Debt Ledger
-  last_modified: '2026-12-01'
+  last_modified: '2026-12-04'
   renderer: default_markdown
   surfaces_referenced:
   - ai-state-tech-debt-resolved
@@ -4063,6 +4063,24 @@ surfaces:
   title: A module's home opt-out reaches the module's own scoped fixtures, and the real uv travels as UV
   last_modified: '2026-12-01'
   renderer: adr_card
+- id: ai-state-decisions-542-on-touch-guide-reading-report-only
+  path: .ai-state/decisions/542-on-touch-guide-reading-report-only.md
+  type: markdown
+  title: The on-touch reading of directory guides lives in a sibling module of measure_token_budget.py, reports only, and its scripts-guide footprint is registered
+  last_modified: '2026-12-04'
+  renderer: adr_card
+- id: ai-state-decisions-543-script-docstrings-single-spec-coverage-record
+  path: .ai-state/decisions/543-script-docstrings-single-spec-coverage-record.md
+  type: markdown
+  title: Each script's docstring is its single specification; the README dedupe is recorded statement by statement in .ai-state/scripts_catalogue_coverage.json
+  last_modified: '2026-12-04'
+  renderer: adr_card
+- id: ai-state-decisions-544-scripts-catalogue-moves-to-readme
+  path: .ai-state/decisions/544-scripts-catalogue-moves-to-readme.md
+  type: markdown
+  title: The scripts catalogue moves to scripts/README.md; scripts/CLAUDE.md keeps its conventions and a hand-kept index
+  last_modified: '2026-12-04'
+  renderer: adr_card
 - id: ai-state-decisions-decisions-index
   path: .ai-state/decisions/DECISIONS_INDEX.md
   type: markdown
@@ -4193,7 +4211,7 @@ surfaces:
   path: .ai-state/metrics_reports/METRICS_REPORT_2026-11-30_18-27-01.json
   type: json
   title: METRICS_REPORT_2026-11-30_18-27-01.json
-  last_modified: '2026-11-30'
+  last_modified: '2026-12-01'
   renderer: metrics_view
 - id: ai-state-metrics-reports-metrics-report-2026-09-23-16-09-26
   path: .ai-state/metrics_reports/METRICS_REPORT_2026-09-23_16-09-26.md
@@ -5131,6 +5149,9 @@ groups:
   - ai-state-decisions-539-environment-safety-by-construction
   - ai-state-decisions-540-read-through-every-watched-claude-link
   - ai-state-decisions-541-module-home-opt-out-reach
+  - ai-state-decisions-542-on-touch-guide-reading-report-only
+  - ai-state-decisions-543-script-docstrings-single-spec-coverage-record
+  - ai-state-decisions-544-scripts-catalogue-moves-to-readme
   - ai-state-decisions-decisions-index
   - ai-state-design-changelog
   - ai-state-idea-ledgers-idea-ledger

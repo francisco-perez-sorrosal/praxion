@@ -1,7 +1,8 @@
 ---
-id: dec-draft-f336eb7c
+id: dec-542
+draft_id: dec-draft-f336eb7c
 title: The on-touch reading of directory guides lives in a sibling module of measure_token_budget.py, reports only, and its scripts-guide footprint is registered
-status: proposed
+status: accepted
 category: architectural
 date: 2026-12-02
 summary: "New `scripts/_guide_budget.py` reads every tracked nested `CLAUDE.md` with the budget's own counter and basis. `measure_token_budget.py` prints one line per guide and adds an `on_touch` key to `--json`, outside the exit code, the ratchet and the baseline file. A prerequisite moves the T02 envelope helpers into `scripts/_token_budget_t02.py` (td-208's own remedy), so the 995-line file shrinks. `.ai-state/FOOTPRINTS.md` registers `scripts-guide-on-touch-tokens` (warn-only reach)."
